@@ -2,6 +2,7 @@ import React from 'react'
 import { Modal } from '@/components/core/Modal'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { useUIStore } from '@/stores/ui.store'
 
 interface DeleteConversationModalProps {
     isOpen: boolean
@@ -15,6 +16,9 @@ interface DeleteConversationModalProps {
 export const DeleteConversationModal: React.FC<
     DeleteConversationModalProps
 > = ({ isOpen, isGroup, titleName, onClose, onConfirm, isSubmitting }) => {
+    const theme = useUIStore((st) => st.theme)
+    const controlMode = theme === 'dark' ? 'dark' : 'light'
+
     return (
         <Modal
             isOpen={isOpen}
@@ -28,14 +32,14 @@ export const DeleteConversationModal: React.FC<
                         gap: '10px',
                     }}
                 >
-                    <ButtonGhost onClick={onClose}>Hủy</ButtonGhost>
+                    <ButtonGhost onClick={onClose} mode={controlMode}>
+                        Hủy
+                    </ButtonGhost>
                     <ButtonPrimary
+                        tone="danger"
                         onClick={onConfirm}
                         disabled={isSubmitting}
-                        style={{
-                            backgroundColor: 'var(--color-status-danger)',
-                            borderColor: 'var(--color-status-danger)',
-                        }}
+                        loading={isSubmitting}
                     >
                         {isSubmitting ? 'Đang xóa...' : 'Xóa'}
                     </ButtonPrimary>

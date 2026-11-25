@@ -3,10 +3,9 @@ import s from './MessageBubble.module.css'
 import type { Message, Participant } from '@/types/message.types'
 import { UserAvatar } from '@/components/common/avatar'
 import { MessageContextMenu } from './MessageContextMenu'
-
-import MoreIcon from '@/assets/More Circle.svg'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { useDialog } from '@/hooks/useDialog'
+import { CheckIcon, MoreHorizontalIcon } from './MessageIcons'
 
 interface MessageBubbleProps {
     message: Message
@@ -25,7 +24,7 @@ const getMessageTime = (createdAt?: string): string => {
             hour: '2-digit',
             minute: '2-digit',
         })
-    } catch (error) {
+    } catch {
         return ''
     }
 }
@@ -48,20 +47,20 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     const moreBtnRef = useRef<HTMLButtonElement>(null)
     const { confirm } = useDialog()
 
-    const senderName = sender
-        ? `${sender.firstName} ${sender.lastName}`
-        : 'Unknown'
+    const senderName =
+        (sender
+            ? `${sender.firstName || ''} ${sender.lastName || ''}`.trim() ||
+              sender.fullName
+            : '') || 'Người dùng'
     const messageTime = getMessageTime(message.createdAt)
 
-    const isPending = (message as any).isPending === true
+    const isPending = message.isPending === true
     const isEdited = message.isEdited === true
 
-    // Handler khi bấm vào nút 3 chấm
     const handleMoreClick = (e: React.MouseEvent) => {
         e.stopPropagation()
         if (moreBtnRef.current) {
             const rect = moreBtnRef.current.getBoundingClientRect()
-            // Hiển thị menu ngay bên dưới nút
             setMenuPosition({
                 x: rect.left,
                 y: rect.bottom + 4,
@@ -70,8 +69,9 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     }
 
     const handleSaveEdit = () => {
-        if (editContent.trim() && editContent !== message.content) {
-            onEdit?.(message.id, editContent.trim())
+        const trimmed = editContent.trim()
+        if (trimmed && trimmed !== message.content) {
+            onEdit?.(message.id, trimmed)
         }
         setIsEditing(false)
     }
@@ -95,21 +95,21 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
             onDelete?.(message.id)
         }
     }
+
     return (
         <>
             <div
                 className={`${s.bubbleWrapper} ${isSent ? s.sent : s.received} ${
                     !showAvatar ? s.noAvatar : ''
-                } ${menuPosition ? s.active : ''}`} // Thêm class active để giữ nút hiện khi menu mở
+                } ${menuPosition ? s.active : ''}`}
             >
-                {/* Avatar Column */}
                 <div className={s.avatarColumn}>
                     {showAvatar && (
                         <UserAvatar
                             userId={sender?.id || message.senderId}
                             src={sender?.avatarUrl}
-                            name={senderName || sender?.fullName}
-                            alt="Avatar"
+                            name={senderName}
+                            alt={senderName}
                             className={s.senderAvatar}
                             title={senderName}
                             size={28}
@@ -117,41 +117,27 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                     )}
                 </div>
 
-                {/* Bubble Content */}
                 <div className={s.bubbleGroup}>
                     {showSenderName && (
                         <span className={s.senderName}>{senderName}</span>
                     )}
 
-                    {isEdited && !isPending && (
-                        <div className={s.editedBadge}>
-                            <span>Đã chỉnh sửa</span>
-                        </div>
-                    )}
-
                     <div className={s.bubbleContainer}>
-                        {/* Action Button (Kebab Menu) */}
                         {!isEditing && !isPending && (
                             <button
                                 ref={moreBtnRef}
                                 className={s.actionBtn}
                                 onClick={handleMoreClick}
                                 type="button"
+                                aria-label="Tùy chọn tin nhắn"
+                                aria-expanded={Boolean(menuPosition)}
                             >
-                                <img
-                                    src={MoreIcon}
-                                    alt="More"
-                                    style={{
-                                        width: 16,
-                                        height: 16,
-                                        opacity: 0.6,
-                                    }}
-                                />
+                                <MoreHorizontalIcon size={16} />
                             </button>
                         )}
 
                         <div
-                            className={`${s.bubble} ${isPending ? s.sending : ''}`}
+                            className={`${s.bubble} ${isPending ? s.sending : ''} ${isEditing ? s.bubbleEditing : ''}`}
                         >
                             {isEditing ? (
                                 <div className={s.editMode}>
@@ -161,6 +147,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                                             setEditContent(e.target.value)
                                         }
                                         className={s.editInput}
+                                        aria-label="Chỉnh sửa nội dung tin nhắn"
                                         autoFocus
                                         onKeyDown={(e) => {
                                             if (
@@ -168,6 +155,12 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                                                 !e.shiftKey
                                             ) {
                                                 e.preventDefault()
+                                                if (
+                                                    e.nativeEvent.isComposing ||
+                                                    e.keyCode === 229
+                                                ) {
+                                                    return
+                                                }
                                                 handleSaveEdit()
                                             } else if (e.key === 'Escape') {
                                                 handleCancelEdit()
@@ -176,6 +169,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                                     />
                                     <div className={s.editActions}>
                                         <ButtonPrimary
+                                            type="button"
                                             variant="outline"
                                             onClick={handleCancelEdit}
                                             size="sm"
@@ -183,6 +177,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                                             Hủy
                                         </ButtonPrimary>
                                         <ButtonPrimary
+                                            type="button"
                                             onClick={handleSaveEdit}
                                             variant="solid"
                                             size="sm"
@@ -194,32 +189,31 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                             ) : (
                                 <>
                                     <p className={s.text}>{message.content}</p>
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            alignItems: 'center',
-                                            gap: '6px',
-                                            marginTop: '4px',
-                                        }}
-                                    >
+                                    <div className={s.metaRow}>
+                                        {isEdited && (
+                                            <span className={s.editedTag}>
+                                                Đã sửa
+                                            </span>
+                                        )}
                                         {messageTime && (
                                             <span className={s.time}>
                                                 {messageTime}
                                             </span>
                                         )}
-                                        {/* ✅ Status indicator */}
                                         {isPending && (
                                             <span
-                                                className={s.statusIcon}
+                                                className={s.pendingDot}
                                                 title="Đang gửi"
+                                                aria-label="Đang gửi"
                                             />
                                         )}
                                         {!isPending && isSent && (
                                             <span
                                                 className={s.statusIcon}
                                                 title="Đã gửi"
+                                                aria-label="Đã gửi"
                                             >
-                                                ✓
+                                                <CheckIcon size={12} />
                                             </span>
                                         )}
                                     </div>
@@ -230,13 +224,13 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 </div>
             </div>
 
-            {/* Render Context Menu */}
             {menuPosition && !isEditing && (
                 <MessageContextMenu
                     x={menuPosition.x}
                     y={menuPosition.y}
                     canEdit={isSent}
                     onEdit={() => {
+                        setEditContent(message.content)
                         setIsEditing(true)
                         setMenuPosition(null)
                     }}

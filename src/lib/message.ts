@@ -1,7 +1,9 @@
 import { api } from '@/lib/api'
 import type {
+    Attachment,
     Conversation,
     Message,
+    MessageStatus,
     SendMessagePayload,
     CreateGroupPayload,
     UpdateGroupPayload,
@@ -20,6 +22,58 @@ import type {
 } from '@/types/message.types'
 
 const BASE_URL = '/api/v1/messaging'
+
+type PaginatedOrList<T> =
+    | T[]
+    | {
+          data?: T[]
+          meta?: {
+              total?: number
+          }
+      }
+
+interface RawMessageSender {
+    id: string
+    first_name?: string
+    last_name?: string
+    full_name?: string
+    email?: string
+    avatar_url?: string | null
+}
+
+interface RawMessageRecord {
+    id?: string
+    message_id?: string
+    chat_room_id?: string
+    sender_id: string | null
+    sender_name?: string
+    content: string
+    message_type?: string
+    status?: string
+    created_at?: string
+    updated_at?: string
+    timestamp?: string
+    is_edited?: boolean
+    is_read?: boolean
+    is_starred?: boolean
+    attachments?: Attachment[]
+    sender?: RawMessageSender | null
+}
+
+const MESSAGE_STATUSES: ReadonlySet<string> = new Set([
+    'sending',
+    'sent',
+    'delivered',
+    'read',
+    'error',
+])
+
+function normalizeMessageStatus(status?: string): MessageStatus {
+    if (status && MESSAGE_STATUSES.has(status)) {
+        return status as MessageStatus
+    }
+    return 'read'
+}
 
 // ============================================
 // MAPPING UTILITIES
@@ -46,63 +100,79 @@ function parseFullName(fullName: string): {
 }
 
 function mapParticipant(member: BackendMemberResponse): Participant {
-    const fullName = member.full_name || 'Unknown User'
+    const fullName = member.full_name || 'Người dùng'
     const { firstName, lastName } = parseFullName(fullName)
 
     return {
         id: member.user_id,
         email: member.email || '',
-        fullName: fullName,
-        firstName: firstName,
-        lastName: lastName,
+        fullName,
+        firstName,
+        lastName,
         avatarUrl: member.avatar_url || null,
         isOnline: member.is_online,
         role: member.role,
     }
 }
 
-function mapMessage(msg: any): Message {
+function mapMessage(msg: RawMessageRecord): Message {
     let sender: Participant | undefined
 
     if (msg.sender) {
         const originalFullName =
             msg.sender.full_name ||
-            `${msg.sender.first_name || ''} ${msg.sender.last_name || ''}`.trim()
+            `${msg.sender.first_name || ''} ${msg.sender.last_name || ''}`.trim() ||
+            msg.sender_name ||
+            ''
         const { firstName, lastName } = parseFullName(originalFullName)
 
         sender = {
             id: msg.sender.id,
             fullName: originalFullName,
-            firstName: firstName,
-            lastName: lastName,
+            firstName: msg.sender.first_name ?? firstName,
+            lastName: msg.sender.last_name ?? lastName,
             avatarUrl: msg.sender.avatar_url || null,
             email: msg.sender.email || '',
+        }
+    } else if (msg.sender_id && msg.sender_name) {
+        const { firstName, lastName } = parseFullName(msg.sender_name)
+        sender = {
+            id: msg.sender_id,
+            fullName: msg.sender_name,
+            firstName,
+            lastName,
+            avatarUrl: null,
+            email: '',
         }
     }
 
     return {
-        id: msg.id || msg.message_id,
-        conversationId: msg.chat_room_id,
+        id: msg.id || msg.message_id || '',
+        conversationId: msg.chat_room_id || '',
         senderId: msg.sender_id,
         content: msg.content,
-        messageType: msg.message_type,
-        status: (msg.status as any) || 'read',
+        messageType: msg.message_type || 'text',
+        status: normalizeMessageStatus(msg.status),
         createdAt: msg.created_at || msg.timestamp || new Date().toISOString(),
         updatedAt: msg.updated_at,
         isEdited: msg.is_edited,
+        isRead: msg.is_read,
+        isStarred: msg.is_starred,
         attachments: msg.attachments || [],
-        sender: sender,
+        sender,
     }
 }
 
-function mapConversation(dto: BackendConversationResponse): Conversation {
+function mapConversation(
+    dto: BackendConversationResponse & { id?: string }
+): Conversation {
     return {
-        id: dto.room_id || (dto as any).id,
+        id: dto.room_id || dto.id || '',
         name: dto.title,
         type: dto.room_type,
         isGroup: dto.room_type === 'group' || dto.room_type === 'class',
         avatarUrl: dto.avatar_url || null,
-        otherUserId: dto.other_user_id || (dto as any).other_user_id || null,
+        otherUserId: dto.other_user_id || null,
         description: dto.description || null,
         unreadCount: dto.unread_count,
         updatedAt: dto.last_message_at || new Date().toISOString(),
@@ -130,7 +200,9 @@ export const messageApi = {
 
     getConversations: async (): Promise<Conversation[]> => {
         try {
-            const response = await api<any>(`${BASE_URL}/conversations/all`, {
+            const response = await api<
+                PaginatedOrList<BackendConversationResponse>
+            >(`${BASE_URL}/conversations/all`, {
                 method: 'GET',
             })
             const data = Array.isArray(response)
@@ -159,15 +231,15 @@ export const messageApi = {
 
     getMessages: async (
         roomId: string,
-        skip = 0,
+        page = 1,
         limit = 50
     ): Promise<Message[]> => {
-        const response = await api<any>(
-            `${BASE_URL}/rooms/${roomId}/history?skip=${skip}&limit=${limit}`,
+        const response = await api<PaginatedOrList<RawMessageRecord>>(
+            `${BASE_URL}/rooms/${roomId}/history?page=${page}&limit=${limit}`,
             { method: 'GET' }
         )
         const data = Array.isArray(response) ? response : response.data || []
-        return data.map((msg: any) => ({
+        return data.map((msg) => ({
             ...mapMessage(msg),
             conversationId: roomId,
         }))
@@ -209,29 +281,24 @@ export const messageApi = {
     }> => {
         const query = new URLSearchParams({
             query: params.q,
-            ...(params.room_id && { room_id: params.room_id }),
-            skip: String(params.skip || 0),
-            limit: String(params.limit || 20),
+            ...(params.room_id ? { room_id: params.room_id } : {}),
+            page: '1',
+            limit: String(params.limit || 50),
         })
 
-        const response = await api<{
-            total: number
-            results: any[]
-        }>(`${BASE_URL}/search_messages?${query}`, { method: 'GET' })
+        const response = await api<PaginatedOrList<RawMessageRecord>>(
+            `${BASE_URL}/search-messages?${query}`,
+            { method: 'GET' }
+        )
+
+        const items = Array.isArray(response) ? response : response.data || []
+        const total = Array.isArray(response)
+            ? items.length
+            : (response.meta?.total ?? items.length)
 
         return {
-            total: response.total,
-            results: response.results.map((msg) => ({
-                id: msg.id,
-                conversationId: msg.chat_room_id,
-                senderId: msg.sender_id,
-                content: msg.content,
-                messageType: msg.message_type || 'text',
-                createdAt: msg.created_at,
-                attachments: msg.attachments || [],
-                status: msg.status || 'sent',
-                sender: undefined,
-            })),
+            total,
+            results: items.map(mapMessage),
         }
     },
 
@@ -246,8 +313,11 @@ export const messageApi = {
         newContent: string
     ): Promise<Message> => {
         const response = await api<BackendMessageResponse>(
-            `${BASE_URL}/edit_message/${messageId}?new_content=${encodeURIComponent(newContent)}`,
-            { method: 'POST' }
+            `${BASE_URL}/messages/${messageId}`,
+            {
+                method: 'PUT',
+                body: JSON.stringify({ new_content: newContent }),
+            }
         )
         return mapMessage(response)
     },
@@ -286,17 +356,17 @@ export const messageApi = {
 
         return {
             id: response.id,
-            name: response.title,
+            name: response.title || '',
             type: response.room_type as 'direct' | 'group' | 'class',
-            isGroup: isGroup,
+            isGroup,
             avatarUrl: response.avatar_url || null,
             otherUserId: otherMember?.user_id || null,
             description: response.description || null,
             unreadCount: 0,
-            updatedAt: response.created_at,
+            updatedAt: response.created_at || new Date().toISOString(),
             participants: (response.members || []).map(mapParticipant),
             memberCount: response.member_count,
-            isAdmin: currentMember?.role === 'admin',
+            isAdmin: currentMember?.role?.toLowerCase() === 'admin',
         }
     },
 
@@ -322,23 +392,25 @@ export const messageApi = {
             formData.append('avatar', payload.avatar)
         }
 
-        const response = await api<BackendGroupDetailResponse>(
-            `${BASE_URL}/groups`,
-            {
-                method: 'POST',
-                body: formData,
-            }
-        )
+        const response = await api<
+            BackendConversationResponse & Partial<BackendGroupDetailResponse>
+        >(`${BASE_URL}/groups`, {
+            method: 'POST',
+            body: formData,
+        })
 
         return {
-            id: response.id,
-            name: response.title,
+            id: response.room_id || response.id || '',
+            name: response.title || payload.title,
             type: 'group',
             isGroup: true,
             avatarUrl: response.avatar_url || null,
             description: response.description || null,
             unreadCount: 0,
-            updatedAt: response.created_at,
+            updatedAt:
+                response.last_message_at ||
+                response.created_at ||
+                new Date().toISOString(),
             participants: (response.members || []).map(mapParticipant),
             memberCount: response.member_count,
         }
@@ -375,7 +447,7 @@ export const messageApi = {
     },
 
     /**
-     * ✅ NEW: Delete/Clear conversation
+     * Delete/Clear conversation
      * - Direct chat: Clear for current user only
      * - Group chat: Delete entire room (admin only)
      * Endpoint: DELETE /rooms/{room_id}

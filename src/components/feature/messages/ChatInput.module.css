@@ -5,76 +5,131 @@
 
 .inputWrapper {
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 8px;
 }
 
-.inputFieldContainer {
+.composerBox {
     flex: 1;
+    min-width: 0;
     position: relative;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
+    background: var(--color-surface-page);
+    border: 1px solid var(--color-border-soft);
+    border-radius: 20px;
+    padding: 8px 42px 8px 14px;
+    transition:
+        border-color 150ms ease,
+        box-shadow 150ms ease;
+}
+
+.composerBox:focus-within {
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px
+        color-mix(in oklab, var(--color-focus-ring) 18%, transparent);
+}
+
+.textarea {
+    field-sizing: content;
+    width: 100%;
+    height: auto;
+    min-block-size: 22px;
+    max-block-size: 120px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-family: var(--primitive-font-sans);
+    font-size: var(--primitive-text-sm, 0.875rem);
+    line-height: 1.5;
+    resize: none;
+    overflow-y: auto;
+    box-shadow: none;
+}
+
+.textarea:hover,
+.textarea:focus {
+    outline: none;
+    border: none;
+    background: transparent;
+    box-shadow: none;
+}
+
+.textarea::placeholder {
+    color: var(--color-text-placeholder);
 }
 
 .emojiBtn {
     position: absolute;
-    right: 12px;
-    background: none;
-    border: none;
-    cursor: pointer;
-    padding: 4px;
+    right: 6px;
+    bottom: 4px;
+    width: 32px;
+    height: 32px;
     border-radius: 50%;
-    display: flex;
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted);
+    cursor: pointer;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
-    opacity: 0.6;
-    transition: opacity 0.2s;
+    transition:
+        background-color 150ms ease,
+        color 150ms ease;
 }
 
 .emojiBtn:hover {
-    opacity: 1;
-    background-color: rgba(0, 0, 0, 0.05);
+    color: var(--color-text-primary);
+    background-color: var(--color-surface-raised);
 }
 
-.emojiBtn img {
-    width: 20px;
-    height: 20px;
+.emojiBtn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
 }
 
 .iconBtn {
     padding: 0;
-    width: 38px;
-    height: 38px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
-    border: none;
+    border: 1px solid transparent;
     background: transparent;
+    color: var(--color-text-secondary);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
-    opacity: 0.6;
     cursor: pointer;
-    transition: all 0.2s ease;
+    touch-action: manipulation;
+    transition:
+        background-color 150ms ease,
+        color 150ms ease;
 }
 
 .iconBtn:hover:not(:disabled) {
-    opacity: 1;
-    background-color: var(--color-surface-raised);
+    color: var(--color-text-primary);
+    background-color: color-mix(
+        in oklab,
+        var(--color-brand-primary) 8%,
+        transparent
+    );
+}
+
+.iconBtn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
 }
 
 .iconBtn:disabled {
-    opacity: 0.3;
+    opacity: 0.4;
     cursor: not-allowed;
 }
 
-.iconBtn img {
-    width: 22px;
-    height: 22px;
-}
-
 .sendButton {
-    width: 40px;
-    height: 40px;
+    width: 42px;
+    height: 42px;
     padding: 0;
     border-radius: 50%;
     border: none;
@@ -83,40 +138,52 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: all 0.2s ease;
+    touch-action: manipulation;
     background-color: var(--color-brand-primary);
+    color: var(--color-text-on-primary, #ffffff);
+    transition:
+        background-color 150ms ease,
+        box-shadow 150ms ease,
+        opacity 150ms ease;
 }
 
 .sendButton:not(:disabled) {
-    box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+    box-shadow: 0 3px 10px rgba(23, 86, 118, 0.26);
 }
 
 .sendButton:not(:disabled):hover {
-    background-color: var(--color-brand-primary-hover, #1d4ed8);
-    transform: translateY(-1px);
+    background-color: var(--color-brand-primary-hover);
+}
+
+.sendButton:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
 }
 
 .sendButton:disabled {
     background-color: var(--color-surface-raised);
+    color: var(--color-text-muted);
     cursor: not-allowed;
     box-shadow: none;
-}
-
-.sendButton img {
-    width: 18px;
-    height: 18px;
-    transform: translateX(1px);
-}
-
-.sendButton:not(:disabled) img {
-    filter: brightness(0) invert(1);
+    opacity: 0.7;
 }
 
 .emojiPickerContainer {
     position: absolute;
-    bottom: 60px;
+    bottom: 56px;
     right: 0;
     z-index: 100;
-    box-shadow: 0 5px 20px rgba(0, 0, 0, 0.15);
-    border-radius: 12px;
+    box-shadow: var(--primitive-shadow-xl);
+    border-radius: var(--primitive-radius-md, 12px);
+    overflow: hidden;
+    border: 1px solid var(--color-border-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .composerBox,
+    .emojiBtn,
+    .iconBtn,
+    .sendButton {
+        transition: none;
+    }
 }

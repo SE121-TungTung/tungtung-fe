@@ -1,19 +1,22 @@
 .menu {
     position: fixed;
-    min-width: 200px;
+    min-width: 210px;
     background: var(--color-surface-card);
     border: 1px solid var(--color-border-soft);
-    border-radius: var(--primitive-radius-md);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.15);
-    padding: var(--primitive-space-8);
+    border-radius: var(--primitive-radius-md, 12px);
+    box-shadow: var(--primitive-shadow-lg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    padding: 6px;
     z-index: 2000;
-    animation: menuFadeIn 0.15s ease-out;
+    font-family: var(--primitive-font-sans);
+    animation: menuFadeIn 150ms ease-out;
 }
 
 @keyframes menuFadeIn {
     from {
         opacity: 0;
-        transform: scale(0.95);
+        transform: scale(0.96);
     }
     to {
         opacity: 1;
@@ -24,17 +27,18 @@
 .menuItem {
     display: flex;
     align-items: center;
-    gap: var(--primitive-space-12);
+    gap: 10px;
     width: 100%;
-    padding: var(--primitive-space-4) var(--primitive-space-4);
+    min-height: 38px;
+    padding: 8px 12px;
     border: none;
     background: transparent;
-    border-radius: var(--primitive-radius-sm);
-    font-size: 14px;
-    font-weight: 500;
+    border-radius: var(--primitive-radius-sm, 8px);
+    font-size: var(--primitive-text-sm, 0.875rem);
+    font-weight: var(--primitive-font-medium, 500);
     color: var(--color-text-primary);
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: background-color 150ms ease;
     text-align: left;
 }
 
@@ -42,26 +46,36 @@
     background-color: var(--color-surface-raised);
 }
 
-.menuItem img {
-    width: 16px;
-    height: 16px;
-    opacity: 0.7;
+.menuItem:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+}
+
+.menuItem svg {
+    flex-shrink: 0;
+    color: var(--color-text-secondary);
 }
 
 .menuItem.danger {
     color: var(--color-status-danger);
 }
 
+.menuItem.danger svg {
+    color: var(--color-status-danger);
+}
+
 .menuItem.danger:hover {
-    background-color: color-mix(
-        in srgb,
-        var(--color-status-danger) 10%,
-        transparent
-    );
+    background-color: var(--color-status-danger-bg);
 }
 
 .divider {
     height: 1px;
     background-color: var(--color-border-soft);
-    margin: var(--primitive-space-4) 0;
+    margin: 4px 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .menu {
+        animation: none;
+    }
 }

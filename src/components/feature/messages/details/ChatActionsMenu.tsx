@@ -1,11 +1,14 @@
 import React from 'react'
 import s from '../ChatDetailsPanel.module.css'
-import DeleteIcon from '@/assets/Trash Bin Delete.svg'
-import SearchIcon from '@/assets/Action Eye Tracking.svg'
-import AddUserIcon from '@/assets/User Add.svg'
-import EditIcon from '@/assets/Edit Pen.svg'
-import LeaveIcon from '@/assets/Close X Thin.svg'
-import BlockIcon from '@/assets/Block.svg'
+import {
+    BanIcon,
+    EditPenIcon,
+    ImageEditIcon,
+    LogOutIcon,
+    SearchIcon,
+    TrashIcon,
+    UserPlusIcon,
+} from '../MessageIcons'
 
 interface ChatActionsMenuProps {
     isGroup: boolean
@@ -36,63 +39,107 @@ export const ChatActionsMenu: React.FC<ChatActionsMenuProps> = ({
                 <>
                     {isAdmin && (
                         <>
-                            <li className={s.menuItem} onClick={onAddMember}>
-                                <img src={AddUserIcon} alt="Add" /> Thêm thành
-                                viên
+                            <li>
+                                <button
+                                    type="button"
+                                    className={s.menuItem}
+                                    onClick={onAddMember}
+                                >
+                                    <UserPlusIcon size={18} />
+                                    <span>Thêm thành viên</span>
+                                </button>
                             </li>
-                            <li className={s.menuItem} onClick={onRename}>
-                                <img src={EditIcon} alt="Edit" /> Đổi tên nhóm
+                            <li>
+                                <button
+                                    type="button"
+                                    className={s.menuItem}
+                                    onClick={onRename}
+                                >
+                                    <EditPenIcon size={18} />
+                                    <span>Đổi tên nhóm</span>
+                                </button>
                             </li>
-                            <li
-                                className={s.menuItem}
-                                onClick={onChangeAvatarClick}
-                            >
-                                <img src={EditIcon} alt="Avatar" /> Đổi ảnh đại
-                                diện
+                            <li>
+                                <button
+                                    type="button"
+                                    className={s.menuItem}
+                                    onClick={onChangeAvatarClick}
+                                >
+                                    <ImageEditIcon size={18} />
+                                    <span>Đổi ảnh đại diện</span>
+                                </button>
                             </li>
                         </>
                     )}
-                    <li className={s.menuItem} onClick={onSearchClick}>
-                        <img src={SearchIcon} alt="Search" /> Tìm kiếm tin nhắn
+                    <li>
+                        <button
+                            type="button"
+                            className={s.menuItem}
+                            onClick={onSearchClick}
+                        >
+                            <SearchIcon size={18} />
+                            <span>Tìm kiếm tin nhắn</span>
+                        </button>
                     </li>
-                    <li className={s.divider} />
-                    <li
-                        className={`${s.menuItem} ${s.danger}`}
-                        onClick={onLeaveClick}
-                    >
-                        <img src={LeaveIcon} alt="Leave" /> Rời khỏi nhóm
+                    <li role="separator" className={s.divider} />
+                    <li>
+                        <button
+                            type="button"
+                            className={`${s.menuItem} ${s.danger}`}
+                            onClick={onLeaveClick}
+                        >
+                            <LogOutIcon size={18} />
+                            <span>Rời khỏi nhóm</span>
+                        </button>
                     </li>
                     {isAdmin && (
                         <>
-                            <li className={s.divider} />
-                            <li
-                                className={`${s.menuItem} ${s.danger}`}
-                                onClick={onDeleteClick}
-                            >
-                                <img src={DeleteIcon} alt="Delete" /> Xóa nhóm
-                                vĩnh viễn
+                            <li role="separator" className={s.divider} />
+                            <li>
+                                <button
+                                    type="button"
+                                    className={`${s.menuItem} ${s.danger}`}
+                                    onClick={onDeleteClick}
+                                >
+                                    <TrashIcon size={18} />
+                                    <span>Xóa nhóm vĩnh viễn</span>
+                                </button>
                             </li>
                         </>
                     )}
                 </>
             ) : (
                 <>
-                    <li className={s.menuItem} onClick={onSearchClick}>
-                        <img src={SearchIcon} alt="Search" /> Tìm kiếm tin nhắn
+                    <li>
+                        <button
+                            type="button"
+                            className={s.menuItem}
+                            onClick={onSearchClick}
+                        >
+                            <SearchIcon size={18} />
+                            <span>Tìm kiếm tin nhắn</span>
+                        </button>
                     </li>
-                    <li className={s.divider} />
-                    <li
-                        className={`${s.menuItem} ${s.danger}`}
-                        onClick={onBlockClick}
-                    >
-                        <img src={BlockIcon} alt="Block" /> Chặn người này
+                    <li role="separator" className={s.divider} />
+                    <li>
+                        <button
+                            type="button"
+                            className={`${s.menuItem} ${s.danger}`}
+                            onClick={onBlockClick}
+                        >
+                            <BanIcon size={18} />
+                            <span>Chặn người này</span>
+                        </button>
                     </li>
-                    <li
-                        className={`${s.menuItem} ${s.danger}`}
-                        onClick={onDeleteClick}
-                    >
-                        <img src={DeleteIcon} alt="Delete" /> Xóa cuộc trò
-                        chuyện
+                    <li>
+                        <button
+                            type="button"
+                            className={`${s.menuItem} ${s.danger}`}
+                            onClick={onDeleteClick}
+                        >
+                            <TrashIcon size={18} />
+                            <span>Xóa cuộc trò chuyện</span>
+                        </button>
                     </li>
                 </>
             )}

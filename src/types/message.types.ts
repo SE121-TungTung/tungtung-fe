@@ -64,14 +64,16 @@ export interface BackendMessageResponse {
     message_type: string
     timestamp: string
     status: string
-    attachments?: any[]
+    attachments?: Attachment[]
     created_at: string
     updated_at?: string
     is_edited?: boolean
     sender?: {
         id: string
-        first_name: string
-        last_name: string
+        first_name?: string
+        last_name?: string
+        full_name?: string
+        email?: string
         avatar_url?: string | null
     }
 }
@@ -83,7 +85,7 @@ export interface BackendChatHistoryMessage {
     content: string
     message_type: string
     timestamp: string
-    attachments: any[]
+    attachments: Attachment[]
     is_read: boolean
     is_starred: boolean
     is_edited: boolean
@@ -222,7 +224,7 @@ export interface WSNewMessage {
     room_type: 'direct' | 'group' | 'class'
     content: string
     timestamp: string
-    attachments: any[]
+    attachments: Attachment[]
 }
 
 export interface WSSystemMessage {

@@ -2,10 +2,12 @@ import React, { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { messageApi } from '@/lib/message'
 import styles from './MessageSearch.module.css'
-import SearchIcon from '@/assets/Action Eye Tracking.svg'
-import CloseIcon from '@/assets/Close X Thin.svg'
-import ArrowUpIcon from '@/assets/Arrow Up.svg'
-import ArrowDownIcon from '@/assets/Arrow Down.svg'
+import {
+    ChevronDownIcon,
+    ChevronUpIcon,
+    CloseXIcon,
+    SearchIcon,
+} from './MessageIcons'
 
 interface MessageSearchProps {
     roomId: string
@@ -21,15 +23,17 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
     const [searchQuery, setSearchQuery] = useState('')
     const [currentIndex, setCurrentIndex] = useState(0)
 
+    const trimmedQuery = searchQuery.trim()
+
     const { data: searchResults, isLoading } = useQuery({
-        queryKey: ['searchMessages', roomId, searchQuery],
+        queryKey: ['searchMessages', roomId, trimmedQuery],
         queryFn: () =>
             messageApi.searchMessages({
-                q: searchQuery,
+                q: trimmedQuery,
                 room_id: roomId,
                 limit: 100,
             }),
-        enabled: searchQuery.length > 2,
+        enabled: trimmedQuery.length >= 2,
         staleTime: 10000,
     })
 
@@ -68,21 +72,19 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
                     type="button"
                     onClick={onClose}
                     className={styles.closeBtn}
-                    aria-label="Đóng"
+                    aria-label="Đóng tìm kiếm"
                 >
-                    <img src={CloseIcon} alt="Close" />
+                    <CloseXIcon size={16} />
                 </button>
             </div>
 
             <form onSubmit={handleSearch} className={styles.searchForm}>
                 <div className={styles.searchInputWrapper}>
-                    <img
-                        src={SearchIcon}
-                        alt=""
-                        className={styles.searchIcon}
-                    />
+                    <span className={styles.searchIcon}>
+                        <SearchIcon size={16} />
+                    </span>
                     <input
-                        type="text"
+                        type="search"
                         value={searchQuery}
                         onChange={(e) => {
                             setSearchQuery(e.target.value)
@@ -90,11 +92,12 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
                         }}
                         placeholder="Tìm trong cuộc trò chuyện..."
                         className={styles.searchInput}
+                        aria-label="Từ khóa tìm kiếm tin nhắn"
                         autoFocus
                     />
                 </div>
 
-                {(searchQuery.length > 2 || results.length > 0) && (
+                {(trimmedQuery.length >= 2 || results.length > 0) && (
                     <div className={styles.searchResultsBar}>
                         {isLoading ? (
                             <span className={styles.searchStatus}>
@@ -103,8 +106,7 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
                         ) : totalResults > 0 ? (
                             <>
                                 <span className={styles.searchStatus}>
-                                    {currentIndex + 1} của {totalResults} kết
-                                    quả
+                                    {currentIndex + 1} / {totalResults} kết quả
                                 </span>
                                 <div className={styles.searchNav}>
                                     <button
@@ -112,9 +114,10 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
                                         onClick={handlePrevious}
                                         disabled={currentIndex === 0}
                                         className={styles.navBtn}
-                                        title="Kết quả cũ hơn (Lên)"
+                                        title="Kết quả trước"
+                                        aria-label="Kết quả trước"
                                     >
-                                        <img src={ArrowUpIcon} alt="Up" />
+                                        <ChevronUpIcon size={16} />
                                     </button>
                                     <button
                                         type="button"
@@ -123,9 +126,10 @@ export const MessageSearch: React.FC<MessageSearchProps> = ({
                                             currentIndex === totalResults - 1
                                         }
                                         className={styles.navBtn}
-                                        title="Kết quả mới hơn (Xuống)"
+                                        title="Kết quả tiếp theo"
+                                        aria-label="Kết quả tiếp theo"
                                     >
-                                        <img src={ArrowDownIcon} alt="Down" />
+                                        <ChevronDownIcon size={16} />
                                     </button>
                                 </div>
                             </>

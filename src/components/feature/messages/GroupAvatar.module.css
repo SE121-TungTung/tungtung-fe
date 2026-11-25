@@ -1,6 +1,6 @@
 .stack {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
     position: relative;
     flex-shrink: 0;
 }
@@ -14,8 +14,8 @@
 }
 
 .avatar {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     object-fit: cover;
     border: 2px solid var(--color-surface-card);
@@ -35,8 +35,8 @@
 
 /* Single avatar - full size */
 .stack .avatar:only-child {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
     top: 0;
     left: 0;
     position: absolute;
@@ -53,7 +53,7 @@
 /* Positioning for stacked avatars (3+ members) */
 .avatar1 {
     top: 0;
-    left: 10px;
+    left: 9px;
     z-index: 3;
 }
 .avatar2 {
@@ -76,8 +76,8 @@
 }
 
 .plusCount {
-    width: 28px;
-    height: 28px;
+    width: 26px;
+    height: 26px;
     border-radius: 50%;
     border: 2px solid var(--color-surface-card);
     position: absolute;
