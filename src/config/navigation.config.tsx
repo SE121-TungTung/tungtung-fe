@@ -6,14 +6,23 @@ import IconLogout from '@/assets/Action Dislike.svg'
 import { UnreadBadge } from '@/components/feature/messages/UnreadBadge'
 import { ThemeSwitcher } from '@/components/common/theme/ThemeSwitcher'
 
-type ExtendedSideMenuItem = SideMenuItem & {
+type ExtendedSideMenuItem = Omit<SideMenuItem, 'subItems'> & {
     allowedRoles?: Role[]
-    href?: string
+    subItems?: ExtendedSideMenuItem[]
 }
 
-type AppNavItem = NavItem & {
+type AppNavItem = Omit<NavItem, 'dropdownItems'> & {
     allowedRoles?: Role[]
     dropdownItems?: ExtendedSideMenuItem[]
+}
+
+const isPathActive = (
+    href: string | undefined,
+    activeHref: string | undefined
+): boolean => {
+    if (!href || !activeHref) return false
+    if (href === activeHref) return true
+    return href !== '/dashboard' && activeHref.startsWith(`${href}/`)
 }
 
 const studyMenuItems: ExtendedSideMenuItem[] = [
@@ -348,21 +357,28 @@ export const getNavItems = (
         const { dropdownItems, rightIcon, ...restOfItem } = item
 
         const mapSubItem = (sub: ExtendedSideMenuItem): SideMenuItem => {
-            const { href, subItems, ...restOfSub } =
-                sub as ExtendedSideMenuItem & {
-                    subItems?: ExtendedSideMenuItem[]
-                }
+            const { href, subItems, ...restOfSub } = sub
+            const mappedSubItems = subItems
+                ?.filter(
+                    (nested) =>
+                        !nested.allowedRoles ||
+                        nested.allowedRoles.includes(role)
+                )
+                .map(mapSubItem)
+            const subActive =
+                isPathActive(href, activeHref) ||
+                Boolean(mappedSubItems?.some((s) => s.active))
+
             return {
                 ...restOfSub,
                 href,
+                active: subActive,
                 ...(href ? { onClick: () => navigate(href) } : {}),
-                ...(subItems ? { subItems: subItems.map(mapSubItem) } : {}),
-            } as any
+                ...(mappedSubItems ? { subItems: mappedSubItems } : {}),
+            }
         }
 
-        const finalDropdownItems = (
-            dropdownItems as ExtendedSideMenuItem[] | undefined
-        )
+        const finalDropdownItems = dropdownItems
             ?.filter(
                 (sub) => !sub.allowedRoles || sub.allowedRoles.includes(role)
             )
@@ -372,11 +388,8 @@ export const getNavItems = (
             ...restOfItem,
             rightIcon,
             active:
-                item.href === activeHref ||
-                (finalDropdownItems &&
-                    finalDropdownItems.some(
-                        (sub) => (sub as any).href === activeHref
-                    )),
+                isPathActive(item.href, activeHref) ||
+                Boolean(finalDropdownItems?.some((sub) => sub.active)),
             dropdownItems: finalDropdownItems,
         }
     })

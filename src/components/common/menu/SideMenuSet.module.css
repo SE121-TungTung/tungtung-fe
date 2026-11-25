@@ -1,52 +1,57 @@
 .root {
-    --menu-w: 200px;
-    --radius: var(--primitive-radius-md, 10px);
-    --pad: 16px;
-    --bg: var(--container-background, rgba(255, 255, 255, 0.6));
-    --bd: var(--border-glass, rgba(255, 255, 255, 0.1));
-    --fg: var(--text-primary-light, #0b1520);
-    --muted: var(--text-secondary-light, rgba(0, 0, 0, 0.7));
-    --blue: var(--Accent-blue, #2670e9);
+    --radius: var(--primitive-radius-lg, 16px);
+    --pad: 12px;
+    --fg: var(--color-text-primary);
+    --muted: var(--color-text-secondary);
+    --blue: var(--color-brand-primary, #175676);
 
+    width: var(--menu-w, auto);
+    min-width: 220px;
+    max-width: min(320px, calc(100dvw - 32px));
     border-radius: var(--radius);
     color: var(--fg);
+    font-family: var(--primitive-font-sans);
     position: relative;
     display: flex;
     flex-direction: column;
-    gap: 4px;
+    gap: 6px;
     padding: var(--pad);
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-panel-bg);
     box-shadow:
-        0 5px 10px rgba(0, 0, 0, 0.1),
-        0 15px 30px rgba(0, 0, 0, 0.1),
-        0 20px 40px rgba(0, 0, 0, 0.15);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--bd);
-    background:
-        linear-gradient(
-            180deg,
-            rgba(255, 255, 255, 0.6),
-            rgba(255, 255, 255, 0.5)
-        ),
-        var(--bg);
+        var(--glass-panel-shadow),
+        0 0 0 1px var(--glass-panel-ring);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
 }
 
 /* variants */
 .outline {
-    background: var(--bg);
-    border-color: rgba(255, 255, 255, 0.5);
+    background: var(--color-surface-card);
+    border-color: var(--color-border-medium);
 }
 .flat {
-    background: var(--bg);
-    border-color: transparent;
+    background: var(--color-surface-card);
+    border-color: var(--color-border-soft);
     box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 
-/* mode: dark */
-.dark {
-    --fg: #fff;
-    --muted: rgba(255, 255, 255, 0.75);
-    --bg: rgba(0, 0, 0, 0.5);
-    --bd: rgba(255, 255, 255, 0.07);
+/* mode: dark (both prop & global theme) */
+.dark,
+:global([data-theme='dark']) .root {
+    --fg: var(--color-text-primary);
+    --muted: var(--color-text-secondary);
+    --blue: var(--color-brand-accent, #4ba3c3);
+}
+
+:global([data-theme='monochrome']) .root {
+    background: #ffffff;
+    border-color: var(--color-border-soft);
+    box-shadow: var(--primitive-shadow-lg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 
 /* header */
@@ -55,10 +60,13 @@
     align-items: center;
     gap: 8px;
     justify-content: space-between;
+    padding: 2px 6px 4px;
 }
 .title {
-    font-weight: 600;
-    line-height: 20px;
+    font-size: var(--primitive-text-sm, 0.875rem);
+    font-weight: var(--primitive-font-semibold, 600);
+    line-height: 1.4;
+    color: var(--fg);
 }
 .titleIcon {
     width: 16px;
@@ -75,19 +83,9 @@
 .divider {
     height: 1px;
     width: 100%;
-    border-radius: 10px;
-    background: radial-gradient(
-        50% 50% at 50% 50%,
-        rgba(0, 0, 0, 0.2),
-        rgba(0, 0, 0, 0)
-    );
-}
-.dark .divider {
-    background: radial-gradient(
-        50% 50% at 50% 50%,
-        rgba(255, 255, 255, 0.2),
-        rgba(255, 255, 255, 0)
-    );
+    border-radius: var(--primitive-radius-full);
+    background: var(--color-border-soft);
+    opacity: 0.7;
 }
 
 /* list */
@@ -97,6 +95,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
+    gap: 2px;
 }
 .li {
     display: block;
@@ -107,21 +106,27 @@
     width: 100%;
     background: transparent;
     border: none;
+    border-radius: var(--primitive-radius-sm, 8px);
     text-align: left;
-    padding: 8px 16px;
+    padding: 9px 12px;
+    min-height: 40px;
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     position: relative;
-    border-left: 1px solid transparent;
     cursor: pointer;
-    color: inherit;
+    color: var(--fg);
+    font-size: var(--primitive-text-sm, 0.875rem);
+    transition:
+        background-color 150ms ease,
+        color 150ms ease;
 }
 .left {
     display: flex;
     align-items: center;
-    gap: 12px;
+    gap: 10px;
     min-width: 0;
+    flex: 1;
 }
 .icon {
     width: 16px;
@@ -129,6 +134,7 @@
     display: grid;
     place-items: center;
     color: var(--muted);
+    flex-shrink: 0;
 }
 .icon > * {
     width: 100%;
@@ -136,72 +142,50 @@
     display: block;
 }
 .label {
-    line-height: 20px;
-    font-weight: 500;
-    color: var(--fg);
+    line-height: 1.4;
+    font-weight: var(--primitive-font-medium, 500);
+    color: inherit;
     min-width: 0;
     white-space: nowrap;
     text-overflow: ellipsis;
     overflow: hidden;
 }
 
-/* active highlight giống mock */
+/* active highlight */
 .active {
-    background: linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--blue) 30%, transparent),
-        transparent
-    );
-    border-left-color: var(--blue);
+    background: color-mix(in oklab, var(--blue) 12%, transparent);
+    color: var(--blue);
 }
 .active::before {
     content: '';
     position: absolute;
-    inset: 0 0 0 0;
+    left: 3px;
+    top: 8px;
+    bottom: 8px;
+    width: 3px;
+    border-radius: var(--primitive-radius-full);
+    background: var(--blue);
     pointer-events: none;
 }
-.active::after {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 0;
-    bottom: 0;
-    width: 3px;
-    background: var(--blue);
-    filter: blur(10px);
-    opacity: 0.9;
-    pointer-events: none;
+.active .label {
+    font-weight: var(--primitive-font-semibold, 600);
 }
 
-/* row divider giữa các mục */
+/* row divider */
 .rowDivider {
     height: 1px;
     width: 100%;
-    border-radius: 10px;
-    background: radial-gradient(
-        50% 50% at 50% 50%,
-        rgba(0, 0, 0, 0.2),
-        rgba(0, 0, 0, 0)
-    );
-}
-.dark .rowDivider {
-    background: radial-gradient(
-        50% 50% at 50% 50%,
-        rgba(255, 255, 255, 0.2),
-        rgba(255, 255, 255, 0)
-    );
+    margin: 2px 0;
+    background: var(--color-border-soft);
+    opacity: 0.45;
 }
 
 /* hover/focus */
 .item:hover {
-    background: linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--blue) 16%, transparent),
-        transparent
-    );
+    background: color-mix(in oklab, var(--blue) 8%, transparent);
 }
 .item:focus-visible {
-    outline: 2px solid rgba(83, 195, 255, 0.75);
+    outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;
 }
 
@@ -213,14 +197,13 @@
     margin-left: auto;
     color: var(--muted);
     flex-shrink: 0;
-    transition: transform 0.15s ease;
+    transition:
+        transform 150ms ease,
+        color 150ms ease;
 }
 .itemExpanded {
-    background: linear-gradient(
-        90deg,
-        color-mix(in oklab, var(--blue) 16%, transparent),
-        transparent
-    );
+    background: color-mix(in oklab, var(--blue) 10%, transparent);
+    color: var(--blue);
 }
 .itemExpanded .chevron {
     color: var(--blue);
@@ -229,31 +212,27 @@
 /* flyout panel */
 .flyout {
     position: absolute;
-    left: calc(100% + 6px);
+    left: calc(100% + 8px);
     top: -8px;
-    min-width: 180px;
+    min-width: 196px;
     border-radius: var(--radius);
     padding: 8px;
     box-shadow:
-        0 5px 10px rgba(0, 0, 0, 0.1),
-        0 15px 30px rgba(0, 0, 0, 0.1),
-        0 20px 40px rgba(0, 0, 0, 0.15);
-    backdrop-filter: blur(20px);
-    border: 1px solid var(--bd);
-    background:
-        linear-gradient(
-            180deg,
-            rgba(255, 255, 255, 0.6),
-            rgba(255, 255, 255, 0.5)
-        ),
-        var(--bg);
+        var(--glass-panel-shadow),
+        0 0 0 1px var(--glass-panel-ring);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-panel-bg);
     z-index: 10;
-    animation: flyoutIn 0.15s ease;
+    animation: flyoutIn 150ms ease-out;
 }
-.dark .flyout {
-    background:
-        linear-gradient(180deg, rgba(0, 0, 0, 0.6), rgba(0, 0, 0, 0.5)),
-        var(--bg);
+:global([data-theme='monochrome']) .flyout {
+    background: #ffffff;
+    border-color: var(--color-border-soft);
+    box-shadow: var(--primitive-shadow-lg);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }
 @keyframes flyoutIn {
     from {
@@ -271,12 +250,19 @@
     padding: 0;
     display: flex;
     flex-direction: column;
+    gap: 2px;
 }
 
 /* responsive */
 @media (max-width: 640px) {
     .root {
-        --menu-w: 180px;
-        --pad: 12px;
+        min-width: 200px;
+        --pad: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .flyout {
+        animation: none;
     }
 }

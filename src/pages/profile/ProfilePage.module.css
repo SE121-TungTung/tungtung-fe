@@ -6,13 +6,10 @@
 }
 
 .header {
-    margin-bottom: 40px;
+    margin: 0 auto 32px;
     position: relative;
     z-index: 10;
-    width: 70%;
-    align-self: center;
-    margin-left: auto;
-    margin-right: auto;
+    width: min(100%, 1120px);
 }
 
 .avatar {
@@ -79,15 +76,8 @@
 }
 
 /* Responsive adjustments for AdminLayout header */
-@media (max-width: 1200px) {
-    .header {
-        width: 90%;
-    }
-}
-
 @media (max-width: 768px) {
     .header {
-        width: 100%;
-        margin-bottom: 24px;
+        margin-bottom: 20px;
     }
 }

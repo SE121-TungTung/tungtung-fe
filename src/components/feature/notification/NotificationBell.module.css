@@ -3,23 +3,28 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     border-radius: 50%;
     border: none;
     background: transparent;
     color: var(--color-text-primary);
     cursor: pointer;
-    transition: all 0.2s ease;
+    touch-action: manipulation;
+    transition: background-color 150ms ease;
 }
 
 .bellButton:hover {
-    background: var(--color-border-soft);
-    transform: scale(1.05);
+    background: color-mix(in oklab, var(--color-brand-primary) 8%, transparent);
 }
 
-.bellButton:active {
-    transform: scale(0.95);
+:global([data-theme='dark']) .bellButton:hover {
+    background: rgba(132, 198, 231, 0.1);
+}
+
+.bellButton:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
 }
 
 .badge {
