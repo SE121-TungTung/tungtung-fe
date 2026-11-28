@@ -1,0 +1,555 @@
+import React, { useState, useEffect, useMemo } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { getScheduleRunDetail, applyScheduleRun } from '@/lib/ga-schedule'
+import { useDialog } from '@/hooks/useDialog'
+import ScheduleFullCalendar from './ScheduleFullCalendar'
+import s from './ProposalReviewModal.module.css'
+
+export interface ProposalReviewModalProps {
+    isOpen: boolean
+    onClose: () => void
+    runId: string | null
+    onAppliedSuccess?: () => void
+}
+
+type ViewTab = 'calendar' | 'list'
+
+const ALGO_LABELS: Record<string, string> = {
+    CP_SAT: 'Google OR-Tools CP-SAT',
+    HYBRID: 'Hybrid GA–CP-SAT',
+    GA: 'Genetic Algorithm',
+}
+
+export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
+    isOpen,
+    onClose,
+    runId,
+    onAppliedSuccess,
+}) => {
+    const queryClient = useQueryClient()
+    const { alert } = useDialog()
+    const [activeTab, setActiveTab] = useState<ViewTab>('calendar')
+
+    const isRunning = (status?: string) =>
+        status === 'pending' || status === 'running'
+
+    const {
+        data: runDetail,
+        isLoading,
+        error,
+    } = useQuery({
+        queryKey: ['schedule-run', runId],
+        queryFn: () => (runId ? getScheduleRunDetail(runId) : null),
+        enabled: isOpen && !!runId,
+        // Auto-poll every 3s while the algorithm is still running/pending
+        refetchInterval: (query) => {
+            const status = query.state.data?.status
+            return isRunning(status) ? 3000 : false
+        },
+        refetchIntervalInBackground: false,
+    })
+
+    // Reset tab to calendar when a new runId opens
+    useEffect(() => {
+        if (isOpen && runId) setActiveTab('calendar')
+    }, [isOpen, runId])
+
+    const applyMutation = useMutation({
+        mutationFn: (id: string) => applyScheduleRun(id),
+        onSuccess: (res) => {
+            const skipMsg = res.skipped_count
+                ? ` (Bỏ qua ${res.skipped_count} buổi trùng lịch)`
+                : ''
+            alert(
+                res.message
+                    ? `${res.message}`
+                    : `Đã phê duyệt và lưu ${res.created_count} buổi học vào CSDL thành công!${skipMsg}`,
+                'Thành công'
+            )
+            queryClient.invalidateQueries({ queryKey: ['calendar-schedule'] })
+            queryClient.invalidateQueries({ queryKey: ['schedule'] })
+            queryClient.invalidateQueries({ queryKey: ['schedule-run', runId] })
+            queryClient.invalidateQueries({ queryKey: ['schedule-runs'] })
+            if (onAppliedSuccess) {
+                onAppliedSuccess()
+            }
+            onClose()
+        },
+        onError: (err: unknown) => {
+            alert(
+                err instanceof Error
+                    ? err.message
+                    : 'Có lỗi xảy ra khi phê duyệt đề xuất lịch.',
+                'Lỗi phê duyệt'
+            )
+        },
+    })
+
+    // Map GA proposal sessions → CalendarSession-compatible format for FullCalendar
+    const calendarSessions = useMemo(() => {
+        if (!runDetail?.sessions) return []
+        return runDetail.sessions.map((sess) => ({
+            session_id: sess.id,
+            session_date: sess.session_date,
+            start_time: sess.start_time,
+            end_time: sess.end_time,
+            time_slots: sess.time_slots,
+            class_id: sess.class_id,
+            class_name: sess.class_name,
+            teacher_id: sess.teacher_id,
+            teacher_name: sess.teacher_name,
+            room_id: sess.room_id,
+            room_name: sess.room_name || 'Chưa xếp phòng',
+            topic: sess.lesson_topic,
+            status: 'proposal',
+            is_conflict: sess.is_conflict,
+        }))
+    }, [runDetail?.sessions])
+
+    // Keep all hooks above the conditional return so hook order stays stable
+    // when the modal opens or closes.
+    if (!isOpen || !runId) return null
+
+    const handleApply = () => {
+        if (!runId) return
+        applyMutation.mutate(runId)
+    }
+
+    const isApplied =
+        runDetail?.review_status === 'applied' ||
+        runDetail?.status === 'applied'
+    const hardViolations = runDetail?.hard_violations
+    const canApply =
+        runDetail &&
+        !isApplied &&
+        hardViolations === 0 &&
+        runDetail.status === 'completed'
+    const isAlgoRunning = isRunning(runDetail?.status)
+
+    const formatRuntime = (sec?: number | null) => {
+        if (sec === undefined || sec === null) return 'N/A'
+        return `${Number(sec).toFixed(2)}s`
+    }
+
+    const conflictCount =
+        runDetail?.sessions?.filter((s) => s.is_conflict).length ?? 0
+    const cleanCount = (runDetail?.sessions?.length ?? 0) - conflictCount
+
+    return (
+        <div className={s.overlay} onClick={onClose}>
+            <div className={s.modal} onClick={(e) => e.stopPropagation()}>
+                {/* Header */}
+                <div className={s.header}>
+                    <div className={s.titleArea}>
+                        <h2 className={s.title}>Duyệt Đề Xuất Lịch Học</h2>
+                        {runDetail?.algorithm_type && (
+                            <span className={s.algorithmBadge}>
+                                ⚡{' '}
+                                {ALGO_LABELS[runDetail.algorithm_type] ??
+                                    runDetail.algorithm_type}
+                            </span>
+                        )}
+                    </div>
+                    <button
+                        className={s.closeButton}
+                        onClick={onClose}
+                        aria-label="Close"
+                    >
+                        &times;
+                    </button>
+                </div>
+
+                {/* Content */}
+                <div className={s.content}>
+                    {isLoading ? (
+                        <div
+                            style={{
+                                textAlign: 'center',
+                                padding: '40px 0',
+                                color: '#64748b',
+                            }}
+                        >
+                            <span>⏳</span> Đang tải kết quả tính toán và đề
+                            xuất...
+                        </div>
+                    ) : error ? (
+                        <div
+                            style={{
+                                color: '#ef4444',
+                                padding: '20px',
+                                background: '#fee2e2',
+                                borderRadius: '8px',
+                            }}
+                        >
+                            ⚠ Lỗi tải chi tiết: {(error as Error).message}
+                        </div>
+                    ) : runDetail ? (
+                        <>
+                            {/* Running state banner */}
+                            {isAlgoRunning && (
+                                <div className={s.runningBanner}>
+                                    <div className={s.runningSpinner} />
+                                    <span>
+                                        {runDetail.algorithm_type === 'CP_SAT'
+                                            ? 'CP-SAT đang tìm lịch thỏa ràng buộc cứng và giảm điểm phạt mềm.'
+                                            : `${ALGO_LABELS[runDetail.algorithm_type ?? ''] ?? 'Thuật toán'} đang chạy.`}{' '}
+                                        Trạng thái: {runDetail.status}. Tự cập
+                                        nhật mỗi 3 giây.
+                                    </span>
+                                </div>
+                            )}
+
+                            {/* Metrics Grid */}
+                            <div className={s.metricsGrid}>
+                                <div className={s.metricCard}>
+                                    <div className={s.metricLabel}>
+                                        <span>⏱️</span> Thời gian giải (Runtime)
+                                    </div>
+                                    <div className={s.metricValue}>
+                                        {formatRuntime(runDetail.runtime)}
+                                    </div>
+                                    <div className={s.metricSubtext}>
+                                        Tốc độ hội tụ thuật toán
+                                    </div>
+                                </div>
+
+                                <div className={s.metricCard}>
+                                    <div className={s.metricLabel}>
+                                        <span>🛡️</span> Vi phạm cứng (Hard)
+                                    </div>
+                                    <div
+                                        className={`${s.metricValue} ${hardViolations === 0 ? s.metricSuccess : s.metricDanger}`}
+                                    >
+                                        {hardViolations === 0
+                                            ? '0 (Đạt chuẩn)'
+                                            : hardViolations == null
+                                              ? 'Chưa có dữ liệu'
+                                              : `${hardViolations} lỗi`}
+                                    </div>
+                                    <div className={s.metricSubtext}>
+                                        {hardViolations === 0
+                                            ? 'Không vi phạm ràng buộc cứng'
+                                            : 'Cần kiểm tra lại'}
+                                    </div>
+                                </div>
+
+                                <div className={s.metricCard}>
+                                    <div className={s.metricLabel}>
+                                        <span>🎯</span> Phạt mềm (Soft Penalty)
+                                    </div>
+                                    <div
+                                        className={`${s.metricValue} ${runDetail.soft_score !== null && runDetail.soft_score <= 20 ? s.metricSuccess : s.metricWarning}`}
+                                    >
+                                        {runDetail.soft_score !== null
+                                            ? `${runDetail.soft_score} pts`
+                                            : 'N/A'}
+                                    </div>
+                                    <div className={s.metricSubtext}>
+                                        Điểm tối ưu ca dạy &amp; dồn lịch
+                                    </div>
+                                </div>
+
+                                <div className={s.metricCard}>
+                                    <div className={s.metricLabel}>
+                                        <span>📚</span> Buổi học đề xuất
+                                    </div>
+                                    <div className={s.metricValue}>
+                                        {runDetail.sessions?.length || 0}
+                                    </div>
+                                    <div className={s.metricSubtext}>
+                                        {conflictCount > 0 ? (
+                                            <span style={{ color: '#dc2626' }}>
+                                                {cleanCount} hợp lệ · ⚠{' '}
+                                                {conflictCount} xung đột
+                                            </span>
+                                        ) : (
+                                            <span>
+                                                {runDetail.start_date} →{' '}
+                                                {runDetail.end_date}
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+                            </div>
+
+                            {/* Tab bar */}
+                            <div className={s.tabBar}>
+                                <button
+                                    className={`${s.tabBtn} ${activeTab === 'calendar' ? s.tabBtnActive : ''}`}
+                                    onClick={() => setActiveTab('calendar')}
+                                >
+                                    📅 Xem Lịch
+                                </button>
+                                <button
+                                    className={`${s.tabBtn} ${activeTab === 'list' ? s.tabBtnActive : ''}`}
+                                    onClick={() => setActiveTab('list')}
+                                >
+                                    📋 Danh sách
+                                    {(runDetail.sessions?.length ?? 0) > 0 && (
+                                        <span className={s.tabBadge}>
+                                            {runDetail.sessions?.length}
+                                        </span>
+                                    )}
+                                    {conflictCount > 0 && (
+                                        <span className={s.tabBadgeConflict}>
+                                            ⚠ {conflictCount}
+                                        </span>
+                                    )}
+                                </button>
+
+                                {/* Legend */}
+                                <div className={s.tabLegend}>
+                                    <span
+                                        className={s.legendDot}
+                                        style={{ background: '#f59e0b' }}
+                                    />
+                                    <span>Đề xuất</span>
+                                    {conflictCount > 0 && (
+                                        <>
+                                            <span
+                                                className={s.legendDot}
+                                                style={{
+                                                    background: '#ef4444',
+                                                }}
+                                            />
+                                            <span>Xung đột</span>
+                                        </>
+                                    )}
+                                </div>
+                            </div>
+
+                            {/* Tab content */}
+                            {activeTab === 'calendar' ? (
+                                <div className={s.calendarPreviewWrapper}>
+                                    {calendarSessions.length === 0 &&
+                                    !isAlgoRunning ? (
+                                        <div
+                                            style={{
+                                                textAlign: 'center',
+                                                padding: '40px 0',
+                                                color: '#94a3b8',
+                                            }}
+                                        >
+                                            Chưa có buổi học nào trong đề xuất
+                                            này.
+                                        </div>
+                                    ) : (
+                                        <ScheduleFullCalendar
+                                            sessions={calendarSessions}
+                                            currentView="timeGridWeek"
+                                            isProposalPreview={true}
+                                            isLoading={isAlgoRunning}
+                                        />
+                                    )}
+                                </div>
+                            ) : (
+                                /* List tab */
+                                <div>
+                                    <div className={s.sectionTitle}>
+                                        <span>
+                                            Danh sách các buổi học đề xuất
+                                        </span>
+                                        <span
+                                            style={{
+                                                fontSize: '0.85rem',
+                                                fontWeight: 500,
+                                                color: '#64748b',
+                                            }}
+                                        >
+                                            Tổng:{' '}
+                                            {runDetail.sessions?.length || 0}{' '}
+                                            buổi
+                                        </span>
+                                    </div>
+
+                                    <div className={s.tableWrapper}>
+                                        <table className={s.table}>
+                                            <thead>
+                                                <tr>
+                                                    <th>Ngày</th>
+                                                    <th>Giờ học</th>
+                                                    <th>Lớp học</th>
+                                                    <th>Giáo viên</th>
+                                                    <th>Phòng học</th>
+                                                    <th>Trạng thái</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {runDetail.sessions?.map(
+                                                    (sess, idx) => (
+                                                        <tr
+                                                            key={sess.id || idx}
+                                                            className={
+                                                                sess.is_conflict
+                                                                    ? s.conflictRow
+                                                                    : ''
+                                                            }
+                                                        >
+                                                            <td>
+                                                                {
+                                                                    sess.session_date
+                                                                }
+                                                            </td>
+                                                            <td>
+                                                                {sess.start_time?.slice(
+                                                                    0,
+                                                                    5
+                                                                )}{' '}
+                                                                -{' '}
+                                                                {sess.end_time?.slice(
+                                                                    0,
+                                                                    5
+                                                                )}
+                                                            </td>
+                                                            <td>
+                                                                <strong>
+                                                                    {
+                                                                        sess.class_name
+                                                                    }
+                                                                </strong>
+                                                            </td>
+                                                            <td>
+                                                                👨‍🏫{' '}
+                                                                {
+                                                                    sess.teacher_name
+                                                                }
+                                                            </td>
+                                                            <td>
+                                                                🚪{' '}
+                                                                {sess.room_name ||
+                                                                    'Chưa xếp phòng'}
+                                                            </td>
+                                                            <td>
+                                                                {sess.is_conflict ? (
+                                                                    <span
+                                                                        style={{
+                                                                            color: '#dc2626',
+                                                                            fontWeight: 600,
+                                                                            display:
+                                                                                'flex',
+                                                                            alignItems:
+                                                                                'center',
+                                                                            gap: 4,
+                                                                        }}
+                                                                    >
+                                                                        ⚠ Xung
+                                                                        đột
+                                                                        {typeof sess
+                                                                            .conflict_details
+                                                                            ?.reason ===
+                                                                            'string' && (
+                                                                            <span
+                                                                                style={{
+                                                                                    fontSize:
+                                                                                        '0.7rem',
+                                                                                    color: '#ef4444',
+                                                                                    fontWeight: 400,
+                                                                                }}
+                                                                                title={
+                                                                                    sess
+                                                                                        .conflict_details
+                                                                                        .reason
+                                                                                }
+                                                                            >
+                                                                                ℹ️
+                                                                            </span>
+                                                                        )}
+                                                                    </span>
+                                                                ) : (
+                                                                    <span
+                                                                        style={{
+                                                                            color: '#16a34a',
+                                                                            fontWeight: 600,
+                                                                        }}
+                                                                    >
+                                                                        ✓ Hợp lệ
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    )
+                                                )}
+                                                {(!runDetail.sessions ||
+                                                    runDetail.sessions
+                                                        .length === 0) && (
+                                                    <tr>
+                                                        <td
+                                                            colSpan={6}
+                                                            style={{
+                                                                textAlign:
+                                                                    'center',
+                                                                padding: 24,
+                                                                color: '#94a3b8',
+                                                            }}
+                                                        >
+                                                            Không có buổi học
+                                                            nào trong đề xuất
+                                                            này.
+                                                        </td>
+                                                    </tr>
+                                                )}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
+                        </>
+                    ) : null}
+                </div>
+
+                {/* Footer */}
+                <div className={s.footer}>
+                    <div className={s.footerInfo}>
+                        {isAlgoRunning ? (
+                            <span style={{ color: '#2563eb', fontWeight: 600 }}>
+                                ⏳ Thuật toán đang chạy, vui lòng chờ...
+                            </span>
+                        ) : isApplied ? (
+                            <span style={{ color: '#16a34a', fontWeight: 600 }}>
+                                ✓ Đề xuất này đã được phê duyệt và lưu vào hệ
+                                thống.
+                            </span>
+                        ) : hardViolations != null && hardViolations > 0 ? (
+                            <span style={{ color: '#dc2626', fontWeight: 600 }}>
+                                ⚠ Còn {hardViolations} vi phạm ràng buộc cứng,
+                                không thể áp dụng lịch.
+                            </span>
+                        ) : (
+                            <span>
+                                💡 Nhấn nút bên phải để ghi nhận các buổi học
+                                vào bảng <code>class_sessions</code>.
+                            </span>
+                        )}
+                    </div>
+
+                    <div className={s.buttonGroup}>
+                        <button className={s.cancelBtn} onClick={onClose}>
+                            Đóng
+                        </button>
+                        <button
+                            className={s.applyBtn}
+                            onClick={handleApply}
+                            disabled={!canApply || applyMutation.isPending}
+                        >
+                            {applyMutation.isPending ? (
+                                <>
+                                    <span>⏳</span> Đang lưu vào CSDL...
+                                </>
+                            ) : isApplied ? (
+                                <>
+                                    <span>✓</span> Đã áp dụng
+                                </>
+                            ) : (
+                                <>
+                                    <span>⚡</span> Phê duyệt &amp; Áp dụng lịch
+                                </>
+                            )}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+    )
+}
+
+export default ProposalReviewModal

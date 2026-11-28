@@ -26,6 +26,23 @@
     margin-bottom: var(--space-8);
 }
 
+.schedulePageIntro {
+    width: 100%;
+    text-align: center;
+}
+
+.schedulePageIntro .pageTitle {
+    margin-bottom: 8px;
+}
+
+.schedulePageIntro p {
+    max-width: 760px;
+    margin: 0 auto;
+    color: var(--color-text-secondary);
+    font-size: 0.95rem;
+    line-height: 1.55;
+}
+
 .controls {
     display: flex;
     gap: 12px;

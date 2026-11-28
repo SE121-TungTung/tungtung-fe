@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import s from './Schedule.module.css'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { scheduleApi } from '@/lib/schedule'
@@ -9,7 +10,6 @@ import {
     approveSubstitution,
     rejectSubstitution,
 } from '@/lib/substitutions'
-import { useNavigate } from 'react-router-dom'
 import { startOfWeek, format, addWeeks, subWeeks } from 'date-fns'
 import type { WeeklySession } from '@/types/schedule.types'
 
@@ -23,17 +23,41 @@ import RoomGridView from '@/components/feature/schedule/views/RoomGridView'
 import ScheduleListView from '@/components/feature/schedule/views/ScheduleListView'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import CreateSessionModal from '@/components/feature/schedule/CreateSessionModal'
+import ScheduleFullCalendar from '@/components/feature/schedule/ScheduleFullCalendar'
+import ProposalReviewModal from '@/components/feature/schedule/ProposalReviewModal'
+import AutoScheduleModal from '@/components/feature/schedule/AutoScheduleModal'
+import RunsHistoryModal from '@/components/feature/schedule/RunsHistoryModal'
 import { listClasses } from '@/lib/classes'
 import { listUsers } from '@/lib/users'
 import { listRooms, type Room } from '@/lib/rooms'
+import type { CalendarSession } from '@/types/schedule.types'
+
+function errorMessage(error: unknown, fallback: string): string {
+    return error instanceof Error ? error.message : fallback
+}
 
 export default function ScheduleManagementPage() {
-    const navigate = useNavigate()
     const queryClient = useQueryClient()
     const { alert } = useDialog()
+    const [searchParams, setSearchParams] = useSearchParams()
     const [currentDate, setCurrentDate] = useState(new Date())
-    const [viewMode, setViewMode] = useState<ViewMode>('time-grid')
+    const [viewMode, setViewMode] = useState<ViewMode>('full-calendar')
+    const [calendarSubView, setCalendarSubView] = useState<
+        'timeGridWeek' | 'dayGridMonth'
+    >('timeGridWeek')
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
+    const [isAutoScheduleOpen, setIsAutoScheduleOpen] = useState(false)
+    const [isRunsHistoryOpen, setIsRunsHistoryOpen] = useState(false)
+    const [reviewRunId, setReviewRunId] = useState<string | null>(null)
+
+    useEffect(() => {
+        if (searchParams.get('run') !== 'cp-sat') return
+
+        setIsAutoScheduleOpen(true)
+        const nextParams = new URLSearchParams(searchParams)
+        nextParams.delete('run')
+        setSearchParams(nextParams, { replace: true })
+    }, [searchParams, setSearchParams])
 
     // Substitution states
     const [selectedSubs, setSelectedSubs] = useState<Record<string, string>>({})
@@ -43,6 +67,24 @@ export default function ScheduleManagementPage() {
     const [selectedRoom, setSelectedRoom] = useState<string | undefined>()
     const [selectedClass, setSelectedClass] = useState<string | undefined>()
     const [selectedTeacher, setSelectedTeacher] = useState<string | undefined>()
+
+    // FullCalendar date range state
+    const [calendarDates, setCalendarDates] = useState<{
+        startStr: string
+        endStr: string
+    }>({
+        startStr: format(
+            startOfWeek(new Date(), { weekStartsOn: 1 }),
+            'yyyy-MM-dd'
+        ),
+        endStr: format(
+            new Date(
+                startOfWeek(new Date(), { weekStartsOn: 1 }).getTime() +
+                    6 * 24 * 60 * 60 * 1000
+            ),
+            'yyyy-MM-dd'
+        ),
+    })
 
     // Fetch substitution requests
     const { data: subRequests } = useQuery({
@@ -66,8 +108,8 @@ export default function ScheduleManagementPage() {
             queryClient.invalidateQueries({ queryKey: ['schedule'] })
             queryClient.invalidateQueries({ queryKey: ['substitutions'] })
         },
-        onError: (err: any) => {
-            alert(err?.message || 'Có lỗi xảy ra khi phê duyệt.')
+        onError: (err: unknown) => {
+            alert(errorMessage(err, 'Có lỗi xảy ra khi phê duyệt.'))
         },
     })
 
@@ -85,8 +127,8 @@ export default function ScheduleManagementPage() {
             queryClient.invalidateQueries({ queryKey: ['schedule'] })
             queryClient.invalidateQueries({ queryKey: ['substitutions'] })
         },
-        onError: (err: any) => {
-            alert(err?.message || 'Có lỗi xảy ra khi từ chối.')
+        onError: (err: unknown) => {
+            alert(errorMessage(err, 'Có lỗi xảy ra khi từ chối.'))
         },
     })
 
@@ -94,7 +136,7 @@ export default function ScheduleManagementPage() {
     const startWeek = startOfWeek(currentDate, { weekStartsOn: 1 })
     const endWeek = new Date(startWeek.getTime() + 6 * 24 * 60 * 60 * 1000)
 
-    // Fetch schedule data with filters
+    // Fetch schedule data with filters (weekly)
     const {
         data: weeklyData,
         isLoading,
@@ -111,10 +153,30 @@ export default function ScheduleManagementPage() {
             const response = await scheduleApi.getWeekly({
                 start_date: format(startWeek, 'yyyy-MM-dd'),
                 end_date: format(endWeek, 'yyyy-MM-dd'),
-                // Note: Backend currently only supports user_id filter
-                // Room/class filtering will be done client-side for now
             })
             return response
+        },
+    })
+
+    // Fetch schedule data for FullCalendar view
+    const { data: calendarData, isLoading: isLoadingCalendar } = useQuery({
+        queryKey: [
+            'calendar-schedule',
+            calendarDates.startStr,
+            calendarDates.endStr,
+            selectedRoom,
+            selectedClass,
+            selectedTeacher,
+        ],
+        queryFn: async () => {
+            const res = await scheduleApi.getCalendar({
+                start_date: calendarDates.startStr,
+                end_date: calendarDates.endStr,
+                teacher_id: selectedTeacher,
+                room_id: selectedRoom,
+                class_id: selectedClass,
+            })
+            return res
         },
     })
 
@@ -165,7 +227,36 @@ export default function ScheduleManagementPage() {
         return weeklyData?.schedule || []
     }, [weeklyData])
 
-    // Client-side filtering (until backend supports it)
+    const calendarSessions = useMemo<CalendarSession[]>(() => {
+        return calendarData?.sessions ?? []
+    }, [calendarData])
+
+    // Client-side filtering
+    const filteredCalendarSessions = useMemo(() => {
+        let list = calendarSessions
+        if (selectedRoom) {
+            list = list.filter(
+                (s) =>
+                    s.room_id === selectedRoom || s.room_name === selectedRoom
+            )
+        }
+        if (selectedClass) {
+            list = list.filter(
+                (s) =>
+                    s.class_id === selectedClass ||
+                    s.class_name === selectedClass
+            )
+        }
+        if (selectedTeacher) {
+            list = list.filter(
+                (s) =>
+                    s.teacher_id === selectedTeacher ||
+                    s.teacher_name === selectedTeacher
+            )
+        }
+        return list
+    }, [calendarSessions, selectedRoom, selectedClass, selectedTeacher])
+
     const filteredSessions = useMemo(() => {
         let filtered = sessions
 
@@ -252,6 +343,31 @@ export default function ScheduleManagementPage() {
             )
         }
 
+        if (viewMode === 'full-calendar') {
+            return (
+                <ScheduleFullCalendar
+                    sessions={filteredCalendarSessions}
+                    currentView={calendarSubView}
+                    onViewChange={(v) => setCalendarSubView(v)}
+                    onDatesSet={(d) => {
+                        const endInclusive = new Date(d.end)
+                        endInclusive.setDate(endInclusive.getDate() - 1)
+                        setCalendarDates({
+                            startStr: d.startStr,
+                            endStr: format(endInclusive, 'yyyy-MM-dd'),
+                        })
+                    }}
+                    onEventClick={(session) => {
+                        alert(
+                            `Lớp: ${session.class_name}\nGiáo viên: ${session.teacher_name}\nPhòng: ${session.room_name}\nNgày: ${session.session_date}\nThời gian: ${session.start_time?.slice(0, 5)} - ${session.end_time?.slice(0, 5)}\nTrạng thái: ${session.status}`,
+                            'Chi tiết buổi học'
+                        )
+                    }}
+                    isLoading={isLoadingCalendar}
+                />
+            )
+        }
+
         if (filteredSessions.length === 0) {
             return (
                 <div
@@ -283,10 +399,8 @@ export default function ScheduleManagementPage() {
                     >
                         Bắt đầu bằng cách tạo lịch tự động hoặc thêm thủ công
                     </div>
-                    <ButtonPrimary
-                        onClick={() => navigate('/admin/schedule/generate')}
-                    >
-                        + Tạo lịch ngay
+                    <ButtonPrimary onClick={() => setIsAutoScheduleOpen(true)}>
+                        Chạy CP-SAT để tạo đề xuất
                     </ButtonPrimary>
                 </div>
             )
@@ -325,7 +439,14 @@ export default function ScheduleManagementPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Quản lý Thời khóa biểu</h1>
+                <div className={s.schedulePageIntro}>
+                    <h1 className={s.pageTitle}>Quản lý Thời khóa biểu</h1>
+                    <p>
+                        Xem lịch tuần/tháng, lọc theo giáo viên hoặc phòng, và
+                        tạo đề xuất xếp lịch bằng CP-SAT để duyệt trước khi áp
+                        dụng.
+                    </p>
+                </div>
 
                 {/* Substitution requests section */}
                 {pendingRequests.length > 0 && (
@@ -557,7 +678,7 @@ export default function ScheduleManagementPage() {
                                                         thế --
                                                     </option>
                                                     {teachersData?.users?.map(
-                                                        (t: any) => (
+                                                        (t) => (
                                                             <option
                                                                 key={t.id}
                                                                 value={t.id}
@@ -698,13 +819,14 @@ export default function ScheduleManagementPage() {
                             {filteredSessions.length} buổi học
                         </div>
                     )}
+                    <ButtonGhost onClick={() => setIsRunsHistoryOpen(true)}>
+                        📜 Lịch sử đề xuất
+                    </ButtonGhost>
                     <ButtonGhost onClick={() => setIsCreateModalOpen(true)}>
                         + Thêm buổi học
                     </ButtonGhost>
-                    <ButtonPrimary
-                        onClick={() => navigate('/admin/schedule/generate')}
-                    >
-                        + Xếp lịch tự động
+                    <ButtonPrimary onClick={() => setIsAutoScheduleOpen(true)}>
+                        Chạy CP-SAT · Tạo đề xuất
                     </ButtonPrimary>
                 </div>
 
@@ -736,6 +858,32 @@ export default function ScheduleManagementPage() {
                     classes={classOptions}
                     teachers={teacherOptions}
                     rooms={roomOptions}
+                />
+
+                <AutoScheduleModal
+                    isOpen={isAutoScheduleOpen}
+                    onClose={() => setIsAutoScheduleOpen(false)}
+                    onRunCreated={(runId) => setReviewRunId(runId)}
+                />
+
+                <RunsHistoryModal
+                    isOpen={isRunsHistoryOpen}
+                    onClose={() => setIsRunsHistoryOpen(false)}
+                    onSelectRun={(runId) => setReviewRunId(runId)}
+                />
+
+                <ProposalReviewModal
+                    isOpen={!!reviewRunId}
+                    onClose={() => setReviewRunId(null)}
+                    runId={reviewRunId}
+                    onAppliedSuccess={() => {
+                        queryClient.invalidateQueries({
+                            queryKey: ['calendar-schedule'],
+                        })
+                        queryClient.invalidateQueries({
+                            queryKey: ['schedule'],
+                        })
+                    }}
                 />
             </main>
         </div>

@@ -6,11 +6,37 @@ import type {
     ScheduleApplyResponse,
     WeeklyScheduleFilter,
     WeeklyScheduleResponse,
+    CalendarFilter,
+    CalendarSession,
+    CalendarScheduleResponse,
     SessionCreateRequest,
     SessionUpdateRequest,
     SessionResponse,
     SessionDeleteResponse,
 } from '@/types/schedule.types'
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null
+}
+
+function isCalendarSession(value: unknown): value is CalendarSession {
+    return (
+        isRecord(value) &&
+        typeof value.session_id === 'string' &&
+        typeof value.session_date === 'string' &&
+        typeof value.start_time === 'string' &&
+        typeof value.end_time === 'string' &&
+        typeof value.class_id === 'string' &&
+        typeof value.class_name === 'string' &&
+        Array.isArray(value.time_slots) &&
+        typeof value.teacher_id === 'string' &&
+        typeof value.teacher_name === 'string' &&
+        (typeof value.room_id === 'string' || value.room_id === null) &&
+        typeof value.room_name === 'string' &&
+        (typeof value.topic === 'string' || value.topic === null) &&
+        typeof value.status === 'string'
+    )
+}
 
 // ----------------------------------------------------------------------------
 // Schedule API Service
@@ -78,23 +104,85 @@ export const scheduleApi = {
             }
         })
 
-        const res = await api<any>(
+        const res: unknown = await api<unknown>(
             `/api/v1/schedule/weekly?${searchParams.toString()}`,
             { method: 'GET' }
         )
 
         // Handle different response formats from backend
         if (Array.isArray(res)) {
-            return { schedule: res }
+            return { schedule: res as WeeklyScheduleResponse['schedule'] }
         }
-        if (res?.schedule && Array.isArray(res.schedule)) {
-            return res
+        if (isRecord(res) && Array.isArray(res.schedule)) {
+            return {
+                schedule: res.schedule as WeeklyScheduleResponse['schedule'],
+            }
         }
-        if (res?.data && Array.isArray(res.data)) {
-            return { schedule: res.data }
+        if (isRecord(res) && Array.isArray(res.data)) {
+            return { schedule: res.data as WeeklyScheduleResponse['schedule'] }
         }
 
         return { schedule: [] }
+    },
+
+    // ========================================================================
+    // 3.1. GET FULLCALENDAR SESSIONS VIEW
+    // ========================================================================
+    /**
+     * Lấy danh sách các buổi học cho FullCalendar (Tuần / Tháng)
+     * GET /api/v1/schedule/calendar
+     *
+     * @param params - Filter: start_date, end_date, teacher_id, room_id, class_id, status
+     * @returns Sessions list with total count
+     */
+    getCalendar: async (
+        params: CalendarFilter
+    ): Promise<CalendarScheduleResponse> => {
+        const searchParams = new URLSearchParams()
+
+        Object.entries(params).forEach(([key, value]) => {
+            if (value !== undefined && value !== null && value !== '') {
+                searchParams.append(key, String(value))
+            }
+        })
+
+        const res: unknown = await api<unknown>(
+            `/api/v1/schedule/calendar?${searchParams.toString()}`,
+            { method: 'GET' }
+        )
+
+        if (isRecord(res) && Array.isArray(res.sessions)) {
+            const sessions = res.sessions.filter(isCalendarSession)
+            return {
+                sessions,
+                total:
+                    typeof res.total === 'number' ? res.total : sessions.length,
+            }
+        }
+        if (
+            isRecord(res) &&
+            isRecord(res.data) &&
+            Array.isArray(res.data.sessions)
+        ) {
+            const sessions = res.data.sessions.filter(isCalendarSession)
+            return {
+                sessions,
+                total:
+                    typeof res.data.total === 'number'
+                        ? res.data.total
+                        : sessions.length,
+            }
+        }
+        if (Array.isArray(res)) {
+            const sessions = res.filter(isCalendarSession)
+            return { sessions, total: sessions.length }
+        }
+        if (isRecord(res) && Array.isArray(res.data)) {
+            const sessions = res.data.filter(isCalendarSession)
+            return { sessions, total: sessions.length }
+        }
+
+        return { sessions: [], total: 0 }
     },
 
     // ========================================================================

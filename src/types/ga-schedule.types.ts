@@ -29,6 +29,7 @@ export interface GAScheduleRequest {
     start_date: string // "YYYY-MM-DD"
     end_date: string // "YYYY-MM-DD"
     class_ids?: string[] | null // null = all active classes
+    algorithm_type?: 'GA' | 'CP_SAT' | 'HYBRID' // Default 'CP_SAT'
 
     // GA Hyperparameters
     population_size?: number // 10–500, default 100
@@ -59,6 +60,8 @@ export interface GARunResponse {
     run_id: string
     status: GARunStatus
     review_status?: string | null
+    algorithm_type?: string | null
+    runtime?: number | null
     best_fitness: number | null
     hard_violations: number | null
     soft_score: number | null
@@ -108,6 +111,7 @@ export interface GARunDetailResponse extends GARunResponse {
 export interface GAApplyResponse {
     success: boolean
     created_count: number
+    skipped_count?: number
     message: string
     applied_run_id: string
 }

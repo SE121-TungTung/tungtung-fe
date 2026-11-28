@@ -12,9 +12,50 @@ import type {
 } from '@/types/ga-schedule.types'
 
 const BASE = '/api/v1/schedule/ga'
+const RUNS_BASE = '/api/v1/schedule/runs'
 
 // ============================================================================
-// GA Run Endpoints
+// Schedule Runs Endpoints (/api/v1/schedule/runs)
+// ============================================================================
+
+/** Khởi chạy xếp lịch với đa thuật toán (GA, CP_SAT, HYBRID) */
+export const createScheduleRun = (
+    request: GAScheduleRequest
+): Promise<GARunResponse> =>
+    api<GARunResponse>(`${RUNS_BASE}`, {
+        method: 'POST',
+        body: JSON.stringify(request),
+    })
+
+/** Lịch sử các lần chạy xếp lịch (phân trang) */
+export const getScheduleRuns = (
+    page: number = 1,
+    limit: number = 20
+): Promise<GAPaginationResponse<GARunResponse>> =>
+    api<GAPaginationResponse<GARunResponse>>(
+        `${RUNS_BASE}?page=${page}&limit=${limit}`
+    )
+
+/** Chi tiết kết quả lần chạy xếp lịch (kèm proposals và metrics) */
+export const getScheduleRunDetail = (
+    runId: string
+): Promise<GARunDetailResponse> =>
+    api<GARunDetailResponse>(`${RUNS_BASE}/${runId}`)
+
+/** Admin xác nhận & áp dụng đề xuất xếp lịch vào class_sessions */
+export const applyScheduleRun = (runId: string): Promise<GAApplyResponse> =>
+    api<GAApplyResponse>(`${RUNS_BASE}/${runId}/apply`, { method: 'POST' })
+
+/** Xóa lần chạy xếp lịch (soft delete) */
+export const deleteScheduleRun = (
+    runId: string
+): Promise<{ success: boolean; message: string }> =>
+    api<{ success: boolean; message: string }>(`${RUNS_BASE}/${runId}`, {
+        method: 'DELETE',
+    })
+
+// ============================================================================
+// Legacy GA Run Endpoints (Aliases)
 // ============================================================================
 
 /** Khởi chạy GA → trả run_id ngay (HTTP 202) */

@@ -122,7 +122,7 @@ export interface ScheduleApplyRequest {
     conflict_count: number
     sessions: SessionProposal[]
     conflicts: ConflictInfo[]
-    statistics: Record<string, any>
+    statistics: Record<string, unknown>
 }
 
 export interface ScheduleApplyResponse {
@@ -184,6 +184,37 @@ export interface WeeklySession {
 
 export interface WeeklyScheduleResponse {
     schedule: WeeklySession[]
+}
+
+export interface CalendarFilter {
+    start_date: string // "YYYY-MM-DD"
+    end_date: string // "YYYY-MM-DD"
+    class_id?: string
+    teacher_id?: string
+    room_id?: string
+    status?: string
+}
+
+export interface CalendarSession {
+    session_id: string
+    session_date: string // "YYYY-MM-DD"
+    start_time: string // "HH:mm:ss"
+    end_time: string // "HH:mm:ss"
+    time_slots: number[]
+    class_id: string
+    class_name: string
+    teacher_id: string
+    teacher_name: string
+    room_id: string | null
+    room_name: string
+    topic: string | null
+    status: SessionStatus | string
+    is_conflict?: boolean
+}
+
+export interface CalendarScheduleResponse {
+    sessions: CalendarSession[]
+    total: number
 }
 
 // ----------------------------------------------------------------------------

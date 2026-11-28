@@ -1,9 +1,12 @@
-import type { GARunStatus } from '@/types/ga-schedule.types'
+import type {
+    GARunDetailResponse,
+    GARunStatus,
+} from '@/types/ga-schedule.types'
 import StatusBadge from './StatusBadge'
 
 interface RunStatusCardProps {
     status: GARunStatus
-    detail?: any
+    detail?: GARunDetailResponse | null
 }
 
 export default function RunStatusCard({ status }: RunStatusCardProps) {

@@ -1,6 +1,6 @@
 import s from './views/ScheduleViews.module.css'
 
-export type ViewMode = 'time-grid' | 'room-grid' | 'list'
+export type ViewMode = 'full-calendar' | 'time-grid' | 'room-grid' | 'list'
 
 interface ViewModeSelectorProps {
     currentMode: ViewMode
@@ -8,6 +8,11 @@ interface ViewModeSelectorProps {
 }
 
 const VIEW_OPTIONS: Array<{ value: ViewMode; label: string; desc: string }> = [
+    {
+        value: 'full-calendar',
+        label: '📅 FullCalendar',
+        desc: 'Chế độ tương tác Tuần / Tháng',
+    },
     { value: 'time-grid', label: 'Theo giờ', desc: 'Grid view by time' },
     { value: 'room-grid', label: 'Theo phòng', desc: 'Grid view by room' },
     { value: 'list', label: 'Danh sách', desc: 'Simple list view' },
