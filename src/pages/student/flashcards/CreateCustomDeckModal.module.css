@@ -1,0 +1,156 @@
+.backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
+    display: grid;
+    place-items: center;
+    padding: 20px;
+    background: rgba(15, 23, 42, 0.62);
+}
+.modal {
+    width: min(100%, 1040px);
+    max-height: min(92vh, 900px);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 24px;
+    overflow: hidden;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 20px;
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    box-shadow: 0 24px 80px rgba(0, 0, 0, 0.25);
+}
+.header,
+.cardsHeader,
+.footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+}
+.eyebrow {
+    margin: 0 0 4px;
+    color: var(--color-brand-primary);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.12em;
+}
+.header h2,
+.cardsHeader h3 {
+    margin: 0;
+}
+.close {
+    border: 0;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-size: 2rem;
+    cursor: pointer;
+}
+.field {
+    display: grid;
+    gap: 6px;
+    font-size: 0.85rem;
+    font-weight: 700;
+}
+.field input,
+.field textarea,
+.cardRow input {
+    min-width: 0;
+    padding: 10px 12px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 9px;
+    background: var(--color-surface-raised);
+    color: var(--color-text-primary);
+    font: inherit;
+    font-weight: 400;
+}
+.field textarea {
+    resize: vertical;
+}
+.cardsHeader p {
+    margin: 4px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+}
+.cardsHeader button,
+.cancel,
+.submit {
+    padding: 10px 14px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 9px;
+    background: var(--color-surface-raised);
+    color: var(--color-text-primary);
+    font-weight: 700;
+    cursor: pointer;
+}
+.cardList {
+    display: grid;
+    gap: 8px;
+    overflow: auto;
+    padding: 2px;
+}
+.cardRow {
+    display: grid;
+    grid-template-columns: 30px 1.1fr 1fr 1fr 1.2fr 36px 32px;
+    gap: 8px;
+    align-items: center;
+}
+.rowNumber {
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+    text-align: center;
+}
+.cardRow input {
+    width: 100%;
+    font-size: 0.82rem;
+}
+.speak,
+.remove {
+    height: 36px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 8px;
+    background: var(--color-surface-raised);
+    cursor: pointer;
+}
+.remove {
+    color: var(--color-status-danger);
+    font-size: 1.2rem;
+}
+.error {
+    margin: 0;
+    color: var(--color-status-danger);
+}
+.footer {
+    justify-content: flex-end;
+    border-top: 1px solid var(--color-border-soft);
+    padding-top: 14px;
+}
+.submit {
+    border-color: var(--color-brand-primary);
+    background: var(--color-brand-primary);
+    color: white;
+}
+.submit:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+@media (max-width: 760px) {
+    .modal {
+        padding: 16px;
+    }
+    .cardRow {
+        grid-template-columns: 24px 1fr 1fr 32px;
+    }
+    .cardRow input:nth-of-type(3),
+    .cardRow input:nth-of-type(4) {
+        grid-column: span 1;
+    }
+    .speak {
+        grid-column: 3;
+    }
+    .remove {
+        grid-column: 4;
+        grid-row: 1;
+    }
+}

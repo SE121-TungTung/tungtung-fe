@@ -17,6 +17,7 @@ interface FlipCardProps {
     total: number
     /** Estimated intervals from backend for next review */
     estimatedIntervals?: Partial<Record<FSRSRating, number>>
+    onToggleStar?: (cardId: string) => Promise<boolean>
 }
 
 export function FlipCard({
@@ -25,16 +26,34 @@ export function FlipCard({
     index,
     total,
     estimatedIntervals,
+    onToggleStar,
 }: FlipCardProps) {
     const [phase, setPhase] = useState<CardPhase>('idle')
     const [isSubmitting, setIsSubmitting] = useState(false)
+    const [isStarred, setIsStarred] = useState(card.isStarred)
+    const [isSavingStar, setIsSavingStar] = useState(false)
     const cardRef = useRef<HTMLDivElement>(null)
 
     // Reset state when card changes
     useEffect(() => {
         setPhase('idle')
         setIsSubmitting(false)
+        setIsStarred(card.isStarred)
     }, [card.id])
+
+    const toggleStar = useCallback(
+        async (event: React.MouseEvent<HTMLButtonElement>) => {
+            event.stopPropagation()
+            if (!onToggleStar || isSavingStar) return
+            setIsSavingStar(true)
+            try {
+                setIsStarred(await onToggleStar(card.id))
+            } finally {
+                setIsSavingStar(false)
+            }
+        },
+        [card.id, isSavingStar, onToggleStar]
+    )
 
     // Focus card for keyboard handling
     useEffect(() => {
@@ -95,6 +114,18 @@ export function FlipCard({
 
     return (
         <div className={styles.wrapper}>
+            {onToggleStar && (
+                <button
+                    type="button"
+                    className={`${styles.starButton} ${isStarred ? styles.starred : ''}`}
+                    aria-label={isStarred ? 'Bỏ gắn sao thẻ' : 'Gắn sao thẻ'}
+                    aria-pressed={isStarred}
+                    disabled={isSavingStar}
+                    onClick={(event) => void toggleStar(event)}
+                >
+                    {isStarred ? '★' : '☆'}
+                </button>
+            )}
             {/* Progress bar */}
             <div className={styles.progressBar}>
                 <div

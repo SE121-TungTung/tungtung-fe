@@ -125,6 +125,19 @@
     width: 100%;
 }
 
+.selfStudyRow {
+    display: grid;
+    grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+    gap: 24px;
+    align-items: stretch;
+}
+
+.selfStudyGoal {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
 .statsGrid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
@@ -431,6 +444,10 @@
     }
 
     .suggestionBody {
+        grid-template-columns: 1fr;
+    }
+
+    .selfStudyRow {
         grid-template-columns: 1fr;
     }
 }

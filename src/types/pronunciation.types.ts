@@ -1,7 +1,11 @@
-export type TargetType = 'word' | 'sentence' | 'paragraph'
+export type TargetType = 'word' | 'phrase' | 'sentence' | 'paragraph' | 'ipa'
 
 export type ErrorType =
-    'correct' | 'substitution' | 'deletion' | 'insertion' | 'stress_error'
+    | 'correct'
+    | 'substitution'
+    | 'deletion'
+    | 'insertion'
+    | 'stress_error'
 
 export interface ComponentScores {
     accuracy?: number
@@ -108,7 +112,10 @@ export interface IPAPhonemeInfo {
     symbol: string
     ipa: string
     category:
-        'monophthong' | 'diphthong' | 'voiced_consonant' | 'voiceless_consonant'
+        | 'monophthong'
+        | 'diphthong'
+        | 'voiced_consonant'
+        | 'voiceless_consonant'
     name: string
     sampleWord: string
     sampleTranscription: string

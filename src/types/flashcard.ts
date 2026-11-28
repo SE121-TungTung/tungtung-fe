@@ -82,6 +82,7 @@ export interface BackendFlashcard {
     due_date: string | null
     stability: number | null
     difficulty: number | null
+    is_starred?: boolean
 }
 
 /** Raw review response from backend */
@@ -147,6 +148,7 @@ export interface Flashcard {
     dueDate: string | null
     stability: number | null
     difficulty: number | null
+    isStarred: boolean
 }
 
 export interface FlashcardReview {
@@ -169,9 +171,12 @@ export interface DailyActivity {
 
 export interface FlashcardStats {
     totalReviews: number
+    totalReviewed?: number
     totalMastered: number
     streakDays: number
     dueToday: number
+    averageRetention?: number
+    lapsesCount?: number
     heatmap: DailyActivity[]
 }
 
@@ -238,6 +243,7 @@ export function mapCard(raw: BackendFlashcard): Flashcard {
         dueDate: raw.due_date,
         stability: raw.stability,
         difficulty: raw.difficulty,
+        isStarred: raw.is_starred ?? false,
     }
 }
 

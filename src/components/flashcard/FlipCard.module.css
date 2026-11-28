@@ -1,5 +1,6 @@
 /* ── Layout wrapper ──────────────────────────────────────────────────────── */
 .wrapper {
+    position: relative;
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -7,6 +8,32 @@
     width: 100%;
     max-width: 560px;
     margin: 0 auto;
+}
+
+.starButton {
+    position: absolute;
+    z-index: 5;
+    top: 42px;
+    right: 14px;
+    width: 42px;
+    height: 42px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 50%;
+    background: var(--color-surface-card);
+    color: var(--color-text-secondary);
+    font-size: 1.6rem;
+    line-height: 1;
+    cursor: pointer;
+}
+
+.starButton.starred {
+    color: #e6a700;
+    border-color: #e6a700;
+}
+
+.starButton:disabled {
+    cursor: wait;
+    opacity: 0.65;
 }
 
 /* ── Progress ─────────────────────────────────────────────────────────────── */

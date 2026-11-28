@@ -57,6 +57,12 @@ const FlipCardStudyPage = lazy(
 const DeckStatsPage = lazy(
     () => import('@/pages/student/flashcards/DeckStatsPage')
 )
+const CustomDeckStudyPage = lazy(
+    () => import('@/pages/student/flashcards/CustomDeckStudyPage')
+)
+const StudentMistakesPage = lazy(
+    () => import('@/pages/student/mistakes/StudentMistakesPage')
+)
 const ExamPracticePage = lazy(
     () => import('@/pages/student/exam/ExamPracticePage')
 )
@@ -336,6 +342,22 @@ export const router = createBrowserRouter([
                         element: (
                             <ProtectedRoute allowedRoles={['student']}>
                                 <DeckStatsPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/student/flashcards/custom/:deckId/study',
+                        element: (
+                            <ProtectedRoute allowedRoles={['student']}>
+                                <CustomDeckStudyPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/student/mistakes',
+                        element: (
+                            <ProtectedRoute allowedRoles={['student']}>
+                                <StudentMistakesPage />
                             </ProtectedRoute>
                         ),
                     },

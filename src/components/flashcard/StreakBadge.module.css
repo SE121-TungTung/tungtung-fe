@@ -55,6 +55,15 @@
     color: #c2410c;
 }
 
+.badge.reminder {
+    border-color: #f97316;
+    background: #fff7ed;
+}
+
+.badge.reminder .label {
+    color: #c2410c;
+}
+
 .fireAnimation {
     display: inline-block;
     animation: burn 1.5s ease-in-out infinite alternate;

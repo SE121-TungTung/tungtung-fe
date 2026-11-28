@@ -1,0 +1,392 @@
+/* ── Page Layout ─────────────────────────────────────────────────────────── */
+.studyPage {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    background: var(--bg-page-gradient);
+    padding: 16px;
+}
+
+/* ── Top Bar ─────────────────────────────────────────────────────────────── */
+.topBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--primitive-shadow-sm);
+    margin-bottom: 24px;
+    flex-shrink: 0;
+}
+
+.backBtn {
+    background: transparent;
+    border: none;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    padding: 6px 12px;
+    border-radius: var(--radius-sm);
+    transition: all 0.2s ease;
+}
+
+.backBtn:hover {
+    background: var(--color-surface-raised);
+    color: var(--color-text-primary);
+}
+
+.deckName {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    text-align: center;
+    flex: 1;
+    margin: 0 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.starFilter {
+    flex-shrink: 0;
+    padding: 8px 12px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-full);
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.emptyStarred {
+    display: flex;
+    min-height: 60vh;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--color-text-secondary);
+    text-align: center;
+}
+
+.timer {
+    font-family: var(--primitive-font-mono);
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-brand-primary);
+    background: rgba(23, 86, 118, 0.1);
+    padding: 4px 10px;
+    border-radius: var(--radius-full);
+}
+
+/* ── Shortcut Hint ───────────────────────────────────────────────────────── */
+.shortcutHint {
+    text-align: center;
+    font-size: 12px;
+    color: var(--color-text-muted);
+    margin-bottom: 16px;
+}
+
+.kbKey {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 6px;
+    border: 1px solid var(--color-border-medium);
+    border-radius: 4px;
+    background: var(--color-surface-card);
+    color: var(--color-text-secondary);
+    font-family: var(--primitive-font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+}
+
+/* ── Card Area ───────────────────────────────────────────────────────────── */
+.cardArea {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 100%;
+}
+
+/* ── Loading / Error Screens ─────────────────────────────────────────────── */
+.loadingScreen,
+.errorScreen {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: var(--bg-page-gradient);
+    gap: 16px;
+    color: var(--color-text-secondary);
+}
+
+.loadingSpinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--color-border-soft);
+    border-top-color: var(--color-brand-primary);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.errorMsg {
+    color: var(--color-status-danger);
+    font-weight: 500;
+}
+
+.retryBtn,
+.exitBtn {
+    padding: 8px 16px;
+    border-radius: var(--radius-md);
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.retryBtn {
+    background: var(--color-brand-primary);
+    color: white;
+    border: none;
+}
+.retryBtn:hover {
+    background: var(--color-brand-primary-hover);
+}
+
+.exitBtn {
+    background: transparent;
+    color: var(--color-text-secondary);
+    border: 1px solid var(--color-border-soft);
+}
+.exitBtn:hover {
+    background: var(--color-surface-raised);
+}
+
+/* ── Session Summary Screen ──────────────────────────────────────────────── */
+.summaryScreen {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    background: var(--bg-page-gradient);
+    padding: 20px;
+}
+
+.summaryCard {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-xl);
+    padding: 40px 32px;
+    box-shadow: var(--primitive-shadow-lg);
+    width: 100%;
+    max-width: 480px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    animation: scaleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes scaleIn {
+    from {
+        transform: scale(0.9);
+        opacity: 0;
+    }
+    to {
+        transform: scale(1);
+        opacity: 1;
+    }
+}
+
+.summaryIcon {
+    font-size: 64px;
+    margin-bottom: 16px;
+    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.1));
+}
+
+.summaryTitle {
+    font-size: 24px;
+    font-weight: 800;
+    color: var(--color-text-primary);
+    margin: 0 0 8px;
+}
+
+.summarySubtitle {
+    font-size: 15px;
+    color: var(--color-text-secondary);
+    margin: 0 0 32px;
+}
+.summarySubtitle strong {
+    color: var(--color-brand-primary);
+}
+
+/* Score Ring */
+.scoreRing {
+    position: relative;
+    width: 120px;
+    height: 120px;
+    margin-bottom: 32px;
+}
+
+.scoreCircle {
+    width: 100%;
+    height: 100%;
+}
+
+.scoreCircle circle {
+    transition: stroke-dasharray 1s ease-out;
+}
+
+.scoreText {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+}
+
+.scoreValue {
+    font-size: 28px;
+    font-weight: 800;
+    color: var(--color-text-primary);
+    line-height: 1;
+}
+
+.scoreLabel {
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--color-text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    margin-top: 4px;
+}
+
+/* Breakdown Bar */
+.breakdownBar {
+    width: 100%;
+    height: 12px;
+    background: var(--color-surface-raised);
+    border-radius: var(--radius-full);
+    display: flex;
+    overflow: hidden;
+    margin-bottom: 16px;
+}
+
+.breakdownSegment {
+    height: 100%;
+    transition: all 0.3s ease;
+}
+.breakdownSegment:first-child {
+    border-radius: var(--radius-full) 0 0 var(--radius-full);
+}
+.breakdownSegment:last-child {
+    border-radius: 0 var(--radius-full) var(--radius-full) 0;
+}
+.breakdownSegment:only-child {
+    border-radius: var(--radius-full);
+}
+
+/* Counts Grid */
+.counts {
+    display: flex;
+    justify-content: space-between;
+    width: 100%;
+    margin-bottom: 32px;
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border-soft);
+}
+
+.countItem {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+}
+
+.countDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.countLabel {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+
+.countValue {
+    font-size: 18px;
+    font-weight: 800;
+}
+
+/* Actions */
+.summaryActions {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+}
+
+.restartBtn,
+.exitBtn {
+    width: 100%;
+    padding: 12px;
+    border-radius: var(--radius-md);
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.restartBtn {
+    background: rgba(214, 40, 57, 0.1);
+    color: #d62839;
+    border: 1px solid rgba(214, 40, 57, 0.2);
+}
+.restartBtn:hover {
+    background: rgba(214, 40, 57, 0.15);
+    transform: translateY(-1px);
+}
+
+.exitBtn {
+    background: var(--color-brand-primary);
+    color: white;
+    border: none;
+}
+.exitBtn:hover {
+    background: var(--color-brand-primary-hover);
+    transform: translateY(-1px);
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 480px) {
+    .studyPage {
+        padding: 12px;
+    }
+
+    .topBar {
+        padding: 8px 12px;
+    }
+
+    .deckName {
+        font-size: 14px;
+    }
+
+    .summaryCard {
+        padding: 24px 20px;
+    }
+}

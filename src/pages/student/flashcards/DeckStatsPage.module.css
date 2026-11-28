@@ -1,0 +1,252 @@
+﻿.container {
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 24px;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+    margin-bottom: 8px;
+}
+
+.headerTitle {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.backButton {
+    font-size: 0.9rem;
+    color: var(--color-text-secondary);
+    text-decoration: none;
+    transition: color 0.2s;
+}
+
+.backButton:hover {
+    color: var(--color-brand-primary);
+}
+
+.header h1 {
+    font-size: 2rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    margin: 0;
+}
+
+.summaryGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.statCard {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-lg);
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    box-shadow: var(--primitive-shadow-sm);
+}
+
+.statLabel {
+    font-size: 0.9rem;
+    color: var(--color-text-secondary);
+}
+
+.statValue {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+}
+
+.chartsGrid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 24px;
+}
+
+.heatmapSection {
+    margin-top: 8px;
+}
+
+.loading {
+    padding: 40px;
+    text-align: center;
+    color: var(--color-text-secondary);
+}
+
+.error {
+    padding: 40px;
+    text-align: center;
+    color: var(--color-system-error);
+}
+.headerActions {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+}
+
+.studyBtn {
+    padding: 10px 20px;
+    font-size: 1.1rem;
+    font-weight: 600;
+    border-radius: 8px;
+    border: none;
+    background: #e2e8f0;
+    color: #475569;
+    cursor: not-allowed;
+    transition: all 0.2s;
+}
+
+.studyBtnActive {
+    background: #3b82f6;
+    color: white;
+    cursor: pointer;
+    box-shadow: 0 4px 6px -1px rgb(59 130 246 / 0.3);
+}
+
+.studyBtnActive:hover {
+    background: #2563eb;
+    transform: translateY(-1px);
+}
+
+.cardListSection {
+    margin-top: 40px;
+    background: white;
+    border-radius: 12px;
+    padding: 24px;
+    box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1);
+}
+
+.cardListHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.cardListHeader h2 {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: #1e293b;
+    margin: 0;
+}
+
+.addCardBtn {
+    padding: 8px 16px;
+    background: #10b981;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.2s;
+}
+
+.addCardBtn:hover {
+    background: #059669;
+}
+
+.tableWrapper {
+    overflow-x: auto;
+}
+
+.cardsTable {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+}
+
+.cardsTable th {
+    background: #f8fafc;
+    padding: 12px 16px;
+    font-size: 0.875rem;
+    font-weight: 600;
+    color: #64748b;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.cardsTable td {
+    padding: 16px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #334155;
+    vertical-align: top;
+}
+
+.tdWord {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wordType {
+    font-size: 0.75rem;
+    color: #64748b;
+    font-style: italic;
+}
+
+.statusBadge {
+    display: inline-block;
+    padding: 4px 8px;
+    border-radius: 12px;
+    font-size: 0.75rem;
+    font-weight: 600;
+}
+
+.status_new {
+    background: #f1f5f9;
+    color: #64748b;
+}
+
+.status_learning {
+    background: #e0f2fe;
+    color: #0284c7;
+}
+
+.status_review {
+    background: #dcfce3;
+    color: #166534;
+}
+
+.status_relearning {
+    background: #fef3c7;
+    color: #b45309;
+}
+
+.pagination {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 16px;
+    margin-top: 24px;
+}
+
+.pagination button {
+    padding: 6px 12px;
+    border: 1px solid #e2e8f0;
+    background: white;
+    border-radius: 4px;
+    cursor: pointer;
+}
+
+.pagination button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.emptyCards,
+.loadingCards {
+    text-align: center;
+    padding: 40px;
+    color: #64748b;
+    font-style: italic;
+}

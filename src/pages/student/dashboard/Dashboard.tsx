@@ -29,6 +29,9 @@ import { getMe, getUserOverview, getMyClasses } from '@/lib/users'
 import { getTodayRecommendation } from '@/lib/recommendations'
 import type { StudentOverviewStats } from '@/types/user.types'
 import type { Lesson } from '@/components/common/typography/LessonItem'
+import { DailyGoalWidget } from '@/components/self-study/DailyGoalWidget'
+import { PomodoroTimer } from '@/components/self-study/PomodoroTimer'
+import { StreakBadge } from '@/components/flashcard/StreakBadge'
 
 export default function StudentDashboard() {
     // 1. Fetch User Info
@@ -199,6 +202,14 @@ export default function StudentDashboard() {
                         )}
                     </div>
                 </Card>
+
+                <section className={s.selfStudyRow} aria-label="Công cụ tự học">
+                    <div className={s.selfStudyGoal}>
+                        <DailyGoalWidget />
+                        <StreakBadge />
+                    </div>
+                    <PomodoroTimer />
+                </section>
 
                 {/* 3. LOWER SECTION: SCHEDULE & SUGGESTIONS */}
                 <div className={s.mainRow}>

@@ -1,0 +1,108 @@
+.widget {
+    position: relative;
+    overflow: hidden;
+    padding: 20px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 18px;
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    box-shadow: var(--primitive-shadow-sm);
+}
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 18px;
+}
+.header h2 {
+    margin: 0;
+    font-size: 1.15rem;
+}
+.kicker {
+    margin: 0 0 5px;
+    color: var(--color-brand-primary);
+    font-size: 0.68rem;
+    font-weight: 800;
+    letter-spacing: 0.14em;
+}
+.percent {
+    width: 54px;
+    height: 54px;
+    display: grid;
+    place-items: center;
+    border: 4px solid #dbeafe;
+    border-top-color: var(--color-brand-primary);
+    border-radius: 50%;
+    color: var(--color-brand-primary);
+    font-weight: 800;
+}
+.tracks {
+    display: grid;
+    gap: 14px;
+}
+.track > div:first-child {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 0.82rem;
+}
+.track strong {
+    color: var(--color-text-secondary);
+    font-size: 0.78rem;
+}
+.bar {
+    height: 8px;
+    overflow: hidden;
+    border-radius: 20px;
+    background: var(--color-surface-raised);
+}
+.bar i {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: linear-gradient(90deg, #38bdf8, var(--color-brand-primary));
+    transition: width 0.35s;
+}
+.muted {
+    color: var(--color-text-secondary);
+}
+.error {
+    color: var(--color-status-danger);
+}
+.celebration {
+    margin: 16px 0 0;
+    color: #059669;
+    font-weight: 700;
+}
+.confetti {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 3;
+}
+.confetti i {
+    position: absolute;
+    top: -12px;
+    width: 8px;
+    height: 12px;
+    border-radius: 2px;
+    animation: fall 2.4s ease-in forwards;
+}
+.confetti i:nth-child(3n) {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+}
+.confetti i:nth-child(2n) {
+    transform: rotate(40deg);
+}
+@keyframes fall {
+    to {
+        transform: translateY(360px) rotate(540deg);
+        opacity: 0;
+    }
+}

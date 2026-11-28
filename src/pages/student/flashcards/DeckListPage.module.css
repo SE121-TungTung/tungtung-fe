@@ -1,0 +1,640 @@
+/* ── Page layout ─────────────────────────────────────────────────────────── */
+.page {
+    padding: 24px 20px 40px;
+    max-width: 1200px;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+/* ── Header ──────────────────────────────────────────────────────────────── */
+.header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.headerText {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.pageTitle {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    margin: 0;
+    line-height: 1.2;
+}
+
+.pageSubtitle {
+    font-size: 0.9rem;
+    color: var(--color-text-secondary);
+    margin: 0;
+    line-height: 1.5;
+}
+
+/* ── Stats bar ───────────────────────────────────────────────────────────── */
+.statsBar {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 12px;
+    animation: slideUp 0.4s ease;
+}
+
+@keyframes slideUp {
+    from {
+        opacity: 0;
+        transform: translateY(10px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.statTile {
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border-soft);
+    border-radius: var(--radius-md);
+    padding: 16px;
+    text-align: center;
+    box-shadow: var(--primitive-shadow-xs);
+    transition: transform 0.2s ease;
+}
+
+.statTile:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--primitive-shadow-sm);
+}
+
+.statValue {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    line-height: 1;
+}
+
+.statLabel {
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+    margin-top: 4px;
+}
+
+/* ── Filters ─────────────────────────────────────────────────────────────── */
+.filters {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.select {
+    height: 38px;
+    padding: 0 12px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--color-border-soft);
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    font-size: 0.875rem;
+    cursor: pointer;
+    min-width: 160px;
+    transition: border-color 0.2s;
+}
+
+.select:hover,
+.select:focus {
+    border-color: var(--color-brand-primary);
+    outline: none;
+}
+
+.refreshBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    border-radius: var(--radius-sm);
+    border: 1.5px solid var(--color-border-soft);
+    background: var(--color-surface-card);
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: all 0.2s;
+}
+
+.refreshBtn:hover {
+    border-color: var(--color-brand-primary);
+    color: var(--color-brand-primary);
+    transform: rotate(30deg);
+}
+
+/* ── Error ───────────────────────────────────────────────────────────────── */
+.errorBanner {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 16px;
+    background: rgba(214, 40, 57, 0.08);
+    border: 1px solid rgba(214, 40, 57, 0.25);
+    border-radius: var(--radius-md);
+    color: #d62839;
+    font-size: 0.875rem;
+}
+
+.retryBtn {
+    margin-left: auto;
+    padding: 4px 12px;
+    border-radius: var(--radius-sm);
+    border: 1px solid currentColor;
+    background: transparent;
+    color: inherit;
+    cursor: pointer;
+    font-size: 0.8rem;
+}
+
+.retryBtn:hover {
+    background: rgba(214, 40, 57, 0.1);
+}
+
+/* ── Grid ────────────────────────────────────────────────────────────────── */
+.grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+    gap: 20px;
+}
+
+/* ── Deck Card ───────────────────────────────────────────────────────────── */
+.deckCard {
+    background: var(--color-surface-card);
+    border: 2px solid var(--color-border-soft);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+    cursor: pointer;
+    transition: all 0.22s var(--primitive-ease-in-out);
+    display: flex;
+    flex-direction: column;
+    box-shadow: var(--primitive-shadow-xs);
+}
+
+.deckCard:hover {
+    transform: translateY(-4px);
+    box-shadow: var(--primitive-shadow-lg);
+    border-color: var(--color-brand-primary);
+}
+
+.deckCard:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+.deckCard.hasDue {
+    border-color: rgba(214, 40, 57, 0.3);
+}
+
+.deckCard.hasDue:hover {
+    border-color: #d62839;
+    box-shadow: 0 8px 24px rgba(214, 40, 57, 0.2);
+}
+
+/* ── Cover ───────────────────────────────────────────────────────────────── */
+.cover {
+    position: relative;
+    height: 140px;
+    overflow: hidden;
+    background: linear-gradient(
+        135deg,
+        var(--color-brand-primary) 0%,
+        var(--color-brand-secondary) 100%
+    );
+    flex-shrink: 0;
+}
+
+.cover img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transition: transform 0.4s ease;
+}
+
+.deckCard:hover .cover img {
+    transform: scale(1.05);
+}
+
+.coverPlaceholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: rgba(255, 255, 255, 0.4);
+}
+
+.coverPlaceholder svg {
+    width: 56px;
+    height: 56px;
+}
+
+.dueBadge {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    min-width: 28px;
+    height: 28px;
+    padding: 0 8px;
+    background: #d62839;
+    color: white;
+    border-radius: var(--radius-full);
+    font-size: 12px;
+    font-weight: 700;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: pulse 2s ease-in-out infinite;
+    box-shadow: 0 2px 8px rgba(214, 40, 57, 0.5);
+}
+
+@keyframes pulse {
+    0%,
+    100% {
+        transform: scale(1);
+    }
+    50% {
+        transform: scale(1.08);
+    }
+}
+
+/* ── Card Content ────────────────────────────────────────────────────────── */
+.content {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    flex: 1;
+}
+
+.cardHeader {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.title {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    margin: 0;
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.badges {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+}
+
+.badge {
+    font-size: 10px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+    border: 1px solid transparent;
+}
+
+.topicBadge {
+    background: rgba(23, 86, 118, 0.1);
+    color: var(--color-brand-primary);
+    border-color: rgba(23, 86, 118, 0.2);
+}
+
+.level_beginner {
+    background: rgba(22, 163, 74, 0.1);
+    color: #16a34a;
+    border-color: rgba(22, 163, 74, 0.25);
+}
+.level_intermediate {
+    background: rgba(234, 88, 12, 0.1);
+    color: #ea580c;
+    border-color: rgba(234, 88, 12, 0.25);
+}
+.level_advanced {
+    background: rgba(147, 51, 234, 0.1);
+    color: #9333ea;
+    border-color: rgba(147, 51, 234, 0.25);
+}
+.level_expert {
+    background: rgba(214, 40, 57, 0.1);
+    color: #d62839;
+    border-color: rgba(214, 40, 57, 0.25);
+}
+
+.description {
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+    margin: 0;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.stats {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.statItem {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+}
+
+.statItem svg {
+    width: 14px;
+    height: 14px;
+    opacity: 0.7;
+}
+
+.dueText {
+    font-size: 0.8rem;
+    color: #d62839;
+    font-weight: 600;
+}
+
+/* ── Progress bar ────────────────────────────────────────────────────────── */
+.progressSection {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.progressLabel {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--color-text-secondary);
+}
+
+.progressTrack {
+    height: 5px;
+    background: var(--color-surface-raised);
+    border-radius: var(--radius-full);
+    overflow: hidden;
+}
+
+.progressValue {
+    height: 100%;
+    background: linear-gradient(90deg, var(--color-brand-primary), #16a34a);
+    border-radius: var(--radius-full);
+    transition: width 0.6s var(--primitive-ease-in-out);
+    min-width: 4px;
+}
+
+/* ── CTA Button ──────────────────────────────────────────────────────────── */
+.ctaBtn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 10px 16px;
+    border-radius: var(--radius-md);
+    border: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    margin-top: auto;
+}
+
+.ctaActive {
+    background: linear-gradient(
+        135deg,
+        #d62839 0%,
+        var(--color-brand-primary) 100%
+    );
+    color: white;
+    box-shadow: 0 2px 8px rgba(214, 40, 57, 0.35);
+}
+
+.ctaActive:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 16px rgba(214, 40, 57, 0.45);
+}
+
+.ctaActive svg {
+    width: 16px;
+    height: 16px;
+}
+
+.ctaIdle {
+    background: var(--color-surface-raised);
+    color: var(--color-text-secondary);
+    cursor: default;
+}
+
+/* ── Skeleton ────────────────────────────────────────────────────────────── */
+.skeletonCard {
+    background: var(--color-surface-card);
+    border: 2px solid var(--color-border-soft);
+    border-radius: var(--radius-lg);
+    overflow: hidden;
+}
+
+.skEl {
+    background: linear-gradient(
+        90deg,
+        var(--skeleton-base) 25%,
+        var(--skeleton-highlight) 50%,
+        var(--skeleton-base) 75%
+    );
+    background-size: 200% 100%;
+    animation: shimmer 1.5s infinite;
+    border-radius: var(--radius-sm);
+}
+
+@keyframes shimmer {
+    0% {
+        background-position: 200% 0;
+    }
+    100% {
+        background-position: -200% 0;
+    }
+}
+
+.skCover {
+    height: 140px;
+    border-radius: 0;
+}
+
+.skContent {
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.skTitle {
+    height: 18px;
+    width: 70%;
+}
+.skDesc {
+    height: 12px;
+    width: 90%;
+}
+.skMeta {
+    display: flex;
+    gap: 8px;
+}
+.skBadge {
+    height: 20px;
+    width: 60px;
+    border-radius: var(--radius-full);
+}
+.skProgress {
+    height: 8px;
+    width: 100%;
+}
+
+/* ── Empty State ─────────────────────────────────────────────────────────── */
+.empty {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 80px 20px;
+    text-align: center;
+    color: var(--color-text-secondary);
+}
+
+.emptyIcon {
+    font-size: 3rem;
+}
+
+.empty h3 {
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    margin: 0;
+}
+
+.empty p {
+    font-size: 0.875rem;
+    margin: 0;
+    max-width: 300px;
+}
+
+.createDeckBtn,
+.cloneBtn,
+.personalCard button {
+    border: 1px solid var(--color-brand-primary);
+    border-radius: 9px;
+    background: var(--color-brand-primary);
+    color: white;
+    padding: 10px 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.cloneBtn {
+    width: 100%;
+    margin-bottom: 8px;
+    background: transparent;
+    color: var(--color-brand-primary);
+}
+.cloneBtn:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+.personalSection {
+    display: grid;
+    gap: 14px;
+}
+.personalSection header h2 {
+    margin: 0;
+    color: var(--color-text-primary);
+}
+.personalSection header p {
+    margin: 4px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+}
+.personalGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(250px, 1fr));
+    gap: 12px;
+}
+.personalCard {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 16px;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border-soft);
+    border-radius: 14px;
+}
+.personalIcon {
+    font-size: 1.4rem;
+    color: var(--color-brand-primary);
+}
+.personalCard div {
+    flex: 1;
+    min-width: 0;
+}
+.personalCard h3 {
+    overflow: hidden;
+    margin: 0;
+    color: var(--color-text-primary);
+    font-size: 0.95rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.personalCard p {
+    margin: 4px 0 0;
+    color: var(--color-text-secondary);
+    font-size: 0.78rem;
+}
+.personalCard button {
+    padding: 8px 10px;
+    white-space: nowrap;
+}
+
+/* ── Responsive ──────────────────────────────────────────────────────────── */
+@media (max-width: 768px) {
+    .page {
+        padding: 16px 12px 32px;
+        gap: 16px;
+    }
+
+    .statsBar {
+        grid-template-columns: repeat(2, 1fr);
+        gap: 8px;
+    }
+
+    .statTile {
+        padding: 12px;
+    }
+    .statValue {
+        font-size: 1.4rem;
+    }
+
+    .grid {
+        grid-template-columns: 1fr;
+        gap: 12px;
+    }
+}

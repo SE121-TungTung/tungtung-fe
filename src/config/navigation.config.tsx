@@ -42,6 +42,11 @@ const studyMenuItems: ExtendedSideMenuItem[] = [
         label: 'Flashcards',
         href: '/student/flashcards',
     },
+    {
+        id: 'mistakes',
+        label: 'Sổ tay lỗi sai',
+        href: '/student/mistakes',
+    },
 ]
 
 const studentNavItems: AppNavItem[] = [
@@ -185,6 +190,11 @@ const adminNavItems: AppNavItem[] = [
                 id: 'schedules',
                 label: 'Quản lý lịch học',
                 href: '/admin/schedule',
+            },
+            {
+                id: 'schedule-cp-sat',
+                label: 'Chạy xếp lịch (CP-SAT)',
+                href: '/admin/schedule?run=cp-sat',
             },
             {
                 id: 'schedule-ga',

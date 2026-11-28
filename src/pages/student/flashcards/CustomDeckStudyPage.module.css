@@ -1,0 +1,124 @@
+.page {
+    min-height: 100vh;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-page-gradient);
+}
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 14px 18px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 14px;
+    background: var(--color-surface-card);
+}
+.header button,
+.actions button,
+.complete button,
+.center button {
+    padding: 9px 14px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 9px;
+    background: var(--color-surface-raised);
+    color: var(--color-text-primary);
+    font-weight: 700;
+    cursor: pointer;
+}
+.header div {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--color-text-primary);
+}
+.header span {
+    color: var(--color-text-secondary);
+    font-size: 0.85rem;
+}
+.header .star,
+.header .starred {
+    width: 42px;
+    height: 42px;
+    padding: 0;
+    font-size: 1.6rem;
+    color: var(--color-text-secondary);
+}
+.header .starred {
+    color: #e6a700;
+}
+.card {
+    width: min(100%, 620px);
+    min-height: 360px;
+    margin: auto;
+    padding: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 22px;
+    border: 1px solid var(--color-border-soft);
+    border-radius: 24px;
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    box-shadow: 0 20px 55px rgba(15, 23, 42, 0.12);
+    text-align: center;
+    cursor: pointer;
+    transition:
+        transform 0.25s,
+        background 0.25s;
+}
+.card.flipped {
+    background: var(--color-surface-raised);
+    transform: rotateY(2deg);
+}
+.card strong {
+    font-size: clamp(1.8rem, 5vw, 3rem);
+}
+.card em {
+    color: var(--color-text-secondary);
+}
+.hint {
+    color: var(--color-brand-primary);
+    font-size: 0.7rem;
+    font-weight: 800;
+    letter-spacing: 0.15em;
+}
+.card small {
+    color: var(--color-text-secondary);
+}
+.actions {
+    display: flex;
+    justify-content: center;
+    gap: 12px;
+    padding-bottom: 24px;
+}
+.actions button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+.actions .next,
+.complete button {
+    border-color: var(--color-brand-primary);
+    background: var(--color-brand-primary);
+    color: white;
+}
+.center {
+    min-height: 70vh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 12px;
+    color: var(--color-text-secondary);
+}
+.complete {
+    text-align: center;
+}
+.complete span {
+    font-size: 3rem;
+}
+.complete h1 {
+    color: var(--color-text-primary);
+}
