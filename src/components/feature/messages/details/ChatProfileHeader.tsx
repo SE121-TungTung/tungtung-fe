@@ -1,6 +1,6 @@
 import React from 'react'
 import s from '../ChatDetailsPanel.module.css'
-import AvatarImg from '@/assets/avatar-placeholder.png'
+import { UserAvatar } from '@/components/common/avatar'
 import { GroupAvatar } from '../GroupAvatar'
 import type { Participant } from '@/types/message.types'
 
@@ -11,6 +11,7 @@ interface ChatProfileHeaderProps {
     displayStatus: string
     participants: Participant[]
     otherParticipant?: Participant | null
+    otherUserId?: string | null
 }
 
 export const ChatProfileHeader: React.FC<ChatProfileHeaderProps> = ({
@@ -20,31 +21,44 @@ export const ChatProfileHeader: React.FC<ChatProfileHeaderProps> = ({
     displayStatus,
     participants,
     otherParticipant,
+    otherUserId,
 }) => {
+    const targetUserId = isGroup
+        ? displayName
+        : otherParticipant?.id || otherUserId || undefined
+
     return (
         <div className={s.profileSection}>
             <div className={s.avatarWrapper}>
                 {isGroup ? (
                     avatarUrl ? (
-                        <img
+                        <UserAvatar
+                            userId={targetUserId}
                             src={avatarUrl}
+                            name={displayName}
                             alt={displayName}
                             className={s.avatar}
+                            size={96}
                         />
                     ) : participants.length > 0 ? (
                         <GroupAvatar participants={participants} size="lg" />
                     ) : (
-                        <img
-                            src={AvatarImg}
+                        <UserAvatar
+                            userId={targetUserId}
+                            name={displayName}
                             alt={displayName}
                             className={s.avatar}
+                            size={96}
                         />
                     )
                 ) : (
-                    <img
-                        src={otherParticipant?.avatarUrl || AvatarImg}
+                    <UserAvatar
+                        userId={targetUserId}
+                        src={otherParticipant?.avatarUrl || avatarUrl}
+                        name={displayName}
                         alt={displayName}
                         className={s.avatar}
+                        size={96}
                     />
                 )}
             </div>
