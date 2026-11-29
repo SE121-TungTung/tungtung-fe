@@ -157,3 +157,262 @@
 .fullWidth {
     grid-column: 1 / -1;
 }
+
+.selectionSnippetBanner {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: rgba(75, 163, 195, 0.12);
+    border: 1px solid rgba(23, 86, 118, 0.25);
+    backdrop-filter: blur(10px);
+}
+
+.snippetMetaRow {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.snippetBadge {
+    font-size: 12px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: #175676;
+    color: #fff;
+}
+
+.snippetHintText {
+    font-size: 12.5px;
+    color: #175676;
+    font-weight: 500;
+    flex: 1;
+}
+
+.snippetClearBtn {
+    border: 1px solid rgba(23, 86, 118, 0.28);
+    background: rgba(255, 255, 255, 0.72);
+    color: #175676;
+    border-radius: 8px;
+    padding: 4px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.snippetQuotePreview {
+    margin: 0;
+    font-size: 13px;
+    color: #1f2937;
+    font-style: italic;
+    line-height: 1.45;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+}
+
+.groupHeaderActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.batchAiBtn {
+    border: 1px solid rgba(23, 86, 118, 0.3);
+    background: linear-gradient(
+        135deg,
+        rgba(75, 163, 195, 0.18),
+        rgba(23, 86, 118, 0.14)
+    );
+    color: #175676;
+    font-size: 12.5px;
+    font-weight: 600;
+    padding: 5px 12px;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.batchAiBtn:hover:not(:disabled) {
+    background: #175676;
+    color: #fff;
+}
+
+.batchAiBtn:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.batchNoticeBanner {
+    margin: 0 16px 12px;
+    padding: 10px 14px;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 500;
+    background: rgba(75, 163, 195, 0.12);
+    border: 1px solid rgba(75, 163, 195, 0.35);
+    color: #175676;
+}
+
+.questionHeaderActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.explainStatusReady,
+.explainStatusEmpty {
+    font-size: 11.5px;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 999px;
+}
+
+.explainStatusReady {
+    background: rgba(16, 185, 129, 0.14);
+    color: #047857;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.explainStatusEmpty {
+    background: rgba(107, 114, 128, 0.12);
+    color: #4b5563;
+    border: 1px solid rgba(107, 114, 128, 0.22);
+}
+
+.explanationAuthorBox {
+    margin: 4px 16px 8px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    background: rgba(244, 249, 252, 0.85);
+    border: 1px solid rgba(23, 86, 118, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.explanationAuthorHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.authorToggleBtn {
+    border: none;
+    background: transparent;
+    color: #175676;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    padding: 2px 0;
+    text-align: left;
+}
+
+.authorToggleBtn:hover {
+    text-decoration: underline;
+}
+
+.explanationAuthorBtns {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.usePinnedBtn,
+.genAiExplainBtn {
+    border-radius: 8px;
+    padding: 6px 12px;
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.usePinnedBtn {
+    background: #fff;
+    color: #175676;
+    border: 1px solid rgba(23, 86, 118, 0.3);
+}
+
+.usePinnedBtn:hover:not(:disabled) {
+    background: rgba(75, 163, 195, 0.14);
+}
+
+.usePinnedBtn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+.genAiExplainBtn {
+    background: #175676;
+    color: #fff;
+    border: 1px solid #175676;
+}
+
+.genAiExplainBtn:hover:not(:disabled) {
+    background: #11435d;
+}
+
+.genAiExplainBtn:disabled {
+    opacity: 0.65;
+    cursor: wait;
+}
+
+.authorErrorText {
+    margin: 0;
+    font-size: 12.5px;
+    color: #d62839;
+    font-weight: 500;
+}
+
+.explanationAuthorGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 12px;
+}
+
+.authorParaphraseBox {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.authorSubLabel {
+    font-size: 12px;
+    font-weight: 600;
+    color: #4b5563;
+}
+
+.authorParaphraseList {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.authorParaphraseChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #fff;
+    border: 1px solid rgba(23, 86, 118, 0.22);
+    font-size: 12px;
+    color: #1f2937;
+}
+
+.authorChipRemove {
+    border: none;
+    background: transparent;
+    color: #d62839;
+    cursor: pointer;
+    font-size: 12px;
+    padding: 0 2px;
+}

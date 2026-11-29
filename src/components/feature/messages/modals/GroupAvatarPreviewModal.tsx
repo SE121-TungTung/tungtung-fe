@@ -2,6 +2,7 @@ import React from 'react'
 import { Modal } from '@/components/core/Modal'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { useUIStore } from '@/stores/ui.store'
 
 interface GroupAvatarPreviewModalProps {
     isOpen: boolean
@@ -14,6 +15,9 @@ interface GroupAvatarPreviewModalProps {
 export const GroupAvatarPreviewModal: React.FC<
     GroupAvatarPreviewModalProps
 > = ({ isOpen, avatarPreviewUrl, onClose, onConfirm, isSubmitting }) => {
+    const theme = useUIStore((st) => st.theme)
+    const controlMode = theme === 'dark' ? 'dark' : 'light'
+
     return (
         <Modal
             isOpen={isOpen}
@@ -27,8 +31,14 @@ export const GroupAvatarPreviewModal: React.FC<
                         gap: '10px',
                     }}
                 >
-                    <ButtonGhost onClick={onClose}>Hủy</ButtonGhost>
-                    <ButtonPrimary onClick={onConfirm} disabled={isSubmitting}>
+                    <ButtonGhost onClick={onClose} mode={controlMode}>
+                        Hủy
+                    </ButtonGhost>
+                    <ButtonPrimary
+                        onClick={onConfirm}
+                        disabled={isSubmitting}
+                        loading={isSubmitting}
+                    >
                         {isSubmitting ? 'Đang tải lên...' : 'Lưu thay đổi'}
                     </ButtonPrimary>
                 </div>
@@ -49,13 +59,13 @@ export const GroupAvatarPreviewModal: React.FC<
                         borderRadius: '50%',
                         overflow: 'hidden',
                         border: '4px solid var(--color-surface-raised)',
-                        boxShadow: '0 4px 12px rgba(0,0,0,0.1)',
+                        boxShadow: 'var(--primitive-shadow-md)',
                     }}
                 >
                     {avatarPreviewUrl && (
                         <img
                             src={avatarPreviewUrl}
-                            alt="Preview"
+                            alt="Xem trước ảnh đại diện nhóm"
                             style={{
                                 width: '100%',
                                 height: '100%',

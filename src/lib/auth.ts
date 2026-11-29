@@ -26,7 +26,18 @@ export const login = async (body: LoginPayload) => {
     return ('data' in res && 'success' in res ? res.data : res) as LoginResponse
 }
 
-export const logout = () => api<void>('/api/v1/auth/logout', { method: 'POST' })
+export const logout = () => {
+    const refreshToken =
+        localStorage.getItem('refresh_token') ??
+        sessionStorage.getItem('refresh_token')
+    return api<void>('/api/v1/auth/logout', {
+        method: 'POST',
+        body: refreshToken
+            ? JSON.stringify({ refresh_token: refreshToken })
+            : undefined,
+        _skipRefresh: true,
+    })
+}
 
 export type PasswordResetRequestPayload = { email: string }
 export type PasswordResetRequestResponse = { message: string; detail: string }
@@ -62,7 +73,16 @@ export const refreshAccessToken = async (refreshToken: string) => {
     )
 
     if (!response.ok) {
-        throw new Error('Refresh token expired')
+        let message = 'Refresh token expired'
+        try {
+            const errJson = await response.json()
+            message = errJson?.message || errJson?.detail || message
+        } catch {
+            /* ignore parse error */
+        }
+        const err = new Error(message) as Error & { status?: number }
+        err.status = response.status
+        throw err
     }
 
     const result = await response.json()

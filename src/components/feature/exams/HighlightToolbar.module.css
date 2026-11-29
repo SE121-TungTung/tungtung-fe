@@ -1,69 +1,147 @@
 .toolbar {
-    position: absolute;
-    background-color: #333;
-    border-radius: var(--primitive-radius-sm);
-    padding: 4px 8px;
-    display: flex;
+    position: fixed;
+    z-index: var(--primitive-z-popover, 1060);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: rgba(9, 35, 48, 0.92);
+    border: 1px solid rgba(132, 198, 231, 0.28);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    box-shadow:
+        0 14px 32px -8px rgba(5, 17, 24, 0.44),
+        0 4px 12px rgba(5, 17, 24, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+    font-family: var(--primitive-font-sans);
+    animation: toolbarEnter 0.14s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.placementTop {
+    transform: translate(-50%, -100%);
+}
+
+.placementBottom {
+    transform: translate(-50%, 0);
+}
+
+.swatchGroup {
+    display: inline-flex;
+    align-items: center;
     gap: 6px;
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
-    z-index: 100;
-    transform: translateX(-50%);
 }
 
 .colorButton {
+    display: grid;
+    place-items: center;
     width: 24px;
     height: 24px;
-    border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.3);
+    padding: 0;
+    border-radius: 999px;
+    border: 1.5px solid rgba(255, 255, 255, 0.4);
+    color: #051118;
     cursor: pointer;
-    transition: transform 0.1s ease;
+    transition:
+        transform 0.14s ease,
+        border-color 0.14s ease,
+        box-shadow 0.14s ease;
 }
+
 .colorButton:hover {
     transform: scale(1.1);
-    border-color: #fff;
+    border-color: #ffffff;
 }
 
-.colorButton.yellow {
-    background-color: #fffb00;
-}
-.colorButton.pink {
-    background-color: #ff99cc;
-}
-.colorButton.blue {
-    background-color: #99ccff;
-}
-.colorButton.remove {
-    background-color: #f5f5f5;
-    display: grid;
-    place-items: center;
-}
-.colorButton.remove img {
-    width: 16px;
-    height: 16px;
-    opacity: 0.7;
-}
-.colorButton.remove:hover {
-    background-color: #eee;
-    border-color: #fff;
+.colorButtonActive {
+    border-color: #ffffff;
+    box-shadow: 0 0 0 2px rgba(75, 163, 195, 0.65);
 }
 
-.saveWordBtn {
-    width: 24px;
-    height: 24px;
-    border-radius: 4px;
-    border: 1px solid rgba(255, 255, 255, 0.3);
-    background-color: #3b82f6;
-    color: white;
-    display: grid;
-    place-items: center;
+.colorButton:focus-visible {
+    outline: 2px solid #ffffff;
+    outline-offset: 2px;
+}
+
+.yellow {
+    background-color: #fef08a;
+}
+
+.blue {
+    background-color: #bae6fd;
+}
+
+.pink {
+    background-color: #fbcfe8;
+}
+
+.green {
+    background-color: #bbf7d0;
+}
+
+.divider {
+    width: 1px;
+    height: 18px;
+    background: rgba(255, 255, 255, 0.18);
+    flex-shrink: 0;
+}
+
+.actionBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 28px;
+    padding: 0 10px;
+    border-radius: 999px;
+    border: 1px solid rgba(132, 198, 231, 0.28);
+    background: rgba(75, 163, 195, 0.22);
+    color: #f5fafd;
+    font-family: var(--primitive-font-sans);
+    font-size: 0.78125rem;
+    font-weight: 500;
+    white-space: nowrap;
     cursor: pointer;
-    transition: transform 0.1s ease;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
 }
-.saveWordBtn:hover {
-    transform: scale(1.1);
-    border-color: #fff;
+
+.actionBtn:hover {
+    background: rgba(75, 163, 195, 0.36);
+    border-color: rgba(132, 198, 231, 0.55);
 }
-.saveWordBtn svg {
-    width: 14px;
-    height: 14px;
+
+.actionBtn:focus-visible {
+    outline: 2px solid var(--color-focus-ring, #4ba3c3);
+    outline-offset: 2px;
+}
+
+.removeBtn {
+    background: rgba(214, 40, 57, 0.24);
+    border-color: rgba(231, 126, 136, 0.32);
+    color: #fecdd3;
+}
+
+.removeBtn:hover {
+    background: rgba(214, 40, 57, 0.42);
+    border-color: rgba(239, 169, 176, 0.65);
+    color: #ffffff;
+}
+
+@keyframes toolbarEnter {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .toolbar,
+    .colorButton,
+    .actionBtn {
+        animation: none;
+        transition: none;
+    }
 }

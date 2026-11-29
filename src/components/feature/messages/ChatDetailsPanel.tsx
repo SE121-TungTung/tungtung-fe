@@ -4,10 +4,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { messageApi } from '@/lib/message'
 import s from './ChatDetailsPanel.module.css'
 import type { Conversation } from '@/types/message.types'
-import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { MessageSearch } from './MessageSearch'
-import CloseIcon from '@/assets/Close X Thin.svg'
 import { useDialog } from '@/hooks/useDialog'
+import { CloseXIcon } from './MessageIcons'
 
 // Subcomponents
 import { ChatProfileHeader } from './details/ChatProfileHeader'
@@ -26,6 +25,7 @@ interface ChatDetailsPanelProps {
     currentUserId: string
     isAdmin?: boolean
     onClose: () => void
+    onConversationRemoved?: () => void
     onNavigateToMessage?: (messageId: string) => void
 }
 
@@ -38,6 +38,7 @@ export const ChatDetailsPanel: React.FC<ChatDetailsPanelProps> = ({
     currentUserId,
     isAdmin = false,
     onClose,
+    onConversationRemoved,
     onNavigateToMessage,
 }) => {
     const [showSearch, setShowSearch] = useState(false)
@@ -77,11 +78,12 @@ export const ChatDetailsPanel: React.FC<ChatDetailsPanelProps> = ({
         : null
 
     const displayName = isGroup
-        ? currentConversationData.name
+        ? currentConversationData.name || 'Nhóm trò chuyện'
         : otherParticipant
-          ? `${otherParticipant.firstName} ${otherParticipant.lastName}`.trim() ||
-            otherParticipant.fullName
-          : 'Unknown User'
+          ? `${otherParticipant.firstName || ''} ${otherParticipant.lastName || ''}`.trim() ||
+            otherParticipant.fullName ||
+            'Người dùng'
+          : currentConversationData.name || 'Người dùng'
 
     const displayStatus = isGroup
         ? `${participants.length} thành viên`
@@ -98,10 +100,13 @@ export const ChatDetailsPanel: React.FC<ChatDetailsPanelProps> = ({
             queryClient.invalidateQueries({
                 queryKey: ['groupDetails', conversation.id],
             })
+            queryClient.invalidateQueries({
+                queryKey: ['conversationDetails', conversation.id],
+            })
             setIsRenameModalOpen(false)
         },
-        onError: (error: any) => {
-            alert(error?.message || 'Lỗi đổi tên')
+        onError: (error: unknown) => {
+            alert(error instanceof Error ? error.message : 'Lỗi đổi tên')
         },
     })
 
@@ -111,7 +116,11 @@ export const ChatDetailsPanel: React.FC<ChatDetailsPanelProps> = ({
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['conversations'] })
             setIsLeaveModalOpen(false)
-            onClose()
+            if (onConversationRemoved) {
+                onConversationRemoved()
+            } else {
+                onClose()
+            }
         },
         onError: () => {
             alert('Lỗi khi rời nhóm')
@@ -125,6 +134,9 @@ export const ChatDetailsPanel: React.FC<ChatDetailsPanelProps> = ({
             queryClient.invalidateQueries({ queryKey: ['conversations'] })
             queryClient.invalidateQueries({
                 queryKey: ['groupDetails', conversation.id],
+            })
+            queryClient.invalidateQueries({
+                queryKey: ['conversationDetails', conversation.id],
             })
             setIsAddMemberModalOpen(false)
             alert('Đã thêm thành viên!')
@@ -142,6 +154,9 @@ export const ChatDetailsPanel: React.FC<ChatDetailsPanelProps> = ({
             queryClient.invalidateQueries({
                 queryKey: ['groupDetails', conversation.id],
             })
+            queryClient.invalidateQueries({
+                queryKey: ['conversationDetails', conversation.id],
+            })
             alert('Đã cập nhật ảnh đại diện!')
             setAvatarFile(null)
         },
@@ -151,8 +166,13 @@ export const ChatDetailsPanel: React.FC<ChatDetailsPanelProps> = ({
         mutationFn: () => messageApi.deleteConversation(conversation.id),
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['conversations'] })
+            queryClient.invalidateQueries({ queryKey: ['totalUnreadCount'] })
             setIsDeleteModalOpen(false)
-            onClose()
+            if (onConversationRemoved) {
+                onConversationRemoved()
+            } else {
+                onClose()
+            }
         },
         onError: () => {
             alert('Không thể xóa cuộc trò chuyện')
@@ -196,9 +216,14 @@ export const ChatDetailsPanel: React.FC<ChatDetailsPanelProps> = ({
             <div className={s.panel}>
                 <header className={s.header}>
                     <h4 className={s.title}>Chi tiết</h4>
-                    <ButtonGhost size="sm" mode="light" onClick={onClose}>
-                        <img src={CloseIcon} alt="Đóng" />
-                    </ButtonGhost>
+                    <button
+                        type="button"
+                        className={s.closeBtn}
+                        onClick={onClose}
+                        aria-label="Đóng bảng chi tiết"
+                    >
+                        <CloseXIcon size={18} />
+                    </button>
                 </header>
 
                 <ChatProfileHeader

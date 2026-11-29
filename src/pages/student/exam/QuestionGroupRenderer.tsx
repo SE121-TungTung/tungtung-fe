@@ -17,10 +17,13 @@ import {
     QuestionType,
 } from '@/types/test.types'
 import SummaryCompletionGroup from '@/components/feature/exams/SummaryCompletionGroup'
+import NoteCompletionGroup from '@/components/feature/exams/NoteCompletionGroup'
 import MatchingQuestion from '@/components/feature/exams/MatchingQuestion'
 import MatchingHeadingsQuestion from '@/components/feature/exams/MatchingHeadingsQuestion'
 import YesNoNotGivenQuestion from '@/components/feature/exams/YesNoNotGivenQuestion'
 import DiagramLabelingQuestion from '@/components/feature/exams/DiagramLabelingQuestion'
+import TableCompletionGroup from '@/components/feature/exams/TableCompletionGroup'
+import { parseMarkdownTableInstructions } from '@/components/feature/exams/tableCompletionParser'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -73,10 +76,37 @@ export const UniversalQuestionRenderer =
 
             const groupType: QuestionType = group.questionType
 
-            if (
-                groupType === QuestionType.SUMMARY_COMPLETION ||
-                groupType === QuestionType.NOTE_COMPLETION
-            ) {
+            if (groupType === QuestionType.NOTE_COMPLETION) {
+                return (
+                    <NoteCompletionGroup
+                        key={group.id}
+                        group={group}
+                        answers={answers}
+                        onAnswerChange={onAnswerChange}
+                        registerRef={registerRef}
+                        reviewed={reviewed}
+                        onToggleReview={onToggleReview}
+                    />
+                )
+            }
+
+            if (groupType === QuestionType.SUMMARY_COMPLETION) {
+                if (
+                    typeof group.metadata?.template === 'string' &&
+                    group.metadata.template.trim()
+                ) {
+                    return (
+                        <NoteCompletionGroup
+                            key={group.id}
+                            group={group}
+                            answers={answers}
+                            onAnswerChange={onAnswerChange}
+                            registerRef={registerRef}
+                            reviewed={reviewed}
+                            onToggleReview={onToggleReview}
+                        />
+                    )
+                }
                 return (
                     <SummaryCompletionGroup
                         key={group.id}
@@ -84,6 +114,8 @@ export const UniversalQuestionRenderer =
                         answers={answers}
                         onAnswerChange={onAnswerChange}
                         registerRef={registerRef}
+                        reviewed={reviewed}
+                        onToggleReview={onToggleReview}
                     />
                 )
             }
@@ -99,6 +131,8 @@ export const UniversalQuestionRenderer =
                         answers={answers}
                         onAnswerChange={onAnswerChange}
                         registerRef={registerRef}
+                        reviewed={reviewed}
+                        onToggleReview={onToggleReview}
                     />
                 )
             }
@@ -123,6 +157,8 @@ export const UniversalQuestionRenderer =
                         answers={answers}
                         onAnswerChange={onAnswerChange}
                         registerRef={registerRef}
+                        reviewed={reviewed}
+                        onToggleReview={onToggleReview}
                     />
                 )
             }
@@ -303,52 +339,76 @@ export const QuestionGroupRenderer = React.memo<QuestionGroupRendererProps>(
                             )}
 
                             {/* Question Groups */}
-                            {part.questionGroups.map((group) => (
-                                <div
-                                    key={group.id}
-                                    className={s.questionGroupBlock}
-                                >
-                                    {/* Group Instructions */}
-                                    {group.instructions && (
-                                        <div
-                                            className={
-                                                group.questionType ===
-                                                    QuestionType.SUMMARY_COMPLETION ||
-                                                group.questionType ===
-                                                    QuestionType.NOTE_COMPLETION
-                                                    ? s.summaryInstruction
-                                                    : s.questionInstruction
-                                            }
-                                        >
-                                            <ReactMarkdown
-                                                remarkPlugins={[remarkGfm]}
+                            {part.questionGroups.map((group) => {
+                                const parsedTable =
+                                    parseMarkdownTableInstructions(
+                                        group.instructions
+                                    )
+                                const displayedInstructions = parsedTable
+                                    ? parsedTable.proseInstructions
+                                    : group.instructions
+
+                                return (
+                                    <div
+                                        key={group.id}
+                                        className={s.questionGroupBlock}
+                                    >
+                                        {/* Group Instructions */}
+                                        {displayedInstructions && (
+                                            <div
+                                                className={
+                                                    group.questionType ===
+                                                        QuestionType.SUMMARY_COMPLETION ||
+                                                    group.questionType ===
+                                                        QuestionType.NOTE_COMPLETION
+                                                        ? s.summaryInstruction
+                                                        : s.questionInstruction
+                                                }
                                             >
-                                                {group.instructions}
-                                            </ReactMarkdown>
-                                        </div>
-                                    )}
+                                                <ReactMarkdown
+                                                    remarkPlugins={[remarkGfm]}
+                                                >
+                                                    {displayedInstructions}
+                                                </ReactMarkdown>
+                                            </div>
+                                        )}
 
-                                    {/* Group Image */}
-                                    {group.imageUrl && (
-                                        <img
-                                            src={group.imageUrl}
-                                            alt="Group visual"
-                                            className={s.groupImage}
-                                        />
-                                    )}
+                                        {/* Group Image (DiagramLabelingQuestion owns its zoomable split map view) */}
+                                        {group.imageUrl &&
+                                            group.questionType !==
+                                                QuestionType.DIAGRAM_LABELING && (
+                                                <img
+                                                    src={group.imageUrl}
+                                                    alt="Group visual"
+                                                    className={s.groupImage}
+                                                />
+                                            )}
 
-                                    {/* Questions */}
-                                    <UniversalQuestionRenderer
-                                        group={group}
-                                        answers={answers}
-                                        onAnswerChange={onAnswerChange}
-                                        registerRef={registerRef}
-                                        attemptId={attemptId}
-                                        reviewed={reviewed}
-                                        onToggleReview={onToggleReview}
-                                    />
-                                </div>
-                            ))}
+                                        {/* Questions */}
+                                        {parsedTable ? (
+                                            <TableCompletionGroup
+                                                table={parsedTable}
+                                                group={group}
+                                                answers={answers}
+                                                onAnswerChange={onAnswerChange}
+                                                registerRef={registerRef}
+                                                reviewed={reviewed}
+                                                onToggleReview={onToggleReview}
+                                            />
+                                        ) : (
+                                            <UniversalQuestionRenderer
+                                                group={group}
+                                                answers={answers}
+                                                onAnswerChange={onAnswerChange}
+                                                registerRef={registerRef}
+                                                attemptId={attemptId}
+                                                reviewed={reviewed}
+                                                onToggleReview={onToggleReview}
+                                            />
+                                        )}
+                                    </div>
+                                )
+                            })}
                         </React.Fragment>
                     ))}
                 </div>

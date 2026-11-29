@@ -28,15 +28,10 @@ export function useWebSocketConnection(options: UseWebSocketOptions = {}) {
         (error: string) => {
             console.error('Authentication error:', error)
             showNotification(
-                'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.',
+                'Phiên kết nối realtime gặp sự cố xác thực.',
                 'error'
             )
             onAuthError?.(error)
-
-            // Xử lý logout an toàn
-            localStorage.removeItem('access_token')
-            localStorage.removeItem('refresh_token')
-            // window.location.href = '/login'
         },
         [onAuthError, showNotification]
     )
@@ -59,7 +54,7 @@ export function useWebSocketConnection(options: UseWebSocketOptions = {}) {
                     console.log('WebSocket authenticated')
                     break
                 case 'new_message': {
-                    const msg = message as WSNewMessage
+                    const msg = message as unknown as WSNewMessage
                     queryClient.invalidateQueries({
                         queryKey: ['messages', msg.room_id],
                     })
@@ -74,6 +69,11 @@ export function useWebSocketConnection(options: UseWebSocketOptions = {}) {
                     })
                     break
                 }
+                case 'NEW_NOTIFICATION':
+                    queryClient.invalidateQueries({
+                        queryKey: ['notifications'],
+                    })
+                    break
                 case 'system_message':
                 case 'member_added':
                 case 'member_removed':

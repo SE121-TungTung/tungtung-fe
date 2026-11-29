@@ -58,6 +58,8 @@ export enum TestType {
     PLACEMENT = 'placement',
     HOMEWORK = 'homework',
     ASSESSMENT = 'assessment',
+    PRACTICE = 'practice',
+    IELTS_FULL = 'ielts_full',
 }
 
 export enum AttemptStatus {
@@ -113,8 +115,7 @@ export interface BackendQuestionResponse {
 /**
  * Backend question response (teacher view with answers)
  */
-export interface BackendQuestionTeacherResponse
-    extends BackendQuestionResponse {
+export interface BackendQuestionTeacherResponse extends BackendQuestionResponse {
     correct_answer: any | null
     rubric: any | null
     explanation: string | null
@@ -133,14 +134,17 @@ export interface BackendQuestionGroupResponse {
     question_type: string
     instructions: string | null
     image_url: string | null
+    metadata?: Record<string, unknown> | null
     questions: BackendQuestionResponse[]
 }
 
 /**
  * Backend question group response (teacher view)
  */
-export interface BackendQuestionGroupTeacherResponse
-    extends Omit<BackendQuestionGroupResponse, 'questions'> {
+export interface BackendQuestionGroupTeacherResponse extends Omit<
+    BackendQuestionGroupResponse,
+    'questions'
+> {
     questions: BackendQuestionTeacherResponse[]
 }
 
@@ -163,8 +167,10 @@ export interface BackendPartResponse {
 /**
  * Backend part response (teacher view)
  */
-export interface BackendPartTeacherResponse
-    extends Omit<BackendPartResponse, 'question_groups'> {
+export interface BackendPartTeacherResponse extends Omit<
+    BackendPartResponse,
+    'question_groups'
+> {
     question_groups: BackendQuestionGroupTeacherResponse[]
     structure_part_id: string | null
 }
@@ -185,8 +191,10 @@ export interface BackendSectionResponse {
 /**
  * Backend section response (teacher view)
  */
-export interface BackendSectionTeacherResponse
-    extends Omit<BackendSectionResponse, 'parts'> {
+export interface BackendSectionTeacherResponse extends Omit<
+    BackendSectionResponse,
+    'parts'
+> {
     parts: BackendPartTeacherResponse[]
     structure_section_id: string | null
 }
@@ -216,8 +224,10 @@ export interface BackendTestResponse {
 /**
  * Backend test response (teacher view)
  */
-export interface BackendTestTeacherResponse
-    extends Omit<BackendTestResponse, 'sections'> {
+export interface BackendTestTeacherResponse extends Omit<
+    BackendTestResponse,
+    'sections'
+> {
     sections: BackendSectionTeacherResponse[]
     class_id: string | null
     course_id: string | null
@@ -340,16 +350,124 @@ export interface BackendSpeakingSubmissionResponse {
     feedback: string
 }
 
+export interface PronunciationWordDetail {
+    word: string
+    score: number
+    phonemes_expected: string
+    phonemes_actual: string
+    is_correct: boolean
+    error_type?: string | null
+}
+
+export interface SpeechMetrics {
+    wpm?: number
+    pause_ratio?: number
+    duration_seconds?: number
+    word_count?: number
+}
+
+export interface WritingCorrectionItem {
+    original: string
+    corrected: string
+    sentence_original?: string | null
+    sentence_corrected?: string | null
+    category?: string
+    label?: string
+    explanation?: string
+}
+
+export interface LanguageUpgradeItem {
+    original: string
+    upgraded: string
+    reason?: string
+}
+
+export interface ParaphrasePairItem {
+    in_question: string
+    in_passage: string
+    note?: string | null
+}
+
+export interface DetailedQuestionExplanation {
+    question_id?: string
+    summary: string
+    evidence_quote?: string | null
+    evidence_location?: string | null
+    evidence_translation?: string | null
+    paraphrase_pairs?: ParaphrasePairItem[]
+    why_correct: string
+    why_wrong?: string | null
+    exam_tip?: string | null
+    cached?: boolean
+}
+
+export interface QuestionExtraMetadata {
+    structured_explanation?: DetailedQuestionExplanation | null
+    [key: string]: unknown
+}
+
+export interface TeacherGenerateExplanationPayload {
+    question_text: string
+    question_type: string
+    skill_area?: string | null
+    options?: BackendQuestionOption[] | Record<string, string> | null
+    correct_answer?: string | null
+    passage_title?: string | null
+    passage_content?: string | null
+    evidence_quote?: string | null
+    evidence_location?: string | null
+    explanation?: string | null
+}
+
+export type RubricScoresMap = Record<string, number>
+
+export interface QuestionResponseData {
+    selected?: string | string[]
+    file_upload_id?: string
+    audio_url?: string
+    refined_transcript?: string
+    better_version?: string
+    upgraded_version?: string
+    pronunciation_breakdown?: PronunciationWordDetail[]
+    short_feedback?: Record<string, string>
+    speech_metrics?: SpeechMetrics
+    expected_ipa?: string
+    actual_ipa?: string
+    corrections?: WritingCorrectionItem[]
+    language_upgrades?: LanguageUpgradeItem[]
+    image_description?: string
+    word_count?: number
+    ai_explanation?: DetailedQuestionExplanation
+    [key: string]: unknown
+}
+
 /**
  * Backend question result detail (in attempt detail)
  */
 export interface BackendQuestionResultDetail {
     question_id: string
-    question_text: string
+    question_text: string | null
     question_type: string
+    order_number?: number | null
+    skill_area?: string | null
+    section_name?: string | null
+    part_name?: string | null
+    part_order?: number | null
+    group_name?: string | null
+    group_instructions?: string | null
+
+    options?: BackendQuestionOption[] | Record<string, string> | null
+    correct_answer?: string | null
+    explanation?: string | null
+    structured_explanation?: DetailedQuestionExplanation | null
+    image_url?: string | null
+    audio_url?: string | null
+    passage_title?: string | null
+    passage_content?: string | null
+    passage_audio_url?: string | null
 
     user_answer: string | null
-    response_data: any | null
+    response_data: QuestionResponseData | null
     audio_response_url: string | null
 
     is_correct: boolean | null
@@ -358,16 +476,16 @@ export interface BackendQuestionResultDetail {
     points_earned: number
     max_points: number
     band_score: number | null
-    rubric_scores: Record<string, any> | null
+    rubric_scores: RubricScoresMap | null
 
     ai_points_earned: number | null
     ai_band_score: number | null
-    ai_rubric_scores: Record<string, any> | null
+    ai_rubric_scores: RubricScoresMap | null
     ai_feedback: string | null
 
     teacher_points_earned: number | null
     teacher_band_score: number | null
-    teacher_rubric_scores: Record<string, any> | null
+    teacher_rubric_scores: RubricScoresMap | null
     teacher_feedback: string | null
 
     time_spent_seconds: number | null
@@ -380,8 +498,15 @@ export interface BackendQuestionResultDetail {
 export interface BackendAttemptDetailResponse {
     id: string
     test_id: string
-    test_title: string
-    student_id: string
+    test_title: string | null
+    test_type?: string | null
+    passing_score?: number | null
+    show_results_immediately?: boolean | null
+    primary_skill?: string | null
+    skills?: string[]
+
+    student_id: string | null
+    student_name?: string | null
 
     attempt_number: number
     started_at: string
@@ -397,7 +522,7 @@ export interface BackendAttemptDetailResponse {
     graded_by: string | null
     graded_at: string | null
 
-    ai_feedback: Record<string, any> | null
+    ai_feedback: Record<string, unknown> | null
     teacher_feedback: string | null
 
     ip_address?: string | null
@@ -498,7 +623,8 @@ export interface QuestionGroup {
     metadata?: {
         options?: Array<{ key: string; text: string }>
         headings?: Array<{ key: string; text: string }>
-        [key: string]: any
+        template?: string
+        [key: string]: unknown
     } | null
 }
 
@@ -528,8 +654,10 @@ export interface TestSectionPart {
 /**
  * Frontend test section part (teacher view)
  */
-export interface TestSectionPartTeacher
-    extends Omit<TestSectionPart, 'questionGroups'> {
+export interface TestSectionPartTeacher extends Omit<
+    TestSectionPart,
+    'questionGroups'
+> {
     questionGroups: QuestionGroupTeacher[]
     structurePartId: string | null
 }
@@ -712,9 +840,26 @@ export interface QuestionResultDetail {
     questionId: string
     questionText: string
     questionType: QuestionType
+    orderNumber?: number | null
+    skillArea?: SkillArea | null
+    sectionName?: string | null
+    partName?: string | null
+    partOrder?: number | null
+    groupName?: string | null
+    groupInstructions?: string | null
+
+    options?: QuestionOption[] | null
+    correctAnswer?: string | null
+    explanation?: string | null
+    structuredExplanation?: DetailedQuestionExplanation | null
+    imageUrl?: string | null
+    audioUrl?: string | null
+    passageTitle?: string | null
+    passageContent?: string | null
+    passageAudioUrl?: string | null
 
     userAnswer: string | null
-    responseData: any | null
+    responseData: QuestionResponseData | null
     audioResponseUrl: string | null
 
     isCorrect: boolean | null
@@ -723,16 +868,16 @@ export interface QuestionResultDetail {
     pointsEarned: number
     maxPoints: number
     bandScore: number | null
-    rubricScores: Record<string, any> | null
+    rubricScores: RubricScoresMap | null
 
     aiPointsEarned: number | null
     aiBandScore: number | null
-    aiRubricScores: Record<string, any> | null
+    aiRubricScores: RubricScoresMap | null
     aiFeedback: string | null
 
     teacherPointsEarned: number | null
     teacherBandScore: number | null
-    teacherRubricScores: Record<string, any> | null
+    teacherRubricScores: RubricScoresMap | null
     teacherFeedback: string | null
 
     timeSpentSeconds: number | null
@@ -746,7 +891,13 @@ export interface AttemptDetail {
     id: string
     testId: string
     testTitle: string
+    testType?: string | null
+    passingScore?: number | null
+    showResultsImmediately?: boolean | null
+    primarySkill?: string | null
+    skills?: SkillArea[]
     studentId: string
+    studentName?: string | null
 
     attemptNumber: number
     startedAt: string
@@ -762,7 +913,7 @@ export interface AttemptDetail {
     gradedBy: string | null
     gradedAt: string | null
 
-    aiFeedback: Record<string, any> | null
+    aiFeedback: Record<string, unknown> | null
     teacherFeedback: string | null
 
     details: QuestionResultDetail[]
@@ -822,6 +973,8 @@ export interface TestAttemptHistoryResponse {
     score: number | null
     started_at: string
     submitted_at: string | null
+    time_limit_minutes?: number | null
+    skill?: string | null
 }
 
 /**
@@ -874,12 +1027,13 @@ export interface QuestionCreatePayload {
     skill_area: SkillArea
     options?: BackendQuestionOption[] | null
     correct_answer?: string | null
-    rubric?: any | null
+    explanation?: string | null
+    rubric?: Record<string, unknown> | null
     audio_url?: string | null
     image_url?: string | null
     points?: number
     tags?: string[] | null
-    extra_metadata?: any | null
+    extra_metadata?: QuestionExtraMetadata | null
 }
 
 /**

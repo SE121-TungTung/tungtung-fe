@@ -1,6 +1,5 @@
-import React, { type PropsWithChildren, useEffect } from 'react'
+import React, { type PropsWithChildren, useEffect, useId } from 'react'
 import styles from './Modal.module.css'
-import IconX from '@/assets/X Mark.svg'
 import { ButtonPrimary } from '../common/button/ButtonPrimary'
 
 interface ModalProps {
@@ -17,7 +16,10 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
     children,
     footer,
 }) => {
+    const titleId = useId()
+
     useEffect(() => {
+        if (!isOpen) return
         const handleEsc = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
                 onClose()
@@ -27,7 +29,7 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
         return () => {
             document.removeEventListener('keydown', handleEsc)
         }
-    }, [onClose])
+    }, [isOpen, onClose])
 
     if (!isOpen) {
         return null
@@ -35,9 +37,17 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
 
     return (
         <div className={styles.overlay} onClick={onClose}>
-            <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
+            <div
+                className={styles.modal}
+                role="dialog"
+                aria-modal="true"
+                aria-labelledby={titleId}
+                onClick={(e) => e.stopPropagation()}
+            >
                 <header className={styles.header}>
-                    <h2 className={styles.title}>{title}</h2>
+                    <h2 id={titleId} className={styles.title}>
+                        {title}
+                    </h2>
                     <ButtonPrimary
                         variant="ghost"
                         size="sm"
@@ -45,7 +55,19 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
                         onClick={onClose}
                         aria-label="Đóng modal"
                     >
-                        <img src={IconX} alt="Đóng" />
+                        <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M18 6 6 18M6 6l12 12" />
+                        </svg>
                     </ButtonPrimary>
                 </header>
 

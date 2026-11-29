@@ -1,8 +1,4 @@
-import ButtonGhost from '@/components/common/button/ButtonGhost'
 import s from './Pagination.module.css'
-
-import ChevronLeftIcon from '@/assets/Chevron Left.svg'
-import ChevronRightIcon from '@/assets/Chevron Right.svg'
 
 interface PaginationProps {
     currentPage: number
@@ -35,33 +31,55 @@ export default function Pagination({
 
     return (
         <nav className={`${s.pagination} ${className}`} aria-label="Pagination">
-            <ButtonGhost
-                size="sm"
-                mode="light"
+            <button
+                type="button"
+                className={s.navButton}
                 onClick={handlePrevious}
                 disabled={currentPage === 0}
                 aria-label="Previous Page"
-                leftIcon={<img src={ChevronLeftIcon} alt="Previous" />}
-                className={s.navButton}
             >
-                Trước
-            </ButtonGhost>
+                <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>Trước</span>
+            </button>
 
             <span className={s.pageInfo} aria-live="polite">
                 Trang {currentPage + 1} / {totalPages}
             </span>
 
-            <ButtonGhost
-                size="sm"
-                mode="light"
-                onClick={handleNext}
-                disabled={currentPage === totalPages - 1}
-                aria-label="Next Page"
-                rightIcon={<img src={ChevronRightIcon} alt="Next" />}
+            <button
+                type="button"
                 className={s.navButton}
+                onClick={handleNext}
+                disabled={currentPage >= totalPages - 1}
+                aria-label="Next Page"
             >
-                Sau
-            </ButtonGhost>
+                <span>Sau</span>
+                <svg
+                    width="15"
+                    height="15"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.1"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <polyline points="9 18 15 12 9 6" />
+                </svg>
+            </button>
         </nav>
     )
 }

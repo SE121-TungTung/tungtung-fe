@@ -1,12 +1,12 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useId } from 'react'
 import s from './ChatInput.module.css'
-import InputField from '@/components/common/input/InputField'
-import EmojiPicker, { type EmojiClickData } from 'emoji-picker-react'
-
-import SendIcon from '@/assets/Send Paper Plane.svg'
-import ClipIcon from '@/assets/Attachment.svg'
-import EmojiIcon from '@/assets/Action Favourite.svg'
+import EmojiPicker, {
+    Theme as EmojiTheme,
+    type EmojiClickData,
+} from 'emoji-picker-react'
 import { useDialog } from '@/hooks/useDialog'
+import { useUIStore } from '@/stores/ui.store'
+import { PaperclipIcon, SendPlaneIcon, SmileIcon } from './MessageIcons'
 
 interface ChatInputProps {
     onSendMessage: (text: string) => void
@@ -20,13 +20,32 @@ export const ChatInput: React.FC<ChatInputProps> = ({
     const [text, setText] = useState('')
     const [showEmoji, setShowEmoji] = useState(false)
     const emojiRef = useRef<HTMLDivElement>(null)
+    const emojiBtnRef = useRef<HTMLButtonElement>(null)
+    const textareaRef = useRef<HTMLTextAreaElement>(null)
+    const inputId = useId()
     const { alert } = useDialog()
+    const theme = useUIStore((st) => st.theme)
+
+    const adjustTextareaHeight = () => {
+        const el = textareaRef.current
+        if (!el) return
+        if (
+            typeof CSS !== 'undefined' &&
+            CSS.supports('field-sizing', 'content')
+        ) {
+            return
+        }
+        el.style.height = 'auto'
+        el.style.height = `${Math.min(el.scrollHeight, 120)}px`
+    }
 
     useEffect(() => {
         const handleClickOutside = (event: MouseEvent) => {
+            const target = event.target as Node
             if (
                 emojiRef.current &&
-                !emojiRef.current.contains(event.target as Node)
+                !emojiRef.current.contains(target) &&
+                !emojiBtnRef.current?.contains(target)
             ) {
                 setShowEmoji(false)
             }
@@ -44,6 +63,10 @@ export const ChatInput: React.FC<ChatInputProps> = ({
         }
     }, [])
 
+    useEffect(() => {
+        adjustTextareaHeight()
+    }, [text])
+
     const handleSubmit = (e?: React.FormEvent) => {
         e?.preventDefault()
         if (disabled) return
@@ -53,11 +76,15 @@ export const ChatInput: React.FC<ChatInputProps> = ({
             onSendMessage(messageToSend)
             setText('')
             setShowEmoji(false)
+            if (textareaRef.current) {
+                textareaRef.current.style.height = ''
+            }
         }
     }
 
     const handleEmojiClick = (emojiData: EmojiClickData) => {
         setText((prev) => prev + emojiData.emoji)
+        textareaRef.current?.focus()
     }
 
     const handleAttachClick = () => {
@@ -68,13 +95,17 @@ export const ChatInput: React.FC<ChatInputProps> = ({
 
     return (
         <div className={s.container}>
-            {/* Emoji Picker Popup */}
             {showEmoji && (
                 <div className={s.emojiPickerContainer} ref={emojiRef}>
                     <EmojiPicker
+                        theme={
+                            theme === 'dark'
+                                ? EmojiTheme.DARK
+                                : EmojiTheme.LIGHT
+                        }
                         onEmojiClick={handleEmojiClick}
                         width={300}
-                        height={400}
+                        height={380}
                         previewConfig={{ showPreview: false }}
                     />
                 </div>
@@ -89,40 +120,49 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     title="Đính kèm tập tin"
                     aria-label="Đính kèm tập tin"
                 >
-                    <img src={ClipIcon} alt="Attach" />
+                    <PaperclipIcon size={19} />
                 </button>
 
-                {/* Input Field */}
-                <div className={s.inputFieldContainer}>
-                    <InputField
+                <div className={s.composerBox}>
+                    <label htmlFor={inputId} className="sr-only">
+                        Nhập tin nhắn
+                    </label>
+                    <textarea
+                        id={inputId}
+                        ref={textareaRef}
+                        rows={1}
+                        className={s.textarea}
                         value={text}
                         onChange={(e) => setText(e.target.value)}
-                        placeholder="Nhập tin nhắn..."
-                        variant="soft"
-                        mode="light"
-                        fullWidth
+                        placeholder="Nhập tin nhắn... (Enter để gửi, Shift+Enter xuống dòng)"
                         disabled={disabled}
                         onKeyDown={(e) => {
                             if (e.key === 'Enter' && !e.shiftKey) {
                                 e.preventDefault()
+                                if (
+                                    e.nativeEvent.isComposing ||
+                                    e.keyCode === 229
+                                ) {
+                                    return
+                                }
                                 handleSubmit()
                             }
                         }}
                     />
 
-                    {/* Button Emoji inside Input area */}
                     <button
+                        ref={emojiBtnRef}
                         type="button"
                         className={s.emojiBtn}
-                        onClick={() => setShowEmoji(!showEmoji)}
-                        title="Biểu tượng cảm xúc"
-                        aria-label="Biểu tượng cảm xúc"
+                        onClick={() => setShowEmoji((prev) => !prev)}
+                        title="Chèn biểu tượng cảm xúc"
+                        aria-label="Chèn biểu tượng cảm xúc"
+                        aria-expanded={showEmoji}
                     >
-                        <img src={EmojiIcon} alt="Emoji" />
+                        <SmileIcon size={19} />
                     </button>
                 </div>
 
-                {/* Button Send */}
                 <button
                     type="submit"
                     className={s.sendButton}
@@ -130,11 +170,7 @@ export const ChatInput: React.FC<ChatInputProps> = ({
                     title="Gửi tin nhắn"
                     disabled={disabled || !text.trim()}
                 >
-                    <img
-                        src={SendIcon}
-                        alt="Send"
-                        style={{ opacity: disabled || !text.trim() ? 0.4 : 1 }}
-                    />
+                    <SendPlaneIcon size={18} />
                 </button>
             </form>
         </div>

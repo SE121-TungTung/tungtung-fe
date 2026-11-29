@@ -1,0 +1,364 @@
+/* src/components/feature/adaptive-quiz/AdaptiveQuestionCard.module.css */
+
+.card {
+    background: var(--color-surface-card, #ffffff);
+    border: 1px solid var(--color-border-soft, #e2e8f0);
+    border-radius: 1rem;
+    padding: 1.75rem 2rem;
+    box-shadow: 0 4px 12px -2px rgba(15, 23, 42, 0.06);
+    display: flex;
+    flex-direction: column;
+    gap: 1.25rem;
+}
+
+.cardHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--color-border-soft, #e2e8f0);
+    padding-bottom: 1rem;
+    flex-wrap: wrap;
+    gap: 0.75rem;
+}
+
+.tags {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+}
+
+.skillPill {
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    background: rgba(36, 132, 181, 0.14);
+    color: var(--color-brand-primary, #175676);
+}
+
+.typePill {
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    background: var(--color-surface-raised, #e2e8f0);
+    color: var(--color-text-secondary, #475569);
+}
+
+.questionTitle {
+    font-size: 1rem;
+    font-weight: 700;
+    color: var(--color-text-secondary, #334155);
+    margin: 0;
+}
+
+/* ── Media (Audio / Image) ──────────────────────────────────────────────── */
+.mediaSection {
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    background: var(--color-surface-page, #f8fafc);
+    border: 1px solid var(--color-border-soft, #cbd5e1);
+    padding: 1rem 1.25rem;
+    border-radius: 0.75rem;
+}
+
+.audioWrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.mediaLabel {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-secondary, #475569);
+}
+
+.audioPlayer {
+    width: 100%;
+    height: 40px;
+    outline: none;
+}
+
+.questionImage {
+    max-width: 100%;
+    max-height: 340px;
+    object-fit: contain;
+    border-radius: 0.5rem;
+}
+
+/* ── Reading Passage / Context Box ──────────────────────────────────────── */
+.passageSection {
+    border: 1px solid var(--color-border-medium, #cbd5e1);
+    border-radius: 0.875rem;
+    background: var(--color-surface-page, #ffffff);
+    overflow: hidden;
+}
+
+.passageHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    padding: 0.75rem 1.25rem;
+    background: var(--color-surface-raised, #e2e8f0);
+    border-bottom: 1px solid var(--color-border-soft, #cbd5e1);
+}
+
+.passageHeaderTitle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.875rem;
+    font-weight: 700;
+    color: var(--color-brand-primary, #175676);
+}
+
+.passageToggleBtn {
+    background: var(--color-surface-card, #ffffff);
+    border: 1px solid var(--color-border-medium, #cbd5e1);
+    color: var(--color-text-secondary, #475569);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.25rem 0.625rem;
+    border-radius: 0.375rem;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+}
+
+.passageToggleBtn:hover {
+    border-color: var(--color-brand-primary, #2484b5);
+    color: var(--color-brand-primary, #2484b5);
+}
+
+.passageBody {
+    padding: 1.25rem 1.5rem;
+    max-height: 340px;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 0.875rem;
+    font-size: 0.9375rem;
+    line-height: 1.75;
+    color: var(--color-text-primary, #0f172a);
+}
+
+.passagePara {
+    margin: 0;
+    white-space: pre-line;
+    text-align: justify;
+}
+
+/* ── Instructions & Question Stem ───────────────────────────────────────── */
+.instructionsBox {
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-text-secondary, #334155);
+    background: rgba(36, 132, 181, 0.06);
+    border-left: 3px solid var(--color-brand-primary, #2484b5);
+    padding: 0.625rem 1rem;
+    border-radius: 0 0.5rem 0.5rem 0;
+}
+
+.questionStemBox {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-top: 0.25rem;
+}
+
+.questionNumberBadge {
+    display: inline-flex;
+    align-self: flex-start;
+    font-size: 0.75rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-brand-primary, #2484b5);
+}
+
+.questionText {
+    font-size: 1.0625rem;
+    line-height: 1.6;
+    color: var(--color-text-primary, #0f172a);
+    font-weight: 600;
+}
+
+/* ── Options List ───────────────────────────────────────────────────────── */
+.optionsList {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.optionItem {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.9375rem 1.25rem;
+    border: 1.5px solid var(--color-border-medium, #cbd5e1);
+    border-radius: 0.75rem;
+    background: var(--color-surface-page, #ffffff);
+    cursor: pointer;
+    transition:
+        border-color 0.18s ease,
+        background-color 0.18s ease,
+        box-shadow 0.18s ease,
+        transform 0.12s ease;
+    text-align: left;
+    outline: none;
+    font-family: inherit;
+    font-size: 0.9375rem;
+    color: var(--color-text-primary, #0f172a);
+    width: 100%;
+}
+
+.optionItem:hover:not(:disabled):not(.optionSelected) {
+    border-color: var(--color-brand-primary, #2484b5);
+    background: var(--color-surface-raised, #f1f5f9);
+}
+
+.optionItem.optionSelected {
+    border-color: var(--color-brand-primary, #175676);
+    background: rgba(36, 132, 181, 0.14);
+    box-shadow: 0 0 0 1.5px var(--color-brand-primary, #175676);
+    font-weight: 600;
+}
+
+.optionKey {
+    min-width: 34px;
+    height: 34px;
+    padding: 0 0.5rem;
+    border-radius: 8px;
+    background: var(--color-surface-raised, #e2e8f0);
+    color: var(--color-text-primary, #334155);
+    border: 1px solid var(--color-border-soft, #cbd5e1);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 0.8125rem;
+    flex-shrink: 0;
+    transition: all 0.18s ease;
+}
+
+.optionSelected .optionKey {
+    background: var(--color-brand-primary, #175676);
+    border-color: var(--color-brand-primary, #175676);
+    color: #ffffff;
+}
+
+.optionText {
+    flex: 1;
+    line-height: 1.5;
+}
+
+.selectedIndicator {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--color-brand-primary, #175676);
+    flex-shrink: 0;
+}
+
+/* ── Footer & Submit ────────────────────────────────────────────────────── */
+.footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-top: 1px solid var(--color-border-soft, #e2e8f0);
+    padding-top: 1.25rem;
+    margin-top: 0.25rem;
+    gap: 1rem;
+}
+
+.hintText {
+    font-size: 0.8125rem;
+    color: var(--color-text-secondary, #64748b);
+}
+
+.submitBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    background: var(--color-brand-primary, #2484b5);
+    color: #ffffff;
+    font-weight: 700;
+    font-size: 0.9375rem;
+    padding: 0.75rem 1.75rem;
+    border-radius: 0.625rem;
+    border: none;
+    cursor: pointer;
+    transition: all 0.2s ease;
+    flex-shrink: 0;
+}
+
+.submitBtn:hover:not(:disabled) {
+    background: var(--color-brand-primary-hover, #1d6a92);
+    transform: translateY(-1px);
+}
+
+.submitBtn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.feedbackBanner {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.875rem 1.25rem;
+    border-radius: 0.75rem;
+    font-size: 0.875rem;
+    font-weight: 600;
+    animation: fadeIn 0.3s ease;
+}
+
+.feedbackCorrect {
+    background: rgba(16, 185, 129, 0.12);
+    color: #059669;
+    border: 1px solid rgba(16, 185, 129, 0.3);
+}
+
+.feedbackWrong {
+    background: rgba(214, 40, 57, 0.1);
+    color: var(--color-brand-secondary, #d62839);
+    border: 1px solid rgba(214, 40, 57, 0.25);
+}
+
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(4px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+@media (max-width: 600px) {
+    .card {
+        padding: 1.25rem;
+    }
+
+    .passageBody {
+        padding: 1rem;
+        max-height: 260px;
+    }
+
+    .footer {
+        flex-direction: column-reverse;
+        align-items: stretch;
+    }
+
+    .submitBtn {
+        justify-content: center;
+        width: 100%;
+    }
+}

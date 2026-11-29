@@ -49,17 +49,27 @@ export const mapUser = (u: BackendUser): User => ({
 
 // --- API FUNCTIONS ---
 
-// 1. Get Me
+// 1. Get Me (deduplicate simultaneous bootstrap / guard calls)
+let inFlightGetMe: Promise<User> | null = null
+
 export async function getMe(): Promise<User> {
-    const data = await api<BackendUser | null>('/api/v1/users/me', {
-        method: 'GET',
-    })
-    if (!data) {
-        throw new Error(
-            'User not found in the database. Please try another account or check backend data.'
-        )
+    if (inFlightGetMe) {
+        return inFlightGetMe
     }
-    return mapUser(data)
+    inFlightGetMe = (async () => {
+        const data = await api<BackendUser | null>('/api/v1/users/me', {
+            method: 'GET',
+        })
+        if (!data) {
+            throw new Error(
+                'User not found in the database. Please try another account or check backend data.'
+            )
+        }
+        return mapUser(data)
+    })().finally(() => {
+        inFlightGetMe = null
+    })
+    return inFlightGetMe
 }
 
 // 2. List Users

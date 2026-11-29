@@ -1,392 +1,322 @@
-/* ── Page Layout ─────────────────────────────────────────────────────────── */
-.studyPage {
+/* src/pages/student/flashcards/FlipCardStudyPage.module.css */
+
+.container {
+    max-width: 760px;
+    margin: 0 auto;
+    padding: 32px 16px 64px;
     display: flex;
     flex-direction: column;
-    min-height: 100vh;
-    background: var(--bg-page-gradient);
-    padding: 16px;
+    gap: 20px;
+}
+
+.loadingContainer {
+    max-width: 760px;
+    margin: 40px auto;
+    padding: 0 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
 /* ── Top Bar ─────────────────────────────────────────────────────────────── */
 .topBar {
     display: flex;
-    align-items: center;
     justify-content: space-between;
-    padding: 12px 20px;
-    background: var(--color-surface-card);
-    border: 1px solid var(--color-border-soft);
-    border-radius: var(--radius-lg);
-    box-shadow: var(--primitive-shadow-sm);
-    margin-bottom: 24px;
-    flex-shrink: 0;
-}
-
-.backBtn {
-    background: transparent;
-    border: none;
-    color: var(--color-text-secondary);
-    font-size: 14px;
-    font-weight: 600;
-    cursor: pointer;
-    padding: 6px 12px;
-    border-radius: var(--radius-sm);
-    transition: all 0.2s ease;
-}
-
-.backBtn:hover {
-    background: var(--color-surface-raised);
-    color: var(--color-text-primary);
-}
-
-.deckName {
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--color-text-primary);
-    text-align: center;
-    flex: 1;
-    margin: 0 16px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-}
-
-.starFilter {
-    flex-shrink: 0;
-    padding: 8px 12px;
-    border: 1px solid var(--color-border-soft);
-    border-radius: var(--radius-full);
-    background: var(--color-surface-card);
-    color: var(--color-text-primary);
-    font-weight: 600;
-    cursor: pointer;
-}
-
-.emptyStarred {
-    display: flex;
-    min-height: 60vh;
     align-items: center;
-    justify-content: center;
-    flex-direction: column;
-    gap: 12px;
-    color: var(--color-text-secondary);
-    text-align: center;
+    gap: 16px;
+    flex-wrap: wrap;
 }
 
-.timer {
-    font-family: var(--primitive-font-mono);
-    font-size: 14px;
+.backBtnContent {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.9rem;
     font-weight: 600;
-    color: var(--color-brand-primary);
-    background: rgba(23, 86, 118, 0.1);
-    padding: 4px 10px;
-    border-radius: var(--radius-full);
 }
 
-/* ── Shortcut Hint ───────────────────────────────────────────────────────── */
-.shortcutHint {
+.progressGroup {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.progressBarTrack {
+    width: 120px;
+    height: 6px;
+    background: var(--color-surface-sunken, rgba(0, 0, 0, 0.06));
+    border-radius: 9999px;
+    overflow: hidden;
+}
+
+.progressBarFill {
+    height: 100%;
+    background: linear-gradient(
+        90deg,
+        var(--color-brand-primary, #2484b5),
+        var(--color-brand-secondary, #d62839)
+    );
+    border-radius: 9999px;
+    transition: width 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.progressCounter {
+    font-size: 0.85rem;
+    font-weight: 700;
+    color: var(--color-text-secondary);
+    min-width: 45px;
+    text-align: right;
+}
+
+/* ── Completion / Empty State Card ───────────────────────────────────────── */
+.completedCard {
     text-align: center;
-    font-size: 12px;
-    color: var(--color-text-muted);
-    margin-bottom: 16px;
+    padding: 60px 24px;
+    background: var(--color-surface-card);
+    border-radius: 20px;
+    border: 1px solid var(--color-border-soft);
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.04);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    animation: fadeIn 0.3s ease;
 }
 
-.kbKey {
+.iconWrapper {
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 2px 6px;
-    border: 1px solid var(--color-border-medium);
-    border-radius: 4px;
-    background: var(--color-surface-card);
-    color: var(--color-text-secondary);
-    font-family: var(--primitive-font-mono);
-    font-size: 11px;
-    font-weight: 600;
-    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.05);
+    width: 68px;
+    height: 68px;
+    border-radius: 50%;
+    background: rgba(34, 197, 94, 0.12);
+    color: var(--color-success, #22c55e);
+    margin-bottom: 20px;
 }
 
-/* ── Card Area ───────────────────────────────────────────────────────────── */
-.cardArea {
+.completedTitle {
+    font-size: 1.35rem;
+    font-weight: 800;
+    color: var(--color-text-primary);
+    margin: 0 0 10px;
+    line-height: 1.3;
+}
+
+.completedText {
+    font-size: 0.95rem;
+    color: var(--color-text-secondary);
+    max-width: 480px;
+    margin: 0 0 28px;
+    line-height: 1.6;
+}
+
+.actionGroup {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+    flex-wrap: wrap;
+}
+
+.modeToggleBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 12px;
+    border-radius: 999px;
+    background: var(--color-surface-raised, rgba(0, 0, 0, 0.04));
+    border: 1px solid var(--color-border-soft);
+    color: var(--color-text-secondary);
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.modeToggleBtn:hover {
+    background: rgba(36, 132, 181, 0.1);
+    color: var(--color-brand-primary, #2484b5);
+    border-color: rgba(36, 132, 181, 0.3);
+}
+
+.modeBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: rgba(36, 132, 181, 0.1);
+    color: var(--color-brand-primary, #2484b5);
+    border: 1px solid rgba(36, 132, 181, 0.25);
+}
+
+/* ── Word List Preview Section ───────────────────────────────────────────── */
+.wordListSection {
+    margin-top: 32px;
+    width: 100%;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    animation: fadeIn 0.3s ease;
+}
+
+.wordListHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--color-border-soft);
+    flex-wrap: wrap;
+}
+
+.wordListTitle {
+    font-size: 1.15rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.wordListCount {
+    font-size: 0.82rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: rgba(36, 132, 181, 0.1);
+    color: var(--color-brand-primary, #2484b5);
+}
+
+.wordSearchInput {
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border-soft);
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    font-size: 0.84rem;
+    outline: none;
+    min-width: 220px;
+    transition: border-color 0.2s;
+}
+
+.wordSearchInput:focus {
+    border-color: var(--color-brand-primary, #2484b5);
+}
+
+.wordTable {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.wordRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 14px 18px;
+    background: var(--color-surface-card);
+    border: 1px solid var(--color-border-soft);
+    border-radius: 14px;
+    gap: 16px;
+    transition:
+        border-color 0.2s,
+        box-shadow 0.2s;
+}
+
+.wordRow:hover {
+    border-color: rgba(36, 132, 181, 0.4);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.04);
+}
+
+.wordMainCol {
     flex: 1;
     display: flex;
     flex-direction: column;
-    align-items: center;
-    width: 100%;
-}
-
-/* ── Loading / Error Screens ─────────────────────────────────────────────── */
-.loadingScreen,
-.errorScreen {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    background: var(--bg-page-gradient);
-    gap: 16px;
-    color: var(--color-text-secondary);
-}
-
-.loadingSpinner {
-    width: 40px;
-    height: 40px;
-    border: 3px solid var(--color-border-soft);
-    border-top-color: var(--color-brand-primary);
-    border-radius: 50%;
-    animation: spin 1s linear infinite;
-}
-
-@keyframes spin {
-    to {
-        transform: rotate(360deg);
-    }
-}
-
-.errorMsg {
-    color: var(--color-status-danger);
-    font-weight: 500;
-}
-
-.retryBtn,
-.exitBtn {
-    padding: 8px 16px;
-    border-radius: var(--radius-md);
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.retryBtn {
-    background: var(--color-brand-primary);
-    color: white;
-    border: none;
-}
-.retryBtn:hover {
-    background: var(--color-brand-primary-hover);
-}
-
-.exitBtn {
-    background: transparent;
-    color: var(--color-text-secondary);
-    border: 1px solid var(--color-border-soft);
-}
-.exitBtn:hover {
-    background: var(--color-surface-raised);
-}
-
-/* ── Session Summary Screen ──────────────────────────────────────────────── */
-.summaryScreen {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 100vh;
-    background: var(--bg-page-gradient);
-    padding: 20px;
-}
-
-.summaryCard {
-    background: var(--color-surface-card);
-    border: 1px solid var(--color-border-soft);
-    border-radius: var(--radius-xl);
-    padding: 40px 32px;
-    box-shadow: var(--primitive-shadow-lg);
-    width: 100%;
-    max-width: 480px;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    text-align: center;
-    animation: scaleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1);
-}
-
-@keyframes scaleIn {
-    from {
-        transform: scale(0.9);
-        opacity: 0;
-    }
-    to {
-        transform: scale(1);
-        opacity: 1;
-    }
-}
-
-.summaryIcon {
-    font-size: 64px;
-    margin-bottom: 16px;
-    filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.1));
-}
-
-.summaryTitle {
-    font-size: 24px;
-    font-weight: 800;
-    color: var(--color-text-primary);
-    margin: 0 0 8px;
-}
-
-.summarySubtitle {
-    font-size: 15px;
-    color: var(--color-text-secondary);
-    margin: 0 0 32px;
-}
-.summarySubtitle strong {
-    color: var(--color-brand-primary);
-}
-
-/* Score Ring */
-.scoreRing {
-    position: relative;
-    width: 120px;
-    height: 120px;
-    margin-bottom: 32px;
-}
-
-.scoreCircle {
-    width: 100%;
-    height: 100%;
-}
-
-.scoreCircle circle {
-    transition: stroke-dasharray 1s ease-out;
-}
-
-.scoreText {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
-
-.scoreValue {
-    font-size: 28px;
-    font-weight: 800;
-    color: var(--color-text-primary);
-    line-height: 1;
-}
-
-.scoreLabel {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--color-text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-    margin-top: 4px;
-}
-
-/* Breakdown Bar */
-.breakdownBar {
-    width: 100%;
-    height: 12px;
-    background: var(--color-surface-raised);
-    border-radius: var(--radius-full);
-    display: flex;
-    overflow: hidden;
-    margin-bottom: 16px;
-}
-
-.breakdownSegment {
-    height: 100%;
-    transition: all 0.3s ease;
-}
-.breakdownSegment:first-child {
-    border-radius: var(--radius-full) 0 0 var(--radius-full);
-}
-.breakdownSegment:last-child {
-    border-radius: 0 var(--radius-full) var(--radius-full) 0;
-}
-.breakdownSegment:only-child {
-    border-radius: var(--radius-full);
-}
-
-/* Counts Grid */
-.counts {
-    display: flex;
-    justify-content: space-between;
-    width: 100%;
-    margin-bottom: 32px;
-    padding-top: 16px;
-    border-top: 1px solid var(--color-border-soft);
-}
-
-.countItem {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
     gap: 4px;
 }
 
-.countDot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
+.wordHeadline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
-.countLabel {
-    font-size: 12px;
+.wordText {
+    font-size: 1.05rem;
+    font-weight: 700;
+    color: var(--color-text-primary);
+}
+
+.wordIpa {
+    font-family: var(--primitive-font-mono, monospace);
+    font-size: 0.85rem;
+    color: var(--color-text-tertiary);
+}
+
+.wordTypeTag {
+    font-size: 0.72rem;
+    padding: 2px 7px;
+    border-radius: 4px;
+    background: rgba(36, 132, 181, 0.1);
+    color: var(--color-brand-primary, #2484b5);
     font-weight: 600;
+    text-transform: lowercase;
+}
+
+.wordDef {
+    font-size: 0.88rem;
     color: var(--color-text-secondary);
 }
 
-.countValue {
-    font-size: 18px;
-    font-weight: 800;
+.wordExample {
+    font-size: 0.82rem;
+    font-style: italic;
+    color: var(--color-text-tertiary);
 }
 
-/* Actions */
-.summaryActions {
+.wordActionCol {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-    width: 100%;
+    align-items: center;
+    gap: 8px;
 }
 
-.restartBtn,
-.exitBtn {
-    width: 100%;
-    padding: 12px;
-    border-radius: var(--radius-md);
-    font-size: 15px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.restartBtn {
-    background: rgba(214, 40, 57, 0.1);
-    color: #d62839;
-    border: 1px solid rgba(214, 40, 57, 0.2);
-}
-.restartBtn:hover {
-    background: rgba(214, 40, 57, 0.15);
-    transform: translateY(-1px);
-}
-
-.exitBtn {
-    background: var(--color-brand-primary);
-    color: white;
-    border: none;
-}
-.exitBtn:hover {
-    background: var(--color-brand-primary-hover);
-    transform: translateY(-1px);
+@keyframes fadeIn {
+    from {
+        opacity: 0;
+        transform: translateY(6px);
+    }
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
 }
 
 /* ── Responsive ──────────────────────────────────────────────────────────── */
-@media (max-width: 480px) {
-    .studyPage {
-        padding: 12px;
+@media (max-width: 600px) {
+    .container {
+        padding: 20px 12px 48px;
     }
 
-    .topBar {
-        padding: 8px 12px;
+    .completedCard {
+        padding: 40px 16px;
     }
 
-    .deckName {
-        font-size: 14px;
+    .progressBarTrack {
+        width: 80px;
     }
 
-    .summaryCard {
-        padding: 24px 20px;
+    .wordRow {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 12px;
+    }
+
+    .wordActionCol {
+        width: 100%;
+        justify-content: flex-end;
     }
 }

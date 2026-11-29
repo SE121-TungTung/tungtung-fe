@@ -1,30 +1,77 @@
-/* src/components/common/navigation/Pagination.module.css */
 .pagination {
     display: flex;
     justify-content: center;
     align-items: center;
-    gap: 16px; /* Khoảng cách giữa các phần tử */
-    padding: 12px 0; /* Chỉ cần padding trên dưới */
-    user-select: none; /* Tránh chọn text khi bấm nhanh */
+    gap: 12px;
+    padding: 8px 0 4px;
+    user-select: none;
+    font-family: var(--primitive-font-sans);
 }
 
 .pageInfo {
-    font-size: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    min-width: 108px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 0.84375rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
     color: var(--color-text-secondary);
-    min-width: 80px; /* Đảm bảo đủ chỗ cho text "Trang X / Y" */
-    text-align: center;
+    background: var(--glass-panel-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
 }
 
 .navButton {
-    /* Có thể thêm style riêng nếu ButtonGhost mặc định không đủ */
-    /* Ví dụ: đảm bảo icon và text căn giữa */
     display: inline-flex;
     align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 38px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    box-shadow: var(--glass-panel-shadow);
+    color: var(--color-text-primary);
+    font-family: var(--primitive-font-sans);
+    font-size: 0.84375rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease,
+        color 0.2s ease;
 }
 
-.navButton img,
-.navButton svg {
-    width: 16px;
-    height: 16px;
-    opacity: 0.8;
+.navButton:hover:not(:disabled) {
+    border-color: var(--color-brand-accent);
+    box-shadow: var(--glass-panel-shadow-hover);
+}
+
+.navButton:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+.navButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+:global([data-theme='monochrome']) .pageInfo,
+:global([data-theme='monochrome']) .navButton {
+    background: var(--color-surface-card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: var(--color-border-strong);
+    box-shadow: none;
 }

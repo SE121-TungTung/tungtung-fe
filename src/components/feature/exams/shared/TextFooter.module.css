@@ -1,132 +1,162 @@
 .footer {
-    background-color: #fff;
-    border-top: 1px solid #d9d9d9;
-    padding: 12px 20px;
+    background-color: #ffffff;
+    border-top: 1px solid
+        color-mix(in oklab, var(--color-brand-primary, #175676) 14%, #d9d9d9);
+    padding: 10px 20px;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
     flex-shrink: 0;
-    box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.05);
-}
-
-.footerRow {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    width: 100%;
+    box-shadow: 0 -2px 10px rgba(15, 23, 42, 0.05);
 }
 
 /* ============================================
-   SECTION NAVIGATION (Row 1)
+   ROW 1: SECTION & PART SWITCHER TABS
    ============================================ */
+.topRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    flex-wrap: wrap;
+}
+
 .passageNav {
     display: flex;
+    align-items: center;
     gap: 8px;
-    flex-shrink: 0;
+    flex: 1;
+    min-width: 0;
+    overflow-x: auto;
+    scrollbar-width: thin;
 }
 
 .passageButton {
-    padding: 6px 16px;
-    font-size: 14px;
+    padding: 6px 14px;
+    font-size: 13.5px;
     font-weight: 500;
-    border: 1px solid #ccc;
-    background-color: #f5f5f5;
-    color: #595959;
-    border-radius: 4px;
+    border: 1px solid #cbd5e1;
+    background-color: #f8fafc;
+    color: #475569;
+    border-radius: 8px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all 0.16s ease;
+    white-space: nowrap;
 }
 
 .passageButton:hover {
-    background-color: #eee;
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
 }
 
 .passageButton.active {
-    background-color: #555;
-    color: #fff;
-    border-color: #000;
+    background-color: var(--color-brand-primary, #175676);
+    color: #ffffff;
+    border-color: var(--color-brand-primary, #175676);
     font-weight: 600;
 }
 
-.passageButton:disabled {
-    opacity: 0.7;
-    cursor: not-allowed;
+.sectionStaticLabel {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 12px;
+    border-radius: 8px;
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 8%,
+        #f8fafc
+    );
+    color: var(--color-brand-primary, #175676);
+    font-size: 13px;
+    font-weight: 600;
 }
 
-/* ============================================
-   PART NAVIGATION (Row 2) - NEW
-   ============================================ */
-.partNav {
+.partNav,
+.partNavSecondary {
     display: flex;
     gap: 6px;
     flex-wrap: wrap;
-    width: 100%;
-}
-
-.partButton {
-    padding: 5px 14px;
-    font-size: 13px;
-    font-weight: 500;
-    border: 1px solid #d0d0d0;
-    background-color: #fafafa;
-    color: #666;
-    border-radius: 4px;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.partButton:hover {
-    background-color: #f0f0f0;
-    border-color: #bbb;
-}
-
-.partButton.active {
-    background-color: #555;
-    color: #fff;
-    border-color: #000;
-    font-weight: 600;
-}
-
-/* ============================================
-   FOOTER ACTIONS (Submit, Review)
-   ============================================ */
-.footerActions {
-    display: flex;
-    gap: 12px;
-    flex-shrink: 0;
     align-items: center;
 }
 
+.partButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 5px 12px;
+    font-size: 13px;
+    font-weight: 500;
+    border: 1px solid #cbd5e1;
+    background-color: #f8fafc;
+    color: #475569;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.16s ease;
+    white-space: nowrap;
+}
+
+.partButton:hover {
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
+}
+
+.partButton.active {
+    background-color: var(--color-brand-primary, #175676);
+    color: #ffffff;
+    border-color: var(--color-brand-primary, #175676);
+    font-weight: 600;
+}
+
+.partCountPill {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: rgba(15, 23, 42, 0.08);
+    color: inherit;
+}
+
+.partButton.active .partCountPill {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
 /* ============================================
-   QUESTION NAVIGATION (Row 3)
+   ROW 2: QUESTION NUMBERS & BOTTOM-RIGHT ACTIONS
    ============================================ */
+.bottomRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    padding-top: 6px;
+    border-top: 1px solid #f1f5f9;
+}
+
 .questionNav {
     display: flex;
     flex-wrap: nowrap;
     gap: 6px;
-    width: 100%;
+    flex: 1;
+    min-width: 0;
     overflow-x: auto;
-    padding: 4px;
+    padding: 2px 0;
     scrollbar-width: thin;
-    scrollbar-color: #ccc #eee;
 }
 
-.questionNav::-webkit-scrollbar {
-    height: 6px;
-}
-
-.questionNav::-webkit-scrollbar-track {
-    background: #eee;
-    border-radius: 3px;
-}
-
-.questionNav::-webkit-scrollbar-thumb {
-    background: #ccc;
-    border-radius: 3px;
-}
-
-.questionNav::-webkit-scrollbar-thumb:hover {
-    background: #bbb;
+.footerActions {
+    display: flex;
+    gap: 10px;
+    flex-shrink: 0;
+    align-items: center;
+    margin-left: auto;
 }
 
 /* Question Number Buttons */
@@ -135,56 +165,57 @@
     height: 32px;
     padding: 0 8px;
     font-size: 13px;
-    border-radius: 4px;
-    border: 1px solid #ccc;
-    background-color: #f9f9f9;
-    color: #555;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    border-radius: 7px;
+    border: 1px solid #cbd5e1;
+    background-color: #ffffff;
+    color: #475569;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: all 0.15s ease;
     flex-shrink: 0;
 }
 
 .navButton:hover {
-    background-color: #eee;
-    border-color: #bbb;
+    background-color: #f1f5f9;
+    border-color: #94a3b8;
+    color: #0f172a;
 }
 
-/* Current Question */
-.navButton.current {
-    background-color: #555;
-    color: #fff;
-    border-color: #555;
+.navButton.answered {
+    background-color: color-mix(
+        in oklab,
+        var(--color-brand-accent, #4ba3c3) 14%,
+        #ffffff
+    );
+    border-color: color-mix(
+        in oklab,
+        var(--color-brand-accent, #4ba3c3) 45%,
+        #cbd5e1
+    );
+    color: var(--color-brand-primary, #175676);
     font-weight: 600;
 }
 
-/* Reviewed Question (Circle) */
+.navButton.current {
+    background-color: var(--color-brand-primary, #175676);
+    color: #ffffff;
+    border-color: var(--color-brand-primary, #175676);
+    font-weight: 700;
+    box-shadow: 0 2px 5px rgba(23, 86, 118, 0.28);
+}
+
 .navButton.reviewed {
     border-radius: 50%;
-    border-color: #555;
-    font-weight: 600;
+    border-color: #d97706;
+    box-shadow: inset 0 0 0 1px #d97706;
+    font-weight: 700;
 }
 
-/* Answered Question (Underline) */
-.navButton.answered {
-    text-decoration: underline;
-    text-underline-offset: 2px;
-}
-
-/* Current + Reviewed */
 .navButton.current.reviewed {
-    background-color: #555;
+    background-color: var(--color-brand-primary, #175676);
     border-radius: 50%;
-}
-
-/* Current + Answered */
-.navButton.current.answered {
-    background-color: #555;
-    color: #fff;
-}
-
-/* Selection highlight */
-.passageContent ::selection {
-    background-color: #555;
+    box-shadow: 0 0 0 2px #f59e0b;
 }
 
 /* ============================================
@@ -193,17 +224,26 @@
 @media (max-width: 768px) {
     .footer {
         padding: 10px 12px;
+        gap: 8px;
+    }
+
+    .bottomRow {
+        flex-wrap: wrap;
         gap: 10px;
     }
 
-    .passageNav,
-    .partNav {
-        gap: 6px;
+    .questionNav {
+        flex: 1 1 100%;
+    }
+
+    .footerActions {
+        width: 100%;
+        justify-content: flex-end;
     }
 
     .passageButton,
     .partButton {
-        padding: 4px 12px;
+        padding: 4px 10px;
         font-size: 12px;
     }
 

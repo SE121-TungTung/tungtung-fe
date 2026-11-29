@@ -1,31 +1,110 @@
-import Card from '@/components/common/card/Card'
-import ButtonGhost from '@/components/common/button/ButtonGhost'
-import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
-import s from './ExamListCard.module.css'
 import type { TestListItem, StudentTestListItem } from '@/types/test.types'
-import { getSkillAreaLabel, getDifficultyInfo } from '@/lib/test'
-
-import BackIcon from '@/assets/arrow-left.svg'
-import ClockIcon from '@/assets/History.svg'
-import QuestionIcon from '@/assets/Card Question.svg'
-import CheckIcon from '@/assets/Check Circle.svg'
-import Skeleton from '@/components/effect/Skeleton'
+import { SkillArea } from '@/types/test.types'
+import type { SkillAccent } from '@/components/common/card/SkillIllustrations'
+import ExamSectionHeader from '@/components/feature/exams/ExamSectionHeader'
+import {
+    getDifficultyBadgeMeta,
+    getExamDurationMinutes,
+    getSkillPillLabel,
+    getStudentExamState,
+    getTestTypeBadgeLabel,
+    resolveSkillAccent,
+    type ExamUserRole,
+} from '@/components/feature/exams/examCardMeta'
+import s from './ExamListCard.module.css'
 
 interface ExamListCardProps {
     title: string
     exams: (TestListItem | StudentTestListItem)[]
     onBackClick?: () => void
     onExamClick: (examId: string) => void
-    onGradingClick?: (examId: string) => void // ✅ NEW: Handler cho nút chấm điểm
+    onGradingClick?: (examId: string) => void
     onHistoryClick?: (examId: string) => void
     isLoading?: boolean
     viewMode?: 'list' | 'compact'
-    userRole:
-        | 'student'
-        | 'teacher'
-        | 'office_admin'
-        | 'center_admin'
-        | 'system_admin'
+    userRole: ExamUserRole
+    hideHeader?: boolean
+    searchQuery?: string
+    onClearSearch?: () => void
+}
+
+function renderSkillMiniIcon(accent: SkillAccent) {
+    if (accent === SkillArea.LISTENING) {
+        return (
+            <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
+                <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
+            </svg>
+        )
+    }
+
+    if (accent === SkillArea.WRITING) {
+        return (
+            <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M12 19l7-7 3 3-7 7-3-3z" />
+                <path d="M18 13l-1.5-7.5L2 2l3.5 14.5L13 18l5-5z" />
+                <path d="M2 2l7.586 7.586" />
+            </svg>
+        )
+    }
+
+    if (accent === SkillArea.SPEAKING) {
+        return (
+            <svg
+                width="13"
+                height="13"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+            >
+                <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                <line x1="12" y1="19" x2="12" y2="23" />
+                <line x1="8" y1="23" x2="16" y2="23" />
+            </svg>
+        )
+    }
+
+    return (
+        <svg
+            width="13"
+            height="13"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+        >
+            <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+            <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+        </svg>
+    )
 }
 
 export default function ExamListCard({
@@ -38,223 +117,470 @@ export default function ExamListCard({
     isLoading = false,
     viewMode = 'list',
     userRole,
+    hideHeader = false,
+    searchQuery,
+    onClearSearch,
 }: ExamListCardProps) {
-    const backButton = onBackClick ? (
-        <ButtonGhost
-            size="sm"
-            mode="light"
-            leftIcon={<img src={BackIcon} alt="back" />}
-            onClick={onBackClick}
-        >
-            Quay lại
-        </ButtonGhost>
-    ) : null
+    const trimmedQuery = searchQuery?.trim() ?? ''
 
-    const ExamItemSkeleton = () => (
-        <li className={s.examItem} style={{ pointerEvents: 'none' }}>
-            <div className={s.examMain}>
-                <div className={s.examHeader}>
-                    <Skeleton
-                        width="40%"
-                        height={24}
-                        style={{ marginBottom: 8 }}
-                    />
-                    <Skeleton width={60} height={20} />
-                </div>
-                <Skeleton variant="text" count={2} />
-                <Skeleton width="80%" height={16} style={{ marginTop: 8 }} />
-                <div
-                    className={s.examMeta}
-                    style={{ marginTop: 12, display: 'flex', gap: 12 }}
+    const renderListContent = () => {
+        if (isLoading) {
+            return (
+                <ul
+                    className={s.examList}
+                    role="list"
+                    aria-busy="true"
+                    aria-label="Đang tải danh sách bài thi"
                 >
-                    <Skeleton width={80} height={16} />
-                    <Skeleton width={80} height={16} />
-                    <Skeleton width={60} height={20} />
+                    {[1, 2, 3].map((idx) => (
+                        <li key={idx} className={s.examListItem}>
+                            <div className={s.skeletonRowCard}>
+                                <div className={s.skeletonMain}>
+                                    <span
+                                        className={`${s.shimmerBar} ${s.shimmerBadges}`}
+                                    />
+                                    <span
+                                        className={`${s.shimmerBar} ${s.shimmerTitle}`}
+                                    />
+                                    <span
+                                        className={`${s.shimmerBar} ${s.shimmerMeta}`}
+                                    />
+                                </div>
+                                <span
+                                    className={`${s.shimmerBar} ${s.shimmerBtn}`}
+                                />
+                            </div>
+                        </li>
+                    ))}
+                </ul>
+            )
+        }
+
+        if (exams.length === 0) {
+            return (
+                <div className={s.emptyStateCard}>
+                    <div className={s.emptyIconWrap} aria-hidden="true">
+                        <svg
+                            width="22"
+                            height="22"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="1.9"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <circle cx="11" cy="11" r="8" />
+                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                        </svg>
+                    </div>
+                    <h3 className={s.emptyTitle}>
+                        Không tìm thấy đề thi phù hợp
+                    </h3>
+                    <p className={s.emptyDesc}>
+                        {trimmedQuery
+                            ? `Không có kết quả cho từ khóa "${trimmedQuery}". Hãy thử từ khóa khác hoặc xóa bộ lọc.`
+                            : 'Hiện chưa có đề thi nào trong mục này.'}
+                    </p>
+                    {trimmedQuery && onClearSearch && (
+                        <button
+                            type="button"
+                            className={s.clearFilterBtn}
+                            onClick={onClearSearch}
+                        >
+                            Xóa bộ lọc tìm kiếm
+                        </button>
+                    )}
                 </div>
-            </div>
-        </li>
-    )
-
-    const renderExamItem = (exam: TestListItem | StudentTestListItem) => {
-        const isStudentView = 'canAttempt' in exam
-        const studentExam = isStudentView ? (exam as StudentTestListItem) : null
-        const canAttempt = studentExam?.canAttempt ?? true
-
-        const isTeacherView = userRole === 'teacher'
-        const testExam = !isStudentView ? (exam as TestListItem) : null
-        const hasPendingAttempts =
-            testExam?.pendingAttemptsCount && testExam.pendingAttemptsCount > 0
-
-        const skillLabel =
-            'skill' in exam ? getSkillAreaLabel(exam.skill) : 'N/A'
-        const difficultyInfo =
-            'difficulty' in exam
-                ? getDifficultyInfo(exam.difficulty)
-                : { label: 'N/A', color: 'gray' }
-
-        const duration =
-            'timeLimitMinutes' in exam && exam.timeLimitMinutes
-                ? exam.timeLimitMinutes
-                : 'durationMinutes' in exam && exam.durationMinutes
-                  ? exam.durationMinutes
-                  : 0
+            )
+        }
 
         return (
-            <li
-                key={exam.id}
-                className={`${s.examItem} ${!canAttempt && isStudentView ? s.disabled : ''}`}
-                role="button"
-                tabIndex={0}
-            >
-                <div
-                    className={s.examMain}
-                    onClick={() => onExamClick(exam.id)}
-                >
-                    <div className={s.examHeader}>
-                        <h4 className={s.examTitle}>{exam.title}</h4>
-                        <span
-                            className={s.difficulty}
-                            style={{
-                                backgroundColor: `var(--color-${difficultyInfo.color}-100)`,
-                                color: `var(--color-${difficultyInfo.color}-700)`,
-                            }}
-                        >
-                            {difficultyInfo.label}
-                        </span>
+            <ul className={s.examList} role="list">
+                {exams.map((exam) => {
+                    const isStudentView = 'canAttempt' in exam
+                    const studentExam = isStudentView
+                        ? (exam as StudentTestListItem)
+                        : null
+                    const testExam = !isStudentView
+                        ? (exam as TestListItem)
+                        : null
 
-                        {isTeacherView && hasPendingAttempts && (
-                            <span className={s.pendingBadge}>
-                                🔔 {testExam.pendingAttemptsCount} bài chờ chấm
-                            </span>
-                        )}
-                    </div>
+                    const accent = resolveSkillAccent(
+                        'skill' in exam ? exam.skill : null
+                    )
+                    const skillLabel = getSkillPillLabel(
+                        'skill' in exam ? exam.skill : null
+                    )
+                    const difficultyMeta = getDifficultyBadgeMeta(
+                        'difficulty' in exam ? exam.difficulty : null
+                    )
+                    const testTypeLabel = getTestTypeBadgeLabel(
+                        'testType' in exam ? exam.testType : null
+                    )
+                    const duration = getExamDurationMinutes(exam)
 
-                    {exam.description && viewMode === 'list' && (
-                        <p className={s.examDesc}>{exam.description}</p>
-                    )}
+                    const isTeacherView = userRole === 'teacher'
+                    const isStudentRole = userRole === 'student'
+                    const studentState = studentExam
+                        ? getStudentExamState(studentExam, isStudentRole)
+                        : null
 
-                    <div className={s.examMeta}>
-                        <div className={s.metaItem}>
-                            <img src={ClockIcon} alt="duration" />
-                            <span>{duration} phút</span>
-                        </div>
-                        <div className={s.metaItem}>
-                            <img src={QuestionIcon} alt="questions" />
-                            <span>{exam.totalQuestions} câu</span>
-                        </div>
-                        <span className={s.skillBadge}>{skillLabel}</span>
-                    </div>
+                    const canAttempt = studentState
+                        ? studentState.canAttempt
+                        : true
+                    const hasPendingAttempts = Boolean(
+                        isTeacherView &&
+                        testExam?.pendingAttemptsCount &&
+                        testExam.pendingAttemptsCount > 0
+                    )
 
-                    {isStudentView && studentExam && (
-                        <div className={s.studentMeta}>
-                            <span className={s.attempts}>
-                                Đã làm:{' '}
-                                <strong>
-                                    {studentExam.attemptsCount}/
-                                    {studentExam.maxAttempts}
-                                </strong>
-                            </span>
-                            {studentExam.latestAttemptScore !== undefined &&
-                                studentExam.latestAttemptScore !== null && (
-                                    <span className={s.score}>
-                                        <img src={CheckIcon} alt="score" />
-                                        Điểm:{' '}
-                                        <strong>
-                                            {Number(
-                                                studentExam.latestAttemptScore
-                                            ).toFixed(1)}
-                                        </strong>
-                                    </span>
-                                )}
-                        </div>
-                    )}
-                </div>
+                    const ctaLabel = studentState
+                        ? studentState.ctaLabel
+                        : isTeacherView
+                          ? 'Xem chi tiết'
+                          : 'Làm bài ngay'
 
-                <div className={s.examAction}>
-                    {isTeacherView && onGradingClick ? (
-                        <div className={s.teacherActions}>
-                            <ButtonGhost
-                                size="sm"
-                                mode="light"
-                                onClick={(e) => {
-                                    e.stopPropagation()
-                                    onExamClick(exam.id)
-                                }}
+                    const accentClass =
+                        s[`accent_${accent}`] ?? s.accent_reading
+                    const difficultyClass =
+                        s[`tone_${difficultyMeta.tone}`] ?? s.tone_neutral
+
+                    return (
+                        <li key={exam.id} className={s.examListItem}>
+                            <article
+                                className={`${s.examRowCard} ${accentClass} ${
+                                    !canAttempt && isStudentView
+                                        ? s.isExhausted
+                                        : ''
+                                }`}
                             >
-                                Xem chi tiết
-                            </ButtonGhost>
-                            {testExam?.totalAttemptsCount &&
-                                testExam.totalAttemptsCount > 0 && (
-                                    <ButtonPrimary
-                                        size="sm"
-                                        onClick={(e) => {
-                                            e.stopPropagation()
-                                            onGradingClick(exam.id)
-                                        }}
+                                <div className={s.rowAura} aria-hidden="true" />
+                                <div
+                                    className={s.glassSheen}
+                                    aria-hidden="true"
+                                />
+
+                                <div className={s.examMain}>
+                                    <div className={s.badgeStrip}>
+                                        <span className={s.skillPill}>
+                                            {renderSkillMiniIcon(accent)}
+                                            <span>{skillLabel}</span>
+                                        </span>
+
+                                        {testTypeLabel && (
+                                            <span className={s.testTypePill}>
+                                                {testTypeLabel}
+                                            </span>
+                                        )}
+
+                                        <span
+                                            className={`${s.difficultyPill} ${difficultyClass}`}
+                                        >
+                                            {difficultyMeta.label}
+                                        </span>
+
+                                        {isStudentView &&
+                                            studentState?.statusLabel && (
+                                                <span
+                                                    className={`${s.statusPill} ${
+                                                        s[
+                                                            `status_${studentState.statusTone}`
+                                                        ] ?? ''
+                                                    }`}
+                                                >
+                                                    {studentState.statusLabel}
+                                                </span>
+                                            )}
+
+                                        {hasPendingAttempts && testExam && (
+                                            <span className={s.pendingBadge}>
+                                                <svg
+                                                    width="12"
+                                                    height="12"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="2.1"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    aria-hidden="true"
+                                                >
+                                                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                                                    <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                                                </svg>
+                                                <span>
+                                                    {
+                                                        testExam.pendingAttemptsCount
+                                                    }{' '}
+                                                    bài chờ chấm
+                                                </span>
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    <h3
+                                        className={s.examTitle}
+                                        title={exam.title}
                                     >
-                                        Chấm điểm
-                                        {hasPendingAttempts &&
-                                            ` (${testExam.pendingAttemptsCount})`}
-                                    </ButtonPrimary>
-                                )}
-                        </div>
-                    ) : isStudentView ? (
-                        /* Student view */
-                        <div
-                            className={s.studentActions}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            {studentExam &&
-                                studentExam.attemptsCount > 0 &&
-                                onHistoryClick && (
-                                    <ButtonGhost
-                                        size="sm"
-                                        mode="light"
-                                        onClick={() => onHistoryClick(exam.id)}
-                                        style={{ marginRight: 8 }}
-                                    >
-                                        Lịch sử
-                                    </ButtonGhost>
-                                )}
-                            {canAttempt ? (
-                                <ButtonPrimary
-                                    size="sm"
-                                    onClick={() => onExamClick(exam.id)}
-                                >
-                                    Làm bài
-                                </ButtonPrimary>
-                            ) : (
-                                <span className={s.disabledText}>Hết lượt</span>
-                            )}
-                        </div>
-                    ) : null}
-                </div>
-            </li>
+                                        {exam.title}
+                                    </h3>
+
+                                    {exam.description &&
+                                        viewMode === 'list' && (
+                                            <p className={s.examDesc}>
+                                                {exam.description}
+                                            </p>
+                                        )}
+
+                                    <div className={s.specsRow}>
+                                        <span className={s.specItem}>
+                                            <svg
+                                                width="14"
+                                                height="14"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                <circle
+                                                    cx="12"
+                                                    cy="12"
+                                                    r="10"
+                                                />
+                                                <polyline points="12 6 12 12 16 14" />
+                                            </svg>
+                                            <span>
+                                                {duration > 0
+                                                    ? `${duration} phút`
+                                                    : 'Tự do'}
+                                            </span>
+                                        </span>
+
+                                        <span className={s.specItem}>
+                                            <svg
+                                                width="14"
+                                                height="14"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                <path d="M9 11l3 3L22 4" />
+                                                <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                                            </svg>
+                                            <span>
+                                                {exam.totalQuestions} câu hỏi
+                                            </span>
+                                        </span>
+
+                                        {isStudentView && studentState && (
+                                            <span className={s.specItem}>
+                                                <svg
+                                                    width="14"
+                                                    height="14"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="2"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    aria-hidden="true"
+                                                >
+                                                    <polyline points="23 4 23 10 17 10" />
+                                                    <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                                                </svg>
+                                                <span>
+                                                    {studentState.attemptsLabel}
+                                                </span>
+                                            </span>
+                                        )}
+
+                                        {isStudentView &&
+                                            studentExam?.latestAttemptScore !==
+                                                undefined &&
+                                            studentExam?.latestAttemptScore !==
+                                                null && (
+                                                <span className={s.scoreMeta}>
+                                                    Điểm gần nhất:{' '}
+                                                    <strong>
+                                                        {Number(
+                                                            studentExam.latestAttemptScore
+                                                        ).toFixed(1)}
+                                                    </strong>
+                                                </span>
+                                            )}
+                                    </div>
+                                </div>
+
+                                <div className={s.examAction}>
+                                    {isTeacherView && onGradingClick ? (
+                                        <div className={s.actionGroup}>
+                                            {testExam?.totalAttemptsCount &&
+                                                testExam.totalAttemptsCount >
+                                                    0 && (
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            s.secondaryBtn
+                                                        }
+                                                        onClick={() =>
+                                                            onGradingClick(
+                                                                exam.id
+                                                            )
+                                                        }
+                                                    >
+                                                        <span>
+                                                            Chấm điểm
+                                                            {hasPendingAttempts
+                                                                ? ` (${testExam.pendingAttemptsCount})`
+                                                                : ''}
+                                                        </span>
+                                                    </button>
+                                                )}
+
+                                            <button
+                                                type="button"
+                                                className={`${s.primaryBtn} ${s.rowStretchBtn}`}
+                                                onClick={() =>
+                                                    onExamClick(exam.id)
+                                                }
+                                                aria-label={`Xem chi tiết: ${exam.title}`}
+                                            >
+                                                <span>Xem chi tiết</span>
+                                                <svg
+                                                    width="15"
+                                                    height="15"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="2.1"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    className={s.ctaArrow}
+                                                    aria-hidden="true"
+                                                >
+                                                    <line
+                                                        x1="5"
+                                                        y1="12"
+                                                        x2="19"
+                                                        y2="12"
+                                                    />
+                                                    <polyline points="12 5 19 12 12 19" />
+                                                </svg>
+                                            </button>
+                                        </div>
+                                    ) : (
+                                        <div className={s.actionGroup}>
+                                            {isStudentView &&
+                                                studentExam &&
+                                                studentExam.attemptsCount > 0 &&
+                                                onHistoryClick && (
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            s.secondaryBtn
+                                                        }
+                                                        onClick={() =>
+                                                            onHistoryClick(
+                                                                exam.id
+                                                            )
+                                                        }
+                                                        aria-label={`Xem lịch sử làm bài: ${exam.title}`}
+                                                    >
+                                                        <svg
+                                                            width="13"
+                                                            height="13"
+                                                            viewBox="0 0 24 24"
+                                                            fill="none"
+                                                            stroke="currentColor"
+                                                            strokeWidth="2"
+                                                            strokeLinecap="round"
+                                                            strokeLinejoin="round"
+                                                            aria-hidden="true"
+                                                        >
+                                                            <circle
+                                                                cx="12"
+                                                                cy="12"
+                                                                r="10"
+                                                            />
+                                                            <polyline points="12 6 12 12 16 14" />
+                                                        </svg>
+                                                        <span>Lịch sử</span>
+                                                    </button>
+                                                )}
+
+                                            {canAttempt ? (
+                                                <button
+                                                    type="button"
+                                                    className={`${s.primaryBtn} ${s.rowStretchBtn}`}
+                                                    onClick={() =>
+                                                        onExamClick(exam.id)
+                                                    }
+                                                    aria-label={`${ctaLabel}: ${exam.title}`}
+                                                >
+                                                    <span>{ctaLabel}</span>
+                                                    <svg
+                                                        width="15"
+                                                        height="15"
+                                                        viewBox="0 0 24 24"
+                                                        fill="none"
+                                                        stroke="currentColor"
+                                                        strokeWidth="2.1"
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                        className={s.ctaArrow}
+                                                        aria-hidden="true"
+                                                    >
+                                                        <line
+                                                            x1="5"
+                                                            y1="12"
+                                                            x2="19"
+                                                            y2="12"
+                                                        />
+                                                        <polyline points="12 5 19 12 12 19" />
+                                                    </svg>
+                                                </button>
+                                            ) : (
+                                                <span
+                                                    className={s.exhaustedBadge}
+                                                >
+                                                    Hết lượt
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
+                                </div>
+                            </article>
+                        </li>
+                    )
+                })}
+            </ul>
         )
     }
 
+    if (hideHeader) {
+        return <div className={s.listContainer}>{renderListContent()}</div>
+    }
+
+    const firstSkill =
+        exams.length > 0 && 'skill' in exams[0] ? exams[0].skill : null
+
     return (
-        <Card
-            title={title}
-            variant="outline"
-            mode="light"
-            controls={backButton}
-        >
-            <div className={s.cardBody}>
-                {isLoading ? (
-                    <ul className={s.examList}>
-                        {[1, 2, 3].map((i) => (
-                            <ExamItemSkeleton key={i} />
-                        ))}
-                    </ul>
-                ) : exams.length > 0 ? (
-                    <ul className={s.examList}>{exams.map(renderExamItem)}</ul>
-                ) : (
-                    <div className={s.emptyState}>
-                        Không tìm thấy bài thi nào phù hợp.
-                    </div>
-                )}
-            </div>
-        </Card>
+        <section className={s.standaloneSection}>
+            <ExamSectionHeader
+                title={title}
+                count={exams.length}
+                accent={resolveSkillAccent(firstSkill)}
+                onBackClick={onBackClick}
+            />
+            {renderListContent()}
+        </section>
     )
 }

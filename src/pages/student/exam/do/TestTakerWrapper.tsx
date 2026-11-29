@@ -7,6 +7,7 @@ import {
     type BatchSubmitSpeakingResponse,
     type Test,
     SkillArea,
+    TestType,
 } from '@/types/test.types'
 import { enhanceTestWithQuestionNumbers } from '@/utils/examHelpers'
 
@@ -15,10 +16,12 @@ import { useTestTimer } from '@/hooks/useTestTimer'
 import { useAnswerManager } from '@/hooks/useAnswerManager'
 import { useTestSubmit } from '@/hooks/useTestSubmit'
 import { useDialog } from '@/hooks/useDialog'
+import { useExamExitGuard } from '@/hooks/useExamExitGuard'
 
 // Shared Components
 import { TestHeader } from '@/components/feature/exams/shared/TextHeader'
 import { TestFooter } from '@/components/feature/exams/shared/TextFooter'
+import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
 
 // Section Views
 import ListeningSectionView from './views/ListeningSectionView'
@@ -72,9 +75,23 @@ export default function TestTakerWrapper() {
     const clearHighlightsRef = useRef<(() => void) | null>(null)
 
     // --- HOOKS ---
-    const { answers, handleAnswerChange, clearAnswers } = useAnswerManager({
-        attemptId: attemptId || '',
-        enabled: !!attemptId && !testFinished,
+    const { answers, handleAnswerChange, clearAnswers, saveAnswersNow } =
+        useAnswerManager({
+            attemptId: attemptId || '',
+            enabled: !!attemptId && !testFinished,
+        })
+
+    const {
+        isExitModalOpen,
+        requestManualExit,
+        cancelExit,
+        confirmExit,
+        markNavigationAllowed,
+    } = useExamExitGuard({
+        isActive: !isLoading && Boolean(test) && !testFinished,
+        fallbackExitPath: '/student/tests',
+        sessionKey: attemptId,
+        onBeforeExit: saveAnswersNow,
     })
 
     const { submit, isSubmitting } = useTestSubmit({
@@ -86,6 +103,7 @@ export default function TestTakerWrapper() {
                 localStorage.removeItem(`speakingResults_${attemptId}`)
                 localStorage.removeItem(`speakingUploads_${attemptId}`)
             }
+            markNavigationAllowed()
             setTestFinished(true)
             navigate(`/student/tests/results/${attemptId}`)
         },
@@ -95,23 +113,15 @@ export default function TestTakerWrapper() {
         startTime,
         timeLimitMinutes: test?.timeLimitMinutes || null,
         onTimeout: () => {
+            markNavigationAllowed()
             setTestFinished(true)
             submit(answers)
         },
         enabled: !!startTime && !testFinished && !isSubmitting,
     })
 
-    const handlePauseExit = async () => {
-        const confirmed = await showConfirm({
-            title: 'Tạm dừng bài thi?',
-            message:
-                'Tiến trình làm bài và câu trả lời của bạn đã được tự động lưu. Bạn có thể quay lại làm tiếp bất kỳ lúc nào từ danh sách bài thi.',
-            confirmText: 'Lưu & Thoát',
-            cancelText: 'Tiếp tục làm bài',
-        })
-        if (confirmed) {
-            navigate('/student/tests')
-        }
+    const handlePauseExit = () => {
+        requestManualExit()
     }
 
     // --- DATA INITIALIZATION ---
@@ -170,7 +180,7 @@ export default function TestTakerWrapper() {
 
     // --- HANDLERS ---
     const onAnswerChange = useCallback(
-        (id: string, val: any) => {
+        (id: string, val: Parameters<typeof handleAnswerChange>[1]) => {
             if (testFinished) return
             handleAnswerChange(id, val)
         },
@@ -228,10 +238,10 @@ export default function TestTakerWrapper() {
         }
 
         const confirmed = await showConfirm({
-            title: 'Nộp bài kiểm tra',
+            title: 'Submit Test',
             message: '',
-            confirmText: 'Xác nhận nộp bài',
-            cancelText: 'Tiếp tục làm bài',
+            confirmText: 'Confirm Submit',
+            cancelText: 'Continue Test',
             renderConfirm: () => (
                 <SubmitConfirmationDialog
                     answers={answers}
@@ -321,6 +331,8 @@ export default function TestTakerWrapper() {
             onToggleReview: handleToggleReview,
         }
 
+        const isStrictExam = test?.testType !== TestType.PRACTICE
+
         switch (currentSection.skillArea) {
             case SkillArea.LISTENING:
                 return (
@@ -329,6 +341,7 @@ export default function TestTakerWrapper() {
                         clearHighlightsRef={clearHighlightsRef}
                         partIndex={currentPartIndex}
                         onPartChange={handlePartChange}
+                        isExamMode={isStrictExam}
                     />
                 )
 
@@ -438,6 +451,24 @@ export default function TestTakerWrapper() {
                     currentSection?.skillArea === SkillArea.WRITING
                 }
             />
+
+            <ExamSessionModal
+                isOpen={isExitModalOpen}
+                tone="warning"
+                badgeText="Test in progress"
+                title="Leave this test session?"
+                primaryLabel="Stay & Continue"
+                onPrimary={cancelExit}
+                secondaryLabel="Leave Test"
+                onSecondary={confirmExit}
+                onDismiss={cancelExit}
+            >
+                <p>
+                    Your entered answers are automatically saved, but the test
+                    countdown timer will keep running. Are you sure you want to
+                    leave the test room now?
+                </p>
+            </ExamSessionModal>
         </div>
     )
 }

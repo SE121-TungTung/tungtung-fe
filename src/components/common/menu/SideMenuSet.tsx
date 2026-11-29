@@ -8,13 +8,16 @@ export type SideMenuItem = {
     id?: string
     label: React.ReactNode
     icon?: React.ReactNode
+    href?: string
     active?: boolean
     subItems?: SideMenuItem[]
-    onClick?: (e: React.MouseEvent) => void
+    onClick?: (e: React.MouseEvent | React.KeyboardEvent) => void
 }
 
-export interface SideMenuProps
-    extends Omit<React.HTMLAttributes<HTMLElement>, 'onSelect' | 'title'> {
+export interface SideMenuProps extends Omit<
+    React.HTMLAttributes<HTMLElement>,
+    'onSelect' | 'title'
+> {
     title?: React.ReactNode
     titleIcon?: React.ReactNode
     items: SideMenuItem[]
@@ -126,7 +129,7 @@ export default function SideMenu({
                                                 isExpanded ? null : key
                                             )
                                         } else {
-                                            it.onClick?.(e as any)
+                                            it.onClick?.(e)
                                         }
                                     }
                                 }}
@@ -150,6 +153,7 @@ export default function SideMenu({
                                         strokeWidth="1.5"
                                         strokeLinecap="round"
                                         strokeLinejoin="round"
+                                        aria-hidden="true"
                                     >
                                         <path d="M4.5 2.5L8 6L4.5 9.5" />
                                     </svg>
@@ -197,9 +201,7 @@ export default function SideMenu({
                                                                         ' ')
                                                             ) {
                                                                 e.preventDefault()
-                                                                sub.onClick(
-                                                                    e as any
-                                                                )
+                                                                sub.onClick(e)
                                                             }
                                                         }}
                                                     >

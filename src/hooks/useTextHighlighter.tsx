@@ -3,181 +3,263 @@ import { useState, useCallback, useEffect } from 'react'
 export interface HighlightInfo {
     id: string
     text: string
-    startContainerPath: string
     startOffset: number
-    endContainerPath: string
     endOffset: number
     color: string
 }
 
-const STORAGE_KEY_PREFIX = 'readingHighlights_'
+export type HighlightToolbarState =
+    | {
+          top: number
+          left: number
+          placement: 'top' | 'bottom'
+          mode: 'add'
+          range: Range
+          selectedText: string
+      }
+    | {
+          top: number
+          left: number
+          placement: 'top' | 'bottom'
+          mode: 'edit'
+          highlightId: string
+          currentColor: string
+          selectedText: string
+      }
 
-function getElementXPath(element: HTMLElement): string {
-    if (element.id) {
-        return `//*[@id='${element.id}']`
-    }
-    if (element.tagName === 'BODY') {
-        return '/html/body'
-    }
+const STORAGE_KEY_PREFIX = 'readingHighlights_v2_'
 
-    let ix = 0
-    const siblings = element.parentNode?.childNodes || []
-    for (let i = 0; i < siblings.length; i++) {
-        const sibling = siblings[i]
-        if (sibling === element) {
-            return (
-                getElementXPath(element.parentNode as HTMLElement) +
-                '/' +
-                element.tagName.toLowerCase() +
-                (ix > 0 ? `[${ix + 1}]` : '')
-            )
-        }
-        if (
-            sibling.nodeType === 1 &&
-            (sibling as HTMLElement).tagName === element.tagName
-        ) {
-            ix++
-        }
-    }
-    return ''
+function isValidHighlightItem(item: unknown): item is HighlightInfo {
+    if (!item || typeof item !== 'object') return false
+    const h = item as Record<string, unknown>
+    return (
+        typeof h.id === 'string' &&
+        typeof h.text === 'string' &&
+        typeof h.startOffset === 'number' &&
+        typeof h.endOffset === 'number' &&
+        h.endOffset > h.startOffset &&
+        typeof h.color === 'string'
+    )
 }
 
-function getXPathForNode(node: Node): string {
-    if (node.nodeType === Node.TEXT_NODE) {
-        const parent = node.parentElement as HTMLElement
-        const base = getElementXPath(parent)
-        const textNodes = Array.from(parent.childNodes).filter(
-            (n) => n.nodeType === Node.TEXT_NODE
-        ) as Node[]
-        const idx = textNodes.indexOf(node) + 1
-        return `${base}/text()[${idx}]`
-    }
-    if (node.nodeType === Node.ELEMENT_NODE) {
-        return getElementXPath(node as HTMLElement)
-    }
-    return ''
-}
+function getAbsoluteCharOffset(
+    container: HTMLElement,
+    targetNode: Node,
+    nodeOffset: number
+): number | null {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+    let accumulated = 0
+    let current = walker.nextNode()
 
-function getNodeFromXPath(path: string, context: Node): Node | null {
-    try {
-        const result = document.evaluate(
-            path,
-            context,
-            null,
-            XPathResult.FIRST_ORDERED_NODE_TYPE,
-            null
-        )
-        return result.singleNodeValue
-    } catch (e) {
-        console.error('XPath evaluation error:', e)
+    if (targetNode.nodeType === Node.TEXT_NODE) {
+        while (current) {
+            if (current === targetNode) {
+                return accumulated + nodeOffset
+            }
+            accumulated += current.textContent?.length ?? 0
+            current = walker.nextNode()
+        }
         return null
     }
+
+    // Element container endpoint: sum all text inside childNodes before nodeOffset
+    const boundaryRange = document.createRange()
+    boundaryRange.selectNodeContents(container)
+    boundaryRange.setEnd(targetNode, nodeOffset)
+    return boundaryRange.toString().length
+}
+
+function createRangeFromCharOffsets(
+    container: HTMLElement,
+    startOffset: number,
+    endOffset: number
+): Range | null {
+    const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT)
+    let accumulated = 0
+    let startNode: Node | null = null
+    let startNodeOffset = 0
+    let endNode: Node | null = null
+    let endNodeOffset = 0
+
+    let current = walker.nextNode()
+    while (current) {
+        const len = current.textContent?.length ?? 0
+        const nextAcc = accumulated + len
+
+        if (
+            !startNode &&
+            startOffset >= accumulated &&
+            startOffset <= nextAcc
+        ) {
+            startNode = current
+            startNodeOffset = startOffset - accumulated
+        }
+        if (!endNode && endOffset >= accumulated && endOffset <= nextAcc) {
+            endNode = current
+            endNodeOffset = endOffset - accumulated
+            break
+        }
+
+        accumulated = nextAcc
+        current = walker.nextNode()
+    }
+
+    if (!startNode || !endNode) return null
+    const range = document.createRange()
+    range.setStart(startNode, startNodeOffset)
+    range.setEnd(endNode, endNodeOffset)
+    return range.collapsed ? null : range
+}
+
+function mergeNonOverlappingHighlights(
+    existing: HighlightInfo[],
+    incoming: HighlightInfo
+): HighlightInfo[] {
+    const fullText = existing.reduce<HighlightInfo[]>((acc, item) => {
+        // Keep completely before or after incoming
+        if (
+            item.endOffset <= incoming.startOffset ||
+            item.startOffset >= incoming.endOffset
+        ) {
+            acc.push(item)
+            return acc
+        }
+
+        // Split/trim existing portion before incoming
+        if (item.startOffset < incoming.startOffset) {
+            const cutLen = incoming.startOffset - item.startOffset
+            acc.push({
+                ...item,
+                id: `${item.id}_l`,
+                endOffset: incoming.startOffset,
+                text: item.text.slice(0, cutLen),
+            })
+        }
+
+        // Split/trim existing portion after incoming
+        if (item.endOffset > incoming.endOffset) {
+            const tailStart = incoming.endOffset - item.startOffset
+            acc.push({
+                ...item,
+                id: `${item.id}_r`,
+                startOffset: incoming.endOffset,
+                text: item.text.slice(tailStart),
+            })
+        }
+
+        return acc
+    }, [])
+
+    fullText.push(incoming)
+    return fullText.sort((a, b) => a.startOffset - b.startOffset)
+}
+
+function computeFixedToolbarCoords(rect: DOMRect): {
+    top: number
+    left: number
+    placement: 'top' | 'bottom'
+} {
+    const viewportW = typeof window !== 'undefined' ? window.innerWidth : 1200
+    const placement: 'top' | 'bottom' = rect.top < 68 ? 'bottom' : 'top'
+    const top = placement === 'top' ? rect.top - 10 : rect.bottom + 10
+    const rawLeft = rect.left + rect.width / 2
+    const left = Math.min(Math.max(rawLeft, 24), viewportW - 24)
+    return { top, left, placement }
 }
 
 export function useTextHighlighter(
-    passageContainerRef: React.RefObject<HTMLDivElement>,
+    passageContainerRef: React.RefObject<HTMLDivElement | null>,
     testId: string,
-    passageId: string
+    passageKey: string
 ) {
     const [highlights, setHighlights] = useState<HighlightInfo[]>([])
-    const [toolbarState, setToolbarState] = useState<
-        | {
-              top: number
-              left: number
-              mode: 'add'
-              range: Range
-          }
-        | {
-              top: number
-              left: number
-              mode: 'remove'
-              highlightId: string
-          }
-        | null
-    >(null)
+    const [toolbarState, setToolbarState] =
+        useState<HighlightToolbarState | null>(null)
 
-    const STORAGE_KEY = `${STORAGE_KEY_PREFIX}${testId}_${passageId}`
-    const domRef = passageContainerRef.current
+    const storageKey = `${STORAGE_KEY_PREFIX}${testId}_${passageKey}`
 
-    const clearHighlightSpans = useCallback(() => {
-        const el = passageContainerRef.current
-        if (!el) return
-        el.querySelectorAll('span[data-highlight-id]').forEach((span) => {
-            const parent = span.parentNode
-            if (!parent) return
-            while (span.firstChild) parent.insertBefore(span.firstChild, span)
-            parent.removeChild(span)
-            parent.normalize()
-        })
+    const clearHighlightMarks = useCallback(() => {
+        const container = passageContainerRef.current
+        if (!container) return
+        container
+            .querySelectorAll('mark[data-highlight-id]')
+            .forEach((mark) => {
+                const parent = mark.parentNode
+                if (!parent) return
+                while (mark.firstChild) {
+                    parent.insertBefore(mark.firstChild, mark)
+                }
+                parent.removeChild(mark)
+                parent.normalize()
+            })
     }, [passageContainerRef])
 
     const applyHighlights = useCallback(() => {
         const container = passageContainerRef.current
         if (!container) return
 
-        clearHighlightSpans()
+        clearHighlightMarks()
         if (highlights.length === 0) return
 
-        highlights.forEach((hl) => {
-            const startNode = getNodeFromXPath(hl.startContainerPath, document)
-            const endNode = getNodeFromXPath(hl.endContainerPath, document)
-            if (!startNode || !endNode) return
+        // Apply in descending startOffset order so earlier text offsets never shift
+        const descending = [...highlights].sort(
+            (a, b) => b.startOffset - a.startOffset
+        )
 
+        descending.forEach((hl) => {
             try {
-                const r = document.createRange()
-                r.setStart(startNode, hl.startOffset)
-                r.setEnd(endNode, hl.endOffset)
-                if (r.collapsed) return
+                const range = createRangeFromCharOffsets(
+                    container,
+                    hl.startOffset,
+                    hl.endOffset
+                )
+                if (!range) return
 
-                const span = document.createElement('span')
-                span.dataset.highlightId = hl.id
-                span.dataset.color = hl.color
-                span.className = 'highlight'
+                const mark = document.createElement('mark')
+                mark.dataset.highlightId = hl.id
+                mark.dataset.color = hl.color
+                mark.className = 'highlight'
 
-                const frag = r.extractContents()
-                span.appendChild(frag)
-                r.insertNode(span)
-            } catch (e) {
-                console.warn('Could not apply highlight:', hl.id, e)
+                const frag = range.extractContents()
+                mark.appendChild(frag)
+                range.insertNode(mark)
+            } catch (err) {
+                console.warn('Could not apply highlight:', hl.id, err)
             }
         })
-    }, [highlights, clearHighlightSpans, passageContainerRef])
+    }, [clearHighlightMarks, highlights, passageContainerRef])
 
     useEffect(() => {
-        const stored = localStorage.getItem(STORAGE_KEY)
-        if (stored) {
-            try {
-                setHighlights(JSON.parse(stored))
-            } catch (e) {
-                localStorage.removeItem(STORAGE_KEY)
+        setToolbarState(null)
+        const stored = localStorage.getItem(storageKey)
+        if (!stored) {
+            setHighlights([])
+            return
+        }
+        try {
+            const parsed: unknown = JSON.parse(stored)
+            if (Array.isArray(parsed)) {
+                setHighlights(parsed.filter(isValidHighlightItem))
+            } else {
+                setHighlights([])
             }
+        } catch {
+            localStorage.removeItem(storageKey)
+            setHighlights([])
         }
-    }, [STORAGE_KEY])
+    }, [storageKey])
 
     useEffect(() => {
-        if (domRef) {
-            applyHighlights()
-        }
-    }, [highlights, domRef, applyHighlights])
+        applyHighlights()
+    }, [applyHighlights])
 
     const handleMouseUp = useCallback(
         (e: MouseEvent) => {
-            const target = e.target as HTMLElement
-            const selection = window.getSelection()
+            const container = passageContainerRef.current
+            if (!container) return
 
-            const clickedSpan = target.closest('span[data-highlight-id]')
-            if (clickedSpan && (!selection || selection.isCollapsed)) {
-                const id = (clickedSpan as HTMLElement).dataset.highlightId!
-                const rect = clickedSpan.getBoundingClientRect()
-                setToolbarState({
-                    top: rect.top + window.scrollY - 40,
-                    left: rect.left + window.scrollX + rect.width / 2,
-                    mode: 'remove',
-                    highlightId: id,
-                })
-                selection?.removeAllRanges()
-                return
-            }
+            const target = e.target as HTMLElement | null
+            const selection = window.getSelection()
 
             if (
                 selection &&
@@ -185,113 +267,186 @@ export function useTextHighlighter(
                 selection.rangeCount > 0
             ) {
                 const range = selection.getRangeAt(0)
-                if (domRef?.contains(range.commonAncestorContainer)) {
-                    if (
-                        range.startContainer.parentElement?.closest(
-                            'span[data-highlight-id]'
-                        ) ||
-                        range.endContainer.parentElement?.closest(
-                            'span[data-highlight-id]'
-                        )
-                    ) {
-                        setToolbarState(null)
-                        selection.removeAllRanges()
+                if (container.contains(range.commonAncestorContainer)) {
+                    const selectedText = range.toString().trim()
+                    if (selectedText.length > 0) {
+                        const rect = range.getBoundingClientRect()
+                        const pos = computeFixedToolbarCoords(rect)
+                        setToolbarState({
+                            ...pos,
+                            mode: 'add',
+                            range: range.cloneRange(),
+                            selectedText,
+                        })
                         return
                     }
-
-                    const rect = range.getBoundingClientRect()
-                    setToolbarState({
-                        top: rect.top + window.scrollY - 40,
-                        left: rect.left + window.scrollX + rect.width / 2,
-                        mode: 'add',
-                        range: range.cloneRange(),
-                    })
-                } else {
-                    setToolbarState(null)
                 }
-            } else {
-                setToolbarState(null)
             }
+
+            const clickedMark = target?.closest('mark[data-highlight-id]')
+            if (clickedMark && container.contains(clickedMark)) {
+                const id = (clickedMark as HTMLElement).dataset.highlightId
+                if (id) {
+                    const rect = clickedMark.getBoundingClientRect()
+                    const pos = computeFixedToolbarCoords(rect)
+                    const current = highlights.find((h) => h.id === id)
+                    setToolbarState({
+                        ...pos,
+                        mode: 'edit',
+                        highlightId: id,
+                        currentColor:
+                            (clickedMark as HTMLElement).dataset.color ||
+                            current?.color ||
+                            '#fef08a',
+                        selectedText:
+                            clickedMark.textContent?.trim() ||
+                            current?.text ||
+                            '',
+                    })
+                    selection?.removeAllRanges()
+                    return
+                }
+            }
+
+            setToolbarState(null)
         },
-        [domRef]
+        [highlights, passageContainerRef]
     )
+
+    useEffect(() => {
+        const container = passageContainerRef.current
+        if (!container) return
+
+        container.addEventListener('mouseup', handleMouseUp)
+        return () => {
+            container.removeEventListener('mouseup', handleMouseUp)
+        }
+    }, [handleMouseUp, passageContainerRef])
+
+    useEffect(() => {
+        if (!toolbarState) return
+
+        const dismiss = () => setToolbarState(null)
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                dismiss()
+            }
+        }
+        const handleDocMouseDown = (e: MouseEvent) => {
+            const target = e.target as HTMLElement | null
+            if (target?.closest('[data-highlight-toolbar="true"]')) return
+            if (
+                passageContainerRef.current &&
+                passageContainerRef.current.contains(target)
+            ) {
+                return
+            }
+            dismiss()
+        }
+
+        window.addEventListener('scroll', dismiss, true)
+        window.addEventListener('resize', dismiss)
+        window.addEventListener('keydown', handleKeyDown)
+        document.addEventListener('mousedown', handleDocMouseDown)
+        return () => {
+            window.removeEventListener('scroll', dismiss, true)
+            window.removeEventListener('resize', dismiss)
+            window.removeEventListener('keydown', handleKeyDown)
+            document.removeEventListener('mousedown', handleDocMouseDown)
+        }
+    }, [passageContainerRef, toolbarState])
 
     const addHighlight = useCallback(
         (color: string) => {
-            if (!toolbarState || toolbarState.mode !== 'add') return
+            const container = passageContainerRef.current
+            if (!container || !toolbarState || toolbarState.mode !== 'add') {
+                return
+            }
 
-            const { range } = toolbarState
-            const selectionText = range.toString().trim()
-            if (!selectionText) return
+            const { range, selectedText } = toolbarState
+            const startOffset = getAbsoluteCharOffset(
+                container,
+                range.startContainer,
+                range.startOffset
+            )
+            const endOffset = getAbsoluteCharOffset(
+                container,
+                range.endContainer,
+                range.endOffset
+            )
 
-            const newHighlight: HighlightInfo = {
-                id: `hl-${Date.now()}`,
-                text: selectionText,
-                startContainerPath: getXPathForNode(range.startContainer),
-                startOffset: range.startOffset,
-                endContainerPath: getXPathForNode(range.endContainer),
-                endOffset: range.endOffset,
+            if (
+                startOffset === null ||
+                endOffset === null ||
+                endOffset <= startOffset
+            ) {
+                setToolbarState(null)
+                return
+            }
+
+            const incoming: HighlightInfo = {
+                id: `hl-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+                text: selectedText,
+                startOffset,
+                endOffset,
                 color,
             }
+
             setHighlights((prev) => {
-                const updated = [...prev, newHighlight]
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
+                const updated = mergeNonOverlappingHighlights(prev, incoming)
+                localStorage.setItem(storageKey, JSON.stringify(updated))
                 return updated
             })
             setToolbarState(null)
             window.getSelection()?.removeAllRanges()
         },
-        [toolbarState, STORAGE_KEY]
+        [passageContainerRef, storageKey, toolbarState]
     )
 
-    const removeHighlight = useCallback(
-        (id: string) => {
-            const el = passageContainerRef.current
-            if (el) {
-                const targetSpan = el.querySelector(
-                    `span[data-highlight-id="${id}"]`
-                )
-                if (targetSpan && targetSpan.parentNode) {
-                    const parent = targetSpan.parentNode
-                    while (targetSpan.firstChild) {
-                        parent.insertBefore(targetSpan.firstChild, targetSpan)
-                    }
-                    parent.removeChild(targetSpan)
-                    parent.normalize()
-                }
-            }
+    const recolorHighlight = useCallback(
+        (id: string, color: string) => {
             setHighlights((prev) => {
-                const updated = prev.filter((h) => h.id !== id)
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(updated))
+                const updated = prev.map((h) =>
+                    h.id === id ? { ...h, color } : h
+                )
+                localStorage.setItem(storageKey, JSON.stringify(updated))
                 return updated
             })
             setToolbarState(null)
         },
-        [STORAGE_KEY, passageContainerRef]
+        [storageKey]
+    )
+
+    const removeHighlight = useCallback(
+        (id: string) => {
+            setHighlights((prev) => {
+                const updated = prev.filter((h) => h.id !== id)
+                localStorage.setItem(storageKey, JSON.stringify(updated))
+                return updated
+            })
+            setToolbarState(null)
+        },
+        [storageKey]
     )
 
     const clearAllHighlights = useCallback(() => {
-        clearHighlightSpans()
+        clearHighlightMarks()
         setHighlights([])
-        localStorage.removeItem(STORAGE_KEY)
-    }, [clearHighlightSpans, STORAGE_KEY])
+        localStorage.removeItem(storageKey)
+        setToolbarState(null)
+    }, [clearHighlightMarks, storageKey])
 
-    useEffect(() => {
-        if (domRef) {
-            domRef.addEventListener('mouseup', handleMouseUp)
-            return () => {
-                domRef.removeEventListener('mouseup', handleMouseUp)
-            }
-        }
-    }, [domRef, handleMouseUp])
+    const dismissToolbar = useCallback(() => {
+        setToolbarState(null)
+    }, [])
 
-    useEffect(() => {
-        const el = passageContainerRef.current
-        if (!el) return
-        const onUp = (e: MouseEvent) => handleMouseUp(e)
-        el.addEventListener('mouseup', onUp)
-        return () => el.removeEventListener('mouseup', onUp)
-    }, [passageContainerRef, handleMouseUp])
-
-    return { toolbarState, addHighlight, removeHighlight, clearAllHighlights }
+    return {
+        toolbarState,
+        highlightsCount: highlights.length,
+        addHighlight,
+        recolorHighlight,
+        removeHighlight,
+        clearAllHighlights,
+        dismissToolbar,
+    }
 }

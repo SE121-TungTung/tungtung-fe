@@ -24,7 +24,7 @@ export default function MultipleChoiceQuestion({
     if (!options || options.length === 0) {
         return (
             <div className={s.emptyNotice}>
-                Không có lựa chọn nào cho câu hỏi này.
+                No options available for this question.
             </div>
         )
     }
@@ -45,28 +45,27 @@ export default function MultipleChoiceQuestion({
             <div
                 className={s.optionsList}
                 role="radiogroup"
-                aria-label={`Câu hỏi ${globalNumber}`}
+                aria-label={`Question ${globalNumber}`}
             >
-                {options.map((option) => {
-                    const isSelected = selectedValue === option.key
+                {options.map((option, idx) => {
+                    const optKey = option.key || String.fromCharCode(65 + idx)
+                    const isSelected = selectedValue === optKey
                     return (
                         <div
-                            key={option.key}
+                            key={optKey || `opt-${idx}`}
                             role="radio"
                             aria-checked={isSelected}
                             tabIndex={0}
                             className={`${s.optionCard} ${isSelected ? s.selected : ''}`}
-                            onClick={() => onChange(option.key)}
+                            onClick={() => onChange(optKey)}
                             onKeyDown={(e) => {
                                 if (e.key === ' ' || e.key === 'Enter') {
                                     e.preventDefault()
-                                    onChange(option.key)
+                                    onChange(optKey)
                                 }
                             }}
                         >
-                            <span className={s.optionKeyBadge}>
-                                {option.key}
-                            </span>
+                            <span className={s.optionKeyBadge}>{optKey}</span>
                             <span className={s.optionText}>{option.text}</span>
                             <div className={s.selectionIndicator}>
                                 <div className={s.radioCircle}>

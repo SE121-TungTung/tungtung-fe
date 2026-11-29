@@ -6,7 +6,8 @@ import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import InputField from '@/components/common/input/InputField'
 import { UserAvatar } from '@/components/common/avatar'
-import SearchIcon from '@/assets/Action Eye Tracking.svg'
+import { useUIStore } from '@/stores/ui.store'
+import { CheckIcon, CloseXIcon, SearchIcon } from '../MessageIcons'
 import s from '../ChatDetailsPanel.module.css'
 
 export interface UserResult {
@@ -34,6 +35,8 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
 }) => {
     const [searchTerm, setSearchTerm] = useState('')
     const [selectedUsers, setSelectedUsers] = useState<UserResult[]>([])
+    const theme = useUIStore((st) => st.theme)
+    const controlMode = theme === 'dark' ? 'dark' : 'light'
 
     useEffect(() => {
         if (isOpen) {
@@ -42,12 +45,14 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
         }
     }, [isOpen])
 
+    const trimmedSearch = searchTerm.trim()
+
     const { data: searchResults = [], isLoading: isSearching } = useQuery({
-        queryKey: ['users', 'search', searchTerm],
+        queryKey: ['users', 'search', trimmedSearch],
         queryFn: async () => {
-            if (!searchTerm.trim()) return []
+            if (!trimmedSearch) return []
             const users = await listUsers({
-                search: searchTerm,
+                search: trimmedSearch,
                 limit: 10,
             })
             return users.users.map((user) => ({
@@ -58,7 +63,7 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
                 avatarUrl: user.avatarUrl,
             })) as UserResult[]
         },
-        enabled: isOpen && searchTerm.length > 1,
+        enabled: isOpen && trimmedSearch.length >= 2,
         staleTime: 5000,
     })
 
@@ -94,10 +99,13 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
                         gap: '10px',
                     }}
                 >
-                    <ButtonGhost onClick={onClose}>Hủy</ButtonGhost>
+                    <ButtonGhost onClick={onClose} mode={controlMode}>
+                        Hủy
+                    </ButtonGhost>
                     <ButtonPrimary
                         onClick={handleSubmit}
                         disabled={selectedUsers.length === 0 || isSubmitting}
+                        loading={isSubmitting}
                     >
                         {isSubmitting
                             ? 'Đang thêm...'
@@ -118,15 +126,11 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
                     placeholder="Tìm người muốn thêm..."
+                    mode={controlMode}
+                    uiSize="sm"
                     fullWidth
                     autoFocus
-                    leftIcon={
-                        <img
-                            src={SearchIcon}
-                            alt=""
-                            style={{ width: 16, opacity: 0.5 }}
-                        />
-                    }
+                    leftIcon={<SearchIcon size={16} />}
                 />
                 {selectedUsers.length > 0 && (
                     <div
@@ -136,33 +140,50 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
                             gap: '8px',
                         }}
                     >
-                        {selectedUsers.map((u) => (
-                            <span
-                                key={u.id}
-                                style={{
-                                    background: '#eef2ff',
-                                    color: 'var(--color-brand-primary)',
-                                    padding: '4px 10px',
-                                    borderRadius: '16px',
-                                    fontSize: '12px',
-                                    fontWeight: 500,
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '6px',
-                                }}
-                            >
-                                {u.firstName} {u.lastName}
+                        {selectedUsers.map((u) => {
+                            const fullName =
+                                `${u.firstName || ''} ${u.lastName || ''}`.trim() ||
+                                u.email
+                            return (
                                 <span
-                                    onClick={() => toggleSelectUser(u)}
+                                    key={u.id}
                                     style={{
-                                        cursor: 'pointer',
-                                        fontWeight: 'bold',
+                                        background:
+                                            'color-mix(in oklab, var(--color-brand-primary) 12%, transparent)',
+                                        color: 'var(--color-text-primary)',
+                                        border: '1px solid color-mix(in oklab, var(--color-brand-primary) 26%, transparent)',
+                                        padding: '4px 10px',
+                                        borderRadius:
+                                            'var(--primitive-radius-full)',
+                                        fontSize: '12px',
+                                        fontWeight: 500,
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
                                     }}
                                 >
-                                    ×
+                                    <span>{fullName}</span>
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleSelectUser(u)}
+                                        aria-label={`Bỏ chọn ${fullName}`}
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            padding: '2px',
+                                            borderRadius: '50%',
+                                            border: 'none',
+                                            background: 'transparent',
+                                            color: 'var(--color-text-muted)',
+                                            cursor: 'pointer',
+                                        }}
+                                    >
+                                        <CloseXIcon size={13} />
+                                    </button>
                                 </span>
-                            </span>
-                        ))}
+                            )
+                        })}
                     </div>
                 )}
                 <div
@@ -171,53 +192,47 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
                         overflowY: 'auto',
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: '8px',
+                        gap: '6px',
                     }}
                 >
                     {isSearching ? (
-                        <p
-                            style={{
-                                textAlign: 'center',
-                                color: '#999',
-                                fontSize: '13px',
-                                marginTop: '20px',
-                            }}
-                        >
-                            Đang tìm...
-                        </p>
+                        <p className={s.loadingHint}>Đang tìm...</p>
                     ) : filteredSearchResults.length > 0 ? (
                         filteredSearchResults.map((user) => {
                             const isSelected = selectedUsers.some(
                                 (u) => u.id === user.id
                             )
+                            const fullName =
+                                `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
+                                user.email
                             return (
-                                <div
+                                <button
+                                    type="button"
                                     key={user.id}
                                     onClick={() => toggleSelectUser(user)}
                                     className={s.memberItem}
                                     style={{
+                                        width: '100%',
+                                        textAlign: 'left',
                                         cursor: 'pointer',
                                         backgroundColor: isSelected
-                                            ? '#eff6ff'
-                                            : undefined,
+                                            ? 'color-mix(in oklab, var(--color-brand-primary) 12%, transparent)'
+                                            : 'transparent',
                                         border: isSelected
-                                            ? '1px solid var(--color-brand-primary)'
+                                            ? '1px solid color-mix(in oklab, var(--color-brand-primary) 35%, transparent)'
                                             : '1px solid transparent',
                                     }}
                                 >
                                     <UserAvatar
                                         userId={user.id}
                                         src={user.avatarUrl}
-                                        name={
-                                            `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
-                                            user.email
-                                        }
+                                        name={fullName}
                                         className={s.memberAvatar}
                                         size={36}
                                     />
                                     <div className={s.memberInfo}>
                                         <div className={s.memberName}>
-                                            {user.firstName} {user.lastName}
+                                            {fullName}
                                         </div>
                                         <div className={s.memberStatus}>
                                             {user.email}
@@ -226,28 +241,24 @@ export const AddMemberModal: React.FC<AddMemberModalProps> = ({
                                     {isSelected && (
                                         <span
                                             style={{
-                                                color: 'green',
-                                                fontWeight: 'bold',
+                                                color: 'var(--color-brand-primary)',
+                                                display: 'inline-flex',
                                             }}
+                                            aria-hidden="true"
                                         >
-                                            ✓
+                                            <CheckIcon size={15} />
                                         </span>
                                     )}
-                                </div>
+                                </button>
                             )
                         })
-                    ) : searchTerm.length > 1 ? (
-                        <p
-                            style={{
-                                textAlign: 'center',
-                                color: '#999',
-                                fontSize: '13px',
-                                marginTop: '20px',
-                            }}
-                        >
-                            Không tìm thấy.
+                    ) : trimmedSearch.length >= 2 ? (
+                        <p className={s.loadingHint}>Không tìm thấy.</p>
+                    ) : (
+                        <p className={s.loadingHint}>
+                            Nhập ít nhất 2 ký tự để tìm người dùng.
                         </p>
-                    ) : null}
+                    )}
                 </div>
             </div>
         </Modal>

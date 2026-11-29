@@ -8,9 +8,12 @@ import { ChatWindow } from '@/components/feature/messages/ChatWindow'
 import { ChatDetailsPanel } from '@/components/feature/messages/ChatDetailsPanel'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { NewChatModal } from '@/components/feature/messages/NewChatModal'
+import {
+    MessageEmptyIcon,
+    PlusIcon,
+} from '@/components/feature/messages/MessageIcons'
 import type { Conversation } from '@/types/message.types'
 import { useLocation, useParams, useNavigate } from 'react-router-dom'
-import { wsManager } from '@/lib/websocket'
 import { useDialog } from '@/hooks/useDialog'
 
 interface LocationState {
@@ -31,6 +34,7 @@ export default function MessagesPage() {
     >(null)
     const [isDetailsOpen, setIsDetailsOpen] = useState(false)
     const [showNewChatModal, setShowNewChatModal] = useState(false)
+    const [isCreatingChat, setIsCreatingChat] = useState(false)
     const [isAdmin, setIsAdmin] = useState(false)
 
     const {
@@ -55,44 +59,18 @@ export default function MessagesPage() {
 
             if (!baseConversation) return null
 
-            // For group/class conversations, fetch full details with participants
-            if (baseConversation.isGroup) {
-                return messageApi.getGroupDetails(
-                    activeConversationId,
-                    currentUserId
-                )
-            } else {
-                // const roomDetails = await messageApi.getGroupDetails(
-                //     activeConversationId,
-                //     currentUserId
-                // )
-
-                // const otherMember = roomDetails.participants.find(
-                //     (p) => p.id !== currentUserId
-                // )
-
-                // if (otherMember) {
-                //     return messageApi.getOrCreateDirectConversation(
-                //         otherMember.id
-                //     )
-                // }
-
-                // return roomDetails
-                return messageApi.getGroupDetails(
-                    activeConversationId,
-                    currentUserId
-                )
-            }
+            return messageApi.getGroupDetails(
+                activeConversationId,
+                currentUserId
+            )
         },
-        enabled: !!activeConversationId,
+        enabled: Boolean(activeConversationId),
         staleTime: 30000,
     })
 
-    // Use detailed conversation if available, otherwise fallback to basic one
     const activeConversation = useMemo(() => {
         if (!activeConversationId) return null
 
-        // If we have detailed data with participants, use it
         if (detailedConversation) {
             const baseData = conversations.find(
                 (c) => c.id === activeConversationId
@@ -100,12 +78,10 @@ export default function MessagesPage() {
             return {
                 ...baseData,
                 ...detailedConversation,
-                // Preserve unread count from base conversation
                 unreadCount: baseData?.unreadCount ?? 0,
             } as Conversation
         }
 
-        // Fallback to basic conversation (without participants)
         return conversations.find((c) => c.id === activeConversationId) || null
     }, [conversations, activeConversationId, detailedConversation])
 
@@ -115,47 +91,39 @@ export default function MessagesPage() {
             return
         }
 
-        const isUserAdmin = detailedConversation.participants.some(
-            (p) => p.id === currentUserId && p.role === 'admin'
-        )
+        const isUserAdmin =
+            Boolean(detailedConversation.isAdmin) ||
+            detailedConversation.participants.some(
+                (p) =>
+                    p.id === currentUserId && p.role?.toLowerCase() === 'admin'
+            )
 
         setIsAdmin(isUserAdmin)
     }, [detailedConversation, currentUserId])
 
     useEffect(() => {
-        const checkWsStatus = setInterval(() => {
-            console.log('🔌 WebSocket Status:', wsManager.getConnectionState())
-        }, 5000) // Check mỗi 5 giây
+        const handleNewMessage = (event: Event) => {
+            const customEvent = event as CustomEvent<{
+                type?: string
+                room_id?: string
+            }>
+            const data = customEvent.detail
 
-        return () => clearInterval(checkWsStatus)
-    }, [])
-
-    useEffect(() => {
-        const handleNewMessage = (event: CustomEvent) => {
-            try {
-                const data = event.detail
-
-                if (
-                    data.type === 'new_message' &&
-                    data.room_id === activeConversationId
-                ) {
-                    queryClient.invalidateQueries({
-                        queryKey: ['conversationDetails', activeConversationId],
-                    })
-                }
-            } catch (error) {
-                console.error('Error handling WebSocket message:', error)
+            if (
+                data?.type === 'new_message' &&
+                data?.room_id === activeConversationId
+            ) {
+                queryClient.invalidateQueries({
+                    queryKey: ['conversationDetails', activeConversationId],
+                })
             }
         }
 
-        window.addEventListener('ws-new-message', handleNewMessage as any)
+        window.addEventListener('ws-new-message', handleNewMessage)
         return () => {
-            window.removeEventListener(
-                'ws-new-message',
-                handleNewMessage as any
-            )
+            window.removeEventListener('ws-new-message', handleNewMessage)
         }
-    }, [activeConversationId])
+    }, [activeConversationId, queryClient])
 
     const location = useLocation()
     const { userId: routeUserId } = useParams<{ userId: string }>()
@@ -165,19 +133,7 @@ export default function MessagesPage() {
         const state = location.state as LocationState | null
         const startChatWithUserId = routeUserId || state?.startChatWith
 
-        console.log(
-            '📍 [MessagesPage] State nhận được:',
-            state,
-            'Route params:',
-            routeUserId
-        )
-
         if (startChatWithUserId) {
-            console.log(
-                '🚀 [MessagesPage] Bắt đầu tạo hội thoại với User:',
-                startChatWithUserId
-            )
-            // Nếu có route params thì replace URL về /messages
             if (routeUserId) {
                 navigate('/messages', { replace: true })
             } else {
@@ -187,9 +143,9 @@ export default function MessagesPage() {
             messageApi
                 .getOrCreateDirectConversation(startChatWithUserId)
                 .then((conversation) => {
-                    queryClient.setQueryData(
+                    queryClient.setQueryData<Conversation[]>(
                         ['conversations'],
-                        (oldData: Conversation[] | undefined) => {
+                        (oldData) => {
                             if (!oldData) return [conversation]
                             const exists = oldData.find(
                                 (c) => c.id === conversation.id
@@ -204,7 +160,7 @@ export default function MessagesPage() {
                     console.error('Failed to start chat:', err)
                 })
         }
-    }, [location, queryClient])
+    }, [location, routeUserId, navigate, queryClient])
 
     const handleStartChat = async (
         userIds: string[],
@@ -212,28 +168,32 @@ export default function MessagesPage() {
         groupAvatar?: File,
         groupDesc?: string
     ) => {
+        if (isCreatingChat) return
+        setIsCreatingChat(true)
         try {
             if (userIds.length === 1 && !groupName) {
-                // Direct chat
                 const conversation =
                     await messageApi.getOrCreateDirectConversation(userIds[0])
                 setActiveConversationId(conversation.id)
             } else {
-                // Group chat
                 const newGroup = await messageApi.createGroup({
                     title: groupName || 'Nhóm chat mới',
                     member_ids: userIds,
                     avatar: groupAvatar,
                     description: groupDesc,
                 })
-                setActiveConversationId(newGroup.id)
+                if (newGroup.id) {
+                    setActiveConversationId(newGroup.id)
+                }
             }
 
             await queryClient.invalidateQueries({ queryKey: ['conversations'] })
             setShowNewChatModal(false)
-        } catch (error) {
-            console.error('Failed to start chat:', error)
+        } catch (err) {
+            console.error('Failed to start chat:', err)
             alert('Không thể tạo cuộc trò chuyện. Vui lòng thử lại.')
+        } finally {
+            setIsCreatingChat(false)
         }
     }
 
@@ -251,33 +211,34 @@ export default function MessagesPage() {
     if (error) {
         return (
             <div className={s.pageWrapperWithoutHeader}>
-                <main className={s.mainContent}>
-                    <div style={{ textAlign: 'center', padding: '40px' }}>
-                        <p style={{ color: '#ef4444' }}>
+                <div className={s.mainContent}>
+                    <div className={s.errorState}>
+                        <p className={s.errorText}>
                             Không thể tải tin nhắn. Vui lòng thử lại sau.
                         </p>
                     </div>
-                </main>
+                </div>
             </div>
         )
     }
 
     return (
         <div className={s.pageWrapperWithoutHeader}>
-            <main className={s.mainContent}>
+            <div className={s.mainContent}>
                 <div
                     className={`${s.container} ${activeConversation && isDetailsOpen ? s.isDetailsActive : ''}`}
+                    data-has-active-chat={Boolean(activeConversation)}
                 >
                     {/* 1. CONVERSATION LIST */}
                     <aside className={s.conversationPanel}>
                         <div className={s.sidebarHeader}>
-                            <h3 className={s.sidebarTitle}>Đoạn chat</h3>
+                            <h2 className={s.sidebarTitle}>Tin nhắn</h2>
                             <ButtonPrimary
                                 size="sm"
-                                variant="outline"
+                                leftIcon={<PlusIcon size={15} />}
                                 onClick={() => setShowNewChatModal(true)}
                             >
-                                + Mới
+                                Mới
                             </ButtonPrimary>
                         </div>
 
@@ -285,6 +246,12 @@ export default function MessagesPage() {
                             conversations={conversations}
                             activeId={activeConversationId}
                             onSelectConversation={handleSelectConversation}
+                            onConversationDeleted={(id) => {
+                                if (activeConversationId === id) {
+                                    setActiveConversationId(null)
+                                    setIsDetailsOpen(false)
+                                }
+                            }}
                             currentUserId={currentUserId}
                             isLoading={isLoading}
                         />
@@ -297,26 +264,36 @@ export default function MessagesPage() {
                                 key={activeConversation.id}
                                 conversation={activeConversation}
                                 currentUserId={currentUserId}
-                                onCloseChat={() =>
+                                isDetailsOpen={isDetailsOpen}
+                                onCloseChat={() => {
                                     setActiveConversationId(null)
-                                }
+                                    setIsDetailsOpen(false)
+                                }}
                                 onToggleDetails={() =>
-                                    setIsDetailsOpen(!isDetailsOpen)
+                                    setIsDetailsOpen((prev) => !prev)
                                 }
                                 highlightedMessageId={highlightedMessageId}
                             />
                         ) : (
                             <div className={s.noChatSelected}>
-                                <img
-                                    src="/assets/chat-placeholder.svg"
-                                    alt=""
-                                    style={{
-                                        width: 120,
-                                        opacity: 0.5,
-                                        marginBottom: 16,
-                                    }}
-                                />
-                                <p>Chọn một cuộc trò chuyện để bắt đầu</p>
+                                <div className={s.emptyIllustration}>
+                                    <MessageEmptyIcon size={44} />
+                                </div>
+                                <h3 className={s.emptyTitle}>
+                                    Chọn một cuộc trò chuyện
+                                </h3>
+                                <p className={s.emptySubtitle}>
+                                    Kết nối trực tiếp với giảng viên, trợ giảng
+                                    và các nhóm lớp học của bạn.
+                                </p>
+                                <ButtonPrimary
+                                    size="sm"
+                                    variant="outline"
+                                    leftIcon={<PlusIcon size={15} />}
+                                    onClick={() => setShowNewChatModal(true)}
+                                >
+                                    Bắt đầu trò chuyện mới
+                                </ButtonPrimary>
                             </div>
                         )}
                     </section>
@@ -329,18 +306,23 @@ export default function MessagesPage() {
                                 currentUserId={currentUserId}
                                 isAdmin={isAdmin}
                                 onClose={() => setIsDetailsOpen(false)}
+                                onConversationRemoved={() => {
+                                    setActiveConversationId(null)
+                                    setIsDetailsOpen(false)
+                                }}
                                 onNavigateToMessage={handleNavigateToMessage}
                             />
                         </aside>
                     )}
                 </div>
-            </main>
+            </div>
 
             {/* NEW CHAT MODAL */}
             {showNewChatModal && (
                 <NewChatModal
                     onClose={() => setShowNewChatModal(false)}
                     onStartChat={handleStartChat}
+                    isSubmitting={isCreatingChat}
                 />
             )}
         </div>

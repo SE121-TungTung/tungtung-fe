@@ -4,7 +4,6 @@ import { ProtectedRoute } from './ProtectedRoute'
 import { MainLayout } from './layouts/MainLayout'
 import FirstLoginGuard from '@/components/feature/auth/FirstLoginGuard'
 import LoadingPage from '@/components/core/LoadingPage'
-import { useSession } from '@/stores/session.store'
 
 // Helper for standalone routes that need Suspense fallback
 const withSuspense = (Component: React.ComponentType) => (
@@ -87,6 +86,18 @@ const PronunciationHistoryPage = lazy(
 )
 const PronunciationAssessmentPage = lazy(
     () => import('@/pages/student/pronunciation/PronunciationAssessmentPage')
+)
+const AdaptiveQuizPage = lazy(
+    () => import('@/pages/student/adaptive-quiz/AdaptiveQuizPage')
+)
+const AdaptiveQuizRoomPage = lazy(
+    () => import('@/pages/student/adaptive-quiz/AdaptiveQuizRoomPage')
+)
+const AdaptiveQuizResultPage = lazy(
+    () => import('@/pages/student/adaptive-quiz/AdaptiveQuizResultPage')
+)
+const PlacementTestPage = lazy(
+    () => import('@/pages/student/placement-test/PlacementTestPage')
 )
 
 // Teacher Pages
@@ -187,6 +198,9 @@ const AdminPayrollRunDetailPage = lazy(
 const AdminSalaryDetailPage = lazy(
     () => import('@/pages/admin/salary/AdminSalaryDetailPage')
 )
+const CalibrationDashboardPage = lazy(
+    () => import('@/pages/admin/adaptive-quiz/CalibrationDashboardPage')
+)
 
 // ============================================================================
 // Router Configuration
@@ -195,7 +209,7 @@ const AdminSalaryDetailPage = lazy(
 import GuestTestListPage from '@/pages/public/GuestTestListPage'
 import GuestTestTakerWrapper from '@/pages/public/GuestTestTakerWrapper'
 import GuestTestResultPage from '@/pages/public/GuestTestResultPage'
-import PublicHomePage from '@/pages/public/PublicHomePage'
+import RootEntryRoute from '@/pages/public/RootEntryRoute'
 
 export const router = createBrowserRouter([
     {
@@ -208,15 +222,7 @@ export const router = createBrowserRouter([
         children: [
             {
                 path: '/',
-                element: (() => {
-                    const isAuthenticated =
-                        useSession.getState().isAuthenticated
-                    return isAuthenticated ? (
-                        <Navigate to="/dashboard" replace />
-                    ) : (
-                        <PublicHomePage />
-                    )
-                })(),
+                element: <RootEntryRoute />,
             },
             { path: '/login', element: withSuspense(LoginPage) },
             {
@@ -454,6 +460,46 @@ export const router = createBrowserRouter([
                         element: (
                             <ProtectedRoute allowedRoles={['student']}>
                                 <PaymentCallbackPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/student/adaptive-quiz',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
+                                <AdaptiveQuizPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/student/adaptive-quiz/:id',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
+                                <AdaptiveQuizRoomPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/student/adaptive-quiz/:id/result',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
+                                <AdaptiveQuizResultPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/student/placement-test',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
+                                <PlacementTestPage />
                             </ProtectedRoute>
                         ),
                     },
@@ -862,6 +908,21 @@ export const router = createBrowserRouter([
                                 ]}
                             >
                                 <AdminSalaryDetailPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/adaptive-quiz/calibration',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'system_admin',
+                                    'center_admin',
+                                    'office_admin',
+                                    'teacher',
+                                ]}
+                            >
+                                <CalibrationDashboardPage />
                             </ProtectedRoute>
                         ),
                     },

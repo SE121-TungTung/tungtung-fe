@@ -7,6 +7,7 @@ import {
     type BatchSubmitSpeakingResponse,
     type Test,
     SkillArea,
+    TestType,
 } from '@/types/test.types'
 import { enhanceTestWithQuestionNumbers } from '@/utils/examHelpers'
 
@@ -17,10 +18,13 @@ import { useTestTimer } from '@/hooks/useTestTimer'
 import { useAnswerManager } from '@/hooks/useAnswerManager'
 import { useTestSubmit } from '@/hooks/useTestSubmit'
 import { useDialog } from '@/hooks/useDialog'
+import { useExamExitGuard } from '@/hooks/useExamExitGuard'
+import { clearGuestActiveAttempt } from '@/lib/activeExamSession'
 
 // Shared Components
 import { TestHeader } from '@/components/feature/exams/shared/TextHeader'
 import { TestFooter } from '@/components/feature/exams/shared/TextFooter'
+import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
 
 // Section Views
 import ListeningSectionView from '../student/exam/do/views/ListeningSectionView'
@@ -75,9 +79,23 @@ export default function GuestTestTakerWrapper() {
     const clearHighlightsRef = useRef<(() => void) | null>(null)
 
     // --- HOOKS ---
-    const { answers, handleAnswerChange, clearAnswers } = useAnswerManager({
-        attemptId: attemptId || '',
-        enabled: !!attemptId && !testFinished,
+    const { answers, handleAnswerChange, clearAnswers, saveAnswersNow } =
+        useAnswerManager({
+            attemptId: attemptId || '',
+            enabled: !!attemptId && !testFinished,
+        })
+
+    const {
+        isExitModalOpen,
+        requestManualExit,
+        cancelExit,
+        confirmExit,
+        markNavigationAllowed,
+    } = useExamExitGuard({
+        isActive: !isLoading && Boolean(test) && !testFinished,
+        fallbackExitPath: '/public/tests',
+        sessionKey: attemptId,
+        onBeforeExit: saveAnswersNow,
     })
 
     const { submit, isSubmitting } = useTestSubmit({
@@ -86,6 +104,8 @@ export default function GuestTestTakerWrapper() {
         onSuccess: () => {
             clearHighlightsRef.current?.()
             clearAnswers()
+            clearGuestActiveAttempt(attemptId)
+            markNavigationAllowed()
             setTestFinished(true)
             navigate(`/public/tests/results/${attemptId}`)
         },
@@ -95,23 +115,16 @@ export default function GuestTestTakerWrapper() {
         startTime,
         timeLimitMinutes: test?.timeLimitMinutes || null,
         onTimeout: () => {
+            clearGuestActiveAttempt(attemptId)
+            markNavigationAllowed()
             setTestFinished(true)
             submit(answers)
         },
         enabled: !!startTime && !testFinished && !isSubmitting,
     })
 
-    const handlePauseExit = async () => {
-        const confirmed = await showConfirm({
-            title: 'Tạm dừng bài thi?',
-            message:
-                'Tiến trình làm bài và câu trả lời của bạn đã được lưu tự động. Bạn có thể quay lại làm tiếp bất kỳ lúc nào từ danh sách bài thi.',
-            confirmText: 'Lưu & Thoát',
-            cancelText: 'Tiếp tục làm bài',
-        })
-        if (confirmed) {
-            navigate('/public/tests')
-        }
+    const handlePauseExit = () => {
+        requestManualExit()
     }
 
     // --- DATA INITIALIZATION ---
@@ -126,9 +139,9 @@ export default function GuestTestTakerWrapper() {
                 const enhanced = enhanceTestWithQuestionNumbers(testData)
                 setSections(enhanced.sections)
 
-                const attemptDataStr = localStorage.getItem(
-                    `attempt_${attemptId}`
-                )
+                const attemptDataStr =
+                    localStorage.getItem(`guest_attempt_${attemptId}`) ||
+                    localStorage.getItem(`attempt_${attemptId}`)
                 const attemptStartTime = attemptDataStr
                     ? JSON.parse(attemptDataStr).startedAt
                     : new Date().toISOString()
@@ -157,7 +170,7 @@ export default function GuestTestTakerWrapper() {
 
     // --- HANDLERS ---
     const onAnswerChange = useCallback(
-        (id: string, val: any) => {
+        (id: string, val: Parameters<typeof handleAnswerChange>[1]) => {
             if (testFinished) return
             handleAnswerChange(id, val)
         },
@@ -299,6 +312,8 @@ export default function GuestTestTakerWrapper() {
             onToggleReview: handleToggleReview,
         }
 
+        const isStrictExam = test?.testType !== TestType.PRACTICE
+
         switch (currentSection.skillArea) {
             case SkillArea.LISTENING:
                 return (
@@ -307,6 +322,7 @@ export default function GuestTestTakerWrapper() {
                         clearHighlightsRef={clearHighlightsRef}
                         partIndex={currentPartIndex}
                         onPartChange={handlePartChange}
+                        isExamMode={isStrictExam}
                     />
                 )
 
@@ -416,6 +432,24 @@ export default function GuestTestTakerWrapper() {
                     currentSection?.skillArea === SkillArea.WRITING
                 }
             />
+
+            <ExamSessionModal
+                isOpen={isExitModalOpen}
+                tone="warning"
+                badgeText="Đang trong thời gian làm bài"
+                title="Bạn có thật sự muốn thoát bài kiểm tra?"
+                primaryLabel="Ở lại làm tiếp"
+                onPrimary={cancelExit}
+                secondaryLabel="Thoát phòng thi"
+                onSecondary={confirmExit}
+                onDismiss={cancelExit}
+            >
+                <p>
+                    Các câu trả lời bạn đã điền được tự động lưu tạm, nhưng đồng
+                    hồ đếm ngược của bài thi vẫn tiếp tục chạy. Bạn có chắc chắn
+                    muốn rời khỏi phòng thi lúc này?
+                </p>
+            </ExamSessionModal>
         </div>
     )
 }

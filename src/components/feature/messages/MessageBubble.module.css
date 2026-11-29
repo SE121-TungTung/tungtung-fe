@@ -1,17 +1,17 @@
 .bubbleWrapper {
     display: flex;
-    gap: var(--primitive-space-12);
-    max-width: 70%;
+    gap: 10px;
+    max-width: min(72%, 560px);
 }
 
 .bubbleWrapper[data-is-new='true'] {
-    animation: fadeIn 0.2s ease-out;
+    animation: fadeIn 180ms ease-out;
 }
 
 @keyframes fadeIn {
     from {
         opacity: 0;
-        transform: translateY(8px);
+        transform: translateY(6px);
     }
     to {
         opacity: 1;
@@ -20,7 +20,7 @@
 }
 
 .avatarColumn {
-    width: 32px;
+    width: 28px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -30,7 +30,7 @@
 .bubbleGroup {
     display: flex;
     flex-direction: column;
-    gap: var(--primitive-space-4);
+    gap: 4px;
     max-width: 100%;
     min-width: 0;
 }
@@ -47,37 +47,14 @@
 
 .sent .bubble {
     background-color: var(--color-brand-primary);
-    color: var(--color-text-on-primary);
-    border-radius: var(--primitive-radius-lg) var(--primitive-radius-lg)
-        var(--primitive-radius-xs) var(--primitive-radius-lg);
+    color: var(--color-text-on-primary, #ffffff);
+    border: 1px solid transparent;
+    border-radius: 16px 16px 6px 16px;
+    box-shadow: 0 2px 8px rgba(23, 86, 118, 0.16);
 }
 
 .sent .bubbleGroup {
     align-items: flex-end;
-}
-
-.sent .time {
-    text-align: right;
-    color: rgba(255, 255, 255, 0.7);
-}
-
-.bubble.sending {
-    opacity: 0.7;
-    pointer-events: none;
-    position: relative;
-}
-
-.bubble.sending::after {
-    content: '';
-    position: absolute;
-    top: 8px;
-    right: 8px;
-    width: 10px;
-    height: 10px;
-    border: 2px solid currentColor;
-    border-top-color: transparent;
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
 }
 
 .received {
@@ -87,10 +64,14 @@
 }
 
 .received .bubble {
-    background-color: var(--color-surface-raised);
+    background-color: var(--color-surface-card);
     color: var(--color-text-primary);
-    border-radius: var(--primitive-radius-xs) var(--primitive-radius-lg)
-        var(--primitive-radius-lg) var(--primitive-radius-lg);
+    border: 1px solid var(--color-border-soft);
+    border-radius: 16px 16px 16px 6px;
+}
+
+:global([data-theme='dark']) .received .bubble {
+    background-color: var(--color-surface-raised);
 }
 
 .received .bubbleGroup {
@@ -98,132 +79,137 @@
 }
 
 .bubble {
-    padding: var(--primitive-space-4) var(--primitive-space-8);
-    font-size: 15px;
+    padding: 10px 14px;
+    font-size: 0.9375rem;
     line-height: 1.5;
-    word-wrap: break-word;
     width: fit-content;
     max-width: 100%;
-    transition: all 0.2s ease;
+    transition: opacity 150ms ease;
     position: relative;
 }
 
+.bubbleEditing {
+    min-width: min(320px, 72vw);
+    background-color: var(--color-surface-card) !important;
+    color: var(--color-text-primary) !important;
+    border: 1px solid var(--color-brand-primary) !important;
+}
+
 .bubble.sending {
-    opacity: 0.7;
+    opacity: 0.72;
     pointer-events: none;
 }
 
-.bubble.sending::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    right: 12px;
-    transform: translateY(-50%);
-    width: 10px;
-    height: 10px;
-    border: 2px solid currentColor;
-    border-top-color: transparent;
-    border-radius: 50%;
-    animation: spin 0.8s linear infinite;
-}
-
-@keyframes spin {
-    to {
-        transform: translateY(-50%) rotate(360deg);
-    }
-}
-
 .senderAvatar {
-    width: 32px;
-    height: 32px;
+    width: 28px;
+    height: 28px;
     border-radius: 50%;
     object-fit: cover;
     border: 1px solid var(--color-border-soft);
 }
 
 .senderName {
-    font-size: 12px;
-    font-weight: 500;
+    font-size: 0.75rem;
+    font-weight: var(--primitive-font-medium, 500);
     color: var(--color-text-secondary);
-    margin-bottom: var(--primitive-space-2);
-    padding: 0 var(--primitive-space-4);
+    padding: 0 4px;
 }
 
 .text {
     margin: 0;
-    word-break: break-word;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.metaRow {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 6px;
+    margin-top: 4px;
+}
+
+.editedTag {
+    font-size: 0.6875rem;
+    opacity: 0.75;
+    font-style: italic;
 }
 
 .time {
-    font-size: 11px;
+    font-size: 0.6875rem;
+    opacity: 0.75;
+}
+
+.sent .time,
+.sent .editedTag {
+    color: rgba(255, 255, 255, 0.8);
+}
+
+.received .time,
+.received .editedTag {
     color: var(--color-text-muted);
-    margin-top: var(--primitive-space-2);
-    padding: 0 var(--primitive-space-4);
 }
 
-@media (max-width: 800px) {
-    .bubbleWrapper {
-        max-width: 85%;
-    }
-
-    .bubble {
-        padding: var(--primitive-space-8) var(--primitive-space-12);
-        font-size: 14px;
-    }
-}
-
-.editedBadge {
-    display: flex;
+.statusIcon {
+    display: inline-flex;
     align-items: center;
-    gap: 4px;
-    margin-bottom: 4px;
-    font-size: 11px;
-    font-style: italic;
-    opacity: 0.7;
-    padding: 0 var(--primitive-space-4);
+    color: rgba(255, 255, 255, 0.85);
 }
 
-.sent .editedBadge {
-    color: var(--color-text-primary);
-    justify-content: flex-end;
+.pendingDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid currentColor;
+    border-top-color: transparent;
+    animation: spin 0.8s linear infinite;
 }
 
-.received .editedBadge {
-    color: var(--color-text-muted);
-    justify-content: flex-start;
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
 }
 
 .editMode {
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: var(--primitive-space-8);
+    gap: 10px;
 }
 
 .editInput {
     color: var(--color-text-primary);
     width: 100%;
-    min-height: 60px;
-    padding: var(--primitive-space-8);
+    min-height: 64px;
+    padding: 8px 10px;
     border: 1px solid var(--color-border-soft);
-    border-radius: var(--primitive-radius-md);
+    border-radius: var(--primitive-radius-sm, 8px);
     font-family: inherit;
-    font-size: 14px;
+    font-size: 0.875rem;
+    line-height: 1.45;
     resize: vertical;
     background: var(--color-surface-page);
 }
 
+.editInput:focus {
+    outline: none;
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px
+        color-mix(in oklab, var(--color-focus-ring) 18%, transparent);
+}
+
 .editActions {
     display: flex;
-    gap: var(--primitive-space-8);
+    gap: 8px;
     justify-content: flex-end;
-    color: var(--color-text-primary);
 }
 
 .bubbleContainer {
     position: relative;
     display: flex;
     align-items: center;
+    max-width: 100%;
 }
 
 .actionBtn {
@@ -233,53 +219,83 @@
     width: 28px;
     height: 28px;
     border-radius: 50%;
-    border: none;
+    border: 1px solid var(--color-border-soft);
     background-color: var(--color-surface-card);
-    display: flex;
+    color: var(--color-text-secondary);
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     opacity: 0;
-    transition: all 0.2s ease;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
+    pointer-events: none;
+    transition:
+        opacity 150ms ease,
+        background-color 150ms ease,
+        color 150ms ease;
+    box-shadow: var(--primitive-shadow-xs);
     z-index: 10;
 }
 
 .actionBtn:hover {
     background-color: var(--color-surface-raised);
+    color: var(--color-text-primary);
+}
+
+.actionBtn:focus-visible {
+    opacity: 1;
+    pointer-events: auto;
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
 }
 
 .bubbleWrapper:hover .actionBtn,
 .bubbleWrapper.active .actionBtn {
     opacity: 1;
+    pointer-events: auto;
 }
 
 .sent .actionBtn {
-    left: -36px;
+    left: -34px;
 }
 
 .received .actionBtn {
-    right: -36px;
+    right: -34px;
 }
 
-@media (max-width: 800px) {
+@media (hover: none) {
+    .actionBtn {
+        opacity: 0.75;
+        pointer-events: auto;
+    }
+}
+
+@media (max-width: 860px) {
+    .bubbleWrapper {
+        max-width: 85%;
+    }
+
+    .bubble {
+        padding: 9px 12px;
+        font-size: 0.875rem;
+    }
+
     .sent .actionBtn {
         left: -32px;
     }
+
     .received .actionBtn {
         right: -32px;
     }
 }
 
-.statusIcon {
-    font-size: 11px;
-    opacity: 0.6;
-}
+@media (prefers-reduced-motion: reduce) {
+    .bubbleWrapper[data-is-new='true'],
+    .pendingDot {
+        animation: none;
+    }
 
-.sent .statusIcon {
-    color: rgba(255, 255, 255, 0.8);
-}
-
-.received .statusIcon {
-    color: var(--color-text-muted);
+    .bubble,
+    .actionBtn {
+        transition: none;
+    }
 }

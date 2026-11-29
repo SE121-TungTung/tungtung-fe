@@ -4,16 +4,18 @@ import type { Conversation } from '@/types/message.types'
 import { formatDistanceToNow } from 'date-fns'
 import { vi } from 'date-fns/locale'
 import { UserAvatar } from '@/components/common/avatar'
-import MoreIcon from '@/assets/Menu Hamburger.svg'
+import { GroupAvatar } from './GroupAvatar'
 import { ConversationContextMenu } from './ConversationContextMenu'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { messageApi } from '@/lib/message'
 import { useDialog } from '@/hooks/useDialog'
+import { BellOffIcon, MoreHorizontalIcon, UsersGroupIcon } from './MessageIcons'
 
 interface ConversationItemProps {
     conversation: Conversation
     isActive: boolean
     onClick: () => void
+    onDeleted?: (id: string) => void
     currentUserId: string
 }
 
@@ -21,6 +23,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
     conversation,
     isActive,
     onClick,
+    onDeleted,
     currentUserId,
 }) => {
     const [contextMenu, setContextMenu] = useState<{
@@ -29,7 +32,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
     } | null>(null)
     const queryClient = useQueryClient()
 
-    const { alert } = useDialog()
+    const { alert, confirm } = useDialog()
 
     const displayName = conversation.name || 'Chưa đặt tên'
 
@@ -52,8 +55,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                 new Date(conversation.lastMessage.createdAt),
                 { addSuffix: false, locale: vi }
             )
-        } catch (error) {
-            console.error('Invalid date:', conversation.lastMessage.createdAt)
+        } catch {
             return ''
         }
     }, [conversation.lastMessage?.createdAt])
@@ -69,7 +71,6 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
             : content
     }, [conversation.lastMessage?.content])
 
-    // ✅ Mutations cho context menu
     const muteMutation = useMutation({
         mutationFn: () =>
             conversation.isMuted
@@ -99,20 +100,44 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
         const rect = (e.currentTarget as HTMLElement).getBoundingClientRect()
         setContextMenu({
             x: rect.right - 200,
-            y: rect.bottom + 5,
+            y: rect.bottom + 6,
         })
+    }
+
+    const handleDeleteConversation = async () => {
+        const confirmed = await confirm({
+            title: conversation.isGroup ? 'Xóa nhóm?' : 'Xóa cuộc trò chuyện?',
+            message: conversation.isGroup
+                ? `Bạn có chắc chắn muốn xóa nhóm "${displayName}"?`
+                : `Bạn có chắc chắn muốn xóa cuộc trò chuyện với "${displayName}"?`,
+            type: 'danger',
+            confirmText: 'Xóa',
+            cancelText: 'Hủy',
+        })
+        if (!confirmed) return
+
+        try {
+            await messageApi.deleteConversation(conversation.id)
+            queryClient.invalidateQueries({ queryKey: ['conversations'] })
+            queryClient.invalidateQueries({ queryKey: ['totalUnreadCount'] })
+            onDeleted?.(conversation.id)
+        } catch (err) {
+            console.error('Delete failed:', err)
+            alert('Không thể xóa cuộc trò chuyện')
+        }
     }
 
     return (
         <>
             <div
-                className={`${s.item} ${isActive ? s.active : ''}`}
+                className={`${s.item} ${isActive ? s.active : ''} ${contextMenu ? s.menuOpen : ''}`}
                 onClick={onClick}
                 onContextMenu={handleContextMenu}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                     if (e.key === 'Enter' || e.key === ' ') {
+                        e.preventDefault()
                         onClick()
                     }
                 }}
@@ -126,10 +151,20 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                                 name={displayName}
                                 alt={displayName}
                                 className={s.headerAvatar}
-                                size={48}
+                                size={44}
+                            />
+                        ) : conversation.participants.length > 0 ? (
+                            <GroupAvatar
+                                participants={conversation.participants}
+                                size="md"
                             />
                         ) : (
-                            <div className={s.groupAvatarPlaceholder}>👥</div>
+                            <div
+                                className={s.groupAvatarPlaceholder}
+                                aria-hidden="true"
+                            >
+                                <UsersGroupIcon size={20} />
+                            </div>
                         )
                     ) : (
                         <>
@@ -142,7 +177,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                                 name={displayName}
                                 alt={displayName}
                                 className={s.headerAvatar}
-                                size={48}
+                                size={44}
                             />
                             {isOnline && (
                                 <span
@@ -157,8 +192,19 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
 
                 <div className={s.content}>
                     <div className={s.header}>
-                        <span className={s.name} title={displayName}>
-                            {displayName}
+                        <span className={s.nameRow}>
+                            <span className={s.name} title={displayName}>
+                                {displayName}
+                            </span>
+                            {conversation.isMuted && (
+                                <span
+                                    className={s.mutedIcon}
+                                    title="Đã tắt thông báo"
+                                    aria-label="Đã tắt thông báo"
+                                >
+                                    <BellOffIcon size={13} />
+                                </span>
+                            )}
                         </span>
                         <span className={s.timestamp}>{formattedTime}</span>
                     </div>
@@ -183,18 +229,17 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                     </div>
                 </div>
 
-                {/* ✅ More button */}
                 <button
                     type="button"
                     className={s.moreButton}
                     onClick={handleMoreClick}
                     aria-label="Thêm tùy chọn"
+                    aria-expanded={Boolean(contextMenu)}
                 >
-                    <img src={MoreIcon} alt="More" />
+                    <MoreHorizontalIcon size={16} />
                 </button>
             </div>
 
-            {/* ✅ Context Menu */}
             {contextMenu && (
                 <ConversationContextMenu
                     x={contextMenu.x}
@@ -202,25 +247,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                     isMuted={conversation.isMuted || false}
                     onMuteToggle={() => muteMutation.mutate()}
                     onMarkAsRead={() => markAsReadMutation.mutate()}
-                    onDelete={() => {
-                        if (
-                            confirm(
-                                'Bạn có chắc chắn muốn xóa cuộc trò chuyện này?'
-                            )
-                        ) {
-                            messageApi
-                                .deleteConversation(conversation.id)
-                                .then(() => {
-                                    queryClient.invalidateQueries({
-                                        queryKey: ['conversations'],
-                                    })
-                                })
-                                .catch((error) => {
-                                    console.error('Delete failed:', error)
-                                    alert('Không thể xóa cuộc trò chuyện')
-                                })
-                        }
-                    }}
+                    onDelete={handleDeleteConversation}
                     onClose={() => setContextMenu(null)}
                 />
             )}

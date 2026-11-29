@@ -7,7 +7,74 @@
     flex: 1;
     overflow: hidden;
     height: 100%;
-    background-color: #f8f9fa;
+    background-color: #eef2f6;
+}
+
+.readingSplitMain.isResizing {
+    user-select: none;
+    cursor: col-resize;
+}
+
+.readingPaneLeft {
+    flex: 0 0 auto;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    overflow: hidden;
+}
+
+.readingPaneRight {
+    flex: 1 1 0;
+    min-width: 0;
+    height: 100%;
+    display: flex;
+    overflow: hidden;
+}
+
+.splitHandle {
+    position: relative;
+    flex: 0 0 12px;
+    width: 12px;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: col-resize;
+    background-color: #e2e8f0;
+    border-left: 1px solid #d5e2ea;
+    border-right: 1px solid #d5e2ea;
+    transition: background-color 0.15s ease;
+}
+
+.splitHandle:hover,
+.splitHandleActive {
+    background-color: #cbd5e1;
+}
+
+.splitHandle:focus-visible {
+    outline: 2px solid var(--color-focus-ring, #4ba3c3);
+    outline-offset: -2px;
+}
+
+.splitGripPill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 999px;
+    background-color: #ffffff;
+    border: 1px solid #94a3b8;
+    color: #334155;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+    z-index: 2;
+    pointer-events: none;
+}
+
+.splitHandle:hover .splitGripPill,
+.splitHandleActive .splitGripPill {
+    border-color: var(--color-brand-primary, #175676);
+    color: var(--color-brand-primary, #175676);
 }
 
 /* ============================================
@@ -179,43 +246,6 @@
     margin: 0;
 }
 
-.listeningPartTabs {
-    display: flex;
-    gap: 6px;
-    background: #e2e8f0;
-    padding: 4px;
-    border-radius: 8px;
-    width: 100%;
-    box-sizing: border-box;
-    margin-top: 10px;
-}
-
-.listeningPartTab {
-    flex: 1;
-    padding: 6px 8px;
-    font-size: 12px;
-    font-weight: 600;
-    color: #475569;
-    background: transparent;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    text-align: center;
-    transition: all 0.2s ease;
-    white-space: nowrap;
-}
-
-.listeningPartTab:hover {
-    color: #0f172a;
-    background: rgba(255, 255, 255, 0.6);
-}
-
-.activeListeningPartTab {
-    background: #ffffff;
-    color: #175676;
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-}
-
 .playerWrapper {
     width: 100%;
 }
@@ -379,6 +409,21 @@
 @media (max-width: 1024px) {
     .sectionMain {
         flex-direction: column;
+    }
+
+    .readingPaneLeft {
+        width: 100% !important;
+        max-height: 46%;
+        border-bottom: 1px solid #d5e2ea;
+    }
+
+    .splitHandle {
+        display: none;
+    }
+
+    .readingPaneRight {
+        flex: 1;
+        width: 100%;
     }
 
     .mediaContainer,

@@ -1,22 +1,32 @@
 .container {
     flex: 1;
-    min-width: 400px;
-    background-color: #fff;
-    border: 1px solid #d9d9d9;
-    border-radius: var(--radius-md);
-    padding: 20px;
+    min-width: 0;
+    height: 100%;
+    background-color: #ffffff;
+    border: none;
+    border-radius: 0;
+    padding: 22px 26px;
     overflow-y: auto;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    scrollbar-gutter: stable;
 }
 
 .passageHeader {
     display: flex;
-    align-items: center;
+    align-items: flex-start;
     justify-content: space-between;
     margin: 0 0 16px;
     padding-bottom: 12px;
-    border-bottom: 1px solid #eee;
+    border-bottom: 1px solid #e2e8f0;
     gap: 12px;
+    flex-wrap: wrap;
+}
+
+.titleGroup {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    min-width: 0;
+    flex: 1;
 }
 
 .title {
@@ -27,6 +37,30 @@
     line-height: 1.4;
 }
 
+.highlightHint {
+    font-size: 12px;
+    color: #64748b;
+}
+
+.headerActions {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.savedToast {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+    color: #0e3448;
+    background: rgba(75, 163, 195, 0.16);
+    border: 1px solid rgba(75, 163, 195, 0.34);
+}
+
 .clearAllBtn {
     display: inline-flex;
     align-items: center;
@@ -34,26 +68,35 @@
     padding: 6px 12px;
     font-size: 12px;
     font-weight: 500;
-    color: #64748b;
+    font-variant-numeric: tabular-nums;
+    color: #475569;
     background: #f1f5f9;
     border: 1px solid #cbd5e1;
-    border-radius: 6px;
+    border-radius: 999px;
     cursor: pointer;
     flex-shrink: 0;
-    transition: all 0.15s ease;
+    transition:
+        color 0.15s ease,
+        background-color 0.15s ease,
+        border-color 0.15s ease;
 }
 
 .clearAllBtn:hover {
-    color: #b91c1c;
-    background: #fee2e2;
-    border-color: #fca5a5;
+    color: var(--color-brand-secondary, #d62839);
+    background: rgba(214, 40, 57, 0.08);
+    border-color: rgba(214, 40, 57, 0.34);
+}
+
+.clearAllBtn:focus-visible {
+    outline: 2px solid var(--color-focus-ring, #4ba3c3);
+    outline-offset: 2px;
 }
 
 .content {
-    font-family: 'Times New Roman', Times, serif;
-    font-size: 15px;
-    line-height: 1.7;
-    color: var(--color-text-primary);
+    font-family: var(--primitive-font-sans, Inter, Arial, sans-serif);
+    font-size: calc(15px * var(--exam-font-scale, 1));
+    line-height: 1.72;
+    color: #0f172a;
     white-space: pre-wrap;
 }
 
@@ -62,67 +105,49 @@
 }
 
 .content ::selection {
-    background-color: color-mix(
-        in srgb,
-        var(--brand-primary-light, #0066ff) 30%,
-        transparent
-    );
+    background-color: rgba(75, 163, 195, 0.28);
 }
 
 .emptyState {
     text-align: center;
-    color: #999;
+    color: #64748b;
     padding: 40px 20px;
 }
 
-.content :global(.highlight) {
-    padding: 2px 0;
-    border-radius: 3px;
+.content :global(mark.highlight) {
+    color: inherit;
+    padding: 1px 3px;
+    border-radius: 4px;
     cursor: pointer;
-    transition: all 0.15s ease;
-    position: relative;
+    transition:
+        box-shadow 0.15s ease,
+        opacity 0.15s ease;
 }
 
-.content :global(.highlight):hover {
-    filter: brightness(0.92);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+.content :global(mark.highlight):hover {
+    box-shadow: 0 0 0 1.5px rgba(23, 86, 118, 0.35);
 }
 
-/* Specific colors based on data-color attribute */
-.content :global(.highlight[data-color='#fef08a']) {
+.content :global(mark.highlight[data-color='#fef08a']) {
     background-color: #fef08a;
 }
 
-.content :global(.highlight[data-color='#fbcfe8']) {
+.content :global(mark.highlight[data-color='#bae6fd']),
+.content :global(mark.highlight[data-color='#bfdbfe']) {
+    background-color: #bae6fd;
+}
+
+.content :global(mark.highlight[data-color='#fbcfe8']) {
     background-color: #fbcfe8;
 }
 
-.content :global(.highlight[data-color='#bfdbfe']) {
-    background-color: #bfdbfe;
-}
-
-/* Additional highlight colors (nếu có thêm) */
-.content :global(.highlight[data-color='#bbf7d0']) {
+.content :global(mark.highlight[data-color='#bbf7d0']) {
     background-color: #bbf7d0;
 }
 
-.content :global(.highlight[data-color='#e9d5ff']) {
-    background-color: #e9d5ff;
-}
-
-/* Fallback for any other colors */
-.content :global(.highlight:not([data-color])) {
+.content :global(mark.highlight:not([data-color])) {
     background-color: #fef08a;
 }
-
-/* Selection styling when highlighting */
-.content :global(.highlight)::selection {
-    background-color: rgba(99, 102, 241, 0.2);
-}
-
-/* ============================================
-   RESPONSIVE
-   ============================================ */
 
 @media (max-width: 768px) {
     .container {
@@ -131,6 +156,6 @@
     }
 
     .content {
-        font-size: 14px;
+        font-size: 14.5px;
     }
 }

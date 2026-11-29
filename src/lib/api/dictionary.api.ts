@@ -5,21 +5,29 @@ const BASE = '/api/v1'
 export interface DictionaryLookupResponse {
     word: string
     ipa: string
+    ipa_us?: string | null
+    ipa_uk?: string | null
     word_type: string
+    definition_vi?: string | null
     definition_en: string
     example_sentence: string
+    audio_url?: string | null
 }
 
 /**
  * GET /dictionary/lookup
- * Look up a word in the system dictionary or Free Dictionary API.
+ * Look up an English word or phrase (optionally contextualized) in the system dictionary / AI.
  */
 export async function lookupDictionary(
-    word: string
+    word: string,
+    context?: string
 ): Promise<DictionaryLookupResponse> {
-    const res = await api<DictionaryLookupResponse>(
-        `${BASE}/dictionary/lookup?word=${encodeURIComponent(word)}`,
+    const qs = new URLSearchParams({ word: word.trim() })
+    if (context && context.trim()) {
+        qs.set('context', context.trim().slice(0, 380))
+    }
+    return api<DictionaryLookupResponse>(
+        `${BASE}/dictionary/lookup?${qs.toString()}`,
         { method: 'GET' }
     )
-    return res
 }

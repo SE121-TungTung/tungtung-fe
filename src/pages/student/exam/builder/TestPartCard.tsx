@@ -1,3 +1,4 @@
+import { useState, type SyntheticEvent } from 'react'
 import CollapsibleCard from '@/components/common/card/CollapsibleCard'
 import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
@@ -7,7 +8,11 @@ import {
     DifficultyLevel,
     type TestSectionPartCreatePayload,
 } from '@/types/test.types'
-import type { TestBuilderActions } from './types'
+import {
+    resolvePassageSelectionSnippet,
+    type SelectedPassageSnippet,
+    type TestBuilderActions,
+} from './types'
 import TestQuestionGroupCard from './TestQuestionGroupCard'
 import s from '../CreateTestPage.module.css'
 
@@ -30,10 +35,36 @@ export default function TestPartCard({
     actions,
     defaultOpen = false,
 }: TestPartCardProps) {
+    const [selectedSnippet, setSelectedSnippet] =
+        useState<SelectedPassageSnippet | null>(null)
+
     const audioKey = actions.getFileKey(part.id ?? '', 'audio')
     const imageKey = actions.getFileKey(part.id ?? '', 'image')
     const audioFile = uploadedFiles[audioKey]
     const imageFile = uploadedFiles[imageKey]
+
+    const passageContent = part.passage?.text_content || ''
+    const passageTitle = part.passage?.title || part.name
+
+    const handlePassageSelection = (
+        e: SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>
+    ) => {
+        const target = e.currentTarget
+        if (
+            typeof target.selectionStart !== 'number' ||
+            typeof target.selectionEnd !== 'number'
+        ) {
+            return
+        }
+        const snippet = resolvePassageSelectionSnippet(
+            passageContent,
+            target.selectionStart,
+            target.selectionEnd
+        )
+        if (snippet) {
+            setSelectedSnippet(snippet)
+        }
+    }
 
     return (
         <CollapsibleCard
@@ -116,11 +147,15 @@ export default function TestPartCard({
                     enableMarkdown={true}
                     required={true}
                     value={part.passage?.text_content || ''}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                        setSelectedSnippet(null)
                         actions.updatePartPassage(sIndex, pIndex, {
                             text_content: e.target.value,
                         })
-                    }
+                    }}
+                    onSelect={handlePassageSelection}
+                    onMouseUp={handlePassageSelection}
+                    onKeyUp={handlePassageSelection}
                     multiline={true}
                     style={{ minHeight: '150px' }}
                     placeholder={
@@ -131,6 +166,32 @@ export default function TestPartCard({
                               : 'Nhập đoạn văn reading...'
                     }
                 />
+
+                {selectedSnippet && (
+                    <div
+                        className={`${s.fullWidth} ${s.selectionSnippetBanner}`}
+                    >
+                        <div className={s.snippetMetaRow}>
+                            <span className={s.snippetBadge}>
+                                {selectedSnippet.location || 'Đoạn vừa chọn'}
+                            </span>
+                            <span className={s.snippetHintText}>
+                                Đã ghim từ bài đọc — bấm “Lấy đoạn bôi đen” ở
+                                câu hỏi bên dưới để gắn làm dẫn chứng
+                            </span>
+                            <button
+                                type="button"
+                                className={s.snippetClearBtn}
+                                onClick={() => setSelectedSnippet(null)}
+                            >
+                                Bỏ ghim
+                            </button>
+                        </div>
+                        <p className={s.snippetQuotePreview}>
+                            “{selectedSnippet.quote}”
+                        </p>
+                    </div>
+                )}
 
                 {/* Audio Upload for Listening */}
                 {skillArea === SkillArea.LISTENING && (
@@ -313,6 +374,10 @@ export default function TestPartCard({
                     gIndex={gIndex}
                     group={group}
                     actions={actions}
+                    skillArea={skillArea}
+                    passageTitle={passageTitle}
+                    passageContent={passageContent}
+                    selectedPassageSnippet={selectedSnippet}
                     defaultOpen={gIndex === 0}
                 />
             ))}

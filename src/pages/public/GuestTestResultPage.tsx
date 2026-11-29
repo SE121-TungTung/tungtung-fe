@@ -1,57 +1,63 @@
-import { useState, useEffect } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { testApi } from '@/lib/test'
-import type { SubmitResult } from '@/types/test.types'
-import { AttemptStatus } from '@/types/test.types'
-import { useGuestSession } from '@/stores/guestSession.store'
-import DualHookModal from '@/components/feature/exams/shared/DualHookModal'
-
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
-
+import DualHookModal from '@/components/feature/exams/shared/DualHookModal'
+import { testApi } from '@/lib/test'
+import { useGuestSession } from '@/stores/guestSession.store'
+import { useUIStore } from '@/stores/ui.store'
+import { AttemptStatus, type SubmitResult } from '@/types/test.types'
+import { AlertCircleIcon, ClockIcon } from '../student/exam/result/ResultIcons'
 import s from '../student/exam/TestResultPage.module.css'
+
+type GuestSummaryWithTitle = SubmitResult & { testTitle?: string }
 
 export default function GuestTestResultPage() {
     const { attemptId } = useParams<{ attemptId: string }>()
     const navigate = useNavigate()
+    const theme = useUIStore((state) => state.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
     const { getGuestSessionId } = useGuestSession()
-    const [result, setResult] = useState<SubmitResult | null>(null)
+    const [result, setResult] = useState<GuestSummaryWithTitle | null>(null)
     const [showModal, setShowModal] = useState(false)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
 
-    useEffect(() => {
-        if (!attemptId) {
-            setError('Missing attempt ID')
-            setLoading(false)
-            return
-        }
-
-        loadResults()
-    }, [attemptId])
-
-    const loadResults = async () => {
+    const loadResults = useCallback(async () => {
+        if (!attemptId) return
         setLoading(true)
         setError(null)
         try {
             const guestSessionId = getGuestSessionId()
             if (!guestSessionId) {
-                throw new Error('No guest session found')
+                throw new Error('Không tìm thấy phiên làm bài khách')
             }
             const data = await testApi.getGuestAttemptSummary(
-                attemptId!,
+                attemptId,
                 guestSessionId
             )
             setResult(data)
-        } catch (err: any) {
-            console.error('Failed to load results:', err)
-            setError(err.message || 'Không thể tải kết quả bài thi')
+        } catch (err: unknown) {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tải kết quả bài thi'
+            setError(msg)
         } finally {
             setLoading(false)
         }
-    }
+    }, [attemptId, getGuestSessionId])
+
+    useEffect(() => {
+        if (!attemptId) {
+            setError('Thiếu mã lượt thi')
+            setLoading(false)
+            return
+        }
+        loadResults()
+    }, [attemptId, loadResults])
 
     if (loading) {
         return (
@@ -71,7 +77,10 @@ export default function GuestTestResultPage() {
             <div className={s.pageWrapperWithoutHeader}>
                 <main className={s.mainContent}>
                     <div className={s.errorContainer}>
-                        <p className={s.errorMessage}>✖ {error}</p>
+                        <span className={s.errorIconCircle}>
+                            <AlertCircleIcon size={24} />
+                        </span>
+                        <p className={s.errorMessage}>{error}</p>
                         <ButtonPrimary
                             onClick={() => navigate('/public/tests')}
                         >
@@ -95,41 +104,34 @@ export default function GuestTestResultPage() {
         )
     }
 
-    // Note: getAttemptStatusInfo is missing, let's hardcode for simplicity or import it if exported.
     const isPending = result.status === AttemptStatus.SUBMITTED
-    const isAutoGraded = true // Guest only has auto grading
+    const isAutoGraded = true
 
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
                 <h1 className={s.pageTitle}>Kết quả bài thi</h1>
 
-                {/* Header Card */}
-                <Card className={s.headerCard} variant="outline">
+                <Card className={s.headerCard} variant="glass" mode={uiMode}>
                     <div className={s.headerInner}>
                         <h2 className={s.testTitle}>
-                            {(result as any).testTitle ||
-                                'Bài kiểm tra năng lực'}
+                            {result.testTitle || 'Bài kiểm tra năng lực IELTS'}
                         </h2>
                     </div>
 
-                    {/* Status Badge */}
                     <div className={s.statusBadge}>
                         <span className={`${s.statusLabel} ${s.statusBlue}`}>
                             Đã hoàn thành
                         </span>
                     </div>
 
-                    {/* Pending Notice */}
                     {isPending && !isAutoGraded && (
-                        <div className={s.pendingNotice}>
-                            <p>
-                                ⏳ Bài thi của bạn đang chờ giáo viên chấm điểm.
-                            </p>
+                        <div className={s.pendingGlassBanner}>
+                            <ClockIcon size={18} />
+                            <p>Bài thi của bạn đang chờ giáo viên chấm điểm.</p>
                         </div>
                     )}
 
-                    {/* Summary Stats */}
                     <div className={s.summaryGrid}>
                         <div className={s.statCard}>
                             <div className={s.statValue}>
@@ -158,29 +160,26 @@ export default function GuestTestResultPage() {
                     </div>
                 </Card>
 
-                {/* Call to action for Dual Hook */}
                 <Card
                     className={s.questionsSection}
-                    variant="outline"
+                    variant="glass"
+                    mode={uiMode}
                     title="Chi tiết từng câu hỏi"
                 >
-                    <div style={{ textAlign: 'center', padding: '2rem' }}>
-                        <p
-                            style={{
-                                marginBottom: '1rem',
-                                color: 'var(--text-secondary)',
-                            }}
-                        >
+                    <div className={s.emptyDetails}>
+                        <p className={s.guestHookCopy}>
                             Bạn cần cung cấp thông tin để mở khóa lời giải chi
-                            tiết và nhận tư vấn từ chuyên gia.
+                            tiết và nhận tư vấn lộ trình học từ chuyên gia.
                         </p>
                         <ButtonPrimary onClick={() => setShowModal(true)}>
                             Mở khóa giải thích chi tiết
                         </ButtonPrimary>
                     </div>
-                    {/* Actions */}
                     <div className={s.actions}>
-                        <ButtonGhost onClick={() => navigate('/public/tests')}>
+                        <ButtonGhost
+                            mode={uiMode}
+                            onClick={() => navigate('/public/tests')}
+                        >
                             Quay lại danh sách
                         </ButtonGhost>
                     </div>

@@ -1,8 +1,7 @@
 import React, { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import styles from './MessageContextMenu.module.css'
-import EditIcon from '@/assets/Edit Pen.svg'
-import DeleteIcon from '@/assets/Close X Thin.svg'
+import { EditPenIcon, TrashIcon } from './MessageIcons'
 
 interface MessageContextMenuProps {
     x: number
@@ -48,22 +47,21 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
         }
     }, [onClose])
 
-    // Adjust position if menu would go off screen
     useEffect(() => {
         if (menuRef.current) {
             const rect = menuRef.current.getBoundingClientRect()
             const viewportWidth = window.innerWidth
             const viewportHeight = window.innerHeight
 
-            let adjustedX = x
-            let adjustedY = y
+            let adjustedX = Math.max(10, x)
+            let adjustedY = Math.max(10, y)
 
-            if (x + rect.width > viewportWidth) {
-                adjustedX = viewportWidth - rect.width - 10
+            if (adjustedX + rect.width > viewportWidth - 10) {
+                adjustedX = Math.max(10, viewportWidth - rect.width - 10)
             }
 
-            if (y + rect.height > viewportHeight) {
-                adjustedY = viewportHeight - rect.height - 10
+            if (adjustedY + rect.height > viewportHeight - 10) {
+                adjustedY = Math.max(10, viewportHeight - rect.height - 10)
             }
 
             menuRef.current.style.left = `${adjustedX}px`
@@ -88,7 +86,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                     }}
                     role="menuitem"
                 >
-                    <img src={EditIcon} alt="" />
+                    <EditPenIcon size={15} />
                     <span>Chỉnh sửa</span>
                 </button>
             )}
@@ -101,7 +99,7 @@ export const MessageContextMenu: React.FC<MessageContextMenuProps> = ({
                 }}
                 role="menuitem"
             >
-                <img src={DeleteIcon} alt="" />
+                <TrashIcon size={15} />
                 <span>Xóa tin nhắn</span>
             </button>
         </div>,

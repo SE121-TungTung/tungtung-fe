@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useUIStore } from '@/stores/ui.store'
 import { Tooltip } from '@/components/core/Tooltip'
+import { BrandLogo } from '@/components/common/brand/BrandLogo'
 import s from './PublicHomePage.module.css'
 
 const SunIcon = () => (
@@ -42,12 +43,6 @@ const MoonIcon = () => (
     </svg>
 )
 
-const SparkleIcon = () => (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor">
-        <path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z" />
-    </svg>
-)
-
 export default function PublicHeader() {
     const navigate = useNavigate()
     const { theme, setTheme } = useUIStore()
@@ -80,11 +75,12 @@ export default function PublicHeader() {
         <header className={`${s.headerWrapper} ${scrolled ? s.scrolled : ''}`}>
             <div className={s.header}>
                 {/* Brand Logo */}
-                <Link to="/" className={s.logoGroup}>
-                    <span className={s.logoBadge}>
-                        <SparkleIcon />
-                    </span>
-                    <span className={s.logo}>TungTung</span>
+                <Link
+                    to="/"
+                    className={s.logoGroup}
+                    aria-label="TungTung — Trang chủ"
+                >
+                    <BrandLogo height={38} alt="TungTung" />
                 </Link>
 
                 {/* Desktop Nav Links */}

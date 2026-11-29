@@ -1,9 +1,21 @@
 import React, { useState, useRef, useEffect, memo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import s from './Chatbot.module.css'
 import { API, getAccessToken } from '@/lib/api'
+import {
+    applyChatbotStreamPacket,
+    type AgentToolCallEvent,
+    type AgentUiActionEvent,
+    type ChatbotSourceCitation,
+    type ChatbotStreamPacket,
+    type RetrievalMode,
+} from '@/lib/chatbot'
+import { useSession } from '@/stores/session.store'
+import { useUIStore } from '@/stores/ui.store'
 import CloseIcon from '@/assets/X Mark.svg'
 import SendIcon from '@/assets/Send Paper Plane.svg'
 import ResetIcon from '@/assets/Refresh History.svg'
+import BookOpenIcon from '@/assets/Book Open.svg'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -15,54 +27,268 @@ interface ChatbotProps {
 interface ChatMessage {
     text: string
     sender: 'user' | 'bot'
+    sources?: ChatbotSourceCitation[]
+    toolCalls?: AgentToolCallEvent[]
+    uiActions?: AgentUiActionEvent[]
+    fallbackNotice?: string
+    stoppedByUser?: boolean
 }
 
-const STORAGE_KEY = 'tungtung_chat_history'
+const STORAGE_KEY = 'tungtung_chat_history_v2'
 const MAX_HISTORY_SEND = 6
 
-const MessageList = memo(({ messages }: { messages: ChatMessage[] }) => {
-    const messagesEndRef = useRef<HTMLDivElement>(null)
+const STUDENT_QUICK_PROMPTS: ReadonlyArray<string> = [
+    'Lịch học tuần này của mình',
+    'Bài tập nào chưa nộp?',
+    'Mở trang Flashcard FSRS',
+]
 
-    useEffect(() => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-    }, [messages])
+const GENERAL_QUICK_PROMPTS: ReadonlyArray<string> = [
+    'Lộ trình khóa IELTS Intensive',
+    'Chính sách bảo lưu & học phí',
+    'Chiến thuật IELTS Reading',
+]
+
+const CitationBadgeGroup = ({
+    sources,
+}: {
+    sources: ChatbotSourceCitation[]
+}) => {
+    const [expanded, setExpanded] = useState(false)
+    const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
+
+    if (!sources || sources.length === 0) return null
 
     return (
-        <div className={s.messagesContainer}>
-            {messages.map((msg, index) => (
-                <div key={index} className={`${s.message} ${s[msg.sender]}`}>
-                    {msg.sender === 'bot' ? (
-                        <div className={s.markdownContent}>
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                {msg.text}
-                            </ReactMarkdown>
+        <div className={s.citationWrapper}>
+            <button
+                type="button"
+                className={`${s.citationBadgeBtn} ${expanded ? s.citationBadgeActive : ''}`}
+                onClick={() => {
+                    setExpanded((prev) => !prev)
+                    if (!expanded && selectedIdx === null) {
+                        setSelectedIdx(0)
+                    }
+                }}
+            >
+                <img
+                    src={BookOpenIcon}
+                    alt=""
+                    className={s.citationIcon}
+                    aria-hidden="true"
+                />
+                <span>Nguồn trích dẫn ({sources.length})</span>
+            </button>
+
+            {expanded && (
+                <div className={s.citationPanel}>
+                    <div className={s.citationTabs}>
+                        {sources.map((src, idx) => (
+                            <button
+                                key={`${src.doc_id}-${idx}`}
+                                type="button"
+                                className={`${s.citationTab} ${selectedIdx === idx ? s.citationTabActive : ''}`}
+                                onClick={() => setSelectedIdx(idx)}
+                            >
+                                [{idx + 1}] {src.title}
+                            </button>
+                        ))}
+                    </div>
+                    {selectedIdx !== null && sources[selectedIdx] && (
+                        <div className={s.citationDetail}>
+                            <div className={s.citationDetailHeader}>
+                                <span className={s.citationDocTitle}>
+                                    {sources[selectedIdx].title}
+                                </span>
+                                <span className={s.citationCategoryTag}>
+                                    {sources[selectedIdx].doc_category ===
+                                    'learning'
+                                        ? 'Học thuật IELTS'
+                                        : 'Quy chế & Học vụ'}
+                                </span>
+                            </div>
+                            <p className={s.citationSnippet}>
+                                &ldquo;{sources[selectedIdx].snippet}&rdquo;
+                            </p>
+                            <div className={s.citationMeta}>
+                                <span>
+                                    Tệp: {sources[selectedIdx].filename}
+                                </span>
+                            </div>
                         </div>
-                    ) : (
-                        msg.text
                     )}
                 </div>
-            ))}
-            <div ref={messagesEndRef} />
+            )}
         </div>
     )
-})
+}
+
+const AgentToolStatusList = ({
+    toolCalls,
+}: {
+    toolCalls?: AgentToolCallEvent[]
+}) => {
+    if (!toolCalls || toolCalls.length === 0) return null
+
+    return (
+        <div className={s.toolStatusList}>
+            {toolCalls.map((tc, idx) => {
+                const isRunning = tc.status === 'running'
+                return (
+                    <div
+                        key={`${tc.tool}-${idx}`}
+                        className={`${s.toolStatusPill} ${isRunning ? s.toolStatusRunning : s.toolStatusDone}`}
+                    >
+                        <span
+                            className={
+                                isRunning ? s.toolSpinnerDot : s.toolCheckDot
+                            }
+                            aria-hidden="true"
+                        />
+                        <span>{tc.label}</span>
+                    </div>
+                )
+            })}
+        </div>
+    )
+}
+
+const AgentNavigationBadges = ({
+    uiActions,
+    onNavigate,
+}: {
+    uiActions?: AgentUiActionEvent[]
+    onNavigate: (route: string) => void
+}) => {
+    if (!uiActions || uiActions.length === 0) return null
+
+    return (
+        <div className={s.uiActionList}>
+            {uiActions.map((act, idx) => (
+                <button
+                    key={`${act.route_key}-${idx}`}
+                    type="button"
+                    className={s.uiActionBtn}
+                    onClick={() => onNavigate(act.route)}
+                >
+                    <span>Đã chuyển đến: {act.label}</span>
+                    <span className={s.uiActionRouteTag}>{act.route}</span>
+                </button>
+            ))}
+        </div>
+    )
+}
+
+const MessageList = memo(
+    ({
+        messages,
+        isPending,
+        onNavigate,
+    }: {
+        messages: ChatMessage[]
+        isPending: boolean
+        onNavigate: (route: string) => void
+    }) => {
+        const messagesEndRef = useRef<HTMLDivElement>(null)
+
+        useEffect(() => {
+            messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
+        }, [messages, isPending])
+
+        return (
+            <div className={s.messagesContainer}>
+                {messages.map((msg, index) => (
+                    <div
+                        key={index}
+                        className={`${s.message} ${s[msg.sender]}`}
+                    >
+                        {msg.sender === 'bot' ? (
+                            <>
+                                {msg.toolCalls && msg.toolCalls.length > 0 && (
+                                    <AgentToolStatusList
+                                        toolCalls={msg.toolCalls}
+                                    />
+                                )}
+                                {msg.fallbackNotice && (
+                                    <div className={s.fallbackBanner}>
+                                        {msg.fallbackNotice}
+                                    </div>
+                                )}
+                                <div className={s.markdownContent}>
+                                    {msg.text ? (
+                                        <ReactMarkdown
+                                            remarkPlugins={[remarkGfm]}
+                                        >
+                                            {msg.text}
+                                        </ReactMarkdown>
+                                    ) : isPending &&
+                                      index === messages.length - 1 ? (
+                                        <div className={s.typingIndicator}>
+                                            <span className={s.typingDot} />
+                                            <span className={s.typingDot} />
+                                            <span className={s.typingDot} />
+                                        </div>
+                                    ) : null}
+                                </div>
+                                {msg.stoppedByUser && (
+                                    <div className={s.stoppedNote}>
+                                        Đã dừng giữa chừng
+                                    </div>
+                                )}
+                                {msg.uiActions && msg.uiActions.length > 0 && (
+                                    <AgentNavigationBadges
+                                        uiActions={msg.uiActions}
+                                        onNavigate={onNavigate}
+                                    />
+                                )}
+                                {msg.sources && msg.sources.length > 0 && (
+                                    <CitationBadgeGroup sources={msg.sources} />
+                                )}
+                            </>
+                        ) : (
+                            msg.text
+                        )}
+                    </div>
+                ))}
+                <div ref={messagesEndRef} />
+            </div>
+        )
+    }
+)
 
 export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
+    const navigate = useNavigate()
+    const user = useSession((state) => state.user)
+    const pendingChatPrompt = useUIStore((state) => state.pendingChatPrompt)
+    const clearPendingChatPrompt = useUIStore(
+        (state) => state.clearPendingChatPrompt
+    )
+    const isStudentAgent = user?.role === 'student'
+
     const [messages, setMessages] = useState<ChatMessage[]>(() => {
         const saved = localStorage.getItem(STORAGE_KEY)
-        return saved
-            ? JSON.parse(saved)
-            : [{ text: 'Xin chĂ o! TĂ´i cĂ³ thá»ƒ giĂºp gĂ¬ cho báº¡n?', sender: 'bot' }]
+        if (saved) {
+            try {
+                return JSON.parse(saved)
+            } catch {
+                // ignore malformed storage
+            }
+        }
+        return [
+            {
+                text: 'Xin chào! Tôi là Trợ lý ảo TungTung AI. Tôi có thể hỗ trợ bạn tra cứu lộ trình IELTS, quy chế đào tạo, xem lịch học, bài tập, thông báo hoặc chuyển nhanh đến trang bạn cần.',
+                sender: 'bot',
+            },
+        ]
     })
 
     const [inputValue, setInputValue] = useState('')
     const [isPending, setIsPending] = useState(false)
-    const messagesEndRef = useRef<HTMLDivElement>(null)
+    const [retrievalMode] = useState<RetrievalMode>('hybrid_rerank')
     const abortControllerRef = useRef<AbortController | null>(null)
 
     useEffect(() => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(messages))
-        scrollToBottom()
     }, [messages])
 
     useEffect(() => {
@@ -73,15 +299,9 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
         }
     }, [])
 
-    const scrollToBottom = () => {
-        messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-    }
-
-    const handleSendMessage = async (e: React.FormEvent) => {
-        e.preventDefault()
-        if (inputValue.trim() === '' || isPending) return
-
-        const userText = inputValue.trim()
+    const submitQuestion = async (rawQuestion: string) => {
+        const userText = rawQuestion.trim()
+        if (!userText || isPending) return
 
         const newMessages: ChatMessage[] = [
             ...messages,
@@ -91,8 +311,17 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
         setInputValue('')
         setIsPending(true)
 
-        // Add a new empty bot response message that we will append to
-        setMessages((prev) => [...prev, { text: '', sender: 'bot' }])
+        // Add empty bot response placeholder for real-time token streaming
+        setMessages((prev) => [
+            ...prev,
+            {
+                text: '',
+                sender: 'bot',
+                sources: [],
+                toolCalls: [],
+                uiActions: [],
+            },
+        ])
 
         const historyPayload = messages.slice(-MAX_HISTORY_SEND).map((msg) => ({
             role: msg.sender === 'user' ? 'user' : 'model',
@@ -120,6 +349,8 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
                 body: JSON.stringify({
                     message: userText,
                     history: historyPayload,
+                    retrieval_mode: retrievalMode,
+                    top_k: 4,
                 }),
                 signal: abortController.signal,
             })
@@ -130,7 +361,8 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
                         const next = [...prev]
                         const lastMsg = next[next.length - 1]
                         if (lastMsg && lastMsg.sender === 'bot') {
-                            lastMsg.text = '🛑 **Đã hết lượt sử dụng AI miễn phí hôm nay.**\n\nNâng cấp tài khoản hoặc đăng nhập để tiếp tục sử dụng không giới hạn nhé!'
+                            lastMsg.text =
+                                '**Đã hết lượt sử dụng AI miễn phí hôm nay.**\n\nNâng cấp tài khoản hoặc đăng nhập để tiếp tục sử dụng không giới hạn nhé!'
                         }
                         return next
                     })
@@ -141,7 +373,7 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
             }
 
             if (!response.body) {
-                throw new Error('Dá»¯ liá»‡u stream khĂ´ng kháº£ dá»¥ng')
+                throw new Error('Dữ liệu stream không khả dụng')
             }
 
             const reader = response.body.getReader()
@@ -160,39 +392,71 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
                     const cleanLine = line.trim()
                     if (cleanLine.startsWith('data: ')) {
                         try {
-                            const parsed = JSON.parse(cleanLine.substring(6))
-                            if (parsed.text) {
-                                setMessages((prev) => {
-                                    const next = [...prev]
-                                    const lastMsg = next[next.length - 1]
-                                    if (lastMsg && lastMsg.sender === 'bot') {
-                                        lastMsg.text += parsed.text
-                                    }
-                                    return next
-                                })
+                            const parsed = JSON.parse(
+                                cleanLine.substring(6)
+                            ) as ChatbotStreamPacket
+
+                            if (
+                                parsed.ui_action?.action === 'navigate' &&
+                                parsed.ui_action.route
+                            ) {
+                                navigate(parsed.ui_action.route)
                             }
+
+                            setMessages((prev) => {
+                                const next = [...prev]
+                                const lastMsg = next[next.length - 1]
+                                if (lastMsg && lastMsg.sender === 'bot') {
+                                    const updated = applyChatbotStreamPacket(
+                                        lastMsg,
+                                        parsed
+                                    )
+                                    next[next.length - 1] = {
+                                        ...lastMsg,
+                                        ...updated,
+                                    }
+                                }
+                                return next
+                            })
                         } catch (err) {
                             console.error(
-                                'Lá»—i phĂ¢n tĂ­ch cĂº phĂ¡p stream chunk:',
+                                'Lỗi phân tích cú pháp stream chunk:',
                                 err
                             )
                         }
                     }
                 }
             }
-        } catch (error: any) {
-            if (error.name === 'AbortError') {
-                console.log('Stream request aborted.')
+        } catch (error: unknown) {
+            if (error instanceof Error && error.name === 'AbortError') {
+                setMessages((prev) => {
+                    const next = [...prev]
+                    const lastMsg = next[next.length - 1]
+                    if (lastMsg && lastMsg.sender === 'bot') {
+                        const updatedToolCalls = (lastMsg.toolCalls || []).map(
+                            (tc) =>
+                                tc.status === 'running'
+                                    ? { ...tc, status: 'completed' as const }
+                                    : tc
+                        )
+                        next[next.length - 1] = {
+                            ...lastMsg,
+                            toolCalls: updatedToolCalls,
+                            stoppedByUser: true,
+                        }
+                    }
+                    return next
+                })
                 return
             }
-            console.error('Lá»—i khi streaming chatbot:', error)
+            console.error('Lỗi khi streaming chatbot:', error)
             setMessages((prev) => {
                 const next = [...prev]
                 const lastMsg = next[next.length - 1]
                 if (lastMsg && lastMsg.sender === 'bot') {
                     lastMsg.text =
                         lastMsg.text ||
-                        'Xin lá»—i, tĂ´i Ä‘ang gáº·p sá»± cá»‘ káº¿t ná»‘i. Vui lĂ²ng thá»­ láº¡i sau.'
+                        'Xin lỗi, tôi đang gặp sự cố kết nối. Vui lòng thử lại sau.'
                 }
                 return next
             })
@@ -202,13 +466,48 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
         }
     }
 
+    const handleSendMessage = async (e: React.FormEvent) => {
+        e.preventDefault()
+        await submitQuestion(inputValue)
+    }
+
+    useEffect(() => {
+        if (!isOpen || !pendingChatPrompt) return
+        const nextPrompt = pendingChatPrompt.trim()
+        clearPendingChatPrompt()
+        if (!nextPrompt) return
+        if (isPending) {
+            setInputValue(nextPrompt)
+            return
+        }
+        void submitQuestion(nextPrompt)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, pendingChatPrompt, clearPendingChatPrompt, isPending])
+
+    const handleStopGenerating = () => {
+        if (abortControllerRef.current) {
+            abortControllerRef.current.abort()
+        }
+    }
+
     const handleClearChat = () => {
+        if (abortControllerRef.current) {
+            abortControllerRef.current.abort()
+        }
         const defaultMsg: ChatMessage[] = [
-            { text: 'Xin chĂ o! TĂ´i cĂ³ thá»ƒ giĂºp gĂ¬ cho báº¡n?', sender: 'bot' },
+            {
+                text: 'Xin chào! Tôi là Trợ lý ảo TungTung AI. Tôi có thể hỗ trợ bạn tra cứu lộ trình IELTS, quy chế đào tạo, xem lịch học, bài tập, thông báo hoặc chuyển nhanh đến trang bạn cần.',
+                sender: 'bot',
+            },
         ]
         setMessages(defaultMsg)
         localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultMsg))
     }
+
+    const quickPrompts = isStudentAgent
+        ? STUDENT_QUICK_PROMPTS
+        : GENERAL_QUICK_PROMPTS
+    const showQuickPrompts = messages.length <= 1 && !isPending
 
     return (
         <div
@@ -220,51 +519,92 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
                 onClick={(e) => e.stopPropagation()}
             >
                 <header className={s.header}>
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 8,
-                        }}
-                    >
-                        <h4 title="Double click Ä‘á»ƒ xĂ³a lá»‹ch sá»­">TungTung AI</h4>
+                    <div className={s.headerTitleGroup}>
+                        <h4>TungTung AI</h4>
+                        <span className={s.ragModePill}>
+                            {isStudentAgent ? 'Student Agent' : 'Hybrid RAG'}
+                        </span>
                     </div>
-                    <div>
+                    <div className={s.headerActions}>
                         <button
+                            type="button"
                             onClick={handleClearChat}
                             className={s.closeBtn}
-                            aria-label="XĂ³a lá»‹ch sá»­"
+                            aria-label="Xóa lịch sử"
+                            title="Làm mới cuộc trò chuyện"
                         >
                             <img src={ResetIcon} alt="Reset" />
                         </button>
                         <button
+                            type="button"
                             onClick={onClose}
                             className={s.closeBtn}
-                            aria-label="ÄĂ³ng chatbot"
+                            aria-label="Đóng chatbot"
                         >
                             <img src={CloseIcon} alt="Close" />
                         </button>
                     </div>
                 </header>
 
-                <MessageList messages={messages} />
+                <MessageList
+                    messages={messages}
+                    isPending={isPending}
+                    onNavigate={(route) => navigate(route)}
+                />
+
+                {showQuickPrompts && (
+                    <div className={s.suggestionsBar}>
+                        <span className={s.suggestionsLabel}>Thử hỏi</span>
+                        <div className={s.suggestionsList}>
+                            {quickPrompts.map((prompt) => (
+                                <button
+                                    key={prompt}
+                                    type="button"
+                                    className={s.suggestionChip}
+                                    onClick={() => void submitQuestion(prompt)}
+                                >
+                                    {prompt}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                )}
 
                 <form className={s.inputArea} onSubmit={handleSendMessage}>
                     <input
                         type="text"
-                        placeholder="Nháº­p cĂ¢u há»i cá»§a báº¡n..."
+                        placeholder={
+                            isStudentAgent
+                                ? 'Hỏi bài tập, lịch học, mở trang hoặc tra cứu IELTS...'
+                                : 'Nhập câu hỏi về học vụ, lộ trình IELTS...'
+                        }
                         value={inputValue}
                         onChange={(e) => setInputValue(e.target.value)}
-                        disabled={isPending}
                         autoFocus
                     />
-                    <button
-                        type="submit"
-                        aria-label="Gá»­i tin nháº¯n"
-                        disabled={!inputValue.trim() || isPending}
-                    >
-                        <img src={SendIcon} alt="Send" />
-                    </button>
+                    {isPending ? (
+                        <button
+                            type="button"
+                            className={s.stopBtn}
+                            onClick={handleStopGenerating}
+                            aria-label="Dừng trả lời"
+                            title="Dừng trả lời"
+                        >
+                            <span
+                                className={s.stopSquareIcon}
+                                aria-hidden="true"
+                            />
+                        </button>
+                    ) : (
+                        <button
+                            type="submit"
+                            className={s.sendBtn}
+                            aria-label="Gửi tin nhắn"
+                            disabled={!inputValue.trim()}
+                        >
+                            <img src={SendIcon} alt="Send" />
+                        </button>
+                    )}
                 </form>
             </div>
         </div>

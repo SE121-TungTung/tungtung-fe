@@ -1,24 +1,45 @@
 .audioContainer {
     width: 100%;
-    background-color: #ffffff;
-    border: 1px solid #e2e8f0;
-    border-radius: 12px;
+    background: var(--color-surface-raised, #ffffff);
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary, #175676) 14%, #e2e8f0);
+    border-radius: 14px;
     padding: 16px;
-    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
     transition:
         border-color 0.2s ease,
         box-shadow 0.2s ease;
+    box-sizing: border-box;
+}
+
+.compactContainer {
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg, rgba(248, 250, 252, 0.85));
+    backdrop-filter: blur(12px);
+}
+
+:global([data-theme='dark']) .compactContainer {
+    background: rgba(14, 48, 66, 0.72);
+    border-color: rgba(75, 163, 195, 0.26);
 }
 
 .audioContainer:hover {
-    border-color: #cbd5e1;
-    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.06);
+    border-color: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 28%,
+        #cbd5e1
+    );
 }
 
 .audioCard {
     display: flex;
     flex-direction: column;
-    gap: 14px;
+    gap: 12px;
+}
+
+.compactCard {
+    gap: 8px;
 }
 
 .noAudio {
@@ -26,7 +47,7 @@
     align-items: center;
     justify-content: center;
     gap: 8px;
-    padding: 32px 16px;
+    padding: 24px 16px;
     color: var(--color-text-secondary, #64748b);
     font-size: 14px;
 }
@@ -40,8 +61,15 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 8px;
     padding-bottom: 8px;
-    border-bottom: 1px solid #f1f5f9;
+    border-bottom: 1px solid
+        color-mix(
+            in oklab,
+            var(--color-brand-primary, #175676) 10%,
+            transparent
+        );
+    flex-wrap: wrap;
 }
 
 .statusBadge {
@@ -49,8 +77,38 @@
     align-items: center;
     gap: 8px;
     font-size: 13px;
-    font-weight: 500;
-    color: var(--color-text-secondary, #475569);
+    font-weight: 600;
+    color: var(--color-text-primary, #1e293b);
+    min-width: 0;
+}
+
+.statusRight {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.examModeBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 10%,
+        transparent
+    );
+    color: var(--color-brand-primary, #175676);
+    border: 1px solid
+        color-mix(
+            in oklab,
+            var(--color-brand-primary, #175676) 24%,
+            transparent
+        );
+    white-space: nowrap;
 }
 
 .statusDot {
@@ -58,6 +116,7 @@
     height: 8px;
     border-radius: 50%;
     background-color: #94a3b8;
+    flex-shrink: 0;
     transition: background-color 0.3s ease;
 }
 
@@ -90,7 +149,11 @@
 .waveBar {
     width: 3px;
     height: 4px;
-    background-color: #cbd5e1;
+    background-color: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 24%,
+        #cbd5e1
+    );
     border-radius: 2px;
     transition:
         height 0.2s ease,
@@ -98,7 +161,7 @@
 }
 
 .waveActive .waveBar {
-    background-color: #175676;
+    background-color: var(--color-brand-primary, #175676);
     animation: waveBounce 1.2s infinite ease-in-out;
 }
 
@@ -128,56 +191,163 @@
     }
 }
 
-/* Progress Section */
+/* Progress Section — Aligned Native Range Slider (modern-web-guidance: slider) */
 .progressSection {
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 2px;
 }
 
 .progressBar {
-    width: 100%;
-    height: 6px;
+    --slider-track-size: 6px;
+    --slider-thumb-size: 14px;
+    --slider-track-radius: 999px;
+    --slider-thumb-radius: 50%;
+    --slider-track-color: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 15%,
+        #e2e8f0
+    );
+    --slider-fill-color: var(--color-brand-primary, #175676);
+    --slider-thumb-color: var(--color-brand-primary, #175676);
+    --slider-direction: to right;
+    --slider-thumb-center: calc(
+        var(--slider-thumb-size) / 2 + (100% - var(--slider-thumb-size)) *
+            var(--slider-ratio, 0)
+    );
+
     -webkit-appearance: none;
     appearance: none;
-    background: #e2e8f0;
-    border-radius: 3px;
-    outline: none;
+    inline-size: 100%;
+    block-size: 26px; /* Fixed hit target so hover never shifts thumb vertically */
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
     cursor: pointer;
-    background-image: linear-gradient(#175676, #175676);
-    background-repeat: no-repeat;
-    transition: height 0.15s ease;
 }
 
-.progressBar:hover {
-    height: 8px;
+.progressBar:dir(rtl) {
+    --slider-direction: to left;
+}
+
+/* WebKit/Blink progress track & thumb */
+.progressBar::-webkit-slider-runnable-track {
+    block-size: var(--slider-track-size);
+    border: 0;
+    border-radius: var(--slider-track-radius);
+    background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-thumb-center),
+        var(--slider-track-color) var(--slider-thumb-center)
+    );
 }
 
 .progressBar::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #175676;
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    margin-block-start: calc(
+        (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+    );
     border: 2px solid #ffffff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
     cursor: pointer;
-    transition: transform 0.1s ease;
+    transition:
+        transform 0.14s ease,
+        box-shadow 0.14s ease;
 }
 
-.progressBar::-webkit-slider-thumb:hover {
-    transform: scale(1.2);
+.progressBar:hover::-webkit-slider-thumb,
+.progressBar:active::-webkit-slider-thumb {
+    transform: scale(1.18);
+    box-shadow:
+        0 0 0 4px
+            color-mix(
+                in oklab,
+                var(--color-brand-primary, #175676) 20%,
+                transparent
+            ),
+        0 1px 4px rgba(15, 23, 42, 0.3);
+}
+
+/* Firefox progress track & thumb (must stay separate from WebKit selectors) */
+.progressBar::-moz-range-track {
+    block-size: var(--slider-track-size);
+    border: 0;
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-track-color);
+}
+
+.progressBar::-moz-range-progress {
+    block-size: var(--slider-track-size);
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-fill-color);
 }
 
 .progressBar::-moz-range-thumb {
-    width: 14px;
-    height: 14px;
-    border-radius: 50%;
-    background: #175676;
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
     border: 2px solid #ffffff;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.25);
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.28);
     cursor: pointer;
+    transition:
+        transform 0.14s ease,
+        box-shadow 0.14s ease;
+}
+
+.progressBar:hover::-moz-range-thumb,
+.progressBar:active::-moz-range-thumb {
+    transform: scale(1.18);
+}
+
+.progressBar:focus-visible,
+.volumeSlider:focus-visible {
+    outline: 2px solid var(--color-brand-primary, #175676);
+    outline-offset: 3px;
+    border-radius: 6px;
+}
+
+.progressBar:disabled {
+    cursor: default;
+    opacity: 0.65;
+}
+
+:global([data-theme='dark']) .progressBar {
+    --slider-track-color: rgba(148, 163, 184, 0.28);
+    --slider-fill-color: #4ba3c3;
+    --slider-thumb-color: #9ed8f2;
+}
+
+/* Read-only progress bar for strict Exam Mode */
+.examProgressTrack {
+    width: 100%;
+    height: 8px;
+    margin: 8px 0;
+    border-radius: 999px;
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 14%,
+        #e2e8f0
+    );
+    overflow: hidden;
+}
+
+.examProgressFill {
+    height: 100%;
+    border-radius: 999px;
+    background: linear-gradient(
+        90deg,
+        var(--color-brand-primary, #175676) 0%,
+        var(--color-brand-accent, #4ba3c3) 100%
+    );
+    transition: width 0.2s linear;
 }
 
 .timeRow {
@@ -190,62 +360,143 @@
 }
 
 .currentTime {
-    color: #175676;
+    color: var(--color-brand-primary, #175676);
     font-weight: 600;
 }
 
-/* Controls */
+:global([data-theme='dark']) .currentTime {
+    color: #9ed8f2;
+}
+
+/* Controls Bar */
 .controls {
     display: flex;
     align-items: center;
     gap: 10px;
-    padding: 10px 12px;
-    background: #f8fafc;
+    padding: 8px 10px;
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 4%,
+        #f8fafc
+    );
     border-radius: 10px;
-    border: 1px solid #edf2f7;
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary, #175676) 10%, #edf2f7);
     box-sizing: border-box;
     max-width: 100%;
     flex-wrap: wrap;
 }
 
+:global([data-theme='dark']) .controls {
+    background: rgba(9, 35, 48, 0.65);
+    border-color: rgba(75, 163, 195, 0.22);
+}
+
+.transportGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
 .playButton {
-    width: 44px;
-    height: 44px;
+    width: 40px;
+    height: 40px;
     border-radius: 50%;
     border: none;
     background: linear-gradient(135deg, #175676 0%, #1e6b94 100%);
-    color: white;
+    color: #ffffff;
     cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: center;
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    transition:
+        transform 0.2s cubic-bezier(0.16, 1, 0.3, 1),
+        box-shadow 0.2s ease,
+        opacity 0.2s ease;
     flex-shrink: 0;
     box-shadow: 0 2px 6px rgba(23, 86, 118, 0.3);
 }
 
-.playButton:hover {
-    transform: scale(1.06);
-    box-shadow: 0 4px 10px rgba(23, 86, 118, 0.4);
+.compactPlayButton {
+    width: 36px;
+    height: 36px;
 }
 
-.playButton:active {
+.playButton:hover:not(:disabled) {
+    transform: scale(1.06);
+    box-shadow: 0 4px 10px rgba(23, 86, 118, 0.38);
+}
+
+.playButton:active:not(:disabled) {
     transform: scale(0.96);
+}
+
+.playButton:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+
+.skipButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    height: 30px;
+    padding: 0 8px;
+    border-radius: 8px;
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary, #175676) 18%, #cbd5e1);
+    background: var(--color-surface-raised, #ffffff);
+    color: var(--color-text-secondary, #475569);
+    font-size: 11px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.skipButton:hover:not(:disabled) {
+    color: var(--color-brand-primary, #175676);
+    border-color: var(--color-brand-primary, #175676);
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 6%,
+        transparent
+    );
+}
+
+.skipButton:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+:global([data-theme='dark']) .skipButton {
+    background: rgba(18, 60, 82, 0.78);
+    color: #cbd5e1;
+    border-color: rgba(75, 163, 195, 0.3);
 }
 
 /* Speed Control */
 .speedControl {
     display: flex;
     align-items: center;
-    gap: 4px;
-    background: #ffffff;
+    gap: 3px;
+    background: var(--color-surface-raised, #ffffff);
     padding: 3px;
     border-radius: 8px;
-    border: 1px solid #e2e8f0;
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary, #175676) 14%, #e2e8f0);
+}
+
+:global([data-theme='dark']) .speedControl {
+    background: rgba(14, 48, 66, 0.78);
+    border-color: rgba(75, 163, 195, 0.24);
 }
 
 .speedButton {
-    padding: 4px 8px;
+    padding: 4px 7px;
     border: none;
     background: transparent;
     border-radius: 6px;
@@ -253,20 +504,24 @@
     font-weight: 600;
     cursor: pointer;
     transition: all 0.15s ease;
-    color: #64748b;
+    color: var(--color-text-secondary, #64748b);
 }
 
 .speedButton:hover {
-    color: #175676;
-    background: #f1f5f9;
+    color: var(--color-brand-primary, #175676);
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 8%,
+        #f1f5f9
+    );
 }
 
 .speedButton.activeSpeed {
-    background: #175676;
+    background: var(--color-brand-primary, #175676);
     color: #ffffff;
 }
 
-/* Volume Control */
+/* Volume Control — Aligned Range Slider */
 .volumeControl {
     display: flex;
     align-items: center;
@@ -277,7 +532,7 @@
 .volumeBtn {
     border: none;
     background: transparent;
-    color: #64748b;
+    color: var(--color-text-secondary, #64748b);
     cursor: pointer;
     display: flex;
     align-items: center;
@@ -290,40 +545,95 @@
 }
 
 .volumeBtn:hover {
-    color: #175676;
-    background: #e2e8f0;
+    color: var(--color-brand-primary, #175676);
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 10%,
+        #e2e8f0
+    );
 }
 
 .volumeSlider {
-    width: 68px;
-    height: 4px;
+    --slider-track-size: 4px;
+    --slider-thumb-size: 11px;
+    --slider-track-radius: 999px;
+    --slider-thumb-radius: 50%;
+    --slider-track-color: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 18%,
+        #e2e8f0
+    );
+    --slider-fill-color: var(--color-brand-primary, #175676);
+    --slider-thumb-color: var(--color-brand-primary, #175676);
+    --slider-direction: to right;
+    --slider-thumb-center: calc(
+        var(--slider-thumb-size) / 2 + (100% - var(--slider-thumb-size)) *
+            var(--slider-ratio, 1)
+    );
+
     -webkit-appearance: none;
     appearance: none;
-    background: #e2e8f0;
-    border-radius: 2px;
-    outline: none;
+    inline-size: 68px;
+    block-size: 22px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
     cursor: pointer;
-    background-image: linear-gradient(#175676, #175676);
-    background-repeat: no-repeat;
+}
+
+.volumeSlider::-webkit-slider-runnable-track {
+    block-size: var(--slider-track-size);
+    border: 0;
+    border-radius: var(--slider-track-radius);
+    background: linear-gradient(
+        var(--slider-direction),
+        var(--slider-fill-color) var(--slider-thumb-center),
+        var(--slider-track-color) var(--slider-thumb-center)
+    );
 }
 
 .volumeSlider::-webkit-slider-thumb {
     -webkit-appearance: none;
     appearance: none;
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #175676;
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    margin-block-start: calc(
+        (var(--slider-track-size) - var(--slider-thumb-size)) / 2
+    );
+    border: 1.5px solid #ffffff;
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.24);
     cursor: pointer;
 }
 
+.volumeSlider::-moz-range-track {
+    block-size: var(--slider-track-size);
+    border: 0;
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-track-color);
+}
+
+.volumeSlider::-moz-range-progress {
+    block-size: var(--slider-track-size);
+    border-radius: var(--slider-track-radius);
+    background: var(--slider-fill-color);
+}
+
 .volumeSlider::-moz-range-thumb {
-    width: 10px;
-    height: 10px;
-    border-radius: 50%;
-    background: #175676;
-    border: none;
+    inline-size: var(--slider-thumb-size);
+    block-size: var(--slider-thumb-size);
+    border: 1.5px solid #ffffff;
+    border-radius: var(--slider-thumb-radius);
+    background: var(--slider-thumb-color);
     cursor: pointer;
+}
+
+:global([data-theme='dark']) .volumeSlider {
+    --slider-track-color: rgba(148, 163, 184, 0.3);
+    --slider-fill-color: #4ba3c3;
+    --slider-thumb-color: #9ed8f2;
 }
 
 /* Transcript */
@@ -375,5 +685,18 @@
         margin-left: 0;
         width: 100%;
         justify-content: flex-end;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .statusDot.playing,
+    .waveActive .waveBar {
+        animation: none;
+    }
+    .progressBar::-webkit-slider-thumb,
+    .progressBar::-moz-range-thumb,
+    .playButton,
+    .examProgressFill {
+        transition: none;
     }
 }

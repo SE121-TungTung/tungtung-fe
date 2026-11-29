@@ -1,12 +1,11 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import styles from './NavigationMenu.module.css'
 import SideMenuSet, { type SideMenuItem } from './SideMenuSet'
 import { Link, useNavigate } from 'react-router-dom'
-import IconHamburger from '@/assets/Menu Hamburger.svg'
-import IconClose from '@/assets/Close X Thin.svg'
-import ButtonGhost from '../button/ButtonGhost'
 import NotificationBell from '@/components/feature/notification/NotificationBell'
+import { BrandLogo } from '@/components/common/brand/BrandLogo'
+import { useUIStore } from '@/stores/ui.store'
 
 export type NavItem = {
     id?: string
@@ -28,19 +27,31 @@ export interface NavigationMenuProps {
     className?: string
 }
 
-function debounce<T extends (...args: any[]) => any>(
-    func: T,
+function debounce<Args extends unknown[]>(
+    func: (...args: Args) => void,
     wait: number
-): (...args: Parameters<T>) => void {
+): (...args: Args) => void {
     let timeout: ReturnType<typeof setTimeout> | null = null
-    return (...args: Parameters<T>) => {
+    return (...args: Args) => {
         if (timeout) clearTimeout(timeout)
         timeout = setTimeout(() => func(...args), wait)
     }
 }
 
 export default function NavigationMenu({
-    brand = <span className={styles.brand}>TungTung</span>,
+    brand = (
+        <Link
+            to="/dashboard"
+            className={styles.brand}
+            aria-label="TungTung — Trang chủ"
+        >
+            <BrandLogo
+                height={38}
+                alt="TungTung"
+                className={styles.brandLogo}
+            />
+        </Link>
+    ),
     items = [],
     rightSlot,
     rightSlotDropdownItems = [],
@@ -56,17 +67,21 @@ export default function NavigationMenu({
         new Set()
     )
     const navigate = useNavigate()
+    const theme = useUIStore((state) => state.theme)
+    const baseId = useId()
+    const dropdownPanelId = `${baseId}-dropdown`
+    const mobileMenuId = `${baseId}-mobile-menu`
 
     const idFor = (it: NavItem, i: number) => it.id ?? `item-${i}`
 
     const handleMobileNavigate = (
         href?: string,
-        onClick?: (e: any) => void,
-        e?: any
+        onClick?: (e: React.MouseEvent) => void,
+        e?: React.MouseEvent
     ) => {
         setIsMobileOpen(false)
         setExpandedMobileItems(new Set())
-        if (onClick) onClick(e)
+        if (onClick && e) onClick(e)
         if (href) navigate(href)
     }
 
@@ -95,25 +110,29 @@ export default function NavigationMenu({
         if (activeDropdown === 'rightSlot') {
             if (isNearBottom) {
                 setMenuStyle({
-                    bottom: `${window.innerHeight - rect.top + 12}px`,
+                    bottom: `${window.innerHeight - rect.top + 8}px`,
                     right: `${window.innerWidth - rect.right}px`,
                 })
             } else {
                 setMenuStyle({
-                    top: `${rect.bottom + 12}px`,
+                    top: `${rect.bottom + 8}px`,
                     right: `${window.innerWidth - rect.right}px`,
                 })
             }
         } else {
+            const clampedLeft = Math.max(
+                16,
+                Math.min(rect.left, window.innerWidth - 240)
+            )
             if (isNearBottom) {
                 setMenuStyle({
-                    bottom: `${window.innerHeight - rect.top + 12}px`,
-                    left: `${rect.left}px`,
+                    bottom: `${window.innerHeight - rect.top + 8}px`,
+                    left: `${clampedLeft}px`,
                 })
             } else {
                 setMenuStyle({
-                    top: `${rect.bottom + 12}px`,
-                    left: `${rect.left}px`,
+                    top: `${rect.bottom + 8}px`,
+                    left: `${clampedLeft}px`,
                 })
             }
         }
@@ -143,11 +162,27 @@ export default function NavigationMenu({
         if (!activeDropdown) return
         const handleClickOutside = (e: MouseEvent) => {
             const target = e.target as HTMLElement
-            if (!target.closest('[data-dropdown-trigger]'))
+            if (
+                !target.closest(
+                    '[data-dropdown-trigger], [data-dropdown-panel]'
+                )
+            ) {
                 setActiveDropdown(null)
+            }
+        }
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                const currentId = activeDropdown
+                setActiveDropdown(null)
+                triggerRefs.current[currentId]?.focus()
+            }
         }
         document.addEventListener('click', handleClickOutside)
-        return () => document.removeEventListener('click', handleClickOutside)
+        document.addEventListener('keydown', handleKeyDown)
+        return () => {
+            document.removeEventListener('click', handleClickOutside)
+            document.removeEventListener('keydown', handleKeyDown)
+        }
     }, [activeDropdown])
 
     // Prevent body scroll when mobile menu is open
@@ -179,6 +214,8 @@ export default function NavigationMenu({
                 e.preventDefault()
                 const id = idFor(item, index)
                 setActiveDropdown(activeDropdown === id ? null : id)
+            } else {
+                setActiveDropdown(null)
             }
             item.onClick?.(e)
             onItemSelect?.(index, item, e)
@@ -192,79 +229,102 @@ export default function NavigationMenu({
 
     return (
         <>
-            <nav className={`${styles.root} ${className}`}>
-                <div className={styles.left}>
-                    {brand}
-                    <ul className={styles.menu} role="menubar">
-                        {items.map((it, i) => {
-                            const id = idFor(it, i)
-                            const hasDropdown = !!(
-                                it.dropdownItems && it.dropdownItems.length
-                            )
-                            const isLink = !!it.href
-                            const commonProps = {
-                                ref: (el: HTMLElement | null) => {
-                                    triggerRefs.current[id] = el
-                                },
-                                'data-dropdown-trigger':
-                                    hasDropdown || undefined,
-                                className: `${styles.item} ${it.active ? styles.itemActive : ''}`,
-                                onClick: handleItemClick(it, i),
-                                'aria-haspopup': hasDropdown
-                                    ? 'menu'
-                                    : undefined,
-                                'aria-expanded':
-                                    activeDropdown === id || undefined,
-                            }
+            <nav
+                className={`${styles.root} ${className}`.trim()}
+                aria-label="Điều hướng chính"
+            >
+                <div className={styles.left}>{brand}</div>
 
-                            return (
-                                <li key={id} role="none">
-                                    {isLink ? (
-                                        <Link
-                                            {...(commonProps as any)}
-                                            to={it.href!}
-                                            role="menuitem"
-                                        >
-                                            {it.leftIcon && (
-                                                <span className={styles.icon}>
-                                                    {it.leftIcon}
-                                                </span>
-                                            )}
-                                            <span>{it.label}</span>
-                                            {it.rightIcon && (
-                                                <span
-                                                    className={styles.rightIcon}
-                                                >
-                                                    {it.rightIcon}
-                                                </span>
-                                            )}
-                                        </Link>
-                                    ) : (
-                                        <button
-                                            type="button"
-                                            {...(commonProps as any)}
-                                            role="menuitem"
-                                        >
-                                            {it.leftIcon && (
-                                                <span className={styles.icon}>
-                                                    {it.leftIcon}
-                                                </span>
-                                            )}
-                                            <span>{it.label}</span>
-                                            {it.rightIcon && (
-                                                <span
-                                                    className={styles.rightIcon}
-                                                >
-                                                    {it.rightIcon}
-                                                </span>
-                                            )}
-                                        </button>
-                                    )}
-                                </li>
-                            )
-                        })}
-                    </ul>
-                </div>
+                <ul className={styles.menu}>
+                    {items.map((it, i) => {
+                        const id = idFor(it, i)
+                        const hasDropdown = Boolean(
+                            it.dropdownItems && it.dropdownItems.length > 0
+                        )
+                        const isLink = Boolean(it.href) && !hasDropdown
+                        const isDropdownOpen = activeDropdown === id
+                        const itemClass =
+                            `${styles.item} ${it.active ? styles.itemActive : ''}`.trim()
+
+                        const content = (
+                            <>
+                                {it.leftIcon && (
+                                    <span
+                                        className={styles.icon}
+                                        aria-hidden="true"
+                                    >
+                                        {it.leftIcon}
+                                    </span>
+                                )}
+                                <span className={styles.label}>{it.label}</span>
+                                {it.rightIcon && (
+                                    <span className={styles.rightIcon}>
+                                        {it.rightIcon}
+                                    </span>
+                                )}
+                                {hasDropdown && (
+                                    <svg
+                                        className={styles.chevron}
+                                        width="14"
+                                        height="14"
+                                        viewBox="0 0 16 16"
+                                        fill="none"
+                                        aria-hidden="true"
+                                    >
+                                        <path
+                                            d="M4 6L8 10L12 6"
+                                            stroke="currentColor"
+                                            strokeWidth="1.75"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                        />
+                                    </svg>
+                                )}
+                            </>
+                        )
+
+                        return (
+                            <li key={id} className={styles.li}>
+                                {isLink ? (
+                                    <Link
+                                        to={it.href!}
+                                        className={itemClass}
+                                        aria-current={
+                                            it.active ? 'page' : undefined
+                                        }
+                                        onClick={handleItemClick(it, i)}
+                                    >
+                                        {content}
+                                    </Link>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        ref={(el) => {
+                                            triggerRefs.current[id] = el
+                                        }}
+                                        data-dropdown-trigger={
+                                            hasDropdown ? 'true' : undefined
+                                        }
+                                        className={itemClass}
+                                        aria-expanded={
+                                            hasDropdown
+                                                ? isDropdownOpen
+                                                : undefined
+                                        }
+                                        aria-controls={
+                                            hasDropdown && isDropdownOpen
+                                                ? dropdownPanelId
+                                                : undefined
+                                        }
+                                        onClick={handleItemClick(it, i)}
+                                    >
+                                        {content}
+                                    </button>
+                                )}
+                            </li>
+                        )
+                    })}
+                </ul>
 
                 <div className={styles.right}>
                     <NotificationBell />
@@ -275,12 +335,15 @@ export default function NavigationMenu({
                                 ref={(el) => {
                                     triggerRefs.current['rightSlot'] = el
                                 }}
-                                data-dropdown-trigger
+                                data-dropdown-trigger="true"
                                 className={styles.avatarBtn}
                                 data-active={activeDropdown === 'rightSlot'}
-                                aria-haspopup="menu"
-                                aria-expanded={
-                                    activeDropdown === 'rightSlot' || undefined
+                                aria-label="Menu tài khoản"
+                                aria-expanded={activeDropdown === 'rightSlot'}
+                                aria-controls={
+                                    activeDropdown === 'rightSlot'
+                                        ? dropdownPanelId
+                                        : undefined
                                 }
                                 onClick={() =>
                                     setActiveDropdown(
@@ -297,25 +360,37 @@ export default function NavigationMenu({
                         )}
                     </div>
 
-                    <div className={styles.hamburgerBtn}>
-                        <ButtonGhost
-                            size="sm"
-                            onClick={() => setIsMobileOpen(true)}
-                            leftIcon={
-                                <img
-                                    src={IconHamburger}
-                                    alt="Menu"
-                                    style={{ width: 24, height: 24 }}
-                                />
-                            }
-                        />
-                    </div>
+                    <button
+                        type="button"
+                        className={styles.hamburgerBtn}
+                        onClick={() => setIsMobileOpen(true)}
+                        aria-label="Mở menu điều hướng"
+                        aria-expanded={isMobileOpen}
+                        aria-controls={mobileMenuId}
+                    >
+                        <svg
+                            width="22"
+                            height="22"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            aria-hidden="true"
+                        >
+                            <path
+                                d="M4 6H20M4 12H20M4 18H20"
+                                stroke="currentColor"
+                                strokeWidth="1.8"
+                                strokeLinecap="round"
+                            />
+                        </svg>
+                    </button>
                 </div>
             </nav>
 
             {activeDropdown &&
                 createPortal(
                     <div
+                        id={dropdownPanelId}
+                        data-dropdown-panel="true"
                         style={{
                             position: 'fixed',
                             zIndex: 1000,
@@ -323,6 +398,7 @@ export default function NavigationMenu({
                         }}
                     >
                         <SideMenuSet
+                            mode={theme === 'dark' ? 'dark' : 'light'}
                             title={getDropdownTitle(activeDropdown)}
                             items={(activeDropdown === 'rightSlot'
                                 ? rightSlotDropdownItems
@@ -334,7 +410,11 @@ export default function NavigationMenu({
                                 ...(it.subItems && it.subItems.length > 0
                                     ? {}
                                     : {
-                                          onClick: (e: React.MouseEvent) => {
+                                          onClick: (
+                                              e:
+                                                  | React.MouseEvent
+                                                  | React.KeyboardEvent
+                                          ) => {
                                               setActiveDropdown(null)
                                               requestAnimationFrame(() =>
                                                   it.onClick?.(e)
@@ -346,7 +426,9 @@ export default function NavigationMenu({
                                           subItems: it.subItems.map((sub) => ({
                                               ...sub,
                                               onClick: (
-                                                  e: React.MouseEvent
+                                                  e:
+                                                      | React.MouseEvent
+                                                      | React.KeyboardEvent
                                               ) => {
                                                   setActiveDropdown(null)
                                                   requestAnimationFrame(() =>
@@ -364,37 +446,55 @@ export default function NavigationMenu({
 
             {isMobileOpen &&
                 createPortal(
-                    <div className={styles.mobileMenuOverlay}>
+                    <div
+                        id={mobileMenuId}
+                        className={styles.mobileMenuOverlay}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Menu điều hướng"
+                    >
                         <div className={styles.mobileMenuHeader}>
                             {brand}
-                            <ButtonGhost
-                                size="sm"
+                            <button
+                                type="button"
+                                className={styles.mobileCloseBtn}
                                 onClick={() => {
                                     setIsMobileOpen(false)
                                     setExpandedMobileItems(new Set())
                                 }}
-                                leftIcon={
-                                    <img
-                                        src={IconClose}
-                                        alt="Close"
-                                        style={{ width: 24, height: 24 }}
+                                aria-label="Đóng menu điều hướng"
+                            >
+                                <svg
+                                    width="22"
+                                    height="22"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    aria-hidden="true"
+                                >
+                                    <path
+                                        d="M6 6L18 18M18 6L6 18"
+                                        stroke="currentColor"
+                                        strokeWidth="1.8"
+                                        strokeLinecap="round"
                                     />
-                                }
-                            />
+                                </svg>
+                            </button>
                         </div>
 
                         <div className={styles.mobileMenuList}>
                             {items.map((item, index) => {
                                 const isExpanded =
                                     expandedMobileItems.has(index)
-                                const hasDropdown =
+                                const hasDropdown = Boolean(
                                     item.dropdownItems &&
                                     item.dropdownItems.length > 0
+                                )
 
                                 return (
-                                    <React.Fragment key={index}>
+                                    <React.Fragment key={idFor(item, index)}>
                                         <button
-                                            className={`${styles.mobileMenuItem} ${item.active ? styles.mobileMenuItemActive : ''}`}
+                                            type="button"
+                                            className={`${styles.mobileMenuItem} ${item.active ? styles.mobileMenuItemActive : ''}`.trim()}
                                             onClick={(e) => {
                                                 if (hasDropdown) {
                                                     toggleMobileExpand(index)
@@ -416,12 +516,14 @@ export default function NavigationMenu({
                                             <span style={{ flex: 1 }}>
                                                 {item.label}
                                             </span>
+                                            {item.rightIcon}
                                             {hasDropdown && (
                                                 <svg
                                                     width="16"
                                                     height="16"
                                                     viewBox="0 0 16 16"
-                                                    fill="currentColor"
+                                                    fill="none"
+                                                    aria-hidden="true"
                                                     style={{
                                                         transform: isExpanded
                                                             ? 'rotate(180deg)'
@@ -430,7 +532,13 @@ export default function NavigationMenu({
                                                             'transform 0.2s ease',
                                                     }}
                                                 >
-                                                    <path d="M4 6l4 4 4-4" />
+                                                    <path
+                                                        d="M4 6L8 10L12 6"
+                                                        stroke="currentColor"
+                                                        strokeWidth="1.75"
+                                                        strokeLinecap="round"
+                                                        strokeLinejoin="round"
+                                                    />
                                                 </svg>
                                             )}
                                         </button>
@@ -440,28 +548,77 @@ export default function NavigationMenu({
                                                 className={styles.mobileSubMenu}
                                             >
                                                 {item.dropdownItems!.map(
-                                                    (subItem, subIndex) => (
-                                                        <button
-                                                            key={`${index}-${subIndex}`}
-                                                            className={
-                                                                styles.mobileSubMenuItem
-                                                            }
-                                                            onClick={(e) =>
-                                                                handleMobileNavigate(
+                                                    (subItem, subIndex) =>
+                                                        subItem.subItems &&
+                                                        subItem.subItems
+                                                            .length > 0 ? (
+                                                            <div
+                                                                key={`${index}-${subIndex}`}
+                                                                className={
+                                                                    styles.mobileSubGroup
+                                                                }
+                                                            >
+                                                                <div
+                                                                    className={
+                                                                        styles.mobileGroupLabel
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        subItem.label
+                                                                    }
+                                                                </div>
+                                                                {subItem.subItems.map(
                                                                     (
-                                                                        subItem as any
-                                                                    ).href,
-                                                                    subItem.onClick,
-                                                                    e
-                                                                )
-                                                            }
-                                                        >
-                                                            {subItem.icon}
-                                                            <span>
-                                                                {subItem.label}
-                                                            </span>
-                                                        </button>
-                                                    )
+                                                                        nested,
+                                                                        nestedIndex
+                                                                    ) => (
+                                                                        <button
+                                                                            type="button"
+                                                                            key={`${index}-${subIndex}-${nestedIndex}`}
+                                                                            className={`${styles.mobileSubMenuItem} ${nested.active ? styles.mobileSubMenuItemActive : ''}`.trim()}
+                                                                            onClick={(
+                                                                                e
+                                                                            ) =>
+                                                                                handleMobileNavigate(
+                                                                                    nested.href,
+                                                                                    nested.onClick,
+                                                                                    e
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                nested.icon
+                                                                            }
+                                                                            <span>
+                                                                                {
+                                                                                    nested.label
+                                                                                }
+                                                                            </span>
+                                                                        </button>
+                                                                    )
+                                                                )}
+                                                            </div>
+                                                        ) : (
+                                                            <button
+                                                                type="button"
+                                                                key={`${index}-${subIndex}`}
+                                                                className={`${styles.mobileSubMenuItem} ${subItem.active ? styles.mobileSubMenuItemActive : ''}`.trim()}
+                                                                onClick={(e) =>
+                                                                    handleMobileNavigate(
+                                                                        subItem.href,
+                                                                        subItem.onClick,
+                                                                        e
+                                                                    )
+                                                                }
+                                                            >
+                                                                {subItem.icon}
+                                                                <span>
+                                                                    {
+                                                                        subItem.label
+                                                                    }
+                                                                </span>
+                                                            </button>
+                                                        )
                                                 )}
                                             </div>
                                         )}

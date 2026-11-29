@@ -1,0 +1,128 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 560" role="img" aria-labelledby="terminal3-title terminal3-desc">
+  <title id="terminal3-title">Greenwich Airport Terminal 3 Floorplan</title>
+  <desc id="terminal3-desc">Architectural floorplan map of Greenwich Airport Terminal 3 with locations labeled A through G, Runway at the top, Main Entrance at the bottom, Central Seating Area, and Eastern Corridor.</desc>
+  <defs>
+    <pattern id="gridPattern" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#dbe9f2" stroke-width="0.7" />
+    </pattern>
+    <marker id="flowArrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 8.5 5 L 1 8.5 z" fill="#175676" />
+    </marker>
+    <filter id="softShadow" x="-8%" y="-8%" width="116%" height="118%">
+      <feDropShadow dx="0" dy="2" stdDeviation="3" flood-color="#175676" flood-opacity="0.10" />
+    </filter>
+  </defs>
+
+  <!-- Canvas & Architectural Blueprint Grid -->
+  <rect width="920" height="560" rx="14" fill="#f8fbfd" />
+  <rect width="920" height="560" rx="14" fill="url(#gridPattern)" />
+
+  <!-- Top Runway Strip (North) -->
+  <rect x="28" y="20" width="764" height="50" rx="8" fill="#175676" />
+  <line x1="48" y1="45" x2="772" y2="45" stroke="#ffffff" stroke-width="2" stroke-dasharray="18 14" opacity="0.7" />
+  <text x="410" y="50" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="14" font-weight="700" letter-spacing="4" fill="#ffffff">RUNWAY</text>
+
+  <!-- Compass Rose (Top Right) -->
+  <g transform="translate(848, 58)" font-family="Inter, Segoe UI, Arial, sans-serif">
+    <circle cx="0" cy="0" r="34" fill="#ffffff" stroke="#175676" stroke-width="1.6" filter="url(#softShadow)" />
+    <path d="M 0 -22 L 5 -4 L 0 -8 L -5 -4 Z" fill="#d62839" />
+    <path d="M 0 22 L 5 4 L 0 8 L -5 4 Z" fill="#9fb8c7" />
+    <line x1="-18" y1="0" x2="18" y2="0" stroke="#9fb8c7" stroke-width="1.4" />
+    <text x="0" y="-24" text-anchor="middle" font-size="10" font-weight="700" fill="#d62839">N</text>
+    <text x="0" y="31" text-anchor="middle" font-size="9" font-weight="600" fill="#47667b">S</text>
+    <text x="-25" y="3" text-anchor="middle" font-size="9" font-weight="600" fill="#47667b">W</text>
+    <text x="25" y="3" text-anchor="middle" font-size="9" font-weight="600" fill="#47667b">E</text>
+  </g>
+
+  <!-- Main Terminal Building Outer Wall -->
+  <path d="M 48 92 L 732 92 L 732 192 L 882 192 L 882 322 L 732 322 L 732 496 L 48 496 Z"
+        fill="#ffffff" stroke="#175676" stroke-width="2.5" filter="url(#softShadow)" />
+
+  <!-- Concourse Walkways & Corridors -->
+  <!-- West Wing Walkway -->
+  <rect x="192" y="132" width="120" height="332" rx="6" fill="#f1f7fa" stroke="#d5e5ee" stroke-width="1" />
+  <!-- Central North-South Spine Walkway -->
+  <rect x="336" y="128" width="160" height="224" rx="6" fill="#f1f7fa" stroke="#d5e5ee" stroke-width="1" />
+  <!-- Corridor from Check-in (C) to Right -->
+  <rect x="462" y="376" width="164" height="58" rx="4" fill="#eaf3f8" stroke="#9ec3d8" stroke-width="1.4" />
+  <text x="530" y="401" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="600" fill="#3b667f">Right Corridor</text>
+  <line x1="482" y1="414" x2="582" y2="414" stroke="#175676" stroke-width="1.6" stroke-dasharray="4 3" marker-end="url(#flowArrow)" />
+
+  <!-- Long Eastern Corridor (from Central Seating Area to Gate 15 / G) -->
+  <rect x="524" y="218" width="234" height="72" rx="4" fill="#eaf3f8" stroke="#9ec3d8" stroke-width="1.4" />
+  <text x="640" y="246" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#175676">Long Eastern Corridor</text>
+  <line x1="556" y1="265" x2="730" y2="265" stroke="#175676" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#flowArrow)" />
+
+  <!-- Neutral Landmark: Central Seating Area -->
+  <rect x="348" y="196" width="144" height="92" rx="10" fill="#e4f1f8" stroke="#4ba3c3" stroke-width="1.8" stroke-dasharray="6 3" />
+  <text x="420" y="236" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#175676">Central</text>
+  <text x="420" y="254" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="13" font-weight="700" fill="#175676">Seating Area</text>
+  <!-- Small straight path arrows from Security (A) up into Central Hub & L-shaped building (F) -->
+  <path d="M 604 336 L 604 304 L 460 304 L 460 294" fill="none" stroke="#175676" stroke-width="1.5" stroke-dasharray="4 3" marker-end="url(#flowArrow)" />
+
+  <!-- B: Circular Structure at Top-Left Corner overlooking the Runway -->
+  <g>
+    <circle cx="136" cy="166" r="54" fill="#ffffff" stroke="#175676" stroke-width="2.2" filter="url(#softShadow)" />
+    <circle cx="136" cy="166" r="46" fill="#edf6fb" stroke="#9ec3d8" stroke-width="1" />
+    <circle cx="136" cy="166" r="20" fill="#175676" />
+    <text x="136" y="173" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="#ffffff">B</text>
+  </g>
+
+  <!-- E: West Wing Hall (Middle-Left Distractor) -->
+  <g>
+    <rect x="74" y="246" width="102" height="114" rx="8" fill="#edf6fb" stroke="#175676" stroke-width="2" />
+    <circle cx="125" cy="303" r="19" fill="#175676" />
+    <text x="125" y="310" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="#ffffff">E</text>
+  </g>
+
+  <!-- D: Lower South-West Platform Area (Distractor) -->
+  <g>
+    <rect x="74" y="384" width="144" height="84" rx="8" fill="#edf6fb" stroke="#175676" stroke-width="2" />
+    <circle cx="146" cy="426" r="19" fill="#175676" />
+    <text x="146" y="433" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="#ffffff">D</text>
+  </g>
+
+  <!-- C: Vast Hall directly in front of Main Entrance doors -->
+  <g>
+    <rect x="266" y="352" width="196" height="116" rx="10" fill="#edf6fb" stroke="#175676" stroke-width="2.2" />
+    <circle cx="364" cy="410" r="21" fill="#175676" />
+    <text x="364" y="417" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="#ffffff">C</text>
+  </g>
+
+  <!-- A: Large Rectangular Space on the Left at the end of the Right Corridor -->
+  <g>
+    <rect x="526" y="336" width="114" height="44" rx="6" fill="#edf6fb" stroke="#175676" stroke-width="2.2" />
+    <!-- Make A clearly rectangular above/left of corridor end -->
+    <rect x="562" y="324" width="138" height="66" rx="8" fill="#edf6fb" stroke="#175676" stroke-width="2.2" />
+    <circle cx="631" cy="357" r="19" fill="#175676" />
+    <text x="631" y="364" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="#ffffff">A</text>
+  </g>
+
+  <!-- F: Large L-shaped Building at first right turn straight ahead past Security exit -->
+  <g>
+    <path d="M 526 112 L 690 112 L 690 162 L 606 162 L 606 206 L 526 206 Z"
+          fill="#edf6fb" stroke="#175676" stroke-width="2.2" stroke-linejoin="round" />
+    <circle cx="574" cy="144" r="19" fill="#175676" />
+    <text x="574" y="151" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="17" font-weight="800" fill="#ffffff">F</text>
+  </g>
+
+  <!-- G: Last Boarding Area at Extreme Right End of the Eastern Corridor -->
+  <g>
+    <rect x="758" y="206" width="106" height="96" rx="10" fill="#edf6fb" stroke="#175676" stroke-width="2.2" />
+    <circle cx="811" cy="254" r="20" fill="#175676" />
+    <text x="811" y="261" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="18" font-weight="800" fill="#ffffff">G</text>
+  </g>
+
+  <!-- Main Entrance Doors (Bottom Center) -->
+  <g>
+    <rect x="304" y="484" width="120" height="24" rx="4" fill="#ffffff" stroke="#175676" stroke-width="2" />
+    <line x1="364" y1="484" x2="364" y2="508" stroke="#175676" stroke-width="1.5" />
+    <line x1="340" y1="536" x2="340" y2="506" stroke="#175676" stroke-width="2" marker-end="url(#flowArrow)" />
+    <line x1="388" y1="536" x2="388" y2="506" stroke="#175676" stroke-width="2" marker-end="url(#flowArrow)" />
+    <text x="364" y="549" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="12.5" font-weight="700" letter-spacing="1.2" fill="#175676">MAIN ENTRANCE</text>
+  </g>
+
+  <!-- Subtle Title Tag Top-Left inside terminal border -->
+  <rect x="268" y="102" width="212" height="24" rx="12" fill="#eaf3f8" stroke="#c3dce9" stroke-width="1" />
+  <text x="374" y="118" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="11" font-weight="700" fill="#175676">TERMINAL 3 — LEVEL 1 FLOORPLAN</text>
+</svg>

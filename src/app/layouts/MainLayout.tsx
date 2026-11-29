@@ -11,6 +11,7 @@ import type { Role } from '@/types/auth'
 import s from './MainLayout.module.css'
 import RobotIcon from '@/assets/Robot.svg'
 import { useWebSocketConnection } from '@/hooks/useWebSocketConnection'
+import ActiveExamEntryPrompt from '@/components/feature/exams/shared/ActiveExamEntryPrompt'
 
 export const MainLayout = () => {
     const navigate = useNavigate()
@@ -91,6 +92,9 @@ export const MainLayout = () => {
 
             {/* Cửa sổ Chatbot */}
             <Chatbot isOpen={isChatOpen} onClose={() => setChatOpen(false)} />
+
+            {/* Hỏi làm tiếp nếu có phiên thi đang làm dở */}
+            <ActiveExamEntryPrompt />
         </div>
     )
 }

@@ -1,6 +1,12 @@
+import { useState } from 'react'
 import InputField from '@/components/common/input/InputField'
-import type { QuestionCreatePayload } from '@/types/test.types'
-import type { TestBuilderActions } from './types'
+import { testApi } from '@/lib/test'
+import {
+    SkillArea,
+    type DetailedQuestionExplanation,
+    type QuestionCreatePayload,
+} from '@/types/test.types'
+import type { SelectedPassageSnippet, TestBuilderActions } from './types'
 import s from '../CreateTestPage.module.css'
 
 interface TestQuestionCardProps {
@@ -10,6 +16,25 @@ interface TestQuestionCardProps {
     qIndex: number
     question: QuestionCreatePayload
     actions: TestBuilderActions
+    skillArea?: SkillArea
+    passageTitle?: string
+    passageContent?: string
+    selectedPassageSnippet?: SelectedPassageSnippet | null
+}
+
+function buildEmptyStructured(
+    fallbackWhyCorrect = ''
+): DetailedQuestionExplanation {
+    return {
+        summary: '',
+        evidence_quote: null,
+        evidence_location: null,
+        evidence_translation: null,
+        paraphrase_pairs: [],
+        why_correct: fallbackWhyCorrect,
+        why_wrong: null,
+        exam_tip: null,
+    }
 }
 
 export default function TestQuestionCard({
@@ -19,25 +44,146 @@ export default function TestQuestionCard({
     qIndex,
     question,
     actions,
+    skillArea = SkillArea.READING,
+    passageTitle = '',
+    passageContent = '',
+    selectedPassageSnippet = null,
 }: TestQuestionCardProps) {
+    const existingStructured =
+        question.extra_metadata?.structured_explanation ?? null
+
+    const hasSavedAuthoring = Boolean(
+        question.explanation?.trim() ||
+        existingStructured?.evidence_quote?.trim() ||
+        existingStructured?.why_correct?.trim() ||
+        existingStructured?.exam_tip?.trim()
+    )
+
+    const [authoringOpen, setAuthoringOpen] = useState(hasSavedAuthoring)
+    const [generatingAi, setGeneratingAi] = useState(false)
+    const [aiError, setAiError] = useState<string | null>(null)
+
+    const updateStructured = (
+        patch: Partial<DetailedQuestionExplanation>,
+        syncedExplanation?: string
+    ) => {
+        const base =
+            question.extra_metadata?.structured_explanation ??
+            buildEmptyStructured(question.explanation ?? '')
+        const nextStruct: DetailedQuestionExplanation = {
+            ...base,
+            ...patch,
+        }
+        actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
+            ...(syncedExplanation !== undefined
+                ? { explanation: syncedExplanation }
+                : {}),
+            extra_metadata: {
+                ...(question.extra_metadata ?? {}),
+                structured_explanation: nextStruct,
+            },
+        })
+    }
+
+    const handleApplyPinnedSnippet = () => {
+        if (!selectedPassageSnippet) return
+        setAuthoringOpen(true)
+        setAiError(null)
+        updateStructured({
+            evidence_quote: selectedPassageSnippet.quote,
+            evidence_location:
+                selectedPassageSnippet.location ??
+                existingStructured?.evidence_location ??
+                null,
+        })
+    }
+
+    const handleGenerateAiExplanation = async () => {
+        if (generatingAi) return
+        if (!question.question_text?.trim()) {
+            setAuthoringOpen(true)
+            setAiError(
+                'Vui lòng nhập nội dung câu hỏi trước khi tạo giải thích.'
+            )
+            return
+        }
+
+        setAuthoringOpen(true)
+        setGeneratingAi(true)
+        setAiError(null)
+
+        try {
+            const generated = await testApi.generateQuestionExplanation({
+                question_text: question.question_text,
+                question_type: question.question_type,
+                skill_area: question.skill_area || skillArea,
+                options: question.options ?? null,
+                correct_answer: question.correct_answer ?? null,
+                passage_title: passageTitle || null,
+                passage_content: passageContent || null,
+                evidence_quote: existingStructured?.evidence_quote ?? null,
+                evidence_location:
+                    existingStructured?.evidence_location ?? null,
+                explanation: question.explanation ?? null,
+            })
+
+            actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
+                explanation: generated.why_correct,
+                extra_metadata: {
+                    ...(question.extra_metadata ?? {}),
+                    structured_explanation: generated,
+                },
+            })
+        } catch (err: unknown) {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tạo giải thích AI lúc này.'
+            setAiError(msg)
+        } finally {
+            setGeneratingAi(false)
+        }
+    }
+
+    const handleRemoveParaphrasePair = (pairIdx: number) => {
+        const nextPairs = (existingStructured?.paraphrase_pairs ?? []).filter(
+            (_, idx) => idx !== pairIdx
+        )
+        updateStructured({ paraphrase_pairs: nextPairs })
+    }
+
     return (
         <div className={s.questionBox}>
             <div className={s.questionHeader}>
                 <span className={s.questionLabel}>Câu hỏi {qIndex + 1}</span>
-                <button
-                    onClick={() =>
-                        actions.handleRemoveQuestion(
-                            sIndex,
-                            pIndex,
-                            gIndex,
-                            qIndex
-                        )
-                    }
-                    className={s.deleteBtn}
-                    title="Xóa câu hỏi"
-                >
-                    ✕
-                </button>
+                <div className={s.questionHeaderActions}>
+                    <span
+                        className={
+                            hasSavedAuthoring
+                                ? s.explainStatusReady
+                                : s.explainStatusEmpty
+                        }
+                    >
+                        {hasSavedAuthoring
+                            ? 'Đã có giải thích'
+                            : 'Chưa có giải thích'}
+                    </span>
+                    <button
+                        type="button"
+                        onClick={() =>
+                            actions.handleRemoveQuestion(
+                                sIndex,
+                                pIndex,
+                                gIndex,
+                                qIndex
+                            )
+                        }
+                        className={s.deleteBtn}
+                        title="Xóa câu hỏi"
+                    >
+                        ✕
+                    </button>
+                </div>
             </div>
 
             <div className={s.formGrid}>
@@ -55,6 +201,18 @@ export default function TestQuestionCard({
                 />
 
                 <InputField
+                    label="Đáp án đúng"
+                    type="text"
+                    value={question.correct_answer || ''}
+                    onChange={(e) =>
+                        actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
+                            correct_answer: e.target.value,
+                        })
+                    }
+                    placeholder="Nhập đáp án đúng"
+                />
+
+                <InputField
                     label="Nội dung câu hỏi"
                     enableMarkdown={true}
                     className={`${s.fullWidth}`}
@@ -67,18 +225,187 @@ export default function TestQuestionCard({
                         })
                     }
                 />
+            </div>
 
-                <InputField
-                    label="Đáp án đúng"
-                    type="text"
-                    value={question.correct_answer || ''}
-                    onChange={(e) =>
-                        actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
-                            correct_answer: e.target.value,
-                        })
-                    }
-                    placeholder="Nhập đáp án đúng"
-                />
+            {/* Pre-authored Explanation & Passage Evidence Toolbar */}
+            <div className={s.explanationAuthorBox}>
+                <div className={s.explanationAuthorHeader}>
+                    <button
+                        type="button"
+                        onClick={() => setAuthoringOpen((prev) => !prev)}
+                        className={s.authorToggleBtn}
+                        aria-expanded={authoringOpen}
+                    >
+                        <span>
+                            {authoringOpen
+                                ? 'Thu gọn giải thích & dẫn chứng'
+                                : 'Thiết lập giải thích & dẫn chứng bài đọc'}
+                        </span>
+                    </button>
+
+                    <div className={s.explanationAuthorBtns}>
+                        <button
+                            type="button"
+                            onClick={handleApplyPinnedSnippet}
+                            disabled={!selectedPassageSnippet}
+                            className={s.usePinnedBtn}
+                            title={
+                                selectedPassageSnippet
+                                    ? `Gắn "${selectedPassageSnippet.quote.slice(0, 60)}"`
+                                    : 'Hãy bôi đen đoạn liên quan trong bài đọc phía trên trước'
+                            }
+                        >
+                            Lấy đoạn bôi đen từ bài đọc
+                        </button>
+
+                        <button
+                            type="button"
+                            onClick={() => void handleGenerateAiExplanation()}
+                            disabled={generatingAi}
+                            className={s.genAiExplainBtn}
+                        >
+                            {generatingAi
+                                ? 'Đang tạo AI...'
+                                : 'Tạo giải thích bằng AI'}
+                        </button>
+                    </div>
+                </div>
+
+                {aiError && <p className={s.authorErrorText}>{aiError}</p>}
+
+                {authoringOpen && (
+                    <div className={s.explanationAuthorGrid}>
+                        <InputField
+                            label="Vị trí dẫn chứng (VD: Đoạn 2)"
+                            type="text"
+                            value={existingStructured?.evidence_location || ''}
+                            onChange={(e) =>
+                                updateStructured({
+                                    evidence_location: e.target.value || null,
+                                })
+                            }
+                            placeholder="VD: Đoạn 2"
+                        />
+
+                        <InputField
+                            label="Mẹo làm bài (tùy chọn)"
+                            type="text"
+                            value={existingStructured?.exam_tip || ''}
+                            onChange={(e) =>
+                                updateStructured({
+                                    exam_tip: e.target.value || null,
+                                })
+                            }
+                            placeholder="VD: Chú ý paraphrase động từ phủ định"
+                        />
+
+                        <InputField
+                            label="Đoạn văn bản dẫn chứng liên quan (trích nguyên văn từ bài đọc / transcript)"
+                            className={s.fullWidth}
+                            multiline={true}
+                            rows={2}
+                            value={existingStructured?.evidence_quote || ''}
+                            onChange={(e) =>
+                                updateStructured({
+                                    evidence_quote: e.target.value || null,
+                                })
+                            }
+                            placeholder="Dán nguyên văn câu chứa thông tin đáp án hoặc bôi đen ở bài đọc phía trên rồi bấm “Lấy đoạn bôi đen”..."
+                        />
+
+                        <InputField
+                            label="Dịch nghĩa đoạn dẫn chứng (tùy chọn)"
+                            className={s.fullWidth}
+                            type="text"
+                            value={
+                                existingStructured?.evidence_translation || ''
+                            }
+                            onChange={(e) =>
+                                updateStructured({
+                                    evidence_translation:
+                                        e.target.value || null,
+                                })
+                            }
+                            placeholder="Bản dịch tiếng Việt giúp học viên hiểu nhanh dẫn chứng"
+                        />
+
+                        <InputField
+                            label="Lời giải chi tiết (hiển thị ngay khi học viên xem kết quả)"
+                            className={s.fullWidth}
+                            enableMarkdown={true}
+                            multiline={true}
+                            rows={3}
+                            value={
+                                question.explanation ||
+                                existingStructured?.why_correct ||
+                                ''
+                            }
+                            onChange={(e) => {
+                                const val = e.target.value
+                                updateStructured({ why_correct: val }, val)
+                            }}
+                            placeholder="Giải thích rõ vì sao đáp án đúng khớp với dẫn chứng..."
+                        />
+
+                        <InputField
+                            label="Phân tích bẫy / phương án gây nhiễu (tùy chọn)"
+                            className={s.fullWidth}
+                            multiline={true}
+                            rows={2}
+                            value={existingStructured?.why_wrong || ''}
+                            onChange={(e) =>
+                                updateStructured({
+                                    why_wrong: e.target.value || null,
+                                })
+                            }
+                            placeholder="Vì sao học viên hay chọn nhầm đáp án khác?"
+                        />
+
+                        {existingStructured?.paraphrase_pairs &&
+                            existingStructured.paraphrase_pairs.length > 0 && (
+                                <div
+                                    className={`${s.fullWidth} ${s.authorParaphraseBox}`}
+                                >
+                                    <span className={s.authorSubLabel}>
+                                        Cặp Paraphrase gợi ý:
+                                    </span>
+                                    <div className={s.authorParaphraseList}>
+                                        {existingStructured.paraphrase_pairs.map(
+                                            (pair, idx) => (
+                                                <div
+                                                    key={`${pair.in_question}-${idx}`}
+                                                    className={
+                                                        s.authorParaphraseChip
+                                                    }
+                                                >
+                                                    <span>
+                                                        {pair.in_question} →{' '}
+                                                        <strong>
+                                                            {pair.in_passage}
+                                                        </strong>
+                                                    </span>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() =>
+                                                            handleRemoveParaphrasePair(
+                                                                idx
+                                                            )
+                                                        }
+                                                        className={
+                                                            s.authorChipRemove
+                                                        }
+                                                        aria-label="Xóa cặp paraphrase"
+                                                    >
+                                                        ✕
+                                                    </button>
+                                                </div>
+                                            )
+                                        )}
+                                    </div>
+                                </div>
+                            )}
+                    </div>
+                )}
             </div>
         </div>
     )
