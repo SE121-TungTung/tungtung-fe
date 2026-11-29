@@ -4,7 +4,6 @@ import { ProtectedRoute } from './ProtectedRoute'
 import { MainLayout } from './layouts/MainLayout'
 import FirstLoginGuard from '@/components/feature/auth/FirstLoginGuard'
 import LoadingPage from '@/components/core/LoadingPage'
-import { useSession } from '@/stores/session.store'
 
 // Helper for standalone routes that need Suspense fallback
 const withSuspense = (Component: React.ComponentType) => (
