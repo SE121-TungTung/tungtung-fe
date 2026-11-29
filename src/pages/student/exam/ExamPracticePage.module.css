@@ -27,10 +27,10 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 32px;
+    gap: 28px;
     width: 100%;
-    max-width: 1200px; /* Giới hạn chiều rộng tối đa */
-    margin: 0 auto; /* Căn giữa */
+    max-width: 1120px;
+    margin: 0 auto;
 }
 
 .pageTitle {
@@ -43,6 +43,7 @@
     min-height: 1.15em;
     white-space: nowrap;
 }
+
 .gradientText {
     background: var(
         --gradient-text,
@@ -64,51 +65,387 @@
     display: flex;
     justify-content: space-between;
     align-items: center;
-    gap: 20px;
-    padding: 16px;
+    gap: 16px;
+    padding: 12px 16px;
+    background: var(--glass-panel-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border-radius: 20px;
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    flex-wrap: wrap;
+}
+
+:global([data-theme='monochrome']) .controlsBar {
     background: var(--color-surface-card);
-    border-radius: var(--primitive-radius-lg);
-    border: 1px solid var(--color-border-soft);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
-    flex-wrap: wrap; /* Cho phép xuống dòng */
-}
-
-.controlsBar:has(.searchWrapper) .viewControls {
-    margin-left: 0;
-}
-
-.controlsBar:not(:has(.searchWrapper)) .viewControls {
-    margin-left: auto;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: var(--color-border-strong);
+    box-shadow: none;
 }
 
 .searchWrapper {
-    flex-grow: 1; /* Cho phép input co giãn */
-    max-width: 400px; /* Giới hạn chiều rộng input */
-    min-width: 250px;
+    flex: 1 1 300px;
+    max-width: 440px;
+    min-width: 240px;
+}
+
+.searchBox {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 40px;
+    padding: 0 10px 0 14px;
+    border-radius: 999px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.72),
+        0 2px 6px rgba(14, 52, 72, 0.04);
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+:global([data-theme='dark']) .searchBox {
+    box-shadow:
+        inset 0 1px 0 rgba(255, 255, 255, 0.1),
+        0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+:global([data-theme='monochrome']) .searchBox {
+    background: var(--color-surface-page);
+    border-color: var(--color-border-medium);
+    box-shadow: none;
+}
+
+.searchBox:focus-within {
+    border-color: var(--color-focus-ring);
+    box-shadow:
+        0 0 0 3px rgba(75, 163, 195, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+
+:global([data-theme='dark']) .searchBox:focus-within {
+    box-shadow:
+        0 0 0 3px rgba(111, 181, 207, 0.22),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.searchIconSvg {
+    flex-shrink: 0;
+    color: var(--color-text-muted);
+    transition: color 0.2s ease;
+}
+
+.searchBox:focus-within .searchIconSvg {
+    color: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .searchBox:focus-within .searchIconSvg {
+    color: var(--primitive-cyan-600);
+}
+
+.searchInput {
+    flex: 1;
+    min-width: 0;
+    border: 0;
+    outline: none;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-family: var(--primitive-font-sans);
+    font-size: 0.875rem;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+.searchInput::placeholder {
+    color: var(--color-text-placeholder);
+}
+
+.searchInput::-webkit-search-cancel-button {
+    -webkit-appearance: none;
+    appearance: none;
+}
+
+.searchTrailing {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+}
+
+.searchCountChip {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.71875rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-brand-primary);
+    background: rgba(75, 163, 195, 0.16);
+}
+
+:global([data-theme='dark']) .searchCountChip {
+    color: var(--primitive-cyan-700);
+    background: rgba(75, 163, 195, 0.22);
+}
+
+.searchClearBtn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    background: rgba(23, 86, 118, 0.08);
+    color: var(--color-text-secondary);
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    transition:
+        background-color 0.2s ease,
+        color 0.2s ease;
+}
+
+.searchClearBtn:hover {
+    background: rgba(214, 40, 57, 0.14);
+    color: var(--color-brand-secondary);
+}
+
+:global([data-theme='dark']) .searchClearBtn {
+    background: rgba(255, 255, 255, 0.1);
+}
+
+.searchClearBtn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
+.toolbarHint {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    font-size: 0.84375rem;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+}
+
+.toolbarHintIcon {
+    flex-shrink: 0;
+    color: var(--color-brand-accent);
+}
+
+.totalCountChip {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-brand-primary);
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
+:global([data-theme='dark']) .totalCountChip {
+    color: var(--primitive-cyan-600);
 }
 
 .viewControls {
     display: flex;
-    gap: 12px;
+    gap: 10px;
     align-items: center;
     flex-shrink: 0;
     flex-wrap: wrap;
+    margin-inline-start: auto;
 }
 
 .contentArea {
     width: 100%;
 }
 
+/* 2x2 Frosted Glass Editorial Grid (Replika-inspired proportions) */
 .skillGrid {
     display: grid;
-    /* 4 cột trên desktop, 2 cột trên tablet, 1 cột trên mobile */
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 24px;
     width: 100%;
 }
 
+/* =========================================================
+   FROSTED GLASS LOADING SKELETONS (Zero CLS)
+   ========================================================= */
+.skillSkeletonCard {
+    position: relative;
+    display: flex;
+    align-items: stretch;
+    justify-content: space-between;
+    min-height: 196px;
+    padding: 1.5rem;
+    border-radius: 24px;
+    overflow: hidden;
+    background: var(--glass-panel-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+}
+
+.skeletonCol {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    width: 62%;
+}
+
+.skeletonRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.examSkeletonGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 20px;
+    width: 100%;
+}
+
+.examSkeletonCard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 1.35rem;
+    min-height: 170px;
+    border-radius: 20px;
+    background: var(--glass-panel-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+}
+
+.shimmerBar {
+    display: block;
+    border-radius: 999px;
+    background: linear-gradient(
+        90deg,
+        rgba(23, 86, 118, 0.08) 0%,
+        rgba(75, 163, 195, 0.18) 50%,
+        rgba(23, 86, 118, 0.08) 100%
+    );
+    background-size: 200% 100%;
+    animation: glassShimmer 1.5s ease-in-out infinite;
+}
+
+:global([data-theme='dark']) .shimmerBar {
+    background: linear-gradient(
+        90deg,
+        rgba(255, 255, 255, 0.06) 0%,
+        rgba(75, 163, 195, 0.18) 50%,
+        rgba(255, 255, 255, 0.06) 100%
+    );
+    background-size: 200% 100%;
+}
+
+.shimmerEyebrow {
+    width: 96px;
+    height: 12px;
+}
+
+.shimmerPill {
+    width: 58px;
+    height: 18px;
+}
+
+.shimmerTitle {
+    width: 72%;
+    height: 22px;
+    margin-top: 2px;
+}
+
+.shimmerDesc {
+    width: 92%;
+    height: 13px;
+}
+
+.shimmerDescShort {
+    width: 68%;
+    height: 13px;
+}
+
+.shimmerCta {
+    width: 112px;
+    height: 14px;
+    margin-top: auto;
+}
+
+.shimmerVisual {
+    position: absolute;
+    right: 16px;
+    bottom: 14px;
+    width: 106px;
+    height: 106px;
+    border-radius: 26px;
+    background: linear-gradient(
+        135deg,
+        rgba(75, 163, 195, 0.14) 0%,
+        rgba(214, 40, 57, 0.1) 100%
+    );
+    animation: glassShimmer 1.5s ease-in-out infinite;
+}
+
+@keyframes glassShimmer {
+    0% {
+        background-position: 200% 0;
+        opacity: 0.72;
+    }
+    50% {
+        opacity: 1;
+    }
+    100% {
+        background-position: -200% 0;
+        opacity: 0.72;
+    }
+}
+
 .examListContainer {
-    margin-top: 24px;
+    margin-top: 12px;
+}
+
+.errorState {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 2.25rem 1.5rem;
+    border-radius: 20px;
+    text-align: center;
+    background: var(--glass-panel-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+}
+
+.errorIconWrap {
+    width: 44px;
+    height: 44px;
+    border-radius: 14px;
+    display: grid;
+    place-items: center;
+    color: var(--color-brand-secondary);
+    background: rgba(214, 40, 57, 0.1);
+}
+
+.errorText {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--color-text-secondary);
 }
 
 .examSection {
@@ -133,22 +470,26 @@
     margin: 0;
 }
 
-/* Animation for loading */
-@keyframes pulse {
-    0%,
-    100% {
-        opacity: 1;
-    }
-    50% {
-        opacity: 0.5;
-    }
+/* Kept for backwards compatibility with any external consumer */
+.loadingState {
+    text-align: center;
+    padding: 2rem;
+    color: var(--color-text-secondary);
 }
 
-.loadingState {
-    animation: pulse 1.5s ease-in-out infinite;
+@media (prefers-reduced-motion: reduce) {
+    .shimmerBar,
+    .shimmerVisual {
+        animation: none !important;
+    }
 }
 
 @media (max-width: 768px) {
+    .skillGrid {
+        grid-template-columns: 1fr;
+        gap: 16px;
+    }
+
     .controlsBar {
         flex-direction: column;
         align-items: stretch;
@@ -193,15 +534,14 @@
     justify-content: space-between;
     gap: 16px;
     padding: 16px;
-    background: var(--color-surface-card);
-    border: 1px solid var(--color-border-soft);
-    border-radius: var(--radius-md);
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    border-radius: 14px;
     transition: all 0.2s ease;
 }
 
 .attemptItem:hover {
-    border-color: var(--color-brand-primary-200);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.03);
+    border-color: var(--color-brand-accent);
     transform: translateY(-1px);
 }
 
@@ -220,7 +560,7 @@
 
 .attemptTime {
     font-size: 12px;
-    color: var(--color-text-tertiary);
+    color: var(--color-text-muted);
 }
 
 .attemptStatus {
@@ -239,21 +579,39 @@
 }
 
 .badgeGraded {
-    background-color: var(--color-status-success-50);
-    color: var(--color-status-success-700);
-    border: 1px solid var(--color-status-success-200);
+    background-color: rgba(75, 163, 195, 0.16);
+    color: var(--primitive-cyan-200);
+    border: 1px solid rgba(75, 163, 195, 0.3);
 }
 
 .badgeInProgress {
-    background-color: var(--color-brand-primary-50);
-    color: var(--color-brand-primary-700);
-    border: 1px solid var(--color-brand-primary-200);
+    background-color: rgba(23, 86, 118, 0.12);
+    color: var(--color-brand-primary);
+    border: 1px solid rgba(23, 86, 118, 0.24);
 }
 
 .badgeSubmitted {
-    background-color: var(--color-yellow-50);
-    color: var(--color-yellow-700);
-    border: 1px solid var(--color-yellow-200);
+    background-color: rgba(214, 40, 57, 0.1);
+    color: var(--color-brand-secondary);
+    border: 1px solid rgba(214, 40, 57, 0.22);
+}
+
+:global([data-theme='dark']) .badgeGraded {
+    background-color: rgba(75, 163, 195, 0.22);
+    color: var(--primitive-cyan-700);
+    border-color: rgba(111, 181, 207, 0.3);
+}
+
+:global([data-theme='dark']) .badgeInProgress {
+    background-color: rgba(36, 132, 181, 0.24);
+    color: var(--primitive-lapis-800);
+    border-color: rgba(132, 198, 231, 0.28);
+}
+
+:global([data-theme='dark']) .badgeSubmitted {
+    background-color: rgba(214, 40, 57, 0.2);
+    color: var(--primitive-crimson-700);
+    border-color: rgba(231, 126, 136, 0.28);
 }
 
 .attemptScore {
@@ -264,11 +622,11 @@
 }
 
 .scoreVal {
-    color: var(--color-brand-primary-600);
+    color: var(--color-brand-primary);
 }
 
 .scorePending {
-    color: var(--color-text-tertiary);
+    color: var(--color-text-muted);
 }
 
 .attemptAction {
