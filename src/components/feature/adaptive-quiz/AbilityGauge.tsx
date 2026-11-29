@@ -77,7 +77,7 @@ export const AbilityGauge: React.FC<AbilityGaugeProps> = ({
                     <text
                         x="22"
                         y="118"
-                        textAnchor=" middle"
+                        textAnchor="middle"
                         className={styles.scaleLabel}
                     >
                         -3.0

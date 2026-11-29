@@ -13,6 +13,8 @@ import type { AdaptiveSession, NextQuestion } from '@/types/adaptive-quiz'
 import { AbilityGauge } from '@/components/feature/adaptive-quiz/AbilityGauge'
 import { CATProgressBar } from '@/components/feature/adaptive-quiz/CATProgressBar'
 import { AdaptiveQuestionCard } from '@/components/feature/adaptive-quiz/AdaptiveQuestionCard'
+import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
+import { useExamExitGuard } from '@/hooks/useExamExitGuard'
 import styles from './AdaptiveQuizRoomPage.module.css'
 
 export const AdaptiveQuizRoomPage: React.FC = () => {
@@ -35,6 +37,22 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
 
     const questionStartTimeRef = useRef<number>(Date.now())
 
+    const {
+        isExitModalOpen,
+        requestManualExit,
+        cancelExit,
+        confirmExit,
+        markNavigationAllowed,
+    } = useExamExitGuard({
+        isActive:
+            !isLoading &&
+            Boolean(session) &&
+            session?.status === 'in_progress' &&
+            !isFinishing,
+        fallbackExitPath: '/student/adaptive-quiz',
+        sessionKey: sessionId,
+    })
+
     // Auto-dismiss floating feedback toast quickly (2.2s)
     useEffect(() => {
         if (!toastFeedback) return
@@ -53,6 +71,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                 setSession(s)
 
                 if (s.status === 'completed') {
+                    markNavigationAllowed()
                     navigate(`/student/adaptive-quiz/${sessionId}/result`, {
                         replace: true,
                     })
@@ -70,6 +89,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                     errorObj?.message?.includes('đã hoàn thành') ||
                     errorObj?.detail?.includes('đã hoàn thành')
                 ) {
+                    markNavigationAllowed()
                     navigate(`/student/adaptive-quiz/${sessionId}/result`, {
                         replace: true,
                     })
@@ -80,7 +100,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
         }
 
         initRoom()
-    }, [sessionId, navigate])
+    }, [sessionId, navigate, markNavigationAllowed])
 
     const handleSubmitAnswer = async (answer: string) => {
         if (!sessionId || !currentQuestion || isSubmitting) return
@@ -119,6 +139,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
             })
 
             if (res.is_finished) {
+                markNavigationAllowed()
                 setTimeout(() => {
                     navigate(`/student/adaptive-quiz/${sessionId}/result`)
                 }, 1200)
@@ -141,6 +162,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
         setIsFinishing(true)
         try {
             await adaptiveQuizApi.finishSession(sessionId)
+            markNavigationAllowed()
             navigate(`/student/adaptive-quiz/${sessionId}/result`)
         } catch (err) {
             console.error('Failed to finish session early', err)
@@ -206,14 +228,24 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                     <AdaptiveHelpButton />
                 </div>
 
-                <button
-                    className={styles.finishEarlyBtn}
-                    onClick={() => setShowConfirmModal(true)}
-                    type="button"
-                >
-                    <LogOutIcon size={16} />
-                    Nộp bài sớm
-                </button>
+                <div className={styles.topBarActions}>
+                    <button
+                        className={styles.exitTempBtn}
+                        onClick={requestManualExit}
+                        type="button"
+                    >
+                        Thoát tạm thời
+                    </button>
+
+                    <button
+                        className={styles.finishEarlyBtn}
+                        onClick={() => setShowConfirmModal(true)}
+                        type="button"
+                    >
+                        <LogOutIcon size={16} />
+                        Nộp bài sớm
+                    </button>
+                </div>
             </div>
 
             {/* Progress Convergence Bar */}
@@ -306,6 +338,24 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                     </div>
                 </div>
             )}
+
+            <ExamSessionModal
+                isOpen={isExitModalOpen}
+                tone="warning"
+                badgeText="Đang trong phiên đánh giá"
+                title="Bạn có thật sự muốn thoát bài kiểm tra?"
+                primaryLabel="Ở lại làm tiếp"
+                onPrimary={cancelExit}
+                secondaryLabel="Thoát tạm thời"
+                onSecondary={confirmExit}
+                onDismiss={cancelExit}
+            >
+                <p>
+                    Các câu hỏi bạn đã trả lời đã được lưu lại. Bạn có thể quay
+                    lại làm tiếp bất kỳ lúc nào, tuy nhiên rời trang lúc này sẽ
+                    tạm gián đoạn phiên đánh giá.
+                </p>
+            </ExamSessionModal>
         </div>
     )
 }

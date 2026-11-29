@@ -11,9 +11,15 @@ import {
 } from '@/components/feature/adaptive-quiz/AdaptiveIcons'
 import { AdaptiveHelpButton } from '@/components/feature/adaptive-quiz/AdaptiveExplanationModal'
 import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
+import {
+    fetchActiveStudentExamSessions,
+    resumeExamSession,
+    type ActiveExamSession,
+} from '@/lib/activeExamSession'
 import { getMyClasses } from '@/lib/users'
 import { useSession } from '@/stores/session.store'
 import type { AdaptiveSession } from '@/types/adaptive-quiz'
+import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
 import styles from './PlacementTestPage.module.css'
 
 export const PlacementTestPage: React.FC = () => {
@@ -25,10 +31,12 @@ export const PlacementTestPage: React.FC = () => {
     const [hasActiveClass, setHasActiveClass] = useState<boolean>(false)
     const [isLoading, setIsLoading] = useState<boolean>(true)
     const [isStarting, setIsStarting] = useState<boolean>(false)
+    const [activeConflict, setActiveConflict] =
+        useState<ActiveExamSession | null>(null)
 
     const isAdminAssigned = Boolean(
         user?.preferences?.placement_test_assigned ||
-            user?.preferences?.require_placement_test
+        user?.preferences?.require_placement_test
     )
 
     useEffect(() => {
@@ -59,11 +67,12 @@ export const PlacementTestPage: React.FC = () => {
         checkEligibility()
     }, [])
 
-    const handleStartPlacement = async () => {
+    const proceedStartPlacement = async () => {
         setIsStarting(true)
         try {
             const session = await adaptiveQuizApi.startSession('reading', 20)
             if (session && session.id) {
+                setActiveConflict(null)
                 navigate(`/student/adaptive-quiz/${session.id}`)
             }
         } catch (err) {
@@ -71,6 +80,20 @@ export const PlacementTestPage: React.FC = () => {
         } finally {
             setIsStarting(false)
         }
+    }
+
+    const handleStartPlacement = async () => {
+        try {
+            const activeSessions = await fetchActiveStudentExamSessions()
+            if (activeSessions.length > 0) {
+                setActiveConflict(activeSessions[0])
+                return
+            }
+        } catch {
+            // Fall back to direct start
+        }
+
+        await proceedStartPlacement()
     }
 
     if (isLoading) {
@@ -278,6 +301,52 @@ export const PlacementTestPage: React.FC = () => {
                     1900 8888 hoặc phòng học vụ tại cơ sở.
                 </div>
             </div>
+
+            <ExamSessionModal
+                isOpen={activeConflict !== null}
+                tone="brand"
+                badgeText="Phiên làm bài đang diễn ra"
+                title={
+                    activeConflict?.kind === 'adaptive_quiz'
+                        ? 'Tiếp tục phiên đánh giá đang dở?'
+                        : 'Bạn đang có bài kiểm tra chưa hoàn thành'
+                }
+                primaryLabel="Làm tiếp bài đang dở"
+                onPrimary={() => {
+                    if (!activeConflict) return
+                    const target = activeConflict
+                    setActiveConflict(null)
+                    resumeExamSession(target, navigate)
+                }}
+                secondaryLabel={
+                    activeConflict?.kind === 'adaptive_quiz'
+                        ? 'Đóng'
+                        : 'Bắt đầu bài xếp lớp'
+                }
+                secondaryDisabled={isStarting}
+                onSecondary={() => {
+                    if (!activeConflict) return
+                    if (activeConflict.kind === 'adaptive_quiz') {
+                        setActiveConflict(null)
+                    } else {
+                        void proceedStartPlacement()
+                    }
+                }}
+                tertiaryLabel={
+                    activeConflict?.kind !== 'adaptive_quiz' ? 'Hủy' : undefined
+                }
+                onTertiary={() => setActiveConflict(null)}
+                onDismiss={() => setActiveConflict(null)}
+            >
+                {activeConflict && (
+                    <p>
+                        Bạn đang có phiên{' '}
+                        <strong>{activeConflict.title}</strong> (
+                        {activeConflict.progressLabel}). Bạn có muốn quay lại
+                        hoàn thành bài trước đó không?
+                    </p>
+                )}
+            </ExamSessionModal>
         </div>
     )
 }

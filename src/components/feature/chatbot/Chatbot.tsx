@@ -11,6 +11,7 @@ import {
     type RetrievalMode,
 } from '@/lib/chatbot'
 import { useSession } from '@/stores/session.store'
+import { useUIStore } from '@/stores/ui.store'
 import CloseIcon from '@/assets/X Mark.svg'
 import SendIcon from '@/assets/Send Paper Plane.svg'
 import ResetIcon from '@/assets/Refresh History.svg'
@@ -258,6 +259,10 @@ const MessageList = memo(
 export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
     const navigate = useNavigate()
     const user = useSession((state) => state.user)
+    const pendingChatPrompt = useUIStore((state) => state.pendingChatPrompt)
+    const clearPendingChatPrompt = useUIStore(
+        (state) => state.clearPendingChatPrompt
+    )
     const isStudentAgent = user?.role === 'student'
 
     const [messages, setMessages] = useState<ChatMessage[]>(() => {
@@ -465,6 +470,19 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
         e.preventDefault()
         await submitQuestion(inputValue)
     }
+
+    useEffect(() => {
+        if (!isOpen || !pendingChatPrompt) return
+        const nextPrompt = pendingChatPrompt.trim()
+        clearPendingChatPrompt()
+        if (!nextPrompt) return
+        if (isPending) {
+            setInputValue(nextPrompt)
+            return
+        }
+        void submitQuestion(nextPrompt)
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isOpen, pendingChatPrompt, clearPendingChatPrompt, isPending])
 
     const handleStopGenerating = () => {
         if (abortControllerRef.current) {

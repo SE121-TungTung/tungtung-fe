@@ -14,9 +14,15 @@ import {
 } from '@/components/feature/adaptive-quiz/AdaptiveIcons'
 import { AdaptiveHelpButton } from '@/components/feature/adaptive-quiz/AdaptiveExplanationModal'
 import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
+import {
+    fetchActiveStudentExamSessions,
+    resumeExamSession,
+    type ActiveExamSession,
+} from '@/lib/activeExamSession'
 import { getMyClasses } from '@/lib/users'
 import { useSession } from '@/stores/session.store'
 import type { AdaptiveSession, AdaptiveSkillArea } from '@/types/adaptive-quiz'
+import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
 import styles from './AdaptiveQuizPage.module.css'
 
 export const AdaptiveQuizPage: React.FC = () => {
@@ -26,6 +32,10 @@ export const AdaptiveQuizPage: React.FC = () => {
     const [canTakePlacement, setCanTakePlacement] = useState<boolean>(false)
     const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(true)
     const [isStarting, setIsStarting] = useState<AdaptiveSkillArea | null>(null)
+    const [activeConflict, setActiveConflict] = useState<{
+        activeSession: ActiveExamSession
+        targetSkill: AdaptiveSkillArea
+    } | null>(null)
 
     useEffect(() => {
         const fetchInitialData = async () => {
@@ -37,9 +47,10 @@ export const AdaptiveQuizPage: React.FC = () => {
                 setHistory(res.data || [])
                 const isAdminAssigned = Boolean(
                     user?.preferences?.placement_test_assigned ||
-                        user?.preferences?.require_placement_test
+                    user?.preferences?.require_placement_test
                 )
-                const hasNoClass = !Array.isArray(classes) || classes.length === 0
+                const hasNoClass =
+                    !Array.isArray(classes) || classes.length === 0
                 setCanTakePlacement(hasNoClass || isAdminAssigned)
             } catch (err) {
                 console.error('Failed to load adaptive quiz sessions', err)
@@ -50,11 +61,12 @@ export const AdaptiveQuizPage: React.FC = () => {
         fetchInitialData()
     }, [user])
 
-    const handleStartSession = async (skill: AdaptiveSkillArea) => {
+    const proceedStartSession = async (skill: AdaptiveSkillArea) => {
         setIsStarting(skill)
         try {
             const session = await adaptiveQuizApi.startSession(skill, 20)
             if (session && session.id) {
+                setActiveConflict(null)
                 navigate(`/student/adaptive-quiz/${session.id}`)
             }
         } catch (err) {
@@ -62,6 +74,29 @@ export const AdaptiveQuizPage: React.FC = () => {
         } finally {
             setIsStarting(null)
         }
+    }
+
+    const handleStartSession = async (skill: AdaptiveSkillArea) => {
+        try {
+            const activeSessions = await fetchActiveStudentExamSessions()
+            if (activeSessions.length > 0) {
+                const matching =
+                    activeSessions.find(
+                        (sess) =>
+                            sess.kind === 'adaptive_quiz' &&
+                            sess.skillArea === skill
+                    ) ?? activeSessions[0]
+                setActiveConflict({
+                    activeSession: matching,
+                    targetSkill: skill,
+                })
+                return
+            }
+        } catch {
+            // Fall back to direct start
+        }
+
+        await proceedStartSession(skill)
     }
 
     return (
@@ -407,6 +442,78 @@ export const AdaptiveQuizPage: React.FC = () => {
                     )}
                 </div>
             </div>
+
+            <ExamSessionModal
+                isOpen={activeConflict !== null}
+                tone="brand"
+                badgeText="Phiên làm bài đang diễn ra"
+                title={
+                    activeConflict &&
+                    activeConflict.activeSession.kind === 'adaptive_quiz' &&
+                    activeConflict.activeSession.skillArea ===
+                        activeConflict.targetSkill
+                        ? 'Tiếp tục phiên đánh giá đang dở?'
+                        : 'Bạn đang có bài kiểm tra chưa hoàn thành'
+                }
+                primaryLabel={
+                    activeConflict &&
+                    activeConflict.activeSession.kind === 'adaptive_quiz' &&
+                    activeConflict.activeSession.skillArea ===
+                        activeConflict.targetSkill
+                        ? 'Tiếp tục làm bài'
+                        : 'Làm tiếp bài đang dở'
+                }
+                onPrimary={() => {
+                    if (!activeConflict) return
+                    const target = activeConflict.activeSession
+                    setActiveConflict(null)
+                    resumeExamSession(target, navigate)
+                }}
+                secondaryLabel={
+                    activeConflict &&
+                    !(
+                        activeConflict.activeSession.kind === 'adaptive_quiz' &&
+                        activeConflict.activeSession.skillArea ===
+                            activeConflict.targetSkill
+                    )
+                        ? 'Vẫn bắt đầu bài này'
+                        : 'Đóng'
+                }
+                secondaryDisabled={isStarting !== null}
+                onSecondary={() => {
+                    if (!activeConflict) return
+                    const isSameAdaptive =
+                        activeConflict.activeSession.kind === 'adaptive_quiz' &&
+                        activeConflict.activeSession.skillArea ===
+                            activeConflict.targetSkill
+                    if (isSameAdaptive) {
+                        setActiveConflict(null)
+                    } else {
+                        void proceedStartSession(activeConflict.targetSkill)
+                    }
+                }}
+                tertiaryLabel={
+                    activeConflict &&
+                    !(
+                        activeConflict.activeSession.kind === 'adaptive_quiz' &&
+                        activeConflict.activeSession.skillArea ===
+                            activeConflict.targetSkill
+                    )
+                        ? 'Hủy'
+                        : undefined
+                }
+                onTertiary={() => setActiveConflict(null)}
+                onDismiss={() => setActiveConflict(null)}
+            >
+                {activeConflict && (
+                    <p>
+                        Bạn đang có phiên{' '}
+                        <strong>{activeConflict.activeSession.title}</strong> (
+                        {activeConflict.activeSession.progressLabel}). Bạn có
+                        muốn tiếp tục phiên trước đó không?
+                    </p>
+                )}
+            </ExamSessionModal>
         </div>
     )
 }

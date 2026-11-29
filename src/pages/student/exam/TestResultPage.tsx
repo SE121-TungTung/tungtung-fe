@@ -1,142 +1,60 @@
-import { useState, useEffect, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
-import { testApi, getAttemptStatusInfo } from '@/lib/test'
-import type { AttemptDetail } from '@/types/test.types'
-
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
-import ButtonGhost from '@/components/common/button/ButtonGhost'
-import Card from '@/components/common/card/Card'
-
-import s from './TestResultPage.module.css'
-import ReactMarkdown from 'react-markdown'
+import { getAttemptStatusInfo, testApi } from '@/lib/test'
 import { useSession } from '@/stores/session.store'
+import { useUIStore } from '@/stores/ui.store'
+import { type AttemptDetail, AttemptStatus } from '@/types/test.types'
+import ObjectiveQuestionWorkspace from './result/ObjectiveQuestionWorkspace'
+import TextSelectionLookupPopover from './result/TextSelectionLookupPopover'
+import ResultHeroSidebar, {
+    type NavigatorFilter,
+} from './result/ResultHeroSidebar'
+import {
+    AlertCircleIcon,
+    ClockIcon,
+    MessageSquareIcon,
+    PenLineIcon,
+} from './result/ResultIcons'
+import {
+    classifyObjectiveStatus,
+    computeBandDisplay,
+    getSkillDisplayLabel,
+    groupDetailsBySkill,
+    type ResultSkill,
+} from './result/resultHelpers'
+import SpeakingResultView from './result/SpeakingResultView'
+import WritingResultView from './result/WritingResultView'
+import s from './TestResultPage.module.css'
 
-interface RubricBarProps {
-    label: string
-    score: number
-    max?: number
-}
-
-function RubricBar({ label, score, max = 9 }: RubricBarProps) {
-    const percentage = (score / max) * 100
-    return (
-        <div className={s.rubricBarContainer}>
-            <div className={s.rubricBarHeader}>
-                <span className={s.rubricBarLabel}>{label}</span>
-                <span className={s.rubricBarScore}>
-                    {score.toFixed(1)} / {max.toFixed(1)}
-                </span>
-            </div>
-            <div className={s.rubricBarOuter}>
-                <div
-                    className={s.rubricBarInner}
-                    style={{ width: `${percentage}%` }}
-                />
-            </div>
-        </div>
-    )
-}
-
-function PronunciationWordComponent({ word }: { word: any }) {
-    const [active, setActive] = useState(false)
-    const isCorrect = word.is_correct
-    const hasError = word.error_type
-
-    return (
-        <span
-            className={`${s.pronWord} ${isCorrect ? s.pronWordCorrect : s.pronWordIncorrect}`}
-            onMouseEnter={() => setActive(true)}
-            onMouseLeave={() => setActive(false)}
-            onClick={() => setActive(!active)}
-        >
-            {word.word}
-            {active && (
-                <span className={s.pronTooltip}>
-                    <div className={s.tooltipRow}>
-                        <strong>Word:</strong> {word.word}
-                    </div>
-                    <div className={s.tooltipRow}>
-                        <strong>Score:</strong> {word.score}%
-                    </div>
-                    <div className={s.tooltipRow}>
-                        <strong>Expected:</strong> /{word.phonemes_expected}/
-                    </div>
-                    <div className={s.tooltipRow}>
-                        <strong>Spoken:</strong> /{word.phonemes_actual}/
-                    </div>
-                    {hasError && (
-                        <div className={s.tooltipRow}>
-                            <strong>Error:</strong>{' '}
-                            <span className={s.errorBadge}>
-                                {word.error_type}
-                            </span>
-                        </div>
-                    )}
-                </span>
-            )}
-        </span>
-    )
-}
-
-function PronunciationBreakdown({ breakdown }: { breakdown: any[] }) {
-    if (!breakdown || breakdown.length === 0) return null
-    return (
-        <div className={s.pronContainer}>
-            <h5 className={s.pronTitle}>
-                🔊 Phát âm chi tiết (IPA word-by-word):
-            </h5>
-            <div className={s.pronList}>
-                {breakdown.map((w, idx) => (
-                    <PronunciationWordComponent key={idx} word={w} />
-                ))}
-            </div>
-        </div>
-    )
-}
+const SKILL_ORDER: ResultSkill[] = [
+    'reading',
+    'listening',
+    'writing',
+    'speaking',
+]
 
 export default function TestResultPage() {
     const { attemptId } = useParams<{ attemptId: string }>()
     const navigate = useNavigate()
     const { user } = useSession()
+    const theme = useUIStore((state) => state.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const isGuestStudent = user?.role === 'guest_student'
 
     const [result, setResult] = useState<AttemptDetail | null>(null)
-
-    const getWritingRubricBars = (scores: any) => {
-        if (!scores) return null
-        const tr = scores.task_response ?? scores.taskResponse ?? 0
-        const cc = scores.coherence_cohesion ?? scores.coherenceCohesion ?? 0
-        const lr = scores.lexical_resource ?? scores.lexicalResource ?? 0
-        const gr = scores.grammatical_range ?? scores.grammaticalRange ?? 0
-
-        return (
-            <div className={s.rubricGrid}>
-                <RubricBar label="Task Achievement" score={tr} />
-                <RubricBar label="Coherence & Cohesion" score={cc} />
-                <RubricBar label="Lexical Resource" score={lr} />
-                <RubricBar label="Grammatical Range" score={gr} />
-            </div>
-        )
-    }
-
-    const getSpeakingRubricBars = (scores: any) => {
-        if (!scores) return null
-        const fc = scores.fluency_coherence ?? scores.fluencyCoherence ?? 0
-        const lr = scores.lexical_resource ?? scores.lexicalResource ?? 0
-        const gr = scores.grammatical_range ?? scores.grammaticalRange ?? 0
-        const pr = scores.pronunciation ?? 0
-
-        return (
-            <div className={s.rubricGrid}>
-                <RubricBar label="Fluency & Coherence" score={fc} />
-                <RubricBar label="Lexical Resource" score={lr} />
-                <RubricBar label="Grammatical Range" score={gr} />
-                <RubricBar label="Pronunciation" score={pr} />
-            </div>
-        )
-    }
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+
+    const [selectedSkill, setSelectedSkill] = useState<ResultSkill | null>(null)
+    const [questionIndexBySkill, setQuestionIndexBySkill] = useState<
+        Partial<Record<ResultSkill, number>>
+    >({})
+    const [objectiveFilter, setObjectiveFilter] =
+        useState<NavigatorFilter>('all')
+    const [passageLayoutMode, setPassageLayoutMode] = useState<
+        'split' | 'full'
+    >('split')
 
     const loadResults = useCallback(async () => {
         if (!attemptId) return
@@ -145,9 +63,15 @@ export default function TestResultPage() {
         try {
             const data = await testApi.getAttemptDetail(attemptId)
             setResult(data)
-        } catch (err: any) {
-            console.error('Failed to load results:', err)
-            setError(err.message || 'Không thể tải kết quả bài thi')
+            setSelectedSkill(null)
+            setQuestionIndexBySkill({})
+            setObjectiveFilter('all')
+        } catch (err: unknown) {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tải kết quả bài thi'
+            setError(msg)
         } finally {
             setLoading(false)
         }
@@ -155,23 +79,196 @@ export default function TestResultPage() {
 
     useEffect(() => {
         if (!attemptId) {
-            setError('Missing attempt ID')
+            setError('Thiếu mã lượt thi')
             setLoading(false)
             return
         }
-
         loadResults()
     }, [attemptId, loadResults])
 
+    const groupedBySkill = useMemo(() => {
+        return groupDetailsBySkill(result?.details ?? [])
+    }, [result])
+
+    const availableSkills = useMemo<ResultSkill[]>(() => {
+        const nonEmpty = SKILL_ORDER.filter(
+            (sk) => groupedBySkill[sk].length > 0
+        )
+        if (nonEmpty.length > 0) return nonEmpty
+        if (
+            result?.primarySkill === 'reading' ||
+            result?.primarySkill === 'listening' ||
+            result?.primarySkill === 'writing' ||
+            result?.primarySkill === 'speaking'
+        ) {
+            return [result.primarySkill]
+        }
+        return ['reading']
+    }, [groupedBySkill, result?.primarySkill])
+
+    const activeSkill: ResultSkill =
+        selectedSkill && availableSkills.includes(selectedSkill)
+            ? selectedSkill
+            : availableSkills[0]
+
+    const skillDetails = useMemo(
+        () => groupedBySkill[activeSkill],
+        [groupedBySkill, activeSkill]
+    )
+    const rawActiveIndex = questionIndexBySkill[activeSkill] ?? 0
+    const activeQuestionIndex =
+        skillDetails.length > 0
+            ? Math.min(Math.max(0, rawActiveIndex), skillDetails.length - 1)
+            : 0
+
+    const visibleIndices = useMemo(() => {
+        if (
+            objectiveFilter === 'all' ||
+            (activeSkill !== 'reading' && activeSkill !== 'listening')
+        ) {
+            return skillDetails.map((_, idx) => idx)
+        }
+        return skillDetails.reduce<number[]>((acc, item, idx) => {
+            if (classifyObjectiveStatus(item) === objectiveFilter) {
+                acc.push(idx)
+            }
+            return acc
+        }, [])
+    }, [skillDetails, objectiveFilter, activeSkill])
+
+    const handleSelectSkill = useCallback((skill: ResultSkill) => {
+        setSelectedSkill(skill)
+        setObjectiveFilter('all')
+    }, [])
+
+    const handleSelectQuestion = useCallback(
+        (index: number) => {
+            setQuestionIndexBySkill((prev) => ({
+                ...prev,
+                [activeSkill]: index,
+            }))
+        },
+        [activeSkill]
+    )
+
+    const handleFilterChange = useCallback(
+        (filter: NavigatorFilter) => {
+            setObjectiveFilter(filter)
+            if (filter === 'all') return
+            const current = skillDetails[activeQuestionIndex]
+            if (current && classifyObjectiveStatus(current) === filter) {
+                return
+            }
+            const firstMatch = skillDetails.findIndex(
+                (item) => classifyObjectiveStatus(item) === filter
+            )
+            if (firstMatch >= 0) {
+                setQuestionIndexBySkill((prev) => ({
+                    ...prev,
+                    [activeSkill]: firstMatch,
+                }))
+            }
+        },
+        [skillDetails, activeQuestionIndex, activeSkill]
+    )
+
+    // Keyboard ArrowLeft / ArrowRight navigation across individual questions
+    useEffect(() => {
+        if (!result || skillDetails.length <= 1) return
+
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
+            if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return
+
+            const target = e.target as HTMLElement | null
+            if (target) {
+                const tag = target.tagName
+                if (
+                    tag === 'INPUT' ||
+                    tag === 'TEXTAREA' ||
+                    tag === 'SELECT' ||
+                    tag === 'AUDIO' ||
+                    tag === 'VIDEO' ||
+                    target.isContentEditable ||
+                    target.closest('[role="tablist"]')
+                ) {
+                    return
+                }
+            }
+
+            if (activeSkill === 'reading' || activeSkill === 'listening') {
+                if (visibleIndices.length === 0) return
+                const pos = visibleIndices.indexOf(activeQuestionIndex)
+                if (e.key === 'ArrowRight') {
+                    const next =
+                        pos >= 0 && pos < visibleIndices.length - 1
+                            ? visibleIndices[pos + 1]
+                            : null
+                    if (next !== null) {
+                        e.preventDefault()
+                        handleSelectQuestion(next)
+                    }
+                } else if (e.key === 'ArrowLeft') {
+                    const prev = pos > 0 ? visibleIndices[pos - 1] : null
+                    if (prev !== null) {
+                        e.preventDefault()
+                        handleSelectQuestion(prev)
+                    }
+                }
+            } else {
+                if (
+                    e.key === 'ArrowRight' &&
+                    activeQuestionIndex < skillDetails.length - 1
+                ) {
+                    e.preventDefault()
+                    handleSelectQuestion(activeQuestionIndex + 1)
+                } else if (e.key === 'ArrowLeft' && activeQuestionIndex > 0) {
+                    e.preventDefault()
+                    handleSelectQuestion(activeQuestionIndex - 1)
+                }
+            }
+        }
+
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [
+        result,
+        skillDetails.length,
+        activeSkill,
+        visibleIndices,
+        activeQuestionIndex,
+        handleSelectQuestion,
+    ])
+
+    // Frosted Glass Shimmer Skeleton Loading State
     if (loading) {
         return (
             <div className={s.pageWrapperWithoutHeader}>
-                <main className={s.mainContent}>
-                    <div className={s.loadingContainer}>
-                        <div className={s.spinner} />
-                        <p>Đang tải kết quả...</p>
+                <div
+                    className={s.resultPageShell}
+                    aria-busy="true"
+                    aria-label="Đang tải kết quả bài thi"
+                >
+                    <div className={s.skeletonHeaderStrip}>
+                        <div className={s.shimmerPill} />
+                        <div className={s.shimmerTitle} />
                     </div>
-                </main>
+                    <div className={s.resultGridLayout}>
+                        <div className={s.skeletonSidebarCard}>
+                            <div className={s.shimmerHeroBlock} />
+                            <div className={s.shimmerLine} />
+                            <div className={s.shimmerLineShort} />
+                            <div className={s.shimmerNavGrid} />
+                        </div>
+                        <div className={s.workspaceStack}>
+                            <div className={s.skeletonWorkspaceCard}>
+                                <div className={s.shimmerLineShort} />
+                                <div className={s.shimmerLine} />
+                                <div className={s.shimmerPanelBlock} />
+                            </div>
+                        </div>
+                    </div>
+                </div>
             </div>
         )
     }
@@ -179,15 +276,26 @@ export default function TestResultPage() {
     if (error) {
         return (
             <div className={s.pageWrapperWithoutHeader}>
-                <main className={s.mainContent}>
-                    <div className={s.errorContainer}>
-                        <p className={s.errorMessage}>✖ {error}</p>
-                        <ButtonPrimary
-                            onClick={() => navigate('/student/tests')}
-                        >
-                            Quay lại danh sách bài thi
-                        </ButtonPrimary>
-                    </div>
+                <main className={s.resultPageShell}>
+                    <section className={s.glassCard}>
+                        <div className={s.errorContainer}>
+                            <span className={s.errorIconCircle}>
+                                <AlertCircleIcon size={24} />
+                            </span>
+                            <p className={s.errorMessage}>{error}</p>
+                            <div className={s.errorActions}>
+                                <ButtonPrimary onClick={loadResults}>
+                                    Thử tải lại
+                                </ButtonPrimary>
+                                <ButtonPrimary
+                                    variant="ghost"
+                                    onClick={() => navigate('/student/tests')}
+                                >
+                                    Quay lại danh sách bài thi
+                                </ButtonPrimary>
+                            </div>
+                        </div>
+                    </section>
                 </main>
             </div>
         )
@@ -196,681 +304,262 @@ export default function TestResultPage() {
     if (!result) {
         return (
             <div className={s.pageWrapperWithoutHeader}>
-                <main className={s.mainContent}>
-                    <div className={s.errorContainer}>
-                        <p className={s.errorMessage}>Không tìm thấy kết quả</p>
-                    </div>
+                <main className={s.resultPageShell}>
+                    <section className={s.glassCard}>
+                        <div className={s.errorContainer}>
+                            <span className={s.errorIconCircle}>
+                                <AlertCircleIcon size={24} />
+                            </span>
+                            <p className={s.errorMessage}>
+                                Không tìm thấy dữ liệu kết quả bài thi
+                            </p>
+                            <ButtonPrimary
+                                onClick={() => navigate('/student/tests')}
+                            >
+                                Quay lại danh sách bài thi
+                            </ButtonPrimary>
+                        </div>
+                    </section>
                 </main>
             </div>
         )
     }
 
     const statusInfo = getAttemptStatusInfo(result.status)
-    const statusLower = (result.status as string)?.toLowerCase()
-    const isPending = statusLower === 'submitted'
-    const isInProgress = statusLower === 'in_progress'
+    const isPending = result.status === AttemptStatus.SUBMITTED
+    const isInProgress = result.status === AttemptStatus.IN_PROGRESS
     const isAutoGraded =
         result.details.length > 0 && result.details.every((d) => d.autoGraded)
+    const bandDisplay = computeBandDisplay(result)
+    const activeDetail = skillDetails[activeQuestionIndex] ?? null
+    const showViewModeControl =
+        (activeSkill === 'reading' || activeSkill === 'listening') &&
+        Boolean(activeDetail?.passageContent)
 
     return (
         <div className={s.pageWrapperWithoutHeader}>
-            <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Kết quả bài thi</h1>
-
-                {/* Header Card */}
-                <Card className={s.headerCard} variant="outline">
-                    <div className={s.headerInner}>
-                        <h2 className={s.testTitle}>{result.testTitle}</h2>
-                    </div>
-
-                    {/* Status Badge */}
-                    <div className={s.statusBadge}>
-                        <span
-                            className={`${s.statusLabel} ${
-                                statusInfo.color === 'green'
-                                    ? s.statusGreen
-                                    : statusInfo.color === 'yellow'
-                                      ? s.statusYellow
-                                      : statusInfo.color === 'blue'
-                                        ? s.statusBlue
-                                        : ''
-                            }`}
-                        >
-                            {statusInfo.label}
+            <div className={s.resultPageShell}>
+                {/* Editorial Frosted Header Strip */}
+                <header className={s.pageHeroHeader}>
+                    <div className={s.pageEyebrowRow}>
+                        <span className={s.skillHeaderTag}>
+                            {getSkillDisplayLabel(
+                                result.primarySkill || activeSkill
+                            )}
+                        </span>
+                        <span className={s.attemptNumberTag}>
+                            Lượt thi #{result.attemptNumber}
+                        </span>
+                        <span className={s.selectionHintBadge}>
+                            Bôi đen từ / cụm từ trong bài đọc hoặc transcript để
+                            tra nghĩa, nghe phát âm &amp; lưu Flashcard
                         </span>
                     </div>
+                    <div className={s.resultTitleRow}>
+                        <h1 className={s.resultMainTitle}>
+                            {result.testTitle || 'Kết quả bài thi'}
+                        </h1>
 
-                    {/* In-Progress Callout */}
-                    {isInProgress && (
-                        <div className={s.inProgressNotice}>
-                            <h3>📝 Lượt thi này đang diễn ra</h3>
-                            <p>
-                                Bạn chưa nộp bài thi này nên các câu trả lời
-                                chưa được chấm điểm chính thức. Hãy tiếp tục làm
-                                bài để hoàn thành và xem kết quả.
-                            </p>
-                            <ButtonPrimary
-                                onClick={() =>
-                                    navigate(
-                                        `/student/tests/${result.testId}/take/${attemptId}`
-                                    )
-                                }
+                        {showViewModeControl && (
+                            <div
+                                className={s.viewModeSwitchGroup}
+                                role="group"
+                                aria-label="Chế độ hiển thị"
                             >
-                                Tiếp tục làm bài thi
-                            </ButtonPrimary>
-                        </div>
-                    )}
-
-                    {/* Pending Notice */}
-                    {isPending && !isAutoGraded && (
-                        <div className={s.pendingNotice}>
-                            <p>
-                                ⏳ Bài thi của bạn đã nộp và đang chờ giáo viên
-                                chấm điểm.
-                            </p>
-                        </div>
-                    )}
-
-                    {/* Summary Stats */}
-                    <div className={s.summaryGrid}>
-                        <div className={s.statCard}>
-                            <div className={s.statValue}>
-                                {isInProgress
-                                    ? 'Đang làm'
-                                    : result.totalScore !== null &&
-                                        result.totalScore !== undefined
-                                      ? `${result.totalScore.toFixed(1)}/10`
-                                      : 'N/A'}
-                            </div>
-                            <div className={s.statLabel}>Điểm số</div>
-                        </div>
-
-                        {result.bandScore !== null && !isInProgress && (
-                            <div className={s.statCard}>
-                                <div className={s.statValue}>
-                                    {result.bandScore.toFixed(1)}
-                                </div>
-                                <div className={s.statLabel}>Band IELTS</div>
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        setPassageLayoutMode('split')
+                                    }
+                                    className={`${s.viewModeSwitchBtn} ${
+                                        passageLayoutMode === 'split'
+                                            ? s.viewModeSwitchBtnActive
+                                            : ''
+                                    }`}
+                                    aria-pressed={passageLayoutMode === 'split'}
+                                >
+                                    <svg
+                                        width="14"
+                                        height="14"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <rect
+                                            x="3"
+                                            y="4"
+                                            width="18"
+                                            height="16"
+                                            rx="2"
+                                        />
+                                        <line x1="12" y1="4" x2="12" y2="20" />
+                                    </svg>
+                                    <span>2 cột</span>
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => setPassageLayoutMode('full')}
+                                    className={`${s.viewModeSwitchBtn} ${
+                                        passageLayoutMode === 'full'
+                                            ? s.viewModeSwitchBtnActive
+                                            : ''
+                                    }`}
+                                    aria-pressed={passageLayoutMode === 'full'}
+                                >
+                                    <svg
+                                        width="14"
+                                        height="14"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <rect
+                                            x="3"
+                                            y="4"
+                                            width="18"
+                                            height="16"
+                                            rx="2"
+                                        />
+                                        <line x1="3" y1="12" x2="21" y2="12" />
+                                    </svg>
+                                    <span>Toàn khung</span>
+                                </button>
                             </div>
                         )}
-
-                        <div className={s.statCard}>
-                            <div className={s.statValue}>
-                                {result.details.length}
-                            </div>
-                            <div className={s.statLabel}>Số câu</div>
-                        </div>
-
-                        <div className={s.statCard}>
-                            <div className={s.statValue}>
-                                {isInProgress
-                                    ? 'Đang tính'
-                                    : result.timeTakenSeconds != null
-                                      ? `${result.timeTakenSeconds}s`
-                                      : '--'}
-                            </div>
-                            <div className={s.statLabel}>Thời gian</div>
-                        </div>
                     </div>
-                </Card>
+                </header>
 
-                {/* Questions Detail Card */}
-                <Card
-                    className={s.questionsSection}
-                    variant="outline"
-                    title="Chi tiết từng câu hỏi"
-                >
-                    {result.details.length === 0 ? (
-                        <div className={s.emptyDetails}>
-                            {isInProgress
-                                ? 'Bài thi đang trong thời gian làm bài, chưa có câu hỏi nào được nộp.'
-                                : 'Chưa có thông tin chi tiết câu hỏi cho lượt làm bài này.'}
+                {/* Status Callout Notices */}
+                {isInProgress && (
+                    <div className={s.inProgressGlassBanner}>
+                        <div className={s.bannerIconCircle}>
+                            <PenLineIcon size={18} />
                         </div>
-                    ) : (
-                        result.details.map((detail, index) => {
-                            const isWriting =
-                                detail.questionType === 'writing_task_1' ||
-                                detail.questionType === 'writing_task_2'
-                            const isSpeaking =
-                                detail.questionType.startsWith('speaking_part_')
-                            const hasSuggestions = Boolean(
-                                detail.responseData?.refined_transcript ||
-                                detail.responseData?.better_version
-                            )
-                            const hasAIGrade =
-                                (isWriting ||
-                                    isSpeaking ||
-                                    Boolean(detail.aiFeedback)) &&
-                                (detail.aiPointsEarned !== null ||
-                                    detail.aiBandScore !== null ||
-                                    Boolean(detail.aiFeedback))
+                        <div className={s.bannerContent}>
+                            <h3>Lượt thi này đang diễn ra</h3>
+                            <p>
+                                Bạn chưa nộp bài thi nên câu trả lời chưa được
+                                chấm chính thức. Hãy tiếp tục làm bài để hoàn
+                                thành.
+                            </p>
+                        </div>
+                        <ButtonPrimary
+                            onClick={() =>
+                                navigate(
+                                    `/student/tests/${result.testId}/take/${attemptId}`
+                                )
+                            }
+                        >
+                            Tiếp tục làm bài
+                        </ButtonPrimary>
+                    </div>
+                )}
 
-                            return (
-                                <div
-                                    key={detail.questionId}
-                                    className={s.questionCard}
-                                >
-                                    <div className={s.questionHeader}>
-                                        <div
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '8px',
-                                            }}
-                                        >
-                                            <span className={s.questionNumber}>
-                                                Câu {index + 1}
-                                            </span>
-                                            {detail.isCorrect !== null &&
-                                                detail.isCorrect !==
-                                                    undefined && (
-                                                    <span
-                                                        className={
-                                                            detail.isCorrect
-                                                                ? s.badgeCorrect
-                                                                : s.badgeIncorrect
-                                                        }
-                                                    >
-                                                        {detail.isCorrect
-                                                            ? '✓ Đúng'
-                                                            : '✗ Chưa đúng'}
-                                                    </span>
-                                                )}
-                                        </div>
-                                        <div
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: '10px',
-                                            }}
-                                        >
-                                            {detail.pointsEarned !==
-                                                undefined && (
-                                                <span
-                                                    className={s.questionScore}
-                                                >
-                                                    {detail.pointsEarned} /{' '}
-                                                    {detail.maxPoints} đ
-                                                </span>
-                                            )}
-                                            {detail.bandScore !== null && (
-                                                <span
-                                                    className={s.questionScore}
-                                                >
-                                                    Band:{' '}
-                                                    {detail.bandScore.toFixed(
-                                                        1
-                                                    )}
-                                                </span>
-                                            )}
-                                        </div>
-                                    </div>
+                {isPending && !isAutoGraded && (
+                    <div className={s.pendingGlassBanner}>
+                        <ClockIcon size={18} />
+                        <p>
+                            Bài thi của bạn đã được nộp và đang chờ giảng viên
+                            thẩm định điểm chính thức. Điểm AI bên dưới mang
+                            tính tham khảo sơ bộ.
+                        </p>
+                    </div>
+                )}
 
-                                    <p className={s.questionText}>
-                                        <strong>Câu hỏi:</strong>{' '}
-                                        {detail.questionText}
-                                    </p>
-
-                                    {!isSpeaking && detail.userAnswer && (
-                                        <p className={s.userAnswer}>
-                                            <strong>
-                                                Câu trả lời của bạn:
-                                            </strong>{' '}
-                                            {detail.userAnswer || (
-                                                <em>Không trả lời</em>
-                                            )}
-                                        </p>
-                                    )}
-
-                                    {/* Audio Response (Speaking) */}
-                                    {isSpeaking && detail.audioResponseUrl && (
-                                        <div className={s.answerSection}>
-                                            <h4 className={s.sectionTitle}>
-                                                <svg
-                                                    width="18"
-                                                    height="18"
-                                                    viewBox="0 0 24 24"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    strokeWidth="2"
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    style={{
-                                                        verticalAlign: 'middle',
-                                                        marginRight: '6px',
-                                                    }}
-                                                >
-                                                    <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
-                                                    <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
-                                                    <line
-                                                        x1="12"
-                                                        y1="19"
-                                                        x2="12"
-                                                        y2="23"
-                                                    />
-                                                    <line
-                                                        x1="8"
-                                                        y1="23"
-                                                        x2="16"
-                                                        y2="23"
-                                                    />
-                                                </svg>
-                                                Bản ghi âm của bạn:
-                                            </h4>
-                                            <audio
-                                                controls
-                                                src={detail.audioResponseUrl}
-                                                className={s.audioPlayer}
-                                            />
-                                        </div>
-                                    )}
-
-                                    {/* Transcription (Speaking) */}
-                                    {isSpeaking && detail.userAnswer && (
-                                        <div className={s.answerSection}>
-                                            <h4 className={s.sectionTitle}>
-                                                <svg
-                                                    width="18"
-                                                    height="18"
-                                                    viewBox="0 0 24 24"
-                                                    fill="none"
-                                                    stroke="currentColor"
-                                                    strokeWidth="2"
-                                                    strokeLinecap="round"
-                                                    strokeLinejoin="round"
-                                                    style={{
-                                                        verticalAlign: 'middle',
-                                                        marginRight: '6px',
-                                                    }}
-                                                >
-                                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                                                    <polyline points="14 2 14 8 20 8" />
-                                                    <line
-                                                        x1="16"
-                                                        y1="13"
-                                                        x2="8"
-                                                        y2="13"
-                                                    />
-                                                    <line
-                                                        x1="16"
-                                                        y1="17"
-                                                        x2="8"
-                                                        y2="17"
-                                                    />
-                                                    <polyline points="10 9 9 9 8 9" />
-                                                </svg>
-                                                Transcription (Bản dịch âm
-                                                thanh):
-                                            </h4>
-                                            <div className={s.answerBox}>
-                                                {detail.userAnswer}
-                                            </div>
-                                        </div>
-                                    )}
-
-                                    {/* Pronunciation breakdown */}
-                                    {isSpeaking &&
-                                        detail.responseData
-                                            ?.pronunciation_breakdown && (
-                                            <PronunciationBreakdown
-                                                breakdown={
-                                                    detail.responseData
-                                                        .pronunciation_breakdown
-                                                }
-                                            />
-                                        )}
-
-                                    {/* AI Refined & Upgraded Suggestions */}
-                                    {(hasSuggestions || hasAIGrade) && (
-                                        <div
-                                            className={
-                                                isGuestStudent
-                                                    ? s.freemiumWrapper
-                                                    : ''
-                                            }
-                                        >
-                                            <div
-                                                className={
-                                                    isGuestStudent
-                                                        ? s.freemiumBlur
-                                                        : ''
-                                                }
-                                            >
-                                                {hasSuggestions && (
-                                                    <div
-                                                        className={
-                                                            s.suggestionsBox
-                                                        }
-                                                        style={{
-                                                            border: 'none',
-                                                            padding: 0,
-                                                        }}
-                                                    >
-                                                        {detail.responseData
-                                                            ?.refined_transcript && (
-                                                            <div
-                                                                className={
-                                                                    s.suggestionItem
-                                                                }
-                                                            >
-                                                                <h5
-                                                                    className={
-                                                                        s.suggestionTitle
-                                                                    }
-                                                                >
-                                                                    <svg
-                                                                        width="16"
-                                                                        height="16"
-                                                                        viewBox="0 0 24 24"
-                                                                        fill="none"
-                                                                        stroke="currentColor"
-                                                                        strokeWidth="2"
-                                                                        strokeLinecap="round"
-                                                                        strokeLinejoin="round"
-                                                                        style={{
-                                                                            verticalAlign:
-                                                                                'middle',
-                                                                            marginRight:
-                                                                                '6px',
-                                                                        }}
-                                                                    >
-                                                                        <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
-                                                                    </svg>
-                                                                    Refined
-                                                                    Transcript
-                                                                    (Bản sửa lỗi
-                                                                    đề xuất):
-                                                                </h5>
-                                                                <div
-                                                                    className={
-                                                                        s.suggestionText
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        detail
-                                                                            .responseData
-                                                                            .refined_transcript
-                                                                    }
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                        {detail.responseData
-                                                            ?.better_version && (
-                                                            <div
-                                                                className={
-                                                                    s.suggestionItem
-                                                                }
-                                                            >
-                                                                <h5
-                                                                    className={
-                                                                        s.suggestionTitle
-                                                                    }
-                                                                >
-                                                                    <svg
-                                                                        width="16"
-                                                                        height="16"
-                                                                        viewBox="0 0 24 24"
-                                                                        fill="none"
-                                                                        stroke="currentColor"
-                                                                        strokeWidth="2"
-                                                                        strokeLinecap="round"
-                                                                        strokeLinejoin="round"
-                                                                        style={{
-                                                                            verticalAlign:
-                                                                                'middle',
-                                                                            marginRight:
-                                                                                '6px',
-                                                                        }}
-                                                                    >
-                                                                        <polyline points="22 7 13.5 15.5 8.5 10.5 2 17" />
-                                                                        <polyline points="16 7 22 7 22 13" />
-                                                                    </svg>
-                                                                    Upgraded
-                                                                    Version (Đề
-                                                                    xuất Band
-                                                                    8+):
-                                                                </h5>
-                                                                <div
-                                                                    className={
-                                                                        s.suggestionText
-                                                                    }
-                                                                >
-                                                                    {
-                                                                        detail
-                                                                            .responseData
-                                                                            .better_version
-                                                                    }
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )}
-
-                                                {/* AI Grading & Feedback */}
-                                                {hasAIGrade && (
-                                                    <div
-                                                        className={s.aiSection}
-                                                        style={{
-                                                            marginTop:
-                                                                hasSuggestions
-                                                                    ? '1rem'
-                                                                    : 0,
-                                                        }}
-                                                    >
-                                                        <h4
-                                                            className={
-                                                                s.sectionTitle
-                                                            }
-                                                        >
-                                                            <svg
-                                                                width="18"
-                                                                height="18"
-                                                                viewBox="0 0 24 24"
-                                                                fill="none"
-                                                                stroke="currentColor"
-                                                                strokeWidth="2"
-                                                                strokeLinecap="round"
-                                                                strokeLinejoin="round"
-                                                                style={{
-                                                                    verticalAlign:
-                                                                        'middle',
-                                                                    marginRight:
-                                                                        '6px',
-                                                                }}
-                                                            >
-                                                                <rect
-                                                                    x="3"
-                                                                    y="11"
-                                                                    width="18"
-                                                                    height="10"
-                                                                    rx="2"
-                                                                />
-                                                                <circle
-                                                                    cx="12"
-                                                                    cy="5"
-                                                                    r="2"
-                                                                />
-                                                                <path d="M12 7v4" />
-                                                                <line
-                                                                    x1="8"
-                                                                    y1="16"
-                                                                    x2="8"
-                                                                    y2="16"
-                                                                />
-                                                                <line
-                                                                    x1="16"
-                                                                    y1="16"
-                                                                    x2="16"
-                                                                    y2="16"
-                                                                />
-                                                            </svg>
-                                                            Đánh giá từ AI:
-                                                        </h4>
-                                                        <div
-                                                            className={s.aiGrid}
-                                                        >
-                                                            {detail.aiPointsEarned !==
-                                                                null && (
-                                                                <div
-                                                                    className={
-                                                                        s.aiItem
-                                                                    }
-                                                                >
-                                                                    <span
-                                                                        className={
-                                                                            s.aiLabel
-                                                                        }
-                                                                    >
-                                                                        Điểm AI:
-                                                                    </span>
-                                                                    <span
-                                                                        className={
-                                                                            s.aiValue
-                                                                        }
-                                                                    >
-                                                                        {detail.aiPointsEarned.toFixed(
-                                                                            1
-                                                                        )}{' '}
-                                                                        /{' '}
-                                                                        {
-                                                                            detail.maxPoints
-                                                                        }
-                                                                    </span>
-                                                                </div>
-                                                            )}
-                                                            {detail.aiBandScore !==
-                                                                null && (
-                                                                <div
-                                                                    className={
-                                                                        s.aiItem
-                                                                    }
-                                                                >
-                                                                    <span
-                                                                        className={
-                                                                            s.aiLabel
-                                                                        }
-                                                                    >
-                                                                        Band
-                                                                        Score:
-                                                                    </span>
-                                                                    <span
-                                                                        className={
-                                                                            s.aiValue
-                                                                        }
-                                                                    >
-                                                                        {detail.aiBandScore.toFixed(
-                                                                            1
-                                                                        )}
-                                                                    </span>
-                                                                </div>
-                                                            )}
-                                                        </div>
-
-                                                        {/* Rubric scores breakdown */}
-                                                        {isWriting &&
-                                                            detail.aiRubricScores &&
-                                                            getWritingRubricBars(
-                                                                detail.aiRubricScores
-                                                            )}
-                                                        {isSpeaking &&
-                                                            detail.aiRubricScores &&
-                                                            getSpeakingRubricBars(
-                                                                detail.aiRubricScores
-                                                            )}
-
-                                                        {detail.aiFeedback && (
-                                                            <div
-                                                                className={
-                                                                    s.aiFeedback
-                                                                }
-                                                            >
-                                                                <strong>
-                                                                    Nhận xét AI:
-                                                                </strong>
-                                                                <div
-                                                                    className={
-                                                                        s.markdownBody
-                                                                    }
-                                                                >
-                                                                    <ReactMarkdown>
-                                                                        {
-                                                                            detail.aiFeedback
-                                                                        }
-                                                                    </ReactMarkdown>
-                                                                </div>
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                )}
-                                            </div>
-
-                                            {isGuestStudent && (
-                                                <div
-                                                    className={
-                                                        s.freemiumOverlay
-                                                    }
-                                                >
-                                                    <div
-                                                        className={
-                                                            s.freemiumIcon
-                                                        }
-                                                    >
-                                                        <svg
-                                                            width="24"
-                                                            height="24"
-                                                            viewBox="0 0 24 24"
-                                                            fill="none"
-                                                            stroke="currentColor"
-                                                            strokeWidth="2"
-                                                            strokeLinecap="round"
-                                                            strokeLinejoin="round"
-                                                        >
-                                                            <rect
-                                                                x="3"
-                                                                y="11"
-                                                                width="18"
-                                                                height="11"
-                                                                rx="2"
-                                                                ry="2"
-                                                            />
-                                                            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                                                        </svg>
-                                                    </div>
-                                                    <div
-                                                        className={
-                                                            s.freemiumText
-                                                        }
-                                                    >
-                                                        Đăng ký thành viên để
-                                                        xem chi tiết nhận xét
-                                                        của AI
-                                                    </div>
-                                                    <ButtonPrimary
-                                                        onClick={() =>
-                                                            alert(
-                                                                'Liên hệ trung tâm ngay!'
-                                                            )
-                                                        }
-                                                    >
-                                                        Nâng cấp tài khoản
-                                                    </ButtonPrimary>
-                                                </div>
-                                            )}
-                                        </div>
-                                    )}
-                                </div>
-                            )
-                        })
+                {result.teacherFeedback &&
+                    (activeSkill === 'reading' ||
+                        activeSkill === 'listening') && (
+                        <div className={s.teacherFeedbackCard}>
+                            <div className={s.teacherFeedbackHeader}>
+                                <MessageSquareIcon size={16} />
+                                <span>Nhận xét chung của giảng viên</span>
+                            </div>
+                            <p className={s.teacherFeedbackText}>
+                                {result.teacherFeedback}
+                            </p>
+                        </div>
                     )}
 
-                    {/* Actions */}
-                    <div className={s.actions}>
-                        <ButtonGhost onClick={() => navigate('/student/tests')}>
-                            Quay lại danh sách
-                        </ButtonGhost>
-                    </div>
-                </Card>
-            </main>
+                {/* 2-Column Adaptive Glass Layout */}
+                <div className={s.resultGridLayout}>
+                    <ResultHeroSidebar
+                        result={result}
+                        bandDisplay={bandDisplay}
+                        statusInfo={statusInfo}
+                        availableSkills={availableSkills}
+                        activeSkill={activeSkill}
+                        onSelectSkill={handleSelectSkill}
+                        skillDetails={skillDetails}
+                        activeQuestionIndex={activeQuestionIndex}
+                        onSelectQuestion={handleSelectQuestion}
+                        objectiveFilter={objectiveFilter}
+                        onChangeObjectiveFilter={handleFilterChange}
+                        uiMode={uiMode}
+                        onContinueTest={
+                            isInProgress
+                                ? () =>
+                                      navigate(
+                                          `/student/tests/${result.testId}/take/${attemptId}`
+                                      )
+                                : undefined
+                        }
+                        onBackToList={() => navigate('/student/tests')}
+                    />
+
+                    <TextSelectionLookupPopover
+                        className={s.workspaceColumn}
+                        ariaLabel={`Không gian xem lại kỹ năng ${getSkillDisplayLabel(activeSkill)}`}
+                        scopeSelector='[data-lookup-scope="true"]'
+                    >
+                        {result.details.length === 0 ? (
+                            <div className={s.glassCard}>
+                                <p className={s.emptyDetails}>
+                                    {isInProgress
+                                        ? 'Bài thi đang trong thời gian làm bài, chưa có câu hỏi nào được nộp.'
+                                        : 'Chưa có thông tin chi tiết câu hỏi cho lượt làm bài này.'}
+                                </p>
+                            </div>
+                        ) : activeSkill === 'writing' ? (
+                            <WritingResultView
+                                skillDetails={skillDetails}
+                                activeIndex={activeQuestionIndex}
+                                onSelectQuestion={handleSelectQuestion}
+                                attemptTeacherFeedback={result.teacherFeedback}
+                                isGuestStudent={isGuestStudent}
+                            />
+                        ) : activeSkill === 'speaking' ? (
+                            <SpeakingResultView
+                                skillDetails={skillDetails}
+                                activeIndex={activeQuestionIndex}
+                                onSelectQuestion={handleSelectQuestion}
+                                attemptTeacherFeedback={result.teacherFeedback}
+                                isGuestStudent={isGuestStudent}
+                            />
+                        ) : (
+                            <ObjectiveQuestionWorkspace
+                                skill={activeSkill}
+                                allSkillDetails={skillDetails}
+                                visibleIndices={visibleIndices}
+                                activeIndex={activeQuestionIndex}
+                                onSelectQuestion={handleSelectQuestion}
+                                activeFilter={objectiveFilter}
+                                onResetFilter={() => setObjectiveFilter('all')}
+                                layoutMode={passageLayoutMode}
+                                canShowExplanation={!isInProgress}
+                                canAskChatbot={!isInProgress}
+                            />
+                        )}
+                    </TextSelectionLookupPopover>
+                </div>
+            </div>
         </div>
     )
 }
