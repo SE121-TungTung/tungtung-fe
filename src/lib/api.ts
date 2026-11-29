@@ -6,39 +6,135 @@ export const API =
     import.meta.env.VITE_API_URL ||
     'https://tungtung-be-production.up.railway.app'
 
-export const getAccessToken = () => {
-    const sToken = sessionStorage.getItem('access_token')
-    const lToken = localStorage.getItem('access_token')
+export function decodeJwtExpMs(token: string): number | null {
+    try {
+        const parts = token.split('.')
+        if (parts.length < 2 || !parts[1]) return null
+        // JWT uses Base64URL (- and _, unpadded); normalize before calling atob()
+        const b64 = parts[1].replace(/-/g, '+').replace(/_/g, '/')
+        const padded = b64.padEnd(Math.ceil(b64.length / 4) * 4, '=')
+        const payload = JSON.parse(atob(padded)) as { exp?: unknown }
+        return typeof payload.exp === 'number' ? payload.exp * 1000 : null
+    } catch {
+        return null
+    }
+}
 
-    const checkToken = (tok: string | null) => {
-        if (!tok) return null
+export function isTokenExpiredOrExpiring(
+    token: string,
+    skewMs = 30_000
+): boolean {
+    const expMs = decodeJwtExpMs(token)
+    if (expMs === null) return false
+    return Date.now() + skewMs >= expMs
+}
+
+export const getAccessToken = (): string | null => {
+    const lToken = localStorage.getItem('access_token')
+    const sToken = sessionStorage.getItem('access_token')
+    const candidates = [lToken, sToken].filter((t): t is string => Boolean(t))
+    if (candidates.length === 0) return null
+
+    const fresh = candidates.find((tok) => !isTokenExpiredOrExpiring(tok, 0))
+    return fresh ?? candidates[0]
+}
+
+export const getRefreshToken = (): string | null =>
+    localStorage.getItem('refresh_token') ||
+    sessionStorage.getItem('refresh_token')
+
+export const hasAnyAuthToken = (): boolean =>
+    Boolean(getAccessToken() || getRefreshToken())
+
+function persistRefreshedTokens(accessToken: string, refreshToken: string) {
+    const useSessionStorage =
+        Boolean(sessionStorage.getItem('refresh_token')) &&
+        !localStorage.getItem('refresh_token')
+    const target = useSessionStorage ? sessionStorage : localStorage
+    const other = useSessionStorage ? localStorage : sessionStorage
+
+    other.removeItem('access_token')
+    other.removeItem('refresh_token')
+    target.setItem('access_token', accessToken)
+    if (refreshToken) {
+        target.setItem('refresh_token', refreshToken)
+    }
+}
+
+function handleFatalAuthFailure() {
+    useSession.getState().clear()
+    if (typeof window === 'undefined') return
+    const path = window.location.pathname
+    if (
+        !path.includes('/login') &&
+        !path.startsWith('/public/') &&
+        path !== '/'
+    ) {
+        window.location.href = '/login'
+    }
+}
+
+let refreshPromise: Promise<string> | null = null
+
+export async function refreshSessionTokens(): Promise<string> {
+    if (refreshPromise) {
+        return refreshPromise
+    }
+
+    refreshPromise = (async () => {
+        const currentRefreshToken = getRefreshToken()
+        if (!currentRefreshToken) {
+            handleFatalAuthFailure()
+            const err = new Error('No refresh token') as Error & {
+                status?: number
+            }
+            err.status = 401
+            throw err
+        }
+
         try {
-            const payload = JSON.parse(atob(tok.split('.')[1]))
-            const exp = payload.exp * 1000
-            return { token: tok, isExpired: Date.now() >= exp }
+            const data = await refreshAccessToken(currentRefreshToken)
+            const nextRefresh = data.refresh_token || currentRefreshToken
+            persistRefreshedTokens(data.access_token, nextRefresh)
+            return data.access_token
+        } catch (err: unknown) {
+            const status = (err as { status?: number })?.status
+            if (!getRefreshToken() || status === 401 || status === 403) {
+                handleFatalAuthFailure()
+            }
+            throw err
+        } finally {
+            refreshPromise = null
+        }
+    })()
+
+    return refreshPromise
+}
+
+export async function ensureValidAccessToken(
+    forceRefresh = false
+): Promise<string | null> {
+    if (forceRefresh) {
+        if (!getRefreshToken()) return null
+        return refreshSessionTokens()
+    }
+
+    const current = getAccessToken()
+    if (current && !isTokenExpiredOrExpiring(current, 30_000)) {
+        return current
+    }
+
+    if (getRefreshToken()) {
+        try {
+            return await refreshSessionTokens()
         } catch {
-            return null
+            return current && !isTokenExpiredOrExpiring(current, 0)
+                ? current
+                : null
         }
     }
 
-    const sInfo = checkToken(sToken)
-    const lInfo = checkToken(lToken)
-
-    if (sInfo && !sInfo.isExpired) return sInfo.token
-    if (lInfo && !lInfo.isExpired) return lInfo.token
-    return sInfo?.token || lInfo?.token || null
-}
-
-export const getRefreshToken = () =>
-    sessionStorage.getItem('refresh_token') ||
-    localStorage.getItem('refresh_token')
-
-let isRefreshing = false
-let refreshSubscribers: ((token: string) => void)[] = []
-
-const onRefreshed = (token: string) => {
-    refreshSubscribers.forEach((callback) => callback(token))
-    refreshSubscribers = []
+    return current
 }
 
 async function parseBody<T>(res: Response): Promise<T> {
@@ -119,6 +215,9 @@ const AUTH_ENDPOINTS = [
     '/api/v1/auth/login',
     '/api/v1/auth/login-json',
     '/api/v1/auth/refresh',
+    '/api/v1/auth/logout',
+    '/api/v1/auth/guest-login',
+    '/api/v1/auth/dual-hook',
     '/api/v1/auth/password-reset/request',
     '/api/v1/auth/password-reset/confirm',
     '/api/v1/auth/password-reset/validate-token',
@@ -128,7 +227,14 @@ export async function api<T>(
     path: string,
     init: ExtendedRequestInit = {}
 ): Promise<T> {
-    const accessToken = getAccessToken()
+    const isAuthEndpoint = AUTH_ENDPOINTS.some((endpoint) =>
+        path.includes(endpoint)
+    )
+    const shouldSkipRefresh = init._skipRefresh || isAuthEndpoint
+
+    const accessToken = shouldSkipRefresh
+        ? getAccessToken()
+        : await ensureValidAccessToken()
     const url = path.startsWith('http')
         ? path
         : `${API.replace(/\/$/, '')}${path}`
@@ -160,12 +266,6 @@ export async function api<T>(
 
     const res = await fetch(url, { ...init, headers, body: body as BodyInit })
 
-    // Check if this is an auth endpoint that should not trigger refresh
-    const isAuthEndpoint = AUTH_ENDPOINTS.some((endpoint) =>
-        path.includes(endpoint)
-    )
-    const shouldSkipRefresh = init._skipRefresh || isAuthEndpoint
-
     if (res.status === 401) {
         // Don't try to refresh for auth endpoints or if explicitly skipped
         if (shouldSkipRefresh) {
@@ -173,75 +273,10 @@ export async function api<T>(
         }
 
         if (!init._retry) {
-            if (isRefreshing) {
-                return new Promise<T>((resolve) => {
-                    refreshSubscribers.push((newToken) => {
-                        const newHeaders = new Headers(headers)
-                        newHeaders.set('Authorization', `Bearer ${newToken}`)
-                        resolve(
-                            api<T>(path, {
-                                ...init,
-                                headers: newHeaders,
-                                _retry: true,
-                            })
-                        )
-                    })
-                })
-            }
-
-            init._retry = true
-            isRefreshing = true
-
-            try {
-                const refreshToken = getRefreshToken()
-                if (!refreshToken) throw new Error('No refresh token')
-
-                const data = await refreshAccessToken(refreshToken)
-                const newRefresh = data.refresh_token || refreshToken
-                if (
-                    sessionStorage.getItem('access_token') ||
-                    sessionStorage.getItem('refresh_token')
-                ) {
-                    sessionStorage.setItem('access_token', data.access_token)
-                    if (newRefresh) {
-                        sessionStorage.setItem('refresh_token', newRefresh)
-                    }
-                }
-                if (
-                    localStorage.getItem('access_token') ||
-                    localStorage.getItem('refresh_token')
-                ) {
-                    localStorage.setItem('access_token', data.access_token)
-                    if (newRefresh) {
-                        localStorage.setItem('refresh_token', newRefresh)
-                    }
-                }
-                // Fallback if neither had tokens
-                if (
-                    !sessionStorage.getItem('access_token') &&
-                    !localStorage.getItem('access_token')
-                ) {
-                    localStorage.setItem('access_token', data.access_token)
-                    if (newRefresh) {
-                        localStorage.setItem('refresh_token', newRefresh)
-                    }
-                }
-
-                onRefreshed(data.access_token)
-
-                const newHeaders = new Headers(headers)
-                newHeaders.set('Authorization', `Bearer ${data.access_token}`)
-                return api<T>(path, { ...init, headers: newHeaders })
-            } catch (error) {
-                console.error('Refresh token failed', error)
-                useSession.getState().clear()
-                if (!window.location.pathname.includes('/login')) {
-                    window.location.href = '/login'
-                }
-                throw error
-            } finally {
-                isRefreshing = false
-            }
+            const freshToken = await refreshSessionTokens()
+            const newHeaders = new Headers(headers)
+            newHeaders.set('Authorization', `Bearer ${freshToken}`)
+            return api<T>(path, { ...init, headers: newHeaders, _retry: true })
         }
     }
 

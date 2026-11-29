@@ -204,7 +204,7 @@ const CalibrationDashboardPage = lazy(
 import GuestTestListPage from '@/pages/public/GuestTestListPage'
 import GuestTestTakerWrapper from '@/pages/public/GuestTestTakerWrapper'
 import GuestTestResultPage from '@/pages/public/GuestTestResultPage'
-import PublicHomePage from '@/pages/public/PublicHomePage'
+import RootEntryRoute from '@/pages/public/RootEntryRoute'
 
 export const router = createBrowserRouter([
     {
@@ -217,15 +217,7 @@ export const router = createBrowserRouter([
         children: [
             {
                 path: '/',
-                element: (() => {
-                    const isAuthenticated =
-                        useSession.getState().isAuthenticated
-                    return isAuthenticated ? (
-                        <Navigate to="/dashboard" replace />
-                    ) : (
-                        <PublicHomePage />
-                    )
-                })(),
+                element: <RootEntryRoute />,
             },
             { path: '/login', element: withSuspense(LoginPage) },
             {

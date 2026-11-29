@@ -2,11 +2,8 @@ import { useEffect } from 'react'
 import { useSession } from '@/stores/session.store'
 import { useUIStore } from '@/stores/ui.store'
 import { getMe } from '@/lib/users'
+import { hasAnyAuthToken } from '@/lib/api'
 import { GlobalLoadingOverlay } from '@/components/core/LoadingPage'
-
-const getToken = () =>
-    localStorage.getItem('access_token') ??
-    sessionStorage.getItem('access_token')
 
 export function AppBootstrap({ children }: { children: React.ReactNode }) {
     const setUser = useSession((s) => s.setUser)
@@ -17,16 +14,18 @@ export function AppBootstrap({ children }: { children: React.ReactNode }) {
     }, [theme])
 
     useEffect(() => {
-        const token = getToken()
-        if (!token) {
+        if (!hasAnyAuthToken()) {
             setUser(null)
             return
         }
         ;(async () => {
             try {
                 setUser(await getMe())
-            } catch {
-                setUser(null)
+            } catch (err: unknown) {
+                const status = (err as { status?: number })?.status
+                if (status === 401 || status === 403 || !hasAnyAuthToken()) {
+                    setUser(null)
+                }
             }
         })()
     }, [setUser])

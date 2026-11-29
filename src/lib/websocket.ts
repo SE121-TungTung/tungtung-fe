@@ -1,3 +1,5 @@
+import { ensureValidAccessToken } from './api'
+
 export type WebSocketMessageType =
     | 'connected'
     | 'new_message'
@@ -16,14 +18,7 @@ export interface WebSocketMessage {
     type: WebSocketMessageType
     code?: string
     message?: string
-    [key: string]: any
-}
-
-const getAuthToken = (): string | null => {
-    return (
-        localStorage.getItem('access_token') ??
-        sessionStorage.getItem('access_token')
-    )
+    [key: string]: unknown
 }
 
 export class WebSocketManager {
@@ -39,11 +34,44 @@ export class WebSocketManager {
     private statusHandlers: Set<(connected: boolean) => void> = new Set()
     private authErrorHandlers: Set<(error: string) => void> = new Set()
     private isIntentionalClose = false
+    private hasRetriedAuthRefresh = false
     private connectionPromise: Promise<void> | null = null
 
     constructor(baseUrl: string) {
         const cleanUrl = baseUrl.replace(/([^:]\/)\/+/g, '$1')
         this.url = cleanUrl
+    }
+
+    private handleWsAuthFailure(reason: string): void {
+        if (!this.hasRetriedAuthRefresh) {
+            this.hasRetriedAuthRefresh = true
+            this.stopPingInterval()
+            if (this.ws) {
+                const sock = this.ws
+                this.ws = null
+                sock.onclose = null
+                sock.onerror = null
+                sock.onmessage = null
+                sock.onopen = null
+                sock.close(1000, 'Refreshing expired token')
+            }
+            this.connectionPromise = null
+            void ensureValidAccessToken(true)
+                .then((freshToken) => {
+                    if (freshToken && !this.isIntentionalClose) {
+                        void this.connect()
+                    } else {
+                        this.notifyAuthErrorHandlers(reason)
+                    }
+                })
+                .catch(() => {
+                    this.notifyAuthErrorHandlers(reason)
+                })
+            return
+        }
+
+        this.notifyAuthErrorHandlers(reason)
+        this.disconnect()
     }
 
     connect(): Promise<void> {
@@ -57,122 +85,131 @@ export class WebSocketManager {
             return this.connectionPromise
         }
 
-        this.connectionPromise = new Promise((resolve, reject) => {
-            try {
-                this.isIntentionalClose = false
-                const token = getAuthToken()
+        this.connectionPromise = (async () => {
+            this.isIntentionalClose = false
+            const token = await ensureValidAccessToken()
 
-                if (!token) {
-                    this.connectionPromise = null
-                    const error = new Error(
-                        'No authentication token found. Please login.'
-                    )
-                    this.handleError(error)
-                    reject(error)
-                    return
-                }
+            if (!token) {
+                this.connectionPromise = null
+                const error = new Error(
+                    'No authentication token found. Please login.'
+                )
+                this.handleError(error)
+                throw error
+            }
 
-                // 3. CLEANUP SOCKET CŨ
-                if (this.ws) {
-                    this.ws.onclose = null
-                    this.ws.onerror = null
-                    this.ws.onmessage = null
-                    this.ws.onopen = null
+            await new Promise<void>((resolve, reject) => {
+                try {
+                    // 3. CLEANUP SOCKET CŨ
+                    if (this.ws) {
+                        this.ws.onclose = null
+                        this.ws.onerror = null
+                        this.ws.onmessage = null
+                        this.ws.onopen = null
 
-                    this.ws.close()
-                    this.ws = null
-                }
-
-                const wsUrl = `${this.url}?token=${token}`
-                console.log('🔌 Connecting to WebSocket:', wsUrl)
-
-                this.ws = new WebSocket(wsUrl)
-
-                // Timeout safety
-                const connectionTimeout = setTimeout(() => {
-                    if (this.ws?.readyState !== WebSocket.OPEN) {
-                        console.warn('WebSocket connection timeout, retrying...')
-                        this.ws?.close()
+                        this.ws.close()
+                        this.ws = null
                     }
-                }, 20000)
 
-                this.ws.onopen = () => {
-                    clearTimeout(connectionTimeout)
-                    console.log('WebSocket connected successfully')
-                    this.reconnectAttempts = 0
-                    this.notifyStatusHandlers(true)
-                    this.startPingInterval()
-                    this.connectionPromise = null
-                    resolve()
-                }
+                    const wsUrl = `${this.url}?token=${token}`
+                    console.log('🔌 Connecting to WebSocket:', wsUrl)
 
-                this.ws.onmessage = (event) => {
-                    try {
-                        const message: WebSocketMessage = JSON.parse(event.data)
-                        if (message.type === 'error') {
-                            if (message.code === 'AUTH_FAILED') {
-                                console.error('Auth Failed:', message)
-                                this.notifyAuthErrorHandlers(
-                                    message.message || 'Authentication failed'
+                    this.ws = new WebSocket(wsUrl)
+
+                    // Timeout safety
+                    const connectionTimeout = setTimeout(() => {
+                        if (this.ws?.readyState !== WebSocket.OPEN) {
+                            console.warn(
+                                'WebSocket connection timeout, retrying...'
+                            )
+                            this.ws?.close()
+                        }
+                    }, 20000)
+
+                    this.ws.onopen = () => {
+                        clearTimeout(connectionTimeout)
+                        console.log('WebSocket connected successfully')
+                        this.reconnectAttempts = 0
+                        this.hasRetriedAuthRefresh = false
+                        this.notifyStatusHandlers(true)
+                        this.startPingInterval()
+                        this.connectionPromise = null
+                        resolve()
+                    }
+
+                    this.ws.onmessage = (event) => {
+                        try {
+                            const message: WebSocketMessage = JSON.parse(
+                                event.data
+                            )
+                            if (message.type === 'error') {
+                                if (message.code === 'AUTH_FAILED') {
+                                    console.error('Auth Failed:', message)
+                                    this.handleWsAuthFailure(
+                                        message.message ||
+                                            'Authentication failed'
+                                    )
+                                    return
+                                }
+                            }
+
+                            this.notifyMessageHandlers(message)
+                        } catch (error) {
+                            console.error(
+                                'Failed to parse WebSocket message:',
+                                error
+                            )
+                        }
+                    }
+
+                    this.ws.onerror = (event) => {
+                        console.error('WebSocket error event:', event)
+                    }
+
+                    this.ws.onclose = (event) => {
+                        clearTimeout(connectionTimeout)
+                        this.connectionPromise = null
+
+                        console.log(
+                            `🔌 WebSocket closed - Code: ${event.code}, Reason: ${event.reason || 'No reason'}`
+                        )
+                        this.stopPingInterval()
+                        this.notifyStatusHandlers(false)
+
+                        if (!this.isIntentionalClose) {
+                            if (event.code === 1006) {
+                                const error = new Error(
+                                    'Connection failed (Abnormal Closure).'
                                 )
-                                this.disconnect()
+                                this.handleError(error)
+                            } else if (
+                                event.code === 1008 ||
+                                event.code === 4001
+                            ) {
+                                console.error(
+                                    'Authentication failed (Code 1008/4001)'
+                                )
+                                this.handleWsAuthFailure(
+                                    'Authentication failed'
+                                )
                                 return
                             }
+
+                            this.attemptReconnect()
                         }
-
-                        this.notifyMessageHandlers(message)
-                    } catch (error) {
-                        console.error(
-                            'Failed to parse WebSocket message:',
-                            error
-                        )
                     }
-                }
-
-                this.ws.onerror = (event) => {
-                    console.error('WebSocket error event:', event)
-                }
-
-                this.ws.onclose = (event) => {
-                    clearTimeout(connectionTimeout)
+                } catch (error) {
+                    console.error('Failed to create WebSocket:', error)
                     this.connectionPromise = null
-
-                    console.log(
-                        `🔌 WebSocket closed - Code: ${event.code}, Reason: ${event.reason || 'No reason'}`
-                    )
-                    this.stopPingInterval()
-                    this.notifyStatusHandlers(false)
-
-                    if (!this.isIntentionalClose) {
-                        if (event.code === 1006) {
-                            const error = new Error(
-                                'Connection failed (Abnormal Closure).'
-                            )
-                            this.handleError(error)
-                        } else if (event.code === 1008 || event.code === 4001) {
-                            console.error(
-                                'Authentication failed (Code 1008/4001)'
-                            )
-                            this.notifyAuthErrorHandlers(
-                                'Authentication failed'
-                            )
-                            return
-                        }
-
-                        this.attemptReconnect()
-                    }
+                    const err =
+                        error instanceof Error
+                            ? error
+                            : new Error('Failed to create WebSocket')
+                    this.handleError(err)
+                    reject(err)
                 }
-            } catch (error) {
-                console.error('Failed to create WebSocket:', error)
-                this.connectionPromise = null
-                const err =
-                    error instanceof Error
-                        ? error
-                        : new Error('Failed to create WebSocket')
-                this.handleError(err)
-                reject(err)
-            }
-        })
+            })
+        })()
 
         return this.connectionPromise
     }

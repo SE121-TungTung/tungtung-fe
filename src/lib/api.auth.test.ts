@@ -1,0 +1,155 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import {
+    api,
+    decodeJwtExpMs,
+    ensureValidAccessToken,
+    hasAnyAuthToken,
+    isTokenExpiredOrExpiring,
+} from './api'
+
+function toBase64Url(input: string): string {
+    return btoa(input)
+        .replace(/\+/g, '-')
+        .replace(/\//g, '_')
+        .replace(/=+$/g, '')
+}
+
+function makeJwtWithExp(expSeconds: number): string {
+    const header = toBase64Url(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))
+    const payload = toBase64Url(
+        JSON.stringify({
+            sub: 'user+test~sub/a@example.com',
+            exp: expSeconds,
+        })
+    )
+    return `${header}.${payload}.sig-part_with-base64url`
+}
+
+describe('api auth & refresh lifecycle', () => {
+    beforeEach(() => {
+        localStorage.clear()
+        sessionStorage.clear()
+        vi.restoreAllMocks()
+    })
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it('decodes Base64URL JWT expiration cleanly even with - and _ characters', () => {
+        const futureSec = Math.floor(Date.now() / 1000) + 3600
+        const pastSec = Math.floor(Date.now() / 1000) - 60
+
+        const validJwt = makeJwtWithExp(futureSec)
+        const expiredJwt = makeJwtWithExp(pastSec)
+
+        expect(decodeJwtExpMs(validJwt)).toBe(futureSec * 1000)
+        expect(isTokenExpiredOrExpiring(validJwt)).toBe(false)
+        expect(isTokenExpiredOrExpiring(expiredJwt)).toBe(true)
+        expect(decodeJwtExpMs('malformed')).toBeNull()
+    })
+
+    it('recognizes session when only refresh_token remains in storage', () => {
+        expect(hasAnyAuthToken()).toBe(false)
+        localStorage.setItem('refresh_token', 'rt-123')
+        expect(hasAnyAuthToken()).toBe(true)
+    })
+
+    it('deduplicates concurrent refresh calls into a single /auth/refresh request and preserves sessionStorage vs localStorage', async () => {
+        const pastJwt = makeJwtWithExp(Math.floor(Date.now() / 1000) - 10)
+        const freshJwt = makeJwtWithExp(Math.floor(Date.now() / 1000) + 3600)
+
+        sessionStorage.setItem('access_token', pastJwt)
+        sessionStorage.setItem('refresh_token', 'rt-session-1')
+
+        const fetchMock = vi.fn().mockResolvedValue(
+            new Response(
+                JSON.stringify({
+                    success: true,
+                    data: {
+                        access_token: freshJwt,
+                        refresh_token: 'rt-session-2',
+                        token_type: 'bearer',
+                    },
+                }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } }
+            )
+        )
+        vi.stubGlobal('fetch', fetchMock)
+
+        const [t1, t2] = await Promise.all([
+            ensureValidAccessToken(),
+            ensureValidAccessToken(),
+        ])
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(t1).toBe(freshJwt)
+        expect(t2).toBe(freshJwt)
+        expect(sessionStorage.getItem('access_token')).toBe(freshJwt)
+        expect(sessionStorage.getItem('refresh_token')).toBe('rt-session-2')
+        expect(localStorage.getItem('access_token')).toBeNull()
+    })
+
+    it('preserves refresh_token on transient network errors during refresh and retries 401 cleanly', async () => {
+        const pastJwt = makeJwtWithExp(Math.floor(Date.now() / 1000) - 10)
+        const freshJwt = makeJwtWithExp(Math.floor(Date.now() / 1000) + 3600)
+
+        localStorage.setItem('access_token', pastJwt)
+        localStorage.setItem('refresh_token', 'rt-keep-me')
+
+        // Transient failure while offline should NOT wipe refresh_token
+        const netFailFetch = vi
+            .fn()
+            .mockRejectedValue(new TypeError('Failed to fetch'))
+        vi.stubGlobal('fetch', netFailFetch)
+
+        const fallback = await ensureValidAccessToken()
+        expect(fallback).toBeNull()
+        expect(localStorage.getItem('refresh_token')).toBe('rt-keep-me')
+
+        // Subsequent recovery with working /auth/refresh refreshes and completes API call
+        const validButRevokedAccess = makeJwtWithExp(
+            Math.floor(Date.now() / 1000) + 3600
+        )
+        localStorage.setItem('access_token', validButRevokedAccess)
+
+        const recoveryFetch = vi
+            .fn()
+            .mockResolvedValueOnce(
+                new Response(JSON.stringify({ detail: 'Expired' }), {
+                    status: 401,
+                    headers: { 'Content-Type': 'application/json' },
+                })
+            )
+            .mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({
+                        success: true,
+                        data: {
+                            access_token: freshJwt,
+                            refresh_token: 'rt-keep-me',
+                            token_type: 'bearer',
+                        },
+                    }),
+                    {
+                        status: 200,
+                        headers: { 'Content-Type': 'application/json' },
+                    }
+                )
+            )
+            .mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({ success: true, data: { ok: true } }),
+                    {
+                        status: 200,
+                        headers: { 'Content-Type': 'application/json' },
+                    }
+                )
+            )
+        vi.stubGlobal('fetch', recoveryFetch)
+
+        const data = await api<{ ok: boolean }>('/api/v1/users/me')
+        expect(data).toEqual({ ok: true })
+        expect(localStorage.getItem('access_token')).toBe(freshJwt)
+    })
+})
