@@ -4,6 +4,7 @@ import styles from './NavigationMenu.module.css'
 import SideMenuSet, { type SideMenuItem } from './SideMenuSet'
 import { Link, useNavigate } from 'react-router-dom'
 import NotificationBell from '@/components/feature/notification/NotificationBell'
+import { BrandLogo } from '@/components/common/brand/BrandLogo'
 import { useUIStore } from '@/stores/ui.store'
 
 export type NavItem = {
@@ -39,9 +40,16 @@ function debounce<Args extends unknown[]>(
 
 export default function NavigationMenu({
     brand = (
-        <Link to="/dashboard" className={styles.brand}>
-            <span className={styles.brandMark} aria-hidden="true" />
-            <span>TungTung</span>
+        <Link
+            to="/dashboard"
+            className={styles.brand}
+            aria-label="TungTung — Trang chủ"
+        >
+            <BrandLogo
+                height={38}
+                alt="TungTung"
+                className={styles.brandLogo}
+            />
         </Link>
     ),
     items = [],

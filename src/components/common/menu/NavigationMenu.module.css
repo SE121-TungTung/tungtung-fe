@@ -32,36 +32,39 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
+    min-height: 44px;
     font-weight: var(--primitive-font-semibold, 600);
     font-size: 1.0625rem;
     letter-spacing: -0.02em;
-    line-height: 1.2;
+    line-height: 1;
     color: var(--color-text-primary);
     text-decoration: none;
     white-space: nowrap;
-    padding: 6px 4px;
-    border-radius: var(--primitive-radius-sm, 8px);
-    transition: opacity var(--primitive-duration-fast, 150ms)
-        var(--primitive-ease-out);
+    padding: 3px 6px;
+    border-radius: var(--primitive-radius-md, 12px);
+    transition:
+        opacity var(--primitive-duration-fast, 150ms) var(--primitive-ease-out),
+        transform var(--primitive-duration-fast, 150ms)
+            var(--primitive-ease-out);
 }
 .brand:hover {
     color: var(--color-text-primary);
     text-decoration: none;
-    opacity: 0.85;
+    opacity: 0.92;
+}
+.brand:hover .brandLogo {
+    transform: translateY(-1px) scale(1.02);
 }
 .brand:focus-visible {
     outline: 2px solid var(--color-focus-ring);
-    outline-offset: 4px;
+    outline-offset: 3px;
     text-decoration: none;
 }
 
-.brandMark {
-    width: 9px;
-    height: 9px;
-    border-radius: 50%;
-    background: var(--bg-brand-gradient);
-    box-shadow: 0 0 0 3px
-        color-mix(in oklab, var(--color-brand-secondary) 16%, transparent);
+.brandLogo {
+    height: 38px;
+    width: auto;
+    display: block;
     flex-shrink: 0;
 }
 
@@ -514,6 +517,9 @@
     .root {
         padding: 6px 8px 6px 14px;
     }
+    .brandLogo {
+        height: 34px !important;
+    }
     .mobileMenuOverlay {
         padding: 16px;
     }
@@ -563,6 +569,7 @@
     .item,
     .chevron,
     .brand,
+    .brandLogo,
     .avatarBtn,
     .hamburgerBtn,
     .mobileCloseBtn,

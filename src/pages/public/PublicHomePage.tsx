@@ -17,6 +17,7 @@ import BorderGlow from '@/components/effect/BorderGlow'
 import s from './PublicHomePage.module.css'
 import { Helmet } from 'react-helmet-async'
 import PublicHeader from './PublicHeader'
+import { BrandLogo } from '@/components/common/brand/BrandLogo'
 
 // Custom component for scroll reveal block
 const RevealBlock = ({
@@ -1022,11 +1023,12 @@ export default function PublicHomePage() {
                 <footer className={s.footer}>
                     <div className={s.footerInner}>
                         <div className={s.footerBrandCol}>
-                            <Link to="/" className={s.logoGroup}>
-                                <span className={s.logoBadge}>
-                                    <SparkleBadgeIcon />
-                                </span>
-                                <span className={s.logo}>TungTung</span>
+                            <Link
+                                to="/"
+                                className={s.logoGroup}
+                                aria-label="TungTung — Trang chủ"
+                            >
+                                <BrandLogo height={40} alt="TungTung" />
                             </Link>
                             <p className={s.footerTagline}>
                                 Hệ sinh thái luyện thi IELTS thông minh, cá nhân

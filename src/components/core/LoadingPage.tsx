@@ -1,6 +1,17 @@
-import React, { useEffect } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useLoadingStore } from '@/stores/loading.store'
 import { useSession } from '@/stores/session.store'
+import {
+    MASCOT_ACTIVITY_META,
+    ROLE_LOADING_PROFILES,
+    cycleMascotActivity,
+    pickNextMascotActivity,
+    resolveLoadingRoleBucket,
+    type MascotActivity,
+    type TipIconKind,
+} from './loadingTips'
+import { MascotActivityLoader } from './RunningMascotLoader'
+import { BrandLogo } from '@/components/common/brand/BrandLogo'
 import s from './LoadingPage.module.css'
 
 export type LoadingPageProps = {
@@ -10,149 +21,193 @@ export type LoadingPageProps = {
     progress?: number
 }
 
-interface RoleConfig {
-    subtitle: string
-    steps: { threshold: number; text: string }[]
-    completedText: string
+const TipCategoryIcon: React.FC<{ kind: TipIconKind }> = ({ kind }) => {
+    switch (kind) {
+        case 'book':
+            return (
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+            )
+        case 'mic':
+            return (
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <rect x="9" y="2" width="6" height="11" rx="3" />
+                    <path d="M5 10a7 7 0 0 0 14 0" />
+                    <line x1="12" y1="17" x2="12" y2="21" />
+                    <line x1="8" y1="21" x2="16" y2="21" />
+                </svg>
+            )
+        case 'calendar':
+            return (
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <rect x="3" y="4" width="18" height="18" rx="2" />
+                    <line x1="16" y1="2" x2="16" y2="6" />
+                    <line x1="8" y1="2" x2="8" y2="6" />
+                    <line x1="3" y1="10" x2="21" y2="10" />
+                </svg>
+            )
+        case 'chart':
+            return (
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <line x1="18" y1="20" x2="18" y2="10" />
+                    <line x1="12" y1="20" x2="12" y2="4" />
+                    <line x1="6" y1="20" x2="6" y2="14" />
+                </svg>
+            )
+        case 'shield':
+            return (
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                    <path d="m9 12 2 2 4-4" />
+                </svg>
+            )
+        case 'sparkles':
+        default:
+            return (
+                <svg
+                    width="16"
+                    height="16"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                >
+                    <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z" />
+                    <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z" />
+                </svg>
+            )
+    }
 }
-
-const ROLE_CONFIGS: Record<string, RoleConfig> = {
-    teacher: {
-        subtitle: 'Không gian quản lý giảng dạy & theo dõi lớp học',
-        steps: [
-            { threshold: 0, text: 'Khởi tạo hệ thống giảng dạy TungTung…' },
-            { threshold: 25, text: 'Đang nạp danh sách lớp học và giáo án…' },
-            {
-                threshold: 50,
-                text: 'Đồng bộ tiến độ học viên và bài cần chấm…',
-            },
-            {
-                threshold: 75,
-                text: 'Tối ưu hóa không gian làm việc giảng viên…',
-            },
-            { threshold: 92, text: 'Hoàn tất chuẩn bị dữ liệu lớp học…' },
-            {
-                threshold: 100,
-                text: 'Hoàn tất! Sẵn sàng đồng hành cùng học viên…',
-            },
-        ],
-        completedText: 'Hoàn tất! Sẵn sàng đồng hành cùng học viên…',
-    },
-    admin: {
-        subtitle: 'Trung tâm quản trị & điều hành hệ thống TungTung',
-        steps: [
-            { threshold: 0, text: 'Khởi tạo cổng quản trị hệ thống TungTung…' },
-            {
-                threshold: 25,
-                text: 'Xác thực đặc quyền và bảo mật phiên quản trị…',
-            },
-            {
-                threshold: 50,
-                text: 'Tải cơ sở dữ liệu người dùng, cơ sở và lớp học…',
-            },
-            {
-                threshold: 75,
-                text: 'Kiểm tra phân quyền và cấu hình hệ thống…',
-            },
-            { threshold: 92, text: 'Hoàn tất nạp dữ liệu quản trị…' },
-            {
-                threshold: 100,
-                text: 'Hoàn tất! Hệ thống quản trị đã sẵn sàng…',
-            },
-        ],
-        completedText: 'Hoàn tất! Hệ thống quản trị đã sẵn sàng…',
-    },
-    student: {
-        subtitle: 'Nền tảng luyện thi IELTS thông minh',
-        steps: [
-            { threshold: 0, text: 'Khởi tạo kết nối hệ thống TungTung…' },
-            {
-                threshold: 25,
-                text: 'Đang đồng bộ lộ trình học tập và kết quả luyện thi…',
-            },
-            {
-                threshold: 50,
-                text: 'Tải bài học, flashcard và tài nguyên tương tác…',
-            },
-            { threshold: 75, text: 'Tối ưu hóa không gian luyện thi IELTS…' },
-            { threshold: 92, text: 'Đang hoàn tất bài học của bạn…' },
-            {
-                threshold: 100,
-                text: 'Hoàn tất! Sẵn sàng đưa bạn vào học ngay…',
-            },
-        ],
-        completedText: 'Hoàn tất! Sẵn sàng đưa bạn vào học ngay…',
-    },
-    default: {
-        subtitle: 'Hệ thống học tập & khảo thí IELTS thông minh',
-        steps: [
-            { threshold: 0, text: 'Khởi tạo kết nối hệ thống TungTung…' },
-            { threshold: 25, text: 'Đang tải tài nguyên giao diện…' },
-            { threshold: 50, text: 'Đồng bộ cấu hình và phiên làm việc…' },
-            { threshold: 75, text: 'Tối ưu hóa hiệu năng trải nghiệm…' },
-            { threshold: 92, text: 'Sắp hoàn tất trong giây lát…' },
-            {
-                threshold: 100,
-                text: 'Hoàn tất! Chào mừng bạn đến với TungTung…',
-            },
-        ],
-        completedText: 'Hoàn tất! Chào mừng bạn đến với TungTung…',
-    },
-}
-
-const SparkleIcon: React.FC = () => (
-    <svg
-        viewBox="0 0 24 24"
-        fill="currentColor"
-        className={s.sparkleIcon}
-        aria-hidden="true"
-    >
-        <path d="M12 0L14.59 9.41L24 12L14.59 14.59L12 24L9.41 14.59L0 12L9.41 9.41L12 0Z" />
-    </svg>
-)
 
 /**
  * GlobalLoadingOverlay:
- * Persistent top-level overlay that runs the loading progress up to 100%,
- * freezes briefly at 100%, and blurs out smoothly into the new screen.
- * Automatically adapts subtitles and status dialogues to the user's role.
+ * Full-canvas editorial TungTung loading stage with 5 animated mascot scenes
+ * (running, reading, singing, drumming, thinking) and role-tailored tips.
  */
 export const GlobalLoadingOverlay: React.FC = () => {
     const { status, progress, title, subtitle } = useLoadingStore()
-    const userRole = useSession((s) => s.user?.role)?.toLowerCase()
+    const userRole = useSession((state) => state.user?.role)
+
+    const roleBucket = resolveLoadingRoleBucket(userRole)
+    const roleProfile = ROLE_LOADING_PROFILES[roleBucket]
+
+    const [activity, setActivity] = useState<MascotActivity>('running')
+    const [tipIndex, setTipIndex] = useState<number>(0)
+    const prevStatusRef = useRef(status)
+    const lastActivityRef = useRef<MascotActivity | null>(null)
+
+    // Pick a fresh non-repeating mascot pose & starting tip whenever a new loading cycle begins
+    useEffect(() => {
+        const wasIdleOrExiting =
+            prevStatusRef.current === 'idle' ||
+            prevStatusRef.current === 'exiting'
+        if (wasIdleOrExiting && status === 'loading') {
+            const nextAct = pickNextMascotActivity(lastActivityRef.current)
+            lastActivityRef.current = nextAct
+            setActivity(nextAct)
+
+            const tipsLen = roleProfile.tips.length
+            setTipIndex(Math.floor(Math.random() * tipsLen))
+        }
+        prevStatusRef.current = status
+    }, [status, roleProfile.tips.length])
+
+    // Reset tip index safely if role changes mid-session
+    useEffect(() => {
+        setTipIndex((current) => current % roleProfile.tips.length)
+    }, [roleProfile.tips.length])
+
+    // Rotate tips gently if loading lasts longer than 4.2 seconds
+    useEffect(() => {
+        if (status !== 'loading') return
+        const timer = setInterval(() => {
+            setTipIndex((current) => (current + 1) % roleProfile.tips.length)
+        }, 4200)
+        return () => clearInterval(timer)
+    }, [status, roleProfile.tips.length])
 
     if (status === 'idle') {
         return null
     }
-
-    let roleKey = 'default'
-    if (userRole === 'teacher' || userRole === 'ta') {
-        roleKey = 'teacher'
-    } else if (
-        userRole === 'system_admin' ||
-        userRole === 'center_admin' ||
-        userRole === 'office_admin'
-    ) {
-        roleKey = 'admin'
-    } else if (userRole === 'student' || userRole === 'guest_student') {
-        roleKey = 'student'
-    }
-
-    const currentConfig = ROLE_CONFIGS[roleKey]
-    const effectiveSubtitle = subtitle ?? currentConfig.subtitle
 
     const displayProgress = Math.min(100, Math.max(0, Math.round(progress)))
     const isCompleted = displayProgress >= 100
     const isFreezing = status === 'freezing'
     const isExiting = status === 'exiting'
 
-    // Status step matching percentage and role
-    const currentStep = isCompleted
-        ? currentConfig.completedText
-        : ([...currentConfig.steps]
-              .reverse()
-              .find((step) => displayProgress >= step.threshold)?.text ??
-          currentConfig.steps[0].text)
+    const activeTip =
+        roleProfile.tips[tipIndex % roleProfile.tips.length] ??
+        roleProfile.tips[0]
+    const activityMeta = MASCOT_ACTIVITY_META[activity]
+    const effectiveSubtitle = subtitle ?? roleProfile.subtitle
+
+    const handleCycleActivity = () => {
+        if (isCompleted) return
+        setActivity((prev) => {
+            const next = cycleMascotActivity(prev)
+            lastActivityRef.current = next
+            return next
+        })
+    }
+
+    const handleNextTip = () => {
+        setTipIndex((current) => (current + 1) % roleProfile.tips.length)
+    }
 
     const rootClasses = [
         s.root,
@@ -164,53 +219,121 @@ export const GlobalLoadingOverlay: React.FC = () => {
 
     return (
         <div className={rootClasses} role="status" aria-live="polite">
-            {/* Ambient Animated Glowing Orbs */}
-            <div className={s.orbWrapper} aria-hidden="true">
+            {/* Subtle architectural dot pattern & ambient brand glow */}
+            <div className={s.atmosphere} aria-hidden="true">
+                <div className={s.dotGrid} />
                 <div className={s.orbCrimson} />
                 <div className={s.orbLapis} />
                 <div className={s.orbCyan} />
             </div>
 
-            {/* Central Glassmorphic Card */}
-            <div className={s.card}>
-                {/* Brand Orbital Emblem */}
-                <div className={s.emblemWrapper} aria-hidden="true">
-                    <div className={s.outerRing} />
-                    <div className={s.innerRing} />
-                    <div className={s.pulseCore}>
-                        <SparkleIcon />
+            <div className={s.stageShell}>
+                {/* Minimal Top Editorial Bar */}
+                <header className={s.topBar}>
+                    <div className={s.brandMark}>
+                        <BrandLogo height={30} alt="TungTung" />
+                        <span className={s.roleTag}>
+                            {roleProfile.badgeLabel}
+                        </span>
                     </div>
-                </div>
 
-                {/* Percentage Display */}
-                <div
-                    className={s.percentWrapper}
-                    aria-label={`Tiến trình ${displayProgress}%`}
-                >
-                    <span className={s.percentNumber}>{displayProgress}</span>
-                    <span className={s.percentSign}>%</span>
-                </div>
+                    <button
+                        type="button"
+                        className={s.activityChip}
+                        onClick={handleCycleActivity}
+                        disabled={isCompleted}
+                        title="Nhấn để đổi hoạt động của linh vật"
+                    >
+                        <span
+                            className={`${s.activityDot} ${isCompleted ? s.activityDotDone : ''}`}
+                            aria-hidden="true"
+                        />
+                        <span>
+                            {isCompleted ? 'Hoàn tất' : activityMeta.label}
+                        </span>
+                    </button>
+                </header>
 
-                {/* Shimmering Brand Progress Bar */}
-                <div className={s.progressTrack} aria-hidden="true">
+                {/* Open Center Mascot Stage */}
+                <main className={s.centerStage}>
+                    <MascotActivityLoader
+                        activity={activity}
+                        isCompleted={isCompleted}
+                        onCycleActivity={handleCycleActivity}
+                    />
+
+                    {/* Stage Horizon Progress Rail */}
+                    <div className={s.railBlock}>
+                        <div className={s.railMeta}>
+                            <div className={s.railHeading}>
+                                <h2 className={s.title}>
+                                    {isCompleted
+                                        ? roleProfile.completedText
+                                        : title}
+                                </h2>
+                                <p className={s.subtitle}>
+                                    {isCompleted
+                                        ? effectiveSubtitle
+                                        : activityMeta.caption}
+                                </p>
+                            </div>
+                            <div
+                                className={s.percentReadout}
+                                aria-label={`Tiến trình ${displayProgress}%`}
+                            >
+                                <span className={s.percentValue}>
+                                    {displayProgress}
+                                </span>
+                                <span className={s.percentUnit}>%</span>
+                            </div>
+                        </div>
+
+                        <div className={s.progressTrack} aria-hidden="true">
+                            <div
+                                className={s.progressBar}
+                                style={{ width: `${displayProgress}%` }}
+                            />
+                        </div>
+                    </div>
+                </main>
+
+                {/* Bottom Role-Tailored Editorial Tip Strip */}
+                <footer className={s.tipStrip}>
+                    <div className={s.tipAccent} aria-hidden="true" />
+                    <div className={s.tipIcon} aria-hidden="true">
+                        <TipCategoryIcon kind={activeTip.icon} />
+                    </div>
                     <div
-                        className={s.progressBar}
-                        style={{ width: `${displayProgress}%` }}
-                    />
-                </div>
-
-                {/* Title & Subtitle */}
-                <h2 className={s.title}>{title}</h2>
-                <p className={s.subtitle}>{effectiveSubtitle}</p>
-
-                {/* Contextual Status Step */}
-                <div className={s.statusBadge}>
-                    <span
-                        className={`${s.statusDot} ${isCompleted ? s.statusDotSuccess : ''}`}
-                        aria-hidden="true"
-                    />
-                    <span className={s.statusText}>{currentStep}</span>
-                </div>
+                        className={s.tipBody}
+                        key={`${roleBucket}-${tipIndex}`}
+                    >
+                        <span className={s.tipCategory}>
+                            {activeTip.category}
+                        </span>
+                        <p className={s.tipText}>{activeTip.text}</p>
+                    </div>
+                    <button
+                        type="button"
+                        className={s.nextTipBtn}
+                        onClick={handleNextTip}
+                        aria-label="Xem mẹo tiếp theo"
+                        title="Xem mẹo tiếp theo"
+                    >
+                        <svg
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                        >
+                            <polyline points="9 18 15 12 9 6" />
+                        </svg>
+                    </button>
+                </footer>
             </div>
         </div>
     )
@@ -226,9 +349,9 @@ export default function LoadingPage({
     subtitle,
     progress: controlledProgress,
 }: LoadingPageProps) {
-    const startLoading = useLoadingStore((s) => s.startLoading)
-    const finishLoading = useLoadingStore((s) => s.finishLoading)
-    const setProgress = useLoadingStore((s) => s.setProgress)
+    const startLoading = useLoadingStore((state) => state.startLoading)
+    const finishLoading = useLoadingStore((state) => state.finishLoading)
+    const setProgress = useLoadingStore((state) => state.setProgress)
 
     useEffect(() => {
         startLoading(title, subtitle)

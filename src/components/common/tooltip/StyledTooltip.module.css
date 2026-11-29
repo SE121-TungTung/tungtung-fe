@@ -1,0 +1,89 @@
+.triggerWrap {
+    display: inline-flex;
+    align-items: center;
+}
+
+.tooltip {
+    position: fixed;
+    z-index: var(--primitive-z-tooltip, 1070);
+    max-width: 260px;
+    pointer-events: auto;
+    font-family: var(--primitive-font-sans);
+    animation: tooltipEnter 0.14s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.placementTop {
+    transform: translate(-50%, -100%);
+}
+
+.placementBottom {
+    transform: translate(-50%, 0);
+}
+
+.tooltipBody {
+    position: relative;
+    padding: 7px 11px;
+    border-radius: 10px;
+    font-size: 0.78125rem;
+    font-weight: 500;
+    line-height: 1.4;
+    color: #f5fafd;
+    background: rgba(9, 35, 48, 0.94);
+    border: 1px solid rgba(132, 198, 231, 0.28);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow:
+        0 10px 26px -6px rgba(5, 17, 24, 0.38),
+        0 2px 6px rgba(5, 17, 24, 0.18),
+        inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+.tooltipBody::after {
+    content: '';
+    position: absolute;
+    left: 50%;
+    width: 8px;
+    height: 8px;
+    background: rgba(9, 35, 48, 0.94);
+    transform: translateX(-50%) rotate(45deg);
+}
+
+.placementTop .tooltipBody::after {
+    bottom: -4.5px;
+    border-right: 1px solid rgba(132, 198, 231, 0.28);
+    border-bottom: 1px solid rgba(132, 198, 231, 0.28);
+}
+
+.placementBottom .tooltipBody::after {
+    top: -4.5px;
+    border-left: 1px solid rgba(132, 198, 231, 0.28);
+    border-top: 1px solid rgba(132, 198, 231, 0.28);
+}
+
+:global([data-theme='monochrome']) .tooltipBody {
+    background: #1d1d1d;
+    color: #ffffff;
+    border-color: #4f4f4f;
+    backdrop-filter: none;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.22);
+}
+
+:global([data-theme='monochrome']) .tooltipBody::after {
+    background: #1d1d1d;
+    border-color: #4f4f4f;
+}
+
+@keyframes tooltipEnter {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .tooltip {
+        animation: none;
+    }
+}
