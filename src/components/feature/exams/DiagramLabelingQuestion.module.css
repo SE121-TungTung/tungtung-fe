@@ -1,0 +1,433 @@
+.diagramWorkspace {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: 100%;
+}
+
+.mapCard {
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    overflow: hidden;
+    box-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+}
+
+.mapToolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 10px 14px;
+    background: #f8fbfd;
+    border-bottom: 1px solid #e2e8f0;
+}
+
+.mapBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-brand-primary, #175676);
+}
+
+.zoomButton {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 5px 10px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition:
+        border-color 0.15s ease,
+        color 0.15s ease;
+}
+
+.zoomButton:hover {
+    border-color: var(--color-brand-primary, #175676);
+    color: var(--color-brand-primary, #175676);
+}
+
+.mapImageWrap {
+    padding: 12px;
+    background: #f8fbfd;
+    display: flex;
+    justify-content: center;
+}
+
+.mapImage {
+    display: block;
+    width: 100%;
+    max-width: 820px;
+    height: auto;
+    border-radius: 8px;
+    cursor: zoom-in;
+}
+
+.missingDiagramNotice {
+    padding: 16px;
+    border-radius: 10px;
+    border: 1px dashed #cbd5e1;
+    background: #f8fafc;
+    color: #64748b;
+    font-size: 14px;
+}
+
+.questionsPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.legendCard {
+    padding: 12px 16px;
+    border-radius: 12px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.legendTitle {
+    font-size: 13px;
+    font-weight: 700;
+    color: #1e293b;
+    margin-bottom: 8px;
+}
+
+.legendList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 6px 14px;
+}
+
+.legendItem {
+    display: flex;
+    align-items: baseline;
+    gap: 8px;
+    font-size: 13.5px;
+    color: #334155;
+}
+
+.legendKey {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 22px;
+    border-radius: 6px;
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 12%,
+        #ffffff
+    );
+    color: var(--color-brand-primary, #175676);
+    font-weight: 700;
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+/* Cambridge / IDP Letter Matrix */
+.matrixTableWrap {
+    overflow-x: auto;
+    border: 1px solid #cbd5e1;
+    border-radius: 12px;
+    background: #ffffff;
+}
+
+.matrixTable {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+}
+
+.matrixTable thead th {
+    padding: 10px 8px;
+    background: #f1f7fa;
+    border-bottom: 1.5px solid #cbd5e1;
+    color: var(--color-brand-primary, #175676);
+    font-weight: 700;
+    font-size: 13px;
+}
+
+.itemColHeader {
+    text-align: left;
+    padding-left: 16px !important;
+    min-width: 200px;
+}
+
+.letterColHeader {
+    text-align: center;
+    width: 48px;
+}
+
+.flagColHeader {
+    width: 96px;
+}
+
+.matrixRow td,
+.matrixRow th {
+    padding: 10px 8px;
+    border-bottom: 1px solid #e2e8f0;
+    vertical-align: middle;
+}
+
+.matrixRow:last-child td,
+.matrixRow:last-child th {
+    border-bottom: none;
+}
+
+.matrixRow:hover {
+    background: #f8fbfd;
+}
+
+.itemCell {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding-left: 16px !important;
+    text-align: left;
+    font-weight: 500;
+    color: #0f172a;
+}
+
+.qNumBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 7px;
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary, #175676) 11%,
+        #ffffff
+    );
+    color: var(--color-brand-primary, #175676);
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+}
+
+.itemName {
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.radioCell {
+    text-align: center;
+}
+
+.radioPill {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    color: #475569;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition:
+        background-color 0.14s ease,
+        border-color 0.14s ease,
+        color 0.14s ease,
+        transform 0.12s ease;
+    user-select: none;
+}
+
+.radioPill:hover {
+    border-color: var(--color-brand-primary, #175676);
+    color: var(--color-brand-primary, #175676);
+    background: #f1f7fa;
+}
+
+.radioPillActive {
+    background: var(--color-brand-primary, #175676);
+    border-color: var(--color-brand-primary, #175676);
+    color: #ffffff;
+    box-shadow: 0 2px 5px rgba(23, 86, 118, 0.28);
+}
+
+.radioPillActive:hover {
+    background: #124560;
+    color: #ffffff;
+}
+
+.radioPill:has(input:focus-visible) {
+    outline: 2px solid var(--color-brand-primary, #175676);
+    outline-offset: 2px;
+}
+
+.srOnlyRadio {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+}
+
+.flagCell {
+    text-align: right;
+    padding-right: 14px !important;
+}
+
+/* Mobile Compact List */
+.compactList {
+    display: none;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.compactRow {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+}
+
+.compactHeader {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.compactHeader > :last-child {
+    margin-left: auto;
+}
+
+.mobileSelect {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1.5px solid #cbd5e1;
+    background: #ffffff;
+    font-size: 14px;
+    color: #0f172a;
+}
+
+/* Open Text Labels Fallback */
+.textLabelsList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.textLabelRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 10px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+}
+
+.textLabelPrompt {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1 1 200px;
+    font-size: 14px;
+    font-weight: 500;
+    color: #0f172a;
+}
+
+.textLabelInput {
+    flex: 0 1 220px;
+    height: 34px;
+    padding: 4px 10px;
+    border: 1.5px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 14px;
+}
+
+.textLabelInput:focus {
+    outline: none;
+    border-color: var(--color-brand-primary, #175676);
+}
+
+/* Native Lightbox Dialog */
+.zoomDialog {
+    padding: 0;
+    border: 1px solid #cbd5e1;
+    border-radius: 16px;
+    max-width: min(92vw, 1080px);
+    width: 100%;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.28);
+    background: #ffffff;
+}
+
+.zoomDialog::backdrop {
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(4px);
+}
+
+.zoomDialogInner {
+    display: flex;
+    flex-direction: column;
+}
+
+.zoomDialogHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--color-brand-primary, #175676);
+}
+
+.closeZoomBtn {
+    padding: 6px 12px;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #f8fafc;
+    color: #334155;
+    font-size: 13px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.closeZoomBtn:hover {
+    background: #e2e8f0;
+}
+
+.zoomDialogImg {
+    display: block;
+    width: 100%;
+    max-height: 80vh;
+    object-fit: contain;
+    background: #f8fbfd;
+    padding: 14px;
+    box-sizing: border-box;
+}
+
+@media (max-width: 620px) {
+    .matrixTableWrap {
+        display: none;
+    }
+
+    .compactList {
+        display: flex;
+    }
+}

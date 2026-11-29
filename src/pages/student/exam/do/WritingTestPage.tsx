@@ -113,7 +113,11 @@ export default function WritingTestPage() {
                         questionId={currentTask?.id}
                         questionNumber={currentTask?.globalNumber}
                         questionText=""
-                        value={answers[currentTask?.id] || ''}
+                        value={
+                            typeof answers[currentTask?.id] === 'string'
+                                ? (answers[currentTask?.id] as string)
+                                : ''
+                        }
                         onChange={(v) => handleAnswerChange(currentTask?.id, v)}
                         registerRef={() => {}}
                         minWords={taskNumber === 1 ? 150 : 250}

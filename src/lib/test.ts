@@ -68,6 +68,8 @@ import {
     type GradeAttemptRequest,
     type TestAttemptSummaryResponse,
     type TestAttemptHistoryResponse,
+    type DetailedQuestionExplanation,
+    type TeacherGenerateExplanationPayload,
 } from '@/types/test.types'
 
 const BASE_URL = '/api/v1/tests'
@@ -77,13 +79,45 @@ const BASE_URL = '/api/v1/tests'
 // ============================================
 
 /**
- * Map backend question option to frontend
+ * Map backend question option (string or object) to frontend QuestionOption.
  */
-function mapQuestionOption(option: any): QuestionOption {
+function mapQuestionOption(option: unknown, fallbackIndex = 0): QuestionOption {
+    const fallbackKey = String.fromCharCode(65 + fallbackIndex)
+    if (typeof option === 'string') {
+        const trimmed = option.trim()
+        const match = trimmed.match(/^([A-Za-z0-9]{1,3})\s*[.)\]:-]\s*(.+)$/)
+        if (match) {
+            return {
+                key: match[1].trim().toUpperCase(),
+                text: match[2].trim(),
+                isCorrect: false,
+            }
+        }
+        return {
+            key: fallbackKey,
+            text: trimmed,
+            isCorrect: false,
+        }
+    }
+
+    if (option && typeof option === 'object') {
+        const record = option as Record<string, unknown>
+        const rawKey = record.key ?? record.id ?? record.label
+        const rawText = record.text ?? record.content ?? record.value
+        return {
+            key:
+                typeof rawKey === 'string' && rawKey.trim()
+                    ? rawKey.trim()
+                    : fallbackKey,
+            text: typeof rawText === 'string' ? rawText : String(rawText ?? ''),
+            isCorrect: Boolean(record.is_correct ?? record.isCorrect),
+        }
+    }
+
     return {
-        key: option.key || option.id || option.label || '',
-        text: option.text || option.content || option.value || '',
-        isCorrect: Boolean(option.is_correct ?? option.isCorrect),
+        key: fallbackKey,
+        text: '',
+        isCorrect: false,
     }
 }
 
@@ -117,30 +151,25 @@ function parseEnum<T extends Record<string, string>>(
  * Backend may return:
  *   - An array of {key, text, is_correct} objects (standard)
  *   - An array of {id, text} or {label, text} objects
+ *   - An array of formatted strings like "A. To accommodate..." (raw seed data)
  *   - A dict like {"A": "text", "B": "text"} (legacy/seed data)
  *   - null/undefined
  */
-function normalizeOptions(raw: any): QuestionOption[] | null {
+export function normalizeOptions(raw: unknown): QuestionOption[] | null {
     if (!raw) return null
 
-    // Already an array of option objects
     if (Array.isArray(raw)) {
-        return raw.map((item, idx) => {
-            const mapped = mapQuestionOption(item)
-            if (!mapped.key) {
-                mapped.key = String.fromCharCode(65 + idx)
-            }
-            return mapped
-        })
+        return raw.map((item, idx) => mapQuestionOption(item, idx))
     }
 
-    // Dict format: {"A": "text", "B": "text", ...}
     if (typeof raw === 'object') {
-        return Object.entries(raw).map(([key, text]) => ({
-            key,
-            text: String(text),
-            isCorrect: false, // not exposed to student view
-        }))
+        return Object.entries(raw as Record<string, unknown>).map(
+            ([key, text]) => ({
+                key,
+                text: String(text),
+                isCorrect: false,
+            })
+        )
     }
 
     return null
@@ -179,6 +208,7 @@ function mapQuestionTeacher(
 ): QuestionTeacher {
     return {
         ...mapQuestion(dto),
+        metadata: dto.internal_metadata ?? dto.visible_metadata ?? null,
         correctAnswer: dto.correct_answer,
         rubric: dto.rubric,
         explanation: dto.explanation,
@@ -200,6 +230,7 @@ function mapQuestionGroup(dto: BackendQuestionGroupResponse): QuestionGroup {
             QuestionType.MULTIPLE_CHOICE,
         instructions: dto.instructions,
         imageUrl: dto.image_url,
+        metadata: (dto.metadata as QuestionGroup['metadata']) ?? null,
         questions: dto.questions.map(mapQuestion),
     }
 }
@@ -219,6 +250,7 @@ function mapQuestionGroupTeacher(
             QuestionType.MULTIPLE_CHOICE,
         instructions: dto.instructions,
         imageUrl: dto.image_url,
+        metadata: (dto.metadata as QuestionGroup['metadata']) ?? null,
         questions: dto.questions.map(mapQuestionTeacher),
     }
 }
@@ -583,10 +615,27 @@ function mapQuestionResultDetail(
 ): QuestionResultDetail {
     return {
         questionId: dto.question_id,
-        questionText: dto.question_text,
+        questionText: dto.question_text ?? '',
         questionType:
             parseEnum(QuestionType, dto.question_type) ||
             QuestionType.MULTIPLE_CHOICE,
+        orderNumber: dto.order_number ?? null,
+        skillArea: parseEnum(SkillArea, dto.skill_area),
+        sectionName: dto.section_name ?? null,
+        partName: dto.part_name ?? null,
+        partOrder: dto.part_order ?? null,
+        groupName: dto.group_name ?? null,
+        groupInstructions: dto.group_instructions ?? null,
+
+        options: normalizeOptions(dto.options),
+        correctAnswer: dto.correct_answer ?? null,
+        explanation: dto.explanation ?? null,
+        structuredExplanation: dto.structured_explanation ?? null,
+        imageUrl: dto.image_url ?? null,
+        audioUrl: dto.audio_url ?? null,
+        passageTitle: dto.passage_title ?? null,
+        passageContent: dto.passage_content ?? null,
+        passageAudioUrl: dto.passage_audio_url ?? null,
 
         userAnswer: dto.user_answer,
         responseData: dto.response_data,
@@ -619,11 +668,23 @@ function mapQuestionResultDetail(
  * Map backend attempt detail to frontend AttemptDetail
  */
 function mapAttemptDetail(dto: BackendAttemptDetailResponse): AttemptDetail {
+    const mappedSkills = Array.isArray(dto.skills)
+        ? dto.skills
+              .map((sk) => parseEnum(SkillArea, sk))
+              .filter((sk): sk is SkillArea => sk !== null)
+        : undefined
+
     return {
         id: dto.id,
         testId: dto.test_id,
-        testTitle: dto.test_title,
-        studentId: dto.student_id,
+        testTitle: dto.test_title ?? '',
+        testType: dto.test_type ?? null,
+        passingScore: dto.passing_score ?? null,
+        showResultsImmediately: dto.show_results_immediately ?? null,
+        primarySkill: dto.primary_skill ?? null,
+        skills: mappedSkills,
+        studentId: dto.student_id ?? '',
+        studentName: dto.student_name ?? null,
 
         attemptNumber: dto.attempt_number,
         startedAt: dto.started_at,
@@ -1053,6 +1114,38 @@ export const testApi = {
     },
 
     /**
+     * Generate or retrieve cached AI detailed explanation & passage evidence for a question
+     * Endpoint: POST /tests/attempts/{attempt_id}/questions/{question_id}/explain
+     */
+    explainAttemptQuestion: async (
+        attemptId: string,
+        questionId: string,
+        forceRefresh = false
+    ): Promise<DetailedQuestionExplanation> => {
+        const qs = forceRefresh ? '?force_refresh=true' : ''
+        return api<DetailedQuestionExplanation>(
+            `${BASE_URL}/attempts/${attemptId}/questions/${questionId}/explain${qs}`,
+            { method: 'POST' }
+        )
+    },
+
+    /**
+     * Teacher authoring: generate detailed structured explanation + passage evidence before saving test
+     * Endpoint: POST /tests/ai/generate-explanation
+     */
+    generateQuestionExplanation: async (
+        payload: TeacherGenerateExplanationPayload
+    ): Promise<DetailedQuestionExplanation> => {
+        return api<DetailedQuestionExplanation>(
+            `${BASE_URL}/ai/generate-explanation`,
+            {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            }
+        )
+    },
+
+    /**
      * Pre-upload speaking audio WITHOUT grading
      * Endpoint: POST /tests/attempts/{attempt_id}/speaking/upload/{question_id}
      *
@@ -1163,6 +1256,34 @@ export const testApi = {
             { method: 'GET' }
         )
         return response
+    },
+
+    cancelAttempt: async (
+        attemptId: string
+    ): Promise<{ attempt_id: string; status: string }> => {
+        return api<{ attempt_id: string; status: string }>(
+            `${BASE_URL}/attempts/${attemptId}/cancel`,
+            { method: 'POST' }
+        )
+    },
+
+    getActiveGuestAttempt: async (
+        guestSessionId: string
+    ): Promise<TestAttemptHistoryResponse | null> => {
+        return api<TestAttemptHistoryResponse | null>(
+            `${BASE_URL}/attempts/guest/active?guest_session_id=${encodeURIComponent(guestSessionId)}`,
+            { method: 'GET' }
+        )
+    },
+
+    cancelGuestAttempt: async (
+        attemptId: string,
+        guestSessionId: string
+    ): Promise<{ attempt_id: string; status: string }> => {
+        return api<{ attempt_id: string; status: string }>(
+            `${BASE_URL}/attempts/guest/${attemptId}/cancel?guest_session_id=${encodeURIComponent(guestSessionId)}`,
+            { method: 'POST' }
+        )
     },
 
     /**
@@ -1290,29 +1411,46 @@ export {
  * Remove temporary IDs from create payload before sending to backend
  * Backend will generate proper UUIDs
  */
+const UUID_V4_LIKE_RE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+/**
+ * Remove temporary client IDs from payload while keeping genuine UUIDs (so PATCH updates existing QuestionBank rows in-place).
+ */
 function cleanCreatePayload(payload: TestCreatePayload): TestCreatePayload {
     return {
         ...payload,
         sections: payload.sections.map((section) => {
-            const { id: _, ...sectionRest } = section as any
-            void _
+            const { id: sectionId, ...sectionRest } = section
             return {
                 ...sectionRest,
+                ...(sectionId && UUID_V4_LIKE_RE.test(sectionId)
+                    ? { id: sectionId }
+                    : {}),
                 parts: section.parts.map((part) => {
-                    const { id: __, ...partRest } = part as any
-                    void __
+                    const { id: partId, ...partRest } = part
                     return {
                         ...partRest,
+                        ...(partId && UUID_V4_LIKE_RE.test(partId)
+                            ? { id: partId }
+                            : {}),
                         question_groups: part.question_groups.map((group) => {
-                            const { id: ___, ...groupRest } = group as any
-                            void ___
+                            const { id: groupId, ...groupRest } = group
                             return {
                                 ...groupRest,
+                                ...(groupId && UUID_V4_LIKE_RE.test(groupId)
+                                    ? { id: groupId }
+                                    : {}),
                                 questions: group.questions.map((question) => {
-                                    const { id: ____, ...questionRest } =
-                                        question as any
-                                    void ____
-                                    return questionRest
+                                    const { id: questionId, ...questionRest } =
+                                        question
+                                    return {
+                                        ...questionRest,
+                                        ...(questionId &&
+                                        UUID_V4_LIKE_RE.test(questionId)
+                                            ? { id: questionId }
+                                            : {}),
+                                    }
                                 }),
                             }
                         }),

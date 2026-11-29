@@ -50,7 +50,7 @@ const WritingSectionView: React.FC<WritingSectionViewProps> = ({
         passage?.textContent ||
         question?.questionText ||
         currentPart?.instructions ||
-        'Vui lòng đọc đề bài và hoàn thành bài viết theo yêu cầu.'
+        'Read the prompt carefully and complete your response within the recommended time.'
 
     const promptTitle =
         passage?.title || currentPart?.name || `Task ${taskNumber}`
@@ -61,11 +61,7 @@ const WritingSectionView: React.FC<WritingSectionViewProps> = ({
     const maxWords = taskNumber === 1 ? 250 : 400
 
     if (!question) {
-        return (
-            <div className={s.errorMessage}>
-                Không tìm thấy câu hỏi bài thi Viết.
-            </div>
-        )
+        return <div className={s.errorMessage}>Writing prompt not found.</div>
     }
 
     return (
@@ -99,7 +95,7 @@ const WritingSectionView: React.FC<WritingSectionViewProps> = ({
                                         : 'Task 2 (Essay)'}
                                 </span>
                                 <span className={s.taskTabBadge}>
-                                    {wordCount} từ
+                                    {wordCount} words
                                 </span>
                             </button>
                         )

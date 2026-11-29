@@ -71,7 +71,9 @@ const SpeakingSectionView: React.FC<SpeakingSectionViewProps> = ({
             setTimeout(() => setShowSuccessMessage(false), 3000)
         } catch (error) {
             console.error('Save error:', error)
-            alert('Lỗi lưu bản ghi âm: ' + (error as Error).message)
+            alert(
+                'Failed to save audio recordings: ' + (error as Error).message
+            )
         }
     }
 
@@ -107,7 +109,7 @@ const SpeakingSectionView: React.FC<SpeakingSectionViewProps> = ({
                 <div className={s.progressSection}>
                     <div className={s.progressHeader}>
                         <span>
-                            Tiến độ thu âm: {progress.uploaded} /{' '}
+                            Recording progress: {progress.uploaded} /{' '}
                             {progress.total}
                         </span>
                         <span>{progress.percentage}%</span>
@@ -148,20 +150,20 @@ const SpeakingSectionView: React.FC<SpeakingSectionViewProps> = ({
                         disabled={!canSubmit}
                         size="lg"
                     >
-                        Lưu bản ghi âm
+                        Save recordings
                     </ButtonPrimary>
 
                     {showSuccessMessage && (
                         <div className={s.successMessage}>
-                            Đã lưu tất cả bản ghi âm thành công. Bạn có thể tiếp
-                            tục làm các phần khác hoặc nộp bài.
+                            All recordings saved successfully. You can continue
+                            to other parts or submit your test.
                         </div>
                     )}
 
                     {!showSuccessMessage && (
                         <p className={s.hint}>
-                            Bản ghi âm được lưu an toàn. Bạn có thể thu âm lại
-                            bất cứ lúc nào trước khi nộp bài chính thức.
+                            Your recordings are saved safely. You can re-record
+                            any response before submitting the test.
                         </p>
                     )}
                 </div>

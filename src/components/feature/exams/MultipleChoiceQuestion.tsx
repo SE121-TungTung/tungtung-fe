@@ -24,7 +24,7 @@ export default function MultipleChoiceQuestion({
     if (!options || options.length === 0) {
         return (
             <div className={s.emptyNotice}>
-                Không có lựa chọn nào cho câu hỏi này.
+                No options available for this question.
             </div>
         )
     }
@@ -45,7 +45,7 @@ export default function MultipleChoiceQuestion({
             <div
                 className={s.optionsList}
                 role="radiogroup"
-                aria-label={`Câu hỏi ${globalNumber}`}
+                aria-label={`Question ${globalNumber}`}
             >
                 {options.map((option, idx) => {
                     const optKey = option.key || String.fromCharCode(65 + idx)

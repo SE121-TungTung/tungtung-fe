@@ -144,7 +144,7 @@ export const SubmitConfirmationDialog: React.FC<SubmitConfirmationProps> = ({
         }
 
         return {
-            name: section.name || 'Phần thi',
+            name: section.name || 'Section',
             skillArea: section.skillArea,
             answered,
             total: questions.length,
@@ -178,18 +178,18 @@ export const SubmitConfirmationDialog: React.FC<SubmitConfirmationProps> = ({
                     <line x1="12" y1="17" x2="12.01" y2="17" />
                 </svg>
                 <div className={s.warningText}>
-                    <strong>Lưu ý quan trọng:</strong> Sau khi nộp bài, bạn sẽ
-                    không thể chỉnh sửa câu trả lời.
+                    <strong>Important:</strong> Once submitted, you will not be
+                    able to change your answers.
                 </div>
             </div>
 
             <div className={s.summaryCard}>
                 <div className={s.summaryHeader}>
-                    <span className={s.summaryTitle}>Tiến độ làm bài</span>
+                    <span className={s.summaryTitle}>Test progress</span>
                     <span
                         className={`${s.totalBadge} ${isComplete ? s.complete : ''}`}
                     >
-                        Đã làm {totalAnswered} / {totalQuestions} câu
+                        {totalAnswered} / {totalQuestions} answered
                     </span>
                 </div>
 
@@ -235,12 +235,12 @@ export const SubmitConfirmationDialog: React.FC<SubmitConfirmationProps> = ({
                         <polyline points="20 6 9 17 4 12" />
                     </svg>
                     <span>
-                        Speaking: Đã lưu {speakingResults.processedCount} bản
-                        thu âm
+                        Speaking: {speakingResults.processedCount} recordings
+                        saved
                         {speakingResults.aiOverallScores?.overallBand && (
                             <strong className={s.aiBand}>
                                 {' '}
-                                (AI Dự đoán: Band{' '}
+                                (Estimated Band:{' '}
                                 {speakingResults.aiOverallScores.overallBand.toFixed(
                                     1
                                 )}
@@ -253,8 +253,8 @@ export const SubmitConfirmationDialog: React.FC<SubmitConfirmationProps> = ({
 
             <p className={s.confirmQuestion}>
                 {totalAnswered < totalQuestions
-                    ? `Bạn vẫn còn ${totalQuestions - totalAnswered} câu chưa trả lời. Bạn có chắc chắn muốn nộp bài?`
-                    : 'Bạn đã hoàn thành tất cả câu hỏi. Bạn có chắc chắn muốn nộp bài ngay bây giờ?'}
+                    ? `You still have ${totalQuestions - totalAnswered} unanswered question(s). Are you sure you want to submit?`
+                    : 'You have answered all questions. Are you sure you want to submit your test now?'}
             </p>
         </div>
     )

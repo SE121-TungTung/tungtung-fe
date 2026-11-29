@@ -1,15 +1,27 @@
-import type { QuestionGroup, Question } from '@/types/test.types'
-import s from './SummaryCompletionGroup.module.css' // Dùng chung CSS
+import React, { useMemo, useRef } from 'react'
+import type { Question, QuestionGroup } from '@/types/test.types'
+import { FlagReviewButton } from './shared/FlagReviewButton'
+import {
+    parseNoteTemplateLines,
+    splitFallbackQuestionText,
+    type NoteSegment,
+    type ParsedNoteLine,
+} from './noteTemplateParser'
+import s from './NoteCompletionGroup.module.css'
 
-type AnswerMap = { [questionId: string]: string }
+type AnswerMap = Record<string, string | undefined>
+
+export type EnhancedNoteQuestion = Question & { globalNumber: number }
 
 interface NoteCompletionGroupProps {
-    group: QuestionGroup & {
-        questions: (Question & { globalNumber: number })[]
+    group: Omit<QuestionGroup, 'questions'> & {
+        questions: EnhancedNoteQuestion[]
     }
     answers: AnswerMap
     onAnswerChange: (questionId: string, value: string) => void
     registerRef: (id: string, element: HTMLElement | null) => void
+    reviewed?: Set<number>
+    onToggleReview?: (num: number) => void
 }
 
 export default function NoteCompletionGroup({
@@ -17,37 +29,222 @@ export default function NoteCompletionGroup({
     answers,
     onAnswerChange,
     registerRef,
+    reviewed,
+    onToggleReview,
 }: NoteCompletionGroupProps) {
+    const inputRefs = useRef<Map<number, HTMLInputElement>>(new Map())
+
+    const questionLookup = useMemo(() => {
+        const map = new Map<number, EnhancedNoteQuestion>()
+        group.questions.forEach((q, idx) => {
+            if (typeof q.globalNumber === 'number') {
+                map.set(q.globalNumber, q)
+            }
+            if (typeof q.orderNumber === 'number' && !map.has(q.orderNumber)) {
+                map.set(q.orderNumber, q)
+            }
+            if (!map.has(idx + 1)) {
+                map.set(idx + 1, q)
+            }
+        })
+        return map
+    }, [group.questions])
+
+    const orderedNumbers = useMemo(
+        () =>
+            group.questions.map(
+                (q, idx) => q.globalNumber ?? q.orderNumber ?? idx + 1
+            ),
+        [group.questions]
+    )
+
+    const template =
+        typeof group.metadata?.template === 'string'
+            ? group.metadata.template.trim()
+            : ''
+
+    const parsedLines = useMemo<ParsedNoteLine[]>(() => {
+        if (template) {
+            return parseNoteTemplateLines(template)
+        }
+        return group.questions.map((q, idx) => {
+            const num = q.globalNumber ?? q.orderNumber ?? idx + 1
+            return {
+                kind: 'bullet',
+                segments: splitFallbackQuestionText(q.questionText, num),
+            }
+        })
+    }, [template, group.questions])
+
+    const handleInputKeyDown = (
+        e: React.KeyboardEvent<HTMLInputElement>,
+        currentNum: number
+    ) => {
+        if (e.key !== 'Enter') return
+        e.preventDefault()
+        const pos = orderedNumbers.indexOf(currentNum)
+        if (pos >= 0 && pos < orderedNumbers.length - 1) {
+            const nextNum = orderedNumbers[pos + 1]
+            inputRefs.current.get(nextNum)?.focus()
+        }
+    }
+
+    const renderInlineSegments = (
+        segments: NoteSegment[],
+        isFallback: boolean
+    ) =>
+        segments.map((seg, segIdx) => {
+            if (seg.kind === 'text') {
+                const colonIdx = segIdx === 0 ? seg.value.indexOf(':') : -1
+                if (colonIdx > 0 && colonIdx < 42) {
+                    const labelPart = seg.value.slice(0, colonIdx + 1)
+                    const restPart = seg.value.slice(colonIdx + 1)
+                    return (
+                        <span key={`txt-${segIdx}`}>
+                            <span className={s.fieldLabel}>{labelPart}</span>
+                            {restPart}
+                        </span>
+                    )
+                }
+                return <span key={`txt-${segIdx}`}>{seg.value}</span>
+            }
+
+            const targetQ =
+                questionLookup.get(seg.number) ??
+                (isFallback ? group.questions[seg.number - 1] : undefined)
+
+            if (!targetQ) {
+                return (
+                    <span key={`missing-${segIdx}`} className={s.missingToken}>
+                        ({seg.number})
+                    </span>
+                )
+            }
+
+            const qNum = targetQ.globalNumber ?? seg.number
+            const rawValue = answers[targetQ.id] || ''
+            const hasValue = rawValue.trim().length > 0
+
+            return (
+                <span
+                    key={`blank-${targetQ.id}-${segIdx}`}
+                    ref={(el) => registerRef(targetQ.id, el)}
+                    className={s.inlineBlankWrap}
+                >
+                    <input
+                        ref={(inputEl) => {
+                            if (inputEl) {
+                                inputRefs.current.set(qNum, inputEl)
+                            } else {
+                                inputRefs.current.delete(qNum)
+                            }
+                        }}
+                        type="text"
+                        value={rawValue}
+                        onChange={(e) =>
+                            onAnswerChange(targetQ.id, e.target.value)
+                        }
+                        onKeyDown={(e) => handleInputKeyDown(e, qNum)}
+                        placeholder={String(qNum)}
+                        aria-label={`Question ${qNum}`}
+                        autoComplete="off"
+                        spellCheck={false}
+                        className={`${s.inlineBlankInput} ${
+                            hasValue ? s.inlineBlankFilled : ''
+                        }`}
+                    />
+                </span>
+            )
+        })
+
+    const hasExplicitTitle = parsedLines.some((l) => l.kind === 'title')
+    const isFallbackMode = template.length === 0
+
     return (
-        <div className={s.summaryContainer}>
-            {/* Instructions/Notes template */}
-            {group.instructions && (
-                <div className={s.summaryText}>{group.instructions}</div>
+        <div className={s.sheetContainer}>
+            {!hasExplicitTitle && group.name && (
+                <h3 className={s.sheetTitle}>{group.name}</h3>
             )}
 
-            {/* Answer fields */}
-            <div className={s.answerFields}>
-                {group.questions.map((q) => (
-                    <div
-                        key={q.id}
-                        className={s.answerItem}
-                        ref={(el) => registerRef(q.id, el)}
-                    >
-                        <label htmlFor={`note-${q.id}`}>
-                            <strong>{q.orderNumber}.</strong> {q.questionText}
-                        </label>
-                        <input
-                            id={`note-${q.id}`}
-                            type="text"
-                            className={s.inputField}
-                            value={answers[q.id] || ''}
-                            onChange={(e) =>
-                                onAnswerChange(q.id, e.target.value)
-                            }
-                            placeholder="Your answer..."
-                        />
-                    </div>
-                ))}
+            <div className={s.sheetBody}>
+                {parsedLines.map((line, idx) => {
+                    if (line.kind === 'title') {
+                        return (
+                            <h3 key={`title-${idx}`} className={s.sheetTitle}>
+                                {line.text}
+                            </h3>
+                        )
+                    }
+
+                    if (line.kind === 'heading') {
+                        return (
+                            <h4
+                                key={`heading-${idx}`}
+                                className={s.sectionHeading}
+                            >
+                                {line.text}
+                            </h4>
+                        )
+                    }
+
+                    const blankNums = line.segments
+                        .filter(
+                            (seg): seg is { kind: 'blank'; number: number } =>
+                                seg.kind === 'blank'
+                        )
+                        .map((seg) => seg.number)
+                    const primaryBlankNum = blankNums[0]
+                    const primaryQ =
+                        typeof primaryBlankNum === 'number'
+                            ? questionLookup.get(primaryBlankNum)
+                            : undefined
+                    const resolvedFlagNum =
+                        primaryQ?.globalNumber ?? primaryBlankNum
+                    const isLineReviewed =
+                        typeof resolvedFlagNum === 'number'
+                            ? Boolean(reviewed?.has(resolvedFlagNum))
+                            : false
+
+                    const isContextOnly = blankNums.length === 0
+
+                    return (
+                        <div
+                            key={`line-${idx}`}
+                            className={`${s.noteRow} ${
+                                line.kind === 'bullet'
+                                    ? s.bulletRow
+                                    : s.plainRow
+                            } ${isContextOnly ? s.contextRow : s.questionRow}`}
+                        >
+                            {line.kind === 'bullet' && (
+                                <span
+                                    className={s.bulletDot}
+                                    aria-hidden="true"
+                                />
+                            )}
+
+                            <div className={s.rowContent}>
+                                {renderInlineSegments(
+                                    line.segments,
+                                    isFallbackMode
+                                )}
+                            </div>
+
+                            {primaryQ &&
+                                typeof resolvedFlagNum === 'number' &&
+                                onToggleReview && (
+                                    <div className={s.rowFlagAction}>
+                                        <FlagReviewButton
+                                            isReviewed={isLineReviewed}
+                                            onToggle={() =>
+                                                onToggleReview(resolvedFlagNum)
+                                            }
+                                        />
+                                    </div>
+                                )}
+                        </div>
+                    )
+                })}
             </div>
         </div>
     )

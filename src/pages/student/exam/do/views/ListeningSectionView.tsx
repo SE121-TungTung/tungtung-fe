@@ -20,6 +20,7 @@ interface ListeningSectionViewProps {
     reviewed?: Set<number>
     onToggleReview?: (num: number) => void
     isReviewMode?: boolean
+    isExamMode?: boolean
 }
 
 const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
@@ -28,13 +29,11 @@ const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
     onAnswerChange,
     registerRef,
     attemptId,
-    testId: _testId,
-    clearHighlightsRef: _clearHighlightsRef,
     partIndex = 0,
-    onPartChange,
     reviewed,
     onToggleReview,
     isReviewMode = false,
+    isExamMode = true,
 }) => {
     const activePartIndex = partIndex ?? 0
     const currentPart = section.parts[activePartIndex] || section.parts[0]
@@ -65,7 +64,11 @@ const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
                                 <path d="M3 18v-6a9 9 0 0 1 18 0v6" />
                                 <path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z" />
                             </svg>
-                            <span>IELTS Listening Practice</span>
+                            <span>
+                                {isExamMode
+                                    ? 'IELTS Listening Exam'
+                                    : 'IELTS Listening Practice'}
+                            </span>
                         </div>
                         <h2 className={s.partTitle}>
                             {currentPart?.name ||
@@ -73,25 +76,9 @@ const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
                                 'Listening Section'}
                         </h2>
                         <p className={s.listeningGuide}>
-                            Lắng nghe kỹ đoạn audio để hoàn thành các câu hỏi
-                            của phần này.
+                            Listen carefully to the audio track and answer all
+                            questions in this part.
                         </p>
-
-                        {/* Part Switcher in Sidebar if multiple parts */}
-                        {section.parts.length > 1 && onPartChange && (
-                            <div className={s.listeningPartTabs}>
-                                {section.parts.map((p, idx) => (
-                                    <button
-                                        key={p.id || idx}
-                                        type="button"
-                                        className={`${s.listeningPartTab} ${idx === activePartIndex ? s.activeListeningPartTab : ''}`}
-                                        onClick={() => onPartChange(idx)}
-                                    >
-                                        Part {idx + 1}
-                                    </button>
-                                ))}
-                            </div>
-                        )}
                     </div>
 
                     {/* Modern Audio Player */}
@@ -99,6 +86,7 @@ const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
                         <AudioPlayer
                             key={audioUrl || activePartIndex}
                             audioUrl={audioUrl}
+                            mode={isExamMode ? 'exam' : 'practice'}
                             showTranscript={false}
                         />
                     </div>

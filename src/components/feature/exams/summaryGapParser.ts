@@ -1,0 +1,89 @@
+import type { Question } from '@/types/test.types'
+
+export type SummarySegment =
+    { kind: 'text'; value: string } | { kind: 'gap'; questionIndex: number }
+
+export interface ParsedSummaryTemplate {
+    hasInlineGaps: boolean
+    segments: SummarySegment[]
+}
+
+const GAP_TOKEN_RE = /\{\{gap_[^}]+?_(\d+)\}\}|\{\{(\d+)\}\}/g
+
+export function parseSummaryGapTemplate<T extends Question>(
+    questions: (T & { globalNumber?: number })[]
+): ParsedSummaryTemplate {
+    if (!questions.length) {
+        return { hasInlineGaps: false, segments: [] }
+    }
+
+    const templateQuestion = questions.find((q) => {
+        const text = q.questionText ?? ''
+        GAP_TOKEN_RE.lastIndex = 0
+        return GAP_TOKEN_RE.test(text)
+    })
+
+    if (!templateQuestion?.questionText) {
+        return { hasInlineGaps: false, segments: [] }
+    }
+
+    const rawText = templateQuestion.questionText
+    const segments: SummarySegment[] = []
+    let lastIndex = 0
+    let foundGap = false
+
+    GAP_TOKEN_RE.lastIndex = 0
+    let match: RegExpExecArray | null = GAP_TOKEN_RE.exec(rawText)
+
+    while (match !== null) {
+        if (match.index > lastIndex) {
+            segments.push({
+                kind: 'text',
+                value: rawText.slice(lastIndex, match.index),
+            })
+        }
+
+        let resolvedIndex = -1
+        if (match[1] !== undefined) {
+            const parsedIdx = Number.parseInt(match[1], 10)
+            if (
+                !Number.isNaN(parsedIdx) &&
+                parsedIdx >= 0 &&
+                parsedIdx < questions.length
+            ) {
+                resolvedIndex = parsedIdx
+            }
+        } else if (match[2] !== undefined) {
+            const num = Number.parseInt(match[2], 10)
+            resolvedIndex = questions.findIndex(
+                (q, idx) =>
+                    q.globalNumber === num ||
+                    q.orderNumber === num ||
+                    idx + 1 === num
+            )
+            if (resolvedIndex === -1 && num >= 1 && num <= questions.length) {
+                resolvedIndex = num - 1
+            }
+        }
+
+        if (resolvedIndex >= 0) {
+            foundGap = true
+            segments.push({ kind: 'gap', questionIndex: resolvedIndex })
+        } else {
+            segments.push({ kind: 'text', value: match[0] })
+        }
+
+        lastIndex = match.index + match[0].length
+        match = GAP_TOKEN_RE.exec(rawText)
+    }
+
+    if (lastIndex < rawText.length) {
+        segments.push({ kind: 'text', value: rawText.slice(lastIndex) })
+    }
+
+    if (!foundGap) {
+        return { hasInlineGaps: false, segments: [] }
+    }
+
+    return { hasInlineGaps: true, segments }
+}

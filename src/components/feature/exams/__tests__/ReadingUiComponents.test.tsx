@@ -1,0 +1,353 @@
+import { act, fireEvent, render, screen } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { QuestionType, SkillArea, type Question } from '@/types/test.types'
+import type { EnhancedSection } from '@/pages/student/exam/QuestionGroupRenderer'
+import SummaryCompletionGroup from '../SummaryCompletionGroup'
+import TableCompletionGroup from '../TableCompletionGroup'
+import { parseMarkdownTableInstructions } from '../tableCompletionParser'
+import MatchingQuestion from '../MatchingQuestion'
+import { FlagReviewButton } from '../shared/FlagReviewButton'
+import { ReviewOverviewModal } from '../shared/ReviewOverviewModal'
+import TrueFalseNotGivenQuestion from '../TrueFalseNotGivenQuestion'
+import YesNoNotGivenQuestion from '../YesNoNotGivenQuestion'
+import { TestHeader } from '../shared/TextHeader'
+
+function makeSummaryQuestion(
+    id: string,
+    num: number,
+    text: string
+): Question & { globalNumber: number } {
+    return {
+        id,
+        title: null,
+        questionText: text,
+        questionType: QuestionType.SUMMARY_COMPLETION,
+        difficultyLevel: null,
+        skillArea: SkillArea.READING,
+        options: null,
+        imageUrl: null,
+        audioUrl: null,
+        points: 1,
+        tags: null,
+        metadata: null,
+        orderNumber: num,
+        globalNumber: num,
+    }
+}
+
+describe('Reading UI components refinement', () => {
+    it('parses {{gap_<uuid>_N}} placeholders in SummaryCompletionGroup into numbered inline inputs', () => {
+        const onAnswerChange = vi.fn()
+        const q1Text =
+            "Neurobiological research has significantly challenged the traditional concept of free will. Libet's studies revealed that brain activity, known as a {{gap_f9320d56-0d69-4024-a831-e384b7244fe0_0}}, begins milliseconds prior to a person's conscious decision to move. Wegner built upon this to describe consciousness as an {{gap_f9320d56-0d69-4024-a831-e384b7244fe0_1}}, suggesting it does not cause actions but merely observes them. More recently, Haynes used sophisticated {{gap_f9320d56-0d69-4024-a831-e384b7244fe0_2}} technology to predict decisions seconds in advance. These findings raise profound questions about moral responsibility and the foundations of our {{gap_f9320d56-0d69-4024-a831-e384b7244fe0_3}} system."
+
+        const { container } = render(
+            <SummaryCompletionGroup
+                group={{
+                    id: 'grp-summary',
+                    name: 'Questions Group 3',
+                    orderNumber: 3,
+                    questionType: QuestionType.SUMMARY_COMPLETION,
+                    instructions:
+                        'Complete the summary below. Choose ONE WORD ONLY from the box for each answer.',
+                    imageUrl: null,
+                    metadata: null,
+                    questions: [
+                        makeSummaryQuestion('q37', 37, q1Text),
+                        makeSummaryQuestion('q38', 38, 'Question 38'),
+                        makeSummaryQuestion('q39', 39, 'Question 39'),
+                        makeSummaryQuestion('q40', 40, 'Question 40'),
+                    ],
+                }}
+                answers={{}}
+                onAnswerChange={onAnswerChange}
+                registerRef={vi.fn()}
+            />
+        )
+
+        expect(container.textContent).not.toContain('{{gap_')
+
+        const input37 = screen.getByRole('textbox', { name: 'Question 37' })
+        const input38 = screen.getByRole('textbox', { name: 'Question 38' })
+        const input39 = screen.getByRole('textbox', { name: 'Question 39' })
+        const input40 = screen.getByRole('textbox', { name: 'Question 40' })
+
+        expect(input37).toBeInTheDocument()
+        expect(input40).toBeInTheDocument()
+
+        fireEvent.change(input38, { target: { value: 'epiphenomenon' } })
+        expect(onAnswerChange).toHaveBeenCalledWith('q38', 'epiphenomenon')
+
+        act(() => {
+            input38.focus()
+            fireEvent.keyDown(input38, { key: 'Enter' })
+        })
+        expect(document.activeElement).toBe(input39)
+    })
+
+    it('parses Markdown table instructions into semantic HTML table with inline blank inputs for Q5-Q8', () => {
+        const instructions = `Complete the table below. Choose **NO MORE THAN TWO WORDS** from the passage for each answer.
+
+| Period / Stage | Key Figure / Group | Discovery or Historical Impact |
+| --- | --- | --- |
+| 1902 | Valerios Stais | Examined the crumbling artefact and noticed a small, precisely cut {{5}} embedded in the rock. |
+| 1970s | Derek de Solla Price | Used early 2D X-ray imaging to count the {{6}} and proposed it was an astronomical computer. |
+| 2005 | AMRP | Employed advanced microfocus {{7}} to inspect the interior fragments. |
+| Later Antiquity | Mediterranean Region | The expanding {{8}} shifted cultural focus away from scientific inquiry. |`
+
+        const parsed = parseMarkdownTableInstructions(instructions)
+        expect(parsed).not.toBeNull()
+        expect(parsed!.headers).toEqual([
+            'Period / Stage',
+            'Key Figure / Group',
+            'Discovery or Historical Impact',
+        ])
+        expect(parsed!.rows).toHaveLength(4)
+
+        const onAnswerChange = vi.fn()
+        render(
+            <TableCompletionGroup
+                table={parsed!}
+                group={{
+                    id: 'grp-table',
+                    name: 'Questions Group 2',
+                    orderNumber: 2,
+                    questionType: QuestionType.SENTENCE_COMPLETION,
+                    instructions,
+                    imageUrl: null,
+                    metadata: null,
+                    questions: [
+                        makeSummaryQuestion('q5', 5, 'Row 1'),
+                        makeSummaryQuestion('q6', 6, 'Row 2'),
+                        makeSummaryQuestion('q7', 7, 'Row 3'),
+                        makeSummaryQuestion('q8', 8, 'Row 4'),
+                    ],
+                }}
+                answers={{ q5: 'gear wheel' }}
+                onAnswerChange={onAnswerChange}
+                registerRef={vi.fn()}
+            />
+        )
+
+        expect(screen.getByRole('table')).toBeInTheDocument()
+        const input5 = screen.getByRole('textbox', { name: 'Question 5' })
+        const input6 = screen.getByRole('textbox', { name: 'Question 6' })
+        expect(input5).toHaveValue('gear wheel')
+
+        fireEvent.change(input6, { target: { value: 'gear teeth' } })
+        expect(onAnswerChange).toHaveBeenCalledWith('q6', 'gear teeth')
+    })
+
+    it('renders icon-only FlagReviewButton with StyledTooltip and zero visible text or native title', () => {
+        const onToggle = vi.fn()
+        render(<FlagReviewButton isReviewed={false} onToggle={onToggle} />)
+
+        const btn = screen.getByRole('button', { name: 'Flag for review' })
+        expect(btn.textContent?.trim()).toBe('')
+        expect(btn.getAttribute('title')).toBeNull()
+
+        fireEvent.mouseEnter(btn)
+        const tooltip = screen.getByRole('tooltip')
+        expect(tooltip).toHaveTextContent('Flag for review')
+
+        fireEvent.click(btn)
+        expect(onToggle).toHaveBeenCalledTimes(1)
+    })
+
+    it('renders MatchingQuestion quick pills without redundant select when <= 8 options and clears selection via pill', () => {
+        const onAnswerChange = vi.fn()
+        render(
+            <MatchingQuestion
+                group={{
+                    id: 'grp-match',
+                    name: 'Matching',
+                    orderNumber: 1,
+                    questionType: QuestionType.MATCHING_INFORMATION,
+                    instructions: 'Match each statement to paragraphs A-C.',
+                    imageUrl: null,
+                    metadata: null,
+                    questions: [
+                        {
+                            id: 'q14',
+                            title: null,
+                            questionText: 'Mention of historical context',
+                            questionType: QuestionType.MATCHING_INFORMATION,
+                            difficultyLevel: null,
+                            skillArea: SkillArea.READING,
+                            options: [
+                                {
+                                    key: 'A',
+                                    text: 'Paragraph A',
+                                    isCorrect: false,
+                                },
+                                {
+                                    key: 'B',
+                                    text: 'Paragraph B',
+                                    isCorrect: false,
+                                },
+                                {
+                                    key: 'C',
+                                    text: 'Paragraph C',
+                                    isCorrect: false,
+                                },
+                            ],
+                            imageUrl: null,
+                            audioUrl: null,
+                            points: 1,
+                            tags: null,
+                            metadata: null,
+                            orderNumber: 14,
+                            globalNumber: 14,
+                        },
+                    ],
+                }}
+                answers={{ q14: 'C' }}
+                onAnswerChange={onAnswerChange}
+                registerRef={vi.fn()}
+            />
+        )
+
+        expect(screen.queryByRole('combobox')).toBeNull()
+        expect(screen.getAllByText('Paragraph C')).toHaveLength(2)
+        const clearBtn = screen.getByRole('button', {
+            name: 'Clear answer for Question 14',
+        })
+        fireEvent.click(clearBtn)
+        expect(onAnswerChange).toHaveBeenCalledWith('q14', '')
+    })
+
+    it('renders ReviewOverviewModal with StyledTooltip in English instead of native title attributes', () => {
+        const sections: EnhancedSection[] = [
+            {
+                id: 'sec-1',
+                name: 'Reading Passage 1',
+                orderNumber: 1,
+                skillArea: SkillArea.READING,
+                timeLimitMinutes: 20,
+                instructions: null,
+                parts: [
+                    {
+                        id: 'p1',
+                        name: 'Part 1',
+                        orderNumber: 1,
+                        passage: null,
+                        minQuestions: 1,
+                        maxQuestions: 1,
+                        imageUrl: null,
+                        audioUrl: null,
+                        instructions: null,
+                        questionGroups: [
+                            {
+                                id: 'g1',
+                                name: 'Group 1',
+                                orderNumber: 1,
+                                questionType: QuestionType.SENTENCE_COMPLETION,
+                                instructions: null,
+                                imageUrl: null,
+                                questions: [
+                                    makeSummaryQuestion('q1', 1, 'Stem 1'),
+                                ],
+                            },
+                        ],
+                    },
+                ],
+            },
+        ]
+
+        render(
+            <ReviewOverviewModal
+                isOpen
+                onClose={vi.fn()}
+                sections={sections}
+                answers={{ q1: 'readiness potential' }}
+                reviewed={new Set([1])}
+                onNav={vi.fn()}
+            />
+        )
+
+        const qBtn = screen.getByRole('button', {
+            name: /Question 1: Answered, flagged for review/i,
+        })
+        expect(qBtn.getAttribute('title')).toBeNull()
+
+        fireEvent.mouseEnter(qBtn)
+        const tooltip = screen.getByRole('tooltip')
+        expect(tooltip).toHaveTextContent('Question 1')
+        expect(tooltip).toHaveTextContent('readiness potential')
+    })
+
+    it('renders TFNG and YNNG as serious IELTS radio groups with accessible checked states', () => {
+        const onTfngChange = vi.fn()
+        const onYnngChange = vi.fn()
+
+        render(
+            <div>
+                <TrueFalseNotGivenQuestion
+                    question={{
+                        ...makeSummaryQuestion(
+                            'tf1',
+                            1,
+                            'Libet studied EEG waves.'
+                        ),
+                        questionType: QuestionType.TRUE_FALSE_NOT_GIVEN,
+                    }}
+                    selectedValue="FALSE"
+                    onChange={onTfngChange}
+                    registerRef={vi.fn()}
+                />
+                <YesNoNotGivenQuestion
+                    question={{
+                        ...makeSummaryQuestion('yn1', 2, 'The author agrees.'),
+                        questionType: QuestionType.YES_NO_NOT_GIVEN,
+                    }}
+                    selectedValue="YES"
+                    onChange={onYnngChange}
+                    registerRef={vi.fn()}
+                />
+            </div>
+        )
+
+        const falseRadio = screen.getByRole('radio', { name: 'FALSE' })
+        expect(falseRadio).toHaveAttribute('aria-checked', 'true')
+
+        const notGivenRadios = screen.getAllByRole('radio', {
+            name: 'NOT GIVEN',
+        })
+        fireEvent.click(notGivenRadios[0])
+        expect(onTfngChange).toHaveBeenCalledWith('NOT GIVEN')
+
+        const yesRadio = screen.getByRole('radio', { name: 'YES' })
+        expect(yesRadio).toHaveAttribute('aria-checked', 'true')
+        fireEvent.click(screen.getByRole('radio', { name: 'NO' }))
+        expect(onYnngChange).toHaveBeenCalledWith('NO')
+    })
+
+    it('renders TestHeader in English with centered IELTS timer and A-/A/A+ font scale controls', () => {
+        const onPause = vi.fn()
+        render(
+            <TestHeader
+                skillName="IELTS Reading Practice"
+                timeLeft={3599}
+                formattedTime="59:59"
+                isLowTime={false}
+                onPauseExit={onPause}
+            />
+        )
+
+        expect(screen.getByText('IELTS')).toBeInTheDocument()
+        expect(screen.getByRole('timer')).toHaveTextContent('59:59')
+
+        const largeBtn = screen.getByRole('button', { name: 'Large text size' })
+        fireEvent.click(largeBtn)
+        expect(
+            document.documentElement.style.getPropertyValue('--exam-font-scale')
+        ).toBe('1.12')
+
+        const pauseBtn = screen.getByRole('button', {
+            name: 'Pause test and save progress',
+        })
+        expect(pauseBtn.getAttribute('title')).toBeNull()
+        fireEvent.click(pauseBtn)
+        expect(onPause).toHaveBeenCalledTimes(1)
+    })
+})

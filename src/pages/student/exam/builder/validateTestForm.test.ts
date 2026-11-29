@@ -6,6 +6,7 @@ import {
     type TestSectionCreatePayload,
 } from '@/types/test.types'
 import type { TestBasicInfo } from './types'
+import { resolvePassageSelectionSnippet } from './types'
 
 describe('validateTestForm', () => {
     const validBasicInfo: TestBasicInfo = {
@@ -191,5 +192,18 @@ describe('validateTestForm', () => {
 
         expect(result).toBe(true)
         expect(alertFn).not.toHaveBeenCalled()
+    })
+
+    it('resolves passage text selection snippet with matching paragraph label', () => {
+        const passage =
+            '(A) In 1901 Divers found a shipwreck.\n\n(B) In 1902 Stais examined the calcified block.'
+        const quote = 'Stais examined the calcified block.'
+        const start = passage.indexOf(quote)
+        const end = start + quote.length
+
+        const snippet = resolvePassageSelectionSnippet(passage, start, end)
+        expect(snippet).not.toBeNull()
+        expect(snippet?.quote).toBe(quote)
+        expect(snippet?.location).toBe('Đoạn 2')
     })
 })

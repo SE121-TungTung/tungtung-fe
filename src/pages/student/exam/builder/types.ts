@@ -8,6 +8,33 @@ import type {
     PassageCreatePayload,
 } from '@/types/test.types'
 import { QuestionType as QT } from '@/types/test.types'
+import { splitPassageIntoParagraphs } from '../result/resultHelpers'
+
+export interface SelectedPassageSnippet {
+    quote: string
+    location: string | null
+}
+
+export function resolvePassageSelectionSnippet(
+    passageContent: string,
+    selectionStart: number,
+    selectionEnd: number
+): SelectedPassageSnippet | null {
+    if (!passageContent || selectionEnd <= selectionStart) return null
+    const raw = passageContent.slice(selectionStart, selectionEnd)
+    const leadingSpaces = raw.length - raw.trimStart().length
+    const quote = raw.replace(/\s+/g, ' ').trim()
+    if (quote.length < 4) return null
+    const offset = selectionStart + leadingSpaces
+    const paragraphs = splitPassageIntoParagraphs(passageContent)
+    const matched = paragraphs.find(
+        (p) => offset >= p.startOffset && offset < p.endOffset
+    )
+    return {
+        quote,
+        location: matched?.label ?? null,
+    }
+}
 
 export interface TestBasicInfo {
     title: string

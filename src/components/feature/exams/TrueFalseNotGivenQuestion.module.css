@@ -1,10 +1,12 @@
 .questionBlock {
-    margin-bottom: 24px;
-    padding-bottom: 16px;
-    border-bottom: 1px dashed #eee;
+    margin-bottom: 18px;
+    padding: 16px 18px;
+    background: #ffffff;
+    border: 1px solid #d5e2ea;
+    border-radius: 10px;
 }
+
 .questionBlock:last-child {
-    border-bottom: none;
     margin-bottom: 0;
 }
 
@@ -13,41 +15,121 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 12px;
+    margin-bottom: 14px;
+}
+
+.questionLead {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    flex: 1;
+    min-width: 0;
+}
+
+.numberBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 26px;
+    height: 26px;
+    padding: 0 6px;
+    border-radius: 6px;
+    background: var(--color-brand-primary, #175676);
+    color: #ffffff;
+    font-size: 13px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
 }
 
 .questionText {
-    font-size: 14px;
-    margin: 0;
-    color: var(--color-text-primary);
-    line-height: 1.6;
+    font-size: calc(14.5px * var(--exam-font-scale, 1));
+    font-weight: 500;
+    margin: 2px 0 0;
+    color: #0f172a;
+    line-height: 1.55;
     flex: 1;
 }
 
 .options {
     display: flex;
-    gap: 12px;
+    flex-direction: column;
+    gap: 8px;
+    padding-left: 36px;
 }
 
 .optionButton {
-    padding: 6px 16px;
-    border: 1px solid #ccc;
-    background-color: #fff;
-    border-radius: var(--primitive-radius-sm);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 9px 14px;
+    border: 1px solid #d5e2ea;
+    background-color: #ffffff;
+    border-radius: 8px;
     cursor: pointer;
-    font-size: 13px;
-    transition: all 0.2s ease;
-    color: #555;
+    text-align: left;
+    font-family: var(--primitive-font-sans);
+    font-size: calc(13.5px * var(--exam-font-scale, 1));
+    font-weight: 500;
+    color: #1e293b;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease,
+        color 0.15s ease;
 }
 
 .optionButton:hover {
-    background-color: #f0f0f0;
-    border-color: #bbb;
+    background-color: #f4f8fb;
+    border-color: #9cb6c7;
+}
+
+.optionButton:focus-visible {
+    outline: 2px solid var(--color-focus-ring, #4ba3c3);
+    outline-offset: 2px;
 }
 
 .optionButton.selected {
-    background-color: var(--color-brand-secondary);
-    border-color: var(--color-brand-secondary);
-    color: var(--color-brand-primary);
+    background-color: #eef6fa;
+    border-color: var(--color-brand-primary, #175676);
+    color: #0e3448;
     font-weight: 600;
+}
+
+.radioCircle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    border-radius: 50%;
+    border: 1.75px solid #94a3b8;
+    background-color: #ffffff;
+    flex-shrink: 0;
+    transition: border-color 0.15s ease;
+}
+
+.optionButton:hover .radioCircle {
+    border-color: #64748b;
+}
+
+.optionButton.selected .radioCircle {
+    border-color: var(--color-brand-primary, #175676);
+}
+
+.radioDot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background-color: var(--color-brand-primary, #175676);
+}
+
+.optionLabel {
+    letter-spacing: 0.02em;
+}
+
+@media (max-width: 600px) {
+    .options {
+        padding-left: 0;
+    }
 }

@@ -1,0 +1,126 @@
+export type NoteSegment =
+    { kind: 'text'; value: string } | { kind: 'blank'; number: number }
+
+export type ParsedNoteLine =
+    | { kind: 'title'; text: string }
+    | { kind: 'heading'; text: string }
+    | { kind: 'bullet'; segments: NoteSegment[] }
+    | { kind: 'line'; segments: NoteSegment[] }
+
+const TEMPLATE_BLANK_RE = /\{\{\s*(\d+)\s*\}\}/g
+const FALLBACK_BLANK_RE = /(?:\[|\]|_)*_{2,}(?:\[|\]|_)*/g
+
+export function splitNoteSegments(rawLine: string): NoteSegment[] {
+    const segments: NoteSegment[] = []
+    let lastIndex = 0
+    TEMPLATE_BLANK_RE.lastIndex = 0
+
+    let match: RegExpExecArray | null = TEMPLATE_BLANK_RE.exec(rawLine)
+    while (match !== null) {
+        if (match.index > lastIndex) {
+            segments.push({
+                kind: 'text',
+                value: rawLine.slice(lastIndex, match.index),
+            })
+        }
+        const qNum = Number.parseInt(match[1], 10)
+        if (!Number.isNaN(qNum)) {
+            segments.push({ kind: 'blank', number: qNum })
+        }
+        lastIndex = match.index + match[0].length
+        match = TEMPLATE_BLANK_RE.exec(rawLine)
+    }
+
+    if (lastIndex < rawLine.length) {
+        segments.push({
+            kind: 'text',
+            value: rawLine.slice(lastIndex),
+        })
+    }
+
+    return segments
+}
+
+export function parseNoteTemplateLines(template: string): ParsedNoteLine[] {
+    const rawLines = template.split(/\r?\n/)
+    const parsed: ParsedNoteLine[] = []
+
+    for (const rawLine of rawLines) {
+        const trimmed = rawLine.trim()
+        if (!trimmed) continue
+
+        if (trimmed.startsWith('# ')) {
+            parsed.push({
+                kind: 'title',
+                text: trimmed.slice(2).trim(),
+            })
+            continue
+        }
+
+        if (trimmed.startsWith('## ') || trimmed.startsWith('### ')) {
+            parsed.push({
+                kind: 'heading',
+                text: trimmed.replace(/^#{2,3}\s+/, '').trim(),
+            })
+            continue
+        }
+
+        if (/^[-*•]\s+/.test(trimmed)) {
+            parsed.push({
+                kind: 'bullet',
+                segments: splitNoteSegments(trimmed.replace(/^[-*•]\s+/, '')),
+            })
+            continue
+        }
+
+        parsed.push({
+            kind: 'line',
+            segments: splitNoteSegments(trimmed),
+        })
+    }
+
+    return parsed
+}
+
+export function splitFallbackQuestionText(
+    questionText: string | null | undefined,
+    questionNum: number
+): NoteSegment[] {
+    const text = (questionText || '').trim()
+    if (!text) {
+        return [{ kind: 'blank', number: questionNum }]
+    }
+
+    const segments: NoteSegment[] = []
+    let lastIndex = 0
+    let hasBlank = false
+    FALLBACK_BLANK_RE.lastIndex = 0
+
+    let match: RegExpExecArray | null = FALLBACK_BLANK_RE.exec(text)
+    while (match !== null) {
+        hasBlank = true
+        if (match.index > lastIndex) {
+            segments.push({
+                kind: 'text',
+                value: text.slice(lastIndex, match.index),
+            })
+        }
+        segments.push({ kind: 'blank', number: questionNum })
+        lastIndex = match.index + match[0].length
+        match = FALLBACK_BLANK_RE.exec(text)
+    }
+
+    if (lastIndex < text.length) {
+        segments.push({
+            kind: 'text',
+            value: text.slice(lastIndex),
+        })
+    }
+
+    if (!hasBlank) {
+        segments.push({ kind: 'text', value: ' ' })
+        segments.push({ kind: 'blank', number: questionNum })
+    }
+
+    return segments
+}
