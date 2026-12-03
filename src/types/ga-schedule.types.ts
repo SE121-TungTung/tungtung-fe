@@ -5,11 +5,7 @@
 
 // --- Status Enum ---
 export type GARunStatus =
-    | 'pending'
-    | 'running'
-    | 'completed'
-    | 'failed'
-    | 'applied'
+    'pending' | 'running' | 'completed' | 'failed' | 'applied' | 'no_feasible'
 
 // --- Class Preference (maps to GAClassPreference on BE) ---
 export interface GAClassPreference {
@@ -29,7 +25,11 @@ export interface GAScheduleRequest {
     start_date: string // "YYYY-MM-DD"
     end_date: string // "YYYY-MM-DD"
     class_ids?: string[] | null // null = all active classes
-    algorithm_type?: 'GA' | 'CP_SAT' | 'HYBRID' // Default 'CP_SAT'
+    algorithm_type?: 'GA' | 'CP_SAT' | 'HYBRID' | 'HYBRID_SEQ' | 'HYBRID_SEL' // Default 'CP_SAT'
+    time_limit_seconds?: number
+    scheduling_mode?: 'fixed_slot' | 'flexible'
+    w_stab?: number
+    w_load?: number
 
     // GA Hyperparameters
     population_size?: number // 10–500, default 100
@@ -62,6 +62,13 @@ export interface GARunResponse {
     review_status?: string | null
     algorithm_type?: string | null
     runtime?: number | null
+    solver_status?: string | null
+    penalty_breakdown?: Record<string, number> | null
+    runtime_ga?: number | null
+    runtime_cpsat?: number | null
+    time_to_first_feasible?: number | null
+    optimality_gap?: number | null
+    cpsat_call_count?: number | null
     best_fitness: number | null
     hard_violations: number | null
     soft_score: number | null

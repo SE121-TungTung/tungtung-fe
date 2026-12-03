@@ -34,8 +34,9 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
         return toDateInputValue(date)
     })
     const [algorithmType, setAlgorithmType] = useState<
-        'CP_SAT' | 'HYBRID' | 'GA'
+        'CP_SAT' | 'HYBRID_SEQ' | 'HYBRID_SEL' | 'GA'
     >('CP_SAT')
+    const [timeLimitSeconds, setTimeLimitSeconds] = useState(60)
     const [classScope, setClassScope] = useState<'all' | 'selected'>('all')
     const [selectedClassIds, setSelectedClassIds] = useState<string[]>([])
     const [classSearch, setClassSearch] = useState('')
@@ -73,6 +74,7 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                 start_date: startDate,
                 end_date: endDate,
                 algorithm_type: algorithmType,
+                time_limit_seconds: timeLimitSeconds,
                 class_ids:
                     classScope === 'selected' ? selectedClassIds : undefined,
                 population_size: 100,
@@ -142,9 +144,11 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                                     <p>
                                         {algorithmType === 'CP_SAT'
                                             ? 'Tìm nghiệm thỏa các ràng buộc cứng rồi tối ưu điểm phạt mềm.'
-                                            : algorithmType === 'HYBRID'
-                                              ? 'Kết hợp GA và CP-SAT để tìm rồi cải thiện nghiệm.'
-                                              : 'Tìm phương án bằng chọn lọc, lai ghép và đột biến.'}
+                                            : algorithmType === 'HYBRID_SEQ'
+                                              ? 'GA tìm nghiệm khởi tạo rồi CP-SAT tối ưu hóa.'
+                                              : algorithmType === 'HYBRID_SEL'
+                                                ? 'GA kết hợp CP-SAT LNS Fix-and-Optimize cho nhóm tinh hoa.'
+                                                : 'Tìm phương án bằng chọn lọc, lai ghép và đột biến.'}
                                     </p>
                                 </div>
                             </div>
@@ -176,23 +180,50 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                                 </label>
 
                                 <label
-                                    className={`${s.algorithmOption} ${algorithmType === 'HYBRID' ? s.algorithmOptionSelected : ''}`}
+                                    className={`${s.algorithmOption} ${algorithmType === 'HYBRID_SEQ' ? s.algorithmOptionSelected : ''}`}
                                 >
                                     <input
                                         type="radio"
                                         name="algorithm"
-                                        value="HYBRID"
-                                        checked={algorithmType === 'HYBRID'}
+                                        value="HYBRID_SEQ"
+                                        checked={algorithmType === 'HYBRID_SEQ'}
                                         onChange={() =>
-                                            setAlgorithmType('HYBRID')
+                                            setAlgorithmType('HYBRID_SEQ')
                                         }
                                         className={s.algorithmRadio}
                                     />
                                     <div className={s.algorithmOptionText}>
-                                        <strong>Hybrid GA–CP-SAT</strong>
+                                        <strong>
+                                            Hybrid Sequential (HYBRID_SEQ)
+                                        </strong>
                                         <p>
-                                            Dùng GA tạo nghiệm ban đầu, sau đó
-                                            CP-SAT tiếp tục cải thiện nghiệm.
+                                            Dùng GA tạo nghiệm khả thi ban đầu,
+                                            sau đó CP-SAT tiếp tục tối ưu
+                                            nghiệm.
+                                        </p>
+                                    </div>
+                                </label>
+
+                                <label
+                                    className={`${s.algorithmOption} ${algorithmType === 'HYBRID_SEL' ? s.algorithmOptionSelected : ''}`}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="algorithm"
+                                        value="HYBRID_SEL"
+                                        checked={algorithmType === 'HYBRID_SEL'}
+                                        onChange={() =>
+                                            setAlgorithmType('HYBRID_SEL')
+                                        }
+                                        className={s.algorithmRadio}
+                                    />
+                                    <div className={s.algorithmOptionText}>
+                                        <strong>
+                                            Hybrid Selective LNS (HYBRID_SEL)
+                                        </strong>
+                                        <p>
+                                            GA kết hợp CP-SAT Fix-and-Optimize
+                                            định kỳ trên tập cá thể tinh hoa.
                                         </p>
                                     </div>
                                 </label>
@@ -410,6 +441,33 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                                     </div>
                                 </div>
                             )}
+                        </section>
+
+                        <section className={s.formSection}>
+                            <div className={s.formSectionHeading}>
+                                <span className={s.stepNumber}>4</span>
+                                <div>
+                                    <h3>
+                                        Giới hạn thời gian giải:{' '}
+                                        {timeLimitSeconds} giây
+                                    </h3>
+                                    <p>
+                                        Điều chỉnh thời gian tối đa cho bộ giải
+                                        (10s - 300s).
+                                    </p>
+                                </div>
+                            </div>
+                            <input
+                                type="range"
+                                min={10}
+                                max={300}
+                                step={10}
+                                value={timeLimitSeconds}
+                                onChange={(e) =>
+                                    setTimeLimitSeconds(Number(e.target.value))
+                                }
+                                style={{ width: '100%' }}
+                            />
                         </section>
                     </div>
 

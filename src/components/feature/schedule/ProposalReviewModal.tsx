@@ -209,7 +209,13 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                         {formatRuntime(runDetail.runtime)}
                                     </div>
                                     <div className={s.metricSubtext}>
-                                        Tốc độ hội tụ thuật toán
+                                        {runDetail.runtime_ga != null ||
+                                        runDetail.runtime_cpsat != null
+                                            ? `GA: ${formatRuntime(runDetail.runtime_ga)} · CP-SAT: ${formatRuntime(runDetail.runtime_cpsat)}`
+                                            : 'Tốc độ hội tụ thuật toán'}
+                                        {runDetail.solver_status
+                                            ? ` · ${runDetail.solver_status}`
+                                            : ''}
                                     </div>
                                 </div>
 
@@ -245,7 +251,9 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                             : 'N/A'}
                                     </div>
                                     <div className={s.metricSubtext}>
-                                        Điểm tối ưu ca dạy &amp; dồn lịch
+                                        {runDetail.penalty_breakdown
+                                            ? `Z_core=${Number(runDetail.penalty_breakdown.z_core ?? 0).toFixed(2)} (consec=${Number(runDetail.penalty_breakdown.p_consec ?? 0).toFixed(2)}, compact=${Number(runDetail.penalty_breakdown.p_compact ?? 0).toFixed(2)})`
+                                            : 'Điểm tối ưu ca dạy & dồn lịch'}
                                     </div>
                                 </div>
 
