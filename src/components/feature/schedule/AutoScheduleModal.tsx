@@ -133,7 +133,7 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} className={s.runForm}>
                     <div className={`${s.content} ${s.runModalContent}`}>
                         {/* Algorithm selector */}
                         <section className={s.formSection}>

@@ -51,7 +51,8 @@ export default function ScheduleManagementPage() {
     const [reviewRunId, setReviewRunId] = useState<string | null>(null)
 
     useEffect(() => {
-        if (searchParams.get('run') !== 'cp-sat') return
+        const runParam = searchParams.get('run')
+        if (runParam !== 'cp-sat' && runParam !== 'auto') return
 
         setIsAutoScheduleOpen(true)
         const nextParams = new URLSearchParams(searchParams)
@@ -400,7 +401,7 @@ export default function ScheduleManagementPage() {
                         Bắt đầu bằng cách tạo lịch tự động hoặc thêm thủ công
                     </div>
                     <ButtonPrimary onClick={() => setIsAutoScheduleOpen(true)}>
-                        Chạy CP-SAT để tạo đề xuất
+                        Chạy xếp lịch tự động
                     </ButtonPrimary>
                 </div>
             )
@@ -826,7 +827,7 @@ export default function ScheduleManagementPage() {
                         + Thêm buổi học
                     </ButtonGhost>
                     <ButtonPrimary onClick={() => setIsAutoScheduleOpen(true)}>
-                        Chạy CP-SAT · Tạo đề xuất
+                        Chạy xếp lịch tự động
                     </ButtonPrimary>
                 </div>
 

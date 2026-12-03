@@ -206,14 +206,9 @@ const adminNavItems: AppNavItem[] = [
                 href: '/admin/schedule',
             },
             {
-                id: 'schedule-cp-sat',
-                label: 'Chạy xếp lịch (CP-SAT)',
-                href: '/admin/schedule?run=cp-sat',
-            },
-            {
-                id: 'schedule-ga',
-                label: 'Xếp TKB (GA)',
-                href: '/admin/schedule/ga',
+                id: 'schedule-auto',
+                label: 'Chạy xếp lịch tự động',
+                href: '/admin/schedule?run=auto',
             },
             {
                 id: 'cat-calibration',

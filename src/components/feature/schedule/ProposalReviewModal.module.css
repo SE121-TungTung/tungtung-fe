@@ -274,6 +274,14 @@
     gap: 20px;
 }
 
+.runForm {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+    overflow: hidden;
+}
+
 .modalSubtitle {
     margin: 5px 0 0;
     color: #64748b;
