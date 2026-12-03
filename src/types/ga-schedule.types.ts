@@ -80,6 +80,7 @@ export interface GARunResponse {
     started_at: string | null
     completed_at: string | null
     created_at: string
+    error_message?: string | null
 }
 
 export interface GASessionProposal {
@@ -143,6 +144,7 @@ export interface TeacherUnavailabilityResponse {
     is_recurring: boolean
     day_of_week: number | null
     created_at: string
+    error_message?: string | null
 }
 
 // --- AI Analyze Constraints (maps to ai_schedule.py) ---

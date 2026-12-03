@@ -17,6 +17,8 @@ type ViewTab = 'calendar' | 'list'
 const ALGO_LABELS: Record<string, string> = {
     CP_SAT: 'Google OR-Tools CP-SAT',
     HYBRID: 'Hybrid GA–CP-SAT',
+    HYBRID_SEQ: 'Hybrid Sequential (HYBRID_SEQ)',
+    HYBRID_SEL: 'Hybrid Selective LNS (HYBRID_SEL)',
     GA: 'Genetic Algorithm',
 }
 
@@ -196,6 +198,25 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                         Trạng thái: {runDetail.status}. Tự cập
                                         nhật mỗi 3 giây.
                                     </span>
+                                </div>
+                            )}
+
+                            {/* Failed / No-Feasible banner */}
+                            {(runDetail.status === 'failed' ||
+                                runDetail.status === 'no_feasible') && (
+                                <div
+                                    style={{
+                                        color: '#b91c1c',
+                                        padding: '12px 16px',
+                                        background: '#fee2e2',
+                                        borderRadius: '8px',
+                                        marginBottom: '12px',
+                                        fontSize: '14px',
+                                    }}
+                                >
+                                    ⚠{' '}
+                                    {runDetail.error_message ||
+                                        'Không tìm được lịch khả thi thỏa ràng buộc cứng.'}
                                 </div>
                             )}
 
