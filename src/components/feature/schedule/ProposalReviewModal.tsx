@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useMemo } from 'react'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import {
+    useQuery,
+    useQueries,
+    useMutation,
+    useQueryClient,
+} from '@tanstack/react-query'
 import { getScheduleRunDetail, applyScheduleRun } from '@/lib/ga-schedule'
 import { useDialog } from '@/hooks/useDialog'
 import ScheduleFullCalendar from './ScheduleFullCalendar'
@@ -10,9 +15,15 @@ export interface ProposalReviewModalProps {
     onClose: () => void
     runId: string | null
     onAppliedSuccess?: () => void
+    savedRunIds?: string[]
+    onSelectRunId?: (runId: string) => void
+    onRemoveSavedRun?: (runId: string) => void
+    onClearSavedRuns?: () => void
+    onBackToAlgorithmSelect?: () => void
+    initialTab?: ViewTab
 }
 
-type ViewTab = 'calendar' | 'list'
+type ViewTab = 'calendar' | 'list' | 'compare'
 
 const ALGO_LABELS: Record<string, string> = {
     CP_SAT: 'Google OR-Tools CP-SAT',
@@ -27,6 +38,12 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
     onClose,
     runId,
     onAppliedSuccess,
+    savedRunIds = [],
+    onSelectRunId,
+    onRemoveSavedRun,
+    onClearSavedRuns,
+    onBackToAlgorithmSelect,
+    initialTab = 'calendar',
 }) => {
     const queryClient = useQueryClient()
     const { alert } = useDialog()
@@ -51,10 +68,43 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
         refetchIntervalInBackground: false,
     })
 
-    // Reset tab to calendar when a new runId opens
+    // Fetch all saved candidate runs for side-by-side comparison
+    const compareQueries = useQueries({
+        queries: savedRunIds.map((id) => ({
+            queryKey: ['schedule-run', id],
+            queryFn: () => getScheduleRunDetail(id),
+            enabled: isOpen && savedRunIds.length > 0,
+            refetchInterval: (query: {
+                state: { data?: { status?: string } }
+            }) => {
+                const status = query.state.data?.status
+                return isRunning(status) ? 3000 : false
+            },
+            refetchIntervalInBackground: false,
+        })),
+    })
+
+    const bestCompareId = useMemo(() => {
+        let bestId: string | null = null
+        let bestScore = Infinity
+        compareQueries.forEach((q, idx) => {
+            const d = q.data
+            if (d && d.status === 'completed' && d.hard_violations === 0) {
+                const score =
+                    d.penalty_breakdown?.z_core ?? d.soft_score ?? Infinity
+                if (score < bestScore) {
+                    bestScore = score
+                    bestId = savedRunIds[idx]
+                }
+            }
+        })
+        return bestId
+    }, [compareQueries, savedRunIds])
+
+    // Reset tab when modal opens or runId changes
     useEffect(() => {
-        if (isOpen && runId) setActiveTab('calendar')
-    }, [isOpen, runId])
+        if (isOpen && runId) setActiveTab(initialTab)
+    }, [isOpen, runId, initialTab])
 
     const applyMutation = useMutation({
         mutationFn: (id: string) => applyScheduleRun(id),
@@ -70,7 +120,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
             )
             queryClient.invalidateQueries({ queryKey: ['calendar-schedule'] })
             queryClient.invalidateQueries({ queryKey: ['schedule'] })
-            queryClient.invalidateQueries({ queryKey: ['schedule-run', runId] })
+            queryClient.invalidateQueries({ queryKey: ['schedule-run'] })
             queryClient.invalidateQueries({ queryKey: ['schedule-runs'] })
             if (onAppliedSuccess) {
                 onAppliedSuccess()
@@ -171,8 +221,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                 color: '#64748b',
                             }}
                         >
-                            <span>⏳</span> Đang tải kết quả tính toán và đề
-                            xuất...
+                            Đang tải kết quả tính toán và đề xuất...
                         </div>
                     ) : error ? (
                         <div
@@ -183,7 +232,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                 borderRadius: '8px',
                             }}
                         >
-                            ⚠ Lỗi tải chi tiết: {(error as Error).message}
+                            Lỗi tải chi tiết: {(error as Error).message}
                         </div>
                     ) : runDetail ? (
                         <>
@@ -224,7 +273,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                             <div className={s.metricsGrid}>
                                 <div className={s.metricCard}>
                                     <div className={s.metricLabel}>
-                                        <span>⏱️</span> Thời gian giải (Runtime)
+                                        Thời gian giải (Runtime)
                                     </div>
                                     <div className={s.metricValue}>
                                         {formatRuntime(runDetail.runtime)}
@@ -242,7 +291,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
 
                                 <div className={s.metricCard}>
                                     <div className={s.metricLabel}>
-                                        <span>🛡️</span> Vi phạm cứng (Hard)
+                                        Vi phạm cứng (Hard)
                                     </div>
                                     <div
                                         className={`${s.metricValue} ${hardViolations === 0 ? s.metricSuccess : s.metricDanger}`}
@@ -262,7 +311,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
 
                                 <div className={s.metricCard}>
                                     <div className={s.metricLabel}>
-                                        <span>🎯</span> Phạt mềm (Soft Penalty)
+                                        Phạt mềm (Soft Penalty)
                                     </div>
                                     <div
                                         className={`${s.metricValue} ${runDetail.soft_score !== null && runDetail.soft_score <= 20 ? s.metricSuccess : s.metricWarning}`}
@@ -280,7 +329,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
 
                                 <div className={s.metricCard}>
                                     <div className={s.metricLabel}>
-                                        <span>📚</span> Buổi học đề xuất
+                                        Buổi học đề xuất
                                     </div>
                                     <div className={s.metricValue}>
                                         {runDetail.sessions?.length || 0}
@@ -307,13 +356,13 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                     className={`${s.tabBtn} ${activeTab === 'calendar' ? s.tabBtnActive : ''}`}
                                     onClick={() => setActiveTab('calendar')}
                                 >
-                                    📅 Xem Lịch
+                                    Xem Lịch
                                 </button>
                                 <button
                                     className={`${s.tabBtn} ${activeTab === 'list' ? s.tabBtnActive : ''}`}
                                     onClick={() => setActiveTab('list')}
                                 >
-                                    📋 Danh sách
+                                    Danh sách
                                     {(runDetail.sessions?.length ?? 0) > 0 && (
                                         <span className={s.tabBadge}>
                                             {runDetail.sessions?.length}
@@ -321,10 +370,21 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                     )}
                                     {conflictCount > 0 && (
                                         <span className={s.tabBadgeConflict}>
-                                            ⚠ {conflictCount}
+                                            {conflictCount}
                                         </span>
                                     )}
                                 </button>
+                                {savedRunIds.length > 0 && (
+                                    <button
+                                        className={`${s.tabBtn} ${activeTab === 'compare' ? s.tabBtnActive : ''}`}
+                                        onClick={() => setActiveTab('compare')}
+                                    >
+                                        So sánh kết quả
+                                        <span className={s.tabBadge}>
+                                            {savedRunIds.length}
+                                        </span>
+                                    </button>
+                                )}
 
                                 {/* Legend */}
                                 <div className={s.tabLegend}>
@@ -348,7 +408,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                             </div>
 
                             {/* Tab content */}
-                            {activeTab === 'calendar' ? (
+                            {activeTab === 'calendar' && (
                                 <div className={s.calendarPreviewWrapper}>
                                     {calendarSessions.length === 0 &&
                                     !isAlgoRunning ? (
@@ -371,8 +431,9 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                         />
                                     )}
                                 </div>
-                            ) : (
-                                /* List tab */
+                            )}
+
+                            {activeTab === 'list' && (
                                 <div>
                                     <div className={s.sectionTitle}>
                                         <span>
@@ -461,8 +522,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                                             gap: 4,
                                                                         }}
                                                                     >
-                                                                        ⚠ Xung
-                                                                        đột
+                                                                        Xung đột
                                                                         {typeof sess
                                                                             .conflict_details
                                                                             ?.reason ===
@@ -491,7 +551,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                                             fontWeight: 600,
                                                                         }}
                                                                     >
-                                                                        ✓ Hợp lệ
+                                                                        Hợp lệ
                                                                     </span>
                                                                 )}
                                                             </td>
@@ -522,6 +582,252 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                     </div>
                                 </div>
                             )}
+
+                            {activeTab === 'compare' && (
+                                <div className={s.listContainer}>
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                            padding: '12px 16px',
+                                            borderBottom: '1px solid #e2e8f0',
+                                            background: '#f8fafc',
+                                        }}
+                                    >
+                                        <span
+                                            style={{
+                                                fontSize: 13,
+                                                color: '#475569',
+                                            }}
+                                        >
+                                            So sánh các kết quả tạm đã chạy
+                                            trong phiên này. Chọn{' '}
+                                            <strong>Xem lịch</strong> để kiểm
+                                            tra hoặc <strong>Áp dụng</strong>{' '}
+                                            một phương án.
+                                        </span>
+                                        {onClearSavedRuns && (
+                                            <button
+                                                type="button"
+                                                className={s.cancelBtn}
+                                                style={{
+                                                    padding: '4px 10px',
+                                                    fontSize: 12,
+                                                }}
+                                                onClick={onClearSavedRuns}
+                                            >
+                                                Xóa danh sách
+                                            </button>
+                                        )}
+                                    </div>
+                                    <div className={s.tableScroll}>
+                                        <table className={s.sessionTable}>
+                                            <thead>
+                                                <tr>
+                                                    <th>Thuật toán</th>
+                                                    <th>Trạng thái</th>
+                                                    <th>Vi phạm cứng</th>
+                                                    <th>Phạt mềm (Z_core)</th>
+                                                    <th>Runtime</th>
+                                                    <th>Số buổi</th>
+                                                    <th>Thao tác</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {savedRunIds.map((cid, idx) => {
+                                                    const q =
+                                                        compareQueries[idx]
+                                                    const d = q?.data
+                                                    const isCurrent =
+                                                        cid === runId
+                                                    const isBest =
+                                                        cid === bestCompareId
+                                                    const isCandidateApplied =
+                                                        d?.review_status ===
+                                                            'applied' ||
+                                                        d?.status === 'applied'
+                                                    const canApplyCandidate =
+                                                        Boolean(d) &&
+                                                        !isCandidateApplied &&
+                                                        d?.status ===
+                                                            'completed' &&
+                                                        d?.hard_violations === 0
+
+                                                    return (
+                                                        <tr
+                                                            key={cid}
+                                                            style={
+                                                                isCurrent
+                                                                    ? {
+                                                                          background:
+                                                                              '#eff6ff',
+                                                                      }
+                                                                    : undefined
+                                                            }
+                                                        >
+                                                            <td>
+                                                                <strong>
+                                                                    {ALGO_LABELS[
+                                                                        d?.algorithm_type ??
+                                                                            ''
+                                                                    ] ??
+                                                                        d?.algorithm_type ??
+                                                                        '...'}
+                                                                </strong>
+                                                                {isCurrent && (
+                                                                    <span
+                                                                        className={
+                                                                            s.tabBadge
+                                                                        }
+                                                                        style={{
+                                                                            marginLeft: 6,
+                                                                        }}
+                                                                    >
+                                                                        Đang xem
+                                                                    </span>
+                                                                )}
+                                                                {isBest && (
+                                                                    <span
+                                                                        className={
+                                                                            s.tabBadge
+                                                                        }
+                                                                        style={{
+                                                                            marginLeft: 6,
+                                                                            background:
+                                                                                '#dcfce7',
+                                                                            color: '#166534',
+                                                                        }}
+                                                                    >
+                                                                        Tốt nhất
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                            <td>
+                                                                {q?.isLoading
+                                                                    ? 'Đang tải...'
+                                                                    : d?.solver_status ||
+                                                                      d?.status ||
+                                                                      'N/A'}
+                                                            </td>
+                                                            <td>
+                                                                {d?.hard_violations ??
+                                                                    '—'}
+                                                            </td>
+                                                            <td>
+                                                                {d
+                                                                    ?.penalty_breakdown
+                                                                    ?.z_core !=
+                                                                null
+                                                                    ? Number(
+                                                                          d
+                                                                              .penalty_breakdown
+                                                                              .z_core
+                                                                      ).toFixed(
+                                                                          3
+                                                                      )
+                                                                    : d?.soft_score !=
+                                                                        null
+                                                                      ? `${d.soft_score}`
+                                                                      : '—'}
+                                                            </td>
+                                                            <td>
+                                                                {formatRuntime(
+                                                                    d?.runtime
+                                                                )}
+                                                            </td>
+                                                            <td>
+                                                                {d?.sessions
+                                                                    ?.length ??
+                                                                    d?.total_sessions ??
+                                                                    '—'}
+                                                            </td>
+                                                            <td>
+                                                                <div
+                                                                    style={{
+                                                                        display:
+                                                                            'flex',
+                                                                        gap: 6,
+                                                                    }}
+                                                                >
+                                                                    {onSelectRunId && (
+                                                                        <button
+                                                                            type="button"
+                                                                            className={
+                                                                                s.cancelBtn
+                                                                            }
+                                                                            style={{
+                                                                                padding:
+                                                                                    '4px 10px',
+                                                                                fontSize: 12,
+                                                                            }}
+                                                                            onClick={() => {
+                                                                                onSelectRunId(
+                                                                                    cid
+                                                                                )
+                                                                                setActiveTab(
+                                                                                    'calendar'
+                                                                                )
+                                                                            }}
+                                                                        >
+                                                                            Xem
+                                                                            lịch
+                                                                        </button>
+                                                                    )}
+                                                                    <button
+                                                                        type="button"
+                                                                        className={
+                                                                            s.applyBtn
+                                                                        }
+                                                                        style={{
+                                                                            padding:
+                                                                                '4px 10px',
+                                                                            fontSize: 12,
+                                                                        }}
+                                                                        disabled={
+                                                                            !canApplyCandidate ||
+                                                                            applyMutation.isPending
+                                                                        }
+                                                                        onClick={() =>
+                                                                            applyMutation.mutate(
+                                                                                cid
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        {isCandidateApplied
+                                                                            ? 'Đã áp dụng'
+                                                                            : 'Áp dụng'}
+                                                                    </button>
+                                                                    {onRemoveSavedRun && (
+                                                                        <button
+                                                                            type="button"
+                                                                            className={
+                                                                                s.cancelBtn
+                                                                            }
+                                                                            style={{
+                                                                                padding:
+                                                                                    '4px 8px',
+                                                                                fontSize: 12,
+                                                                            }}
+                                                                            onClick={() =>
+                                                                                onRemoveSavedRun(
+                                                                                    cid
+                                                                                )
+                                                                            }
+                                                                        >
+                                                                            Bỏ
+                                                                        </button>
+                                                                    )}
+                                                                </div>
+                                                            </td>
+                                                        </tr>
+                                                    )
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            )}
                         </>
                     ) : null}
                 </div>
@@ -531,27 +837,36 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                     <div className={s.footerInfo}>
                         {isAlgoRunning ? (
                             <span style={{ color: '#2563eb', fontWeight: 600 }}>
-                                ⏳ Thuật toán đang chạy, vui lòng chờ...
+                                Thuật toán đang chạy, vui lòng chờ...
                             </span>
                         ) : isApplied ? (
                             <span style={{ color: '#16a34a', fontWeight: 600 }}>
-                                ✓ Đề xuất này đã được phê duyệt và lưu vào hệ
+                                Đề xuất này đã được phê duyệt và lưu vào hệ
                                 thống.
                             </span>
                         ) : hardViolations != null && hardViolations > 0 ? (
                             <span style={{ color: '#dc2626', fontWeight: 600 }}>
-                                ⚠ Còn {hardViolations} vi phạm ràng buộc cứng,
+                                Còn {hardViolations} vi phạm ràng buộc cứng,
                                 không thể áp dụng lịch.
                             </span>
                         ) : (
                             <span>
-                                💡 Nhấn nút bên phải để ghi nhận các buổi học
-                                vào bảng <code>class_sessions</code>.
+                                Nhấn nút bên phải để ghi nhận các buổi học vào
+                                bảng <code>class_sessions</code>.
                             </span>
                         )}
                     </div>
 
                     <div className={s.buttonGroup}>
+                        {onBackToAlgorithmSelect && (
+                            <button
+                                type="button"
+                                className={s.cancelBtn}
+                                onClick={onBackToAlgorithmSelect}
+                            >
+                                Thử thuật toán khác
+                            </button>
+                        )}
                         <button className={s.cancelBtn} onClick={onClose}>
                             Đóng
                         </button>
@@ -561,17 +876,11 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                             disabled={!canApply || applyMutation.isPending}
                         >
                             {applyMutation.isPending ? (
-                                <>
-                                    <span>⏳</span> Đang lưu vào CSDL...
-                                </>
+                                <>Đang lưu vào CSDL...</>
                             ) : isApplied ? (
-                                <>
-                                    <span>✓</span> Đã áp dụng
-                                </>
+                                <>Đã áp dụng</>
                             ) : (
-                                <>
-                                    <span>⚡</span> Phê duyệt &amp; Áp dụng lịch
-                                </>
+                                <>Phê duyệt &amp; Áp dụng lịch</>
                             )}
                         </button>
                     </div>

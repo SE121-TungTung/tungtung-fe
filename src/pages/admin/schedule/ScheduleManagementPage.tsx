@@ -25,7 +25,9 @@ import ButtonGhost from '@/components/common/button/ButtonGhost'
 import CreateSessionModal from '@/components/feature/schedule/CreateSessionModal'
 import ScheduleFullCalendar from '@/components/feature/schedule/ScheduleFullCalendar'
 import ProposalReviewModal from '@/components/feature/schedule/ProposalReviewModal'
-import AutoScheduleModal from '@/components/feature/schedule/AutoScheduleModal'
+import AutoScheduleModal, {
+    type AutoScheduleSavedParams,
+} from '@/components/feature/schedule/AutoScheduleModal'
 import RunsHistoryModal from '@/components/feature/schedule/RunsHistoryModal'
 import { listClasses } from '@/lib/classes'
 import { listUsers } from '@/lib/users'
@@ -49,6 +51,30 @@ export default function ScheduleManagementPage() {
     const [isAutoScheduleOpen, setIsAutoScheduleOpen] = useState(false)
     const [isRunsHistoryOpen, setIsRunsHistoryOpen] = useState(false)
     const [reviewRunId, setReviewRunId] = useState<string | null>(null)
+    const [reviewInitialTab, setReviewInitialTab] = useState<
+        'calendar' | 'list' | 'compare'
+    >('calendar')
+    const [savedRunIds, setSavedRunIds] = useState<string[]>(() => {
+        try {
+            const raw = sessionStorage.getItem('tungtung_schedule_compare_runs')
+            return raw ? (JSON.parse(raw) as string[]) : []
+        } catch {
+            return []
+        }
+    })
+    const [lastScheduleParams, setLastScheduleParams] =
+        useState<AutoScheduleSavedParams | null>(null)
+
+    useEffect(() => {
+        try {
+            sessionStorage.setItem(
+                'tungtung_schedule_compare_runs',
+                JSON.stringify(savedRunIds)
+            )
+        } catch {
+            // ignore storage errors
+        }
+    }, [savedRunIds])
 
     useEffect(() => {
         const runParam = searchParams.get('run')
@@ -820,8 +846,20 @@ export default function ScheduleManagementPage() {
                             {filteredSessions.length} buổi học
                         </div>
                     )}
+                    {savedRunIds.length > 0 && (
+                        <ButtonGhost
+                            onClick={() => {
+                                setReviewInitialTab('compare')
+                                setReviewRunId(
+                                    savedRunIds[savedRunIds.length - 1]
+                                )
+                            }}
+                        >
+                            So sánh ({savedRunIds.length})
+                        </ButtonGhost>
+                    )}
                     <ButtonGhost onClick={() => setIsRunsHistoryOpen(true)}>
-                        📜 Lịch sử đề xuất
+                        Lịch sử đề xuất
                     </ButtonGhost>
                     <ButtonGhost onClick={() => setIsCreateModalOpen(true)}>
                         + Thêm buổi học
@@ -864,19 +902,64 @@ export default function ScheduleManagementPage() {
                 <AutoScheduleModal
                     isOpen={isAutoScheduleOpen}
                     onClose={() => setIsAutoScheduleOpen(false)}
-                    onRunCreated={(runId) => setReviewRunId(runId)}
+                    initialParams={lastScheduleParams}
+                    savedRunCount={savedRunIds.length}
+                    onOpenCompare={() => {
+                        if (savedRunIds.length > 0) {
+                            setReviewInitialTab('compare')
+                            setReviewRunId(savedRunIds[savedRunIds.length - 1])
+                        }
+                    }}
+                    onRunCreated={(runId, params) => {
+                        if (params) setLastScheduleParams(params)
+                        setSavedRunIds((prev) =>
+                            prev.includes(runId) ? prev : [...prev, runId]
+                        )
+                        setReviewInitialTab('calendar')
+                        setReviewRunId(runId)
+                    }}
                 />
 
                 <RunsHistoryModal
                     isOpen={isRunsHistoryOpen}
                     onClose={() => setIsRunsHistoryOpen(false)}
-                    onSelectRun={(runId) => setReviewRunId(runId)}
+                    onSelectRun={(runId) => {
+                        setReviewInitialTab('calendar')
+                        setReviewRunId(runId)
+                    }}
                 />
 
                 <ProposalReviewModal
                     isOpen={!!reviewRunId}
                     onClose={() => setReviewRunId(null)}
                     runId={reviewRunId}
+                    initialTab={reviewInitialTab}
+                    savedRunIds={savedRunIds}
+                    onSelectRunId={(id) => {
+                        setReviewInitialTab('calendar')
+                        setReviewRunId(id)
+                    }}
+                    onRemoveSavedRun={(id) => {
+                        setSavedRunIds((prev) => {
+                            const next = prev.filter((x) => x !== id)
+                            if (reviewRunId === id) {
+                                setReviewRunId(
+                                    next.length > 0
+                                        ? next[next.length - 1]
+                                        : null
+                                )
+                            }
+                            return next
+                        })
+                    }}
+                    onClearSavedRuns={() => {
+                        setSavedRunIds([])
+                        setReviewInitialTab('calendar')
+                    }}
+                    onBackToAlgorithmSelect={() => {
+                        setReviewRunId(null)
+                        setIsAutoScheduleOpen(true)
+                    }}
                     onAppliedSuccess={() => {
                         queryClient.invalidateQueries({
                             queryKey: ['calendar-schedule'],

@@ -95,6 +95,7 @@
 
 /* Metric Cards */
 .metricsGrid {
+    flex-shrink: 0;
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
     gap: 16px;
@@ -563,4 +564,133 @@
         grid-template-columns: 1fr;
         flex-direction: column;
     }
+}
+
+/* Tabs Bar & Comparison Table */
+.tabBar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    border-bottom: 1px solid #e2e8f0;
+    padding-bottom: 12px;
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+.tabBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1px solid #e2e8f0;
+    background: #f8fafc;
+    color: #475569;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.tabBtn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.tabBtnActive {
+    background: #3b82f6;
+    border-color: #3b82f6;
+    color: #ffffff;
+}
+
+.tabBtnActive:hover {
+    background: #2563eb;
+    color: #ffffff;
+}
+
+.tabBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: rgba(15, 23, 42, 0.08);
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.tabBtnActive .tabBadge {
+    background: rgba(255, 255, 255, 0.22);
+    color: #ffffff;
+}
+
+.tabBadgeConflict {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #fee2e2;
+    color: #dc2626;
+    font-size: 0.75rem;
+    font-weight: 700;
+}
+
+.tabLegend {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.8rem;
+    color: #64748b;
+}
+
+.legendDot {
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    display: inline-block;
+}
+
+.listContainer {
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    overflow: hidden;
+    background: #ffffff;
+    flex-shrink: 0;
+}
+
+.tableScroll {
+    overflow-x: auto;
+    max-height: 360px;
+    overflow-y: auto;
+}
+
+.sessionTable {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+    font-size: 0.875rem;
+}
+
+.sessionTable th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 600;
+    padding: 12px 16px;
+    border-bottom: 1px solid #e2e8f0;
+    white-space: nowrap;
+}
+
+.sessionTable td {
+    padding: 12px 16px;
+    border-bottom: 1px solid #f1f5f9;
+    color: #1e293b;
+}
+
+.sessionTable tr:last-child td {
+    border-bottom: none;
+}
+
+.sessionTable tr:hover td {
+    background: #f8fafc;
 }

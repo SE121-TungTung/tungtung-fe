@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createScheduleRun } from '@/lib/ga-schedule'
 import { listClasses } from '@/lib/classes'
@@ -12,16 +12,30 @@ function toDateInputValue(value: Date): string {
     return localDate.toISOString().slice(0, 10)
 }
 
+export interface AutoScheduleSavedParams {
+    startDate: string
+    endDate: string
+    classScope: 'all' | 'selected'
+    selectedClassIds: string[]
+    timeLimitSeconds: number
+}
+
 export interface AutoScheduleModalProps {
     isOpen: boolean
     onClose: () => void
-    onRunCreated: (runId: string) => void
+    onRunCreated: (runId: string, params?: AutoScheduleSavedParams) => void
+    initialParams?: AutoScheduleSavedParams | null
+    savedRunCount?: number
+    onOpenCompare?: () => void
 }
 
 export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
     isOpen,
     onClose,
     onRunCreated,
+    initialParams,
+    savedRunCount = 0,
+    onOpenCompare,
 }) => {
     const queryClient = useQueryClient()
     const { alert } = useDialog()
@@ -40,6 +54,15 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
     const [classScope, setClassScope] = useState<'all' | 'selected'>('all')
     const [selectedClassIds, setSelectedClassIds] = useState<string[]>([])
     const [classSearch, setClassSearch] = useState('')
+
+    useEffect(() => {
+        if (!isOpen || !initialParams) return
+        setStartDate(initialParams.startDate)
+        setEndDate(initialParams.endDate)
+        setClassScope(initialParams.classScope)
+        setSelectedClassIds(initialParams.selectedClassIds)
+        setTimeLimitSeconds(initialParams.timeLimitSeconds)
+    }, [isOpen, initialParams])
 
     const {
         data: classesData,
@@ -83,7 +106,13 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
         onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['schedule-runs'] })
             onClose()
-            onRunCreated(res.run_id)
+            onRunCreated(res.run_id, {
+                startDate,
+                endDate,
+                classScope,
+                selectedClassIds,
+                timeLimitSeconds,
+            })
         },
         onError: (err: unknown) => {
             alert(
@@ -482,6 +511,18 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                                     : `Sẽ chạy ${algorithmType === 'CP_SAT' ? 'CP-SAT' : algorithmType} rồi mở màn hình xem trước và duyệt.`}
                         </div>
                         <div className={s.buttonGroup}>
+                            {savedRunCount > 0 && onOpenCompare && (
+                                <button
+                                    type="button"
+                                    className={s.cancelBtn}
+                                    onClick={() => {
+                                        onClose()
+                                        onOpenCompare()
+                                    }}
+                                >
+                                    So sánh ({savedRunCount})
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 className={s.cancelBtn}
