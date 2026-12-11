@@ -67,6 +67,8 @@ function handleFatalAuthFailure() {
     const path = window.location.pathname
     if (
         !path.includes('/login') &&
+        !path.includes('/register') &&
+        !path.includes('/auth/callback') &&
         !path.startsWith('/public/') &&
         path !== '/'
     ) {
@@ -173,18 +175,32 @@ async function parseBody<T>(res: Response): Promise<T> {
 
 async function parseError(res: Response): Promise<never> {
     let msg = 'Đã có lỗi, vui lòng thử lại'
+    let code: string | undefined
     try {
         const ct = res.headers.get('content-type') || ''
         if (ct.includes('application/json')) {
-            const data = await res.json()
+            const data = (await res.json()) as {
+                detail?: Array<{ loc?: unknown[]; msg?: string }> | string
+                message?: string
+                code?: string
+                error?: { code?: string; message?: string }
+            }
             console.error('Backend error:', data)
 
             if (Array.isArray(data?.detail)) {
                 msg = data.detail
-                    .map((d: any) => `${(d.loc || []).join('.')} → ${d.msg}`)
+                    .map(
+                        (d) =>
+                            `${Array.isArray(d.loc) ? d.loc.join('.') : ''} → ${d.msg ?? ''}`
+                    )
                     .join('\n')
             } else {
-                msg = data?.message || data?.detail || msg
+                msg =
+                    data?.error?.message ||
+                    data?.message ||
+                    (typeof data?.detail === 'string' ? data.detail : '') ||
+                    msg
+                code = data?.error?.code || data?.code
             }
         } else {
             const text = await res.text()
@@ -200,8 +216,14 @@ async function parseError(res: Response): Promise<never> {
         globalAlert(msg, 'Quá tải hệ thống')
     }
 
-    const error = new Error(msg) as Error & { status?: number }
+    const error = new Error(msg) as Error & {
+        status?: number
+        code?: string
+    }
     error.status = res.status
+    if (code) {
+        error.code = code
+    }
     throw error
 }
 
@@ -217,7 +239,9 @@ const AUTH_ENDPOINTS = [
     '/api/v1/auth/refresh',
     '/api/v1/auth/logout',
     '/api/v1/auth/guest-login',
-    '/api/v1/auth/dual-hook',
+    '/api/v1/auth/register/request-otp',
+    '/api/v1/auth/register',
+    '/api/v1/auth/oauth/supabase',
     '/api/v1/auth/password-reset/request',
     '/api/v1/auth/password-reset/confirm',
     '/api/v1/auth/password-reset/validate-token',

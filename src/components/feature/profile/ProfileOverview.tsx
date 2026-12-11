@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react'
 import { useNavigate } from 'react-router-dom'
 import s from './ProfileOverview.module.css'
 import { ProfileHeaderCard } from './ProfileHeaderCard'
+import QuotaUsageCard from './QuotaUsageCard'
 import type { Role, User } from '@/types/auth'
 import Card from '@/components/common/card/Card'
 import { TestHistoryItem, type TestAttempt } from './TestHistoryItem'
@@ -147,7 +148,7 @@ const TeacherStats = () => (
 )
 
 interface ProfileOverviewProps {
-    user: any
+    user: User | null | undefined
     role: Role
 }
 
@@ -156,6 +157,7 @@ export const ProfileOverview: React.FC<ProfileOverviewProps> = ({
     role,
 }) => {
     const renderRoleSpecificCards = () => {
+        if (!user) return null
         switch (role) {
             case 'student':
                 return <StudentStats user={user} />
@@ -179,7 +181,10 @@ export const ProfileOverview: React.FC<ProfileOverviewProps> = ({
     return (
         <>
             {/* Card Thông tin chung (cho mọi role) */}
-            <ProfileHeaderCard user={user} />
+            {user && <ProfileHeaderCard user={user} />}
+
+            {/* Card Hạn mức sử dụng (cho tất cả các vai trò đã đăng nhập) */}
+            {user && <QuotaUsageCard />}
 
             {/* Cards Thông tin riêng theo vai trò (UC005) */}
             {renderRoleSpecificCards()}

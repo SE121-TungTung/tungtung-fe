@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react'
+import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { publicApi } from '@/lib/public'
 import { API, getAccessToken } from '@/lib/api'
 import type { ChatbotSourceCitation } from '@/lib/chatbot'
@@ -79,8 +79,38 @@ export default function ChatbotWidget() {
     const [input, setInput] = useState('')
     const [isLoading, setIsLoading] = useState(false)
     const [quotaExceeded, setQuotaExceeded] = useState(false)
+    const [guestQuotaRemaining, setGuestQuotaRemaining] = useState<
+        number | null
+    >(null)
+    const [guestQuotaLimit, setGuestQuotaLimit] = useState<number>(5)
     const [showUpgradeModal, setShowUpgradeModal] = useState(false)
     const messagesEndRef = useRef<HTMLDivElement>(null)
+
+    const refreshGuestQuota = useCallback(async () => {
+        if (isAuthenticated) return
+        try {
+            const quota = await publicApi.getPublicQuota()
+            const remaining = quota?.chatbot?.remaining
+            const limit = quota?.chatbot?.limit ?? 5
+            if (typeof limit === 'number') {
+                setGuestQuotaLimit(limit)
+            }
+            if (typeof remaining === 'number') {
+                setGuestQuotaRemaining(remaining)
+                if (remaining <= 0) {
+                    setQuotaExceeded(true)
+                }
+            }
+        } catch {
+            // Non-blocking quota indicator
+        }
+    }, [isAuthenticated])
+
+    useEffect(() => {
+        if (!isAuthenticated) {
+            void refreshGuestQuota()
+        }
+    }, [isAuthenticated, isOpen, refreshGuestQuota])
 
     useEffect(() => {
         messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -211,6 +241,9 @@ export default function ChatbotWidget() {
             }
         } finally {
             setIsLoading(false)
+            if (!isAuthenticated) {
+                void refreshGuestQuota()
+            }
         }
     }
 
@@ -235,7 +268,7 @@ export default function ChatbotWidget() {
             if (isFreemiumAccount) {
                 setShowUpgradeModal(true)
             } else {
-                navigate('/login')
+                navigate('/register')
             }
         }
 
@@ -259,6 +292,13 @@ export default function ChatbotWidget() {
                         <div className={s.headerTitleWrap}>
                             <h4>TungTung AI Assistant</h4>
                             <span className={s.headerBadge}>Hybrid RAG</span>
+                            {!isAuthenticated &&
+                                guestQuotaRemaining !== null && (
+                                    <span className={s.quotaPill}>
+                                        Còn {guestQuotaRemaining}/
+                                        {guestQuotaLimit} lượt
+                                    </span>
+                                )}
                         </div>
                         <button
                             onClick={() => setIsOpen(false)}

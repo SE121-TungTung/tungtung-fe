@@ -252,6 +252,7 @@ export interface UserQuotaMetric {
     used: number
     limit: number | null
     remaining: number | null
+    reset_in_seconds?: number | null
     unlimited: boolean
 }
 
@@ -259,7 +260,14 @@ export interface UserQuotasResponse {
     role: string
     is_freemium: boolean
     chatbot: UserQuotaMetric
+    ai_grader?: UserQuotaMetric
     pronunciation: UserQuotaMetric
+    flashcard_ai_generate?: UserQuotaMetric
+    flashcard_ai_quiz?: UserQuotaMetric
+    flashcard_ai_insight?: UserQuotaMetric
+    flashcard_reviews?: UserQuotaMetric
+    flashcard_decks?: UserQuotaMetric
+    adaptive_quiz?: UserQuotaMetric
 }
 
 // 12. Get My Quotas

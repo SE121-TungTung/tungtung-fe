@@ -339,6 +339,80 @@
     transform: translateY(0);
 }
 
+.headerProfileBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    background: rgba(23, 86, 118, 0.08);
+    border: 1px solid rgba(23, 86, 118, 0.22);
+    color: var(--color-brand-primary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    padding: 6px 12px;
+    border-radius: var(--primitive-radius-full, 9999px);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.headerProfileBtn:hover {
+    background: rgba(23, 86, 118, 0.14);
+    border-color: var(--color-brand-primary);
+}
+
+[data-theme='dark'] .headerProfileBtn {
+    background: rgba(75, 163, 195, 0.14);
+    border-color: rgba(75, 163, 195, 0.32);
+    color: var(--primitive-cyan-500);
+}
+
+.headerQuotaBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    background: rgba(23, 86, 118, 0.14);
+    color: var(--color-brand-primary);
+}
+
+[data-theme='dark'] .headerQuotaBadge {
+    background: rgba(75, 163, 195, 0.24);
+    color: #e0f2fe;
+}
+
+.headerRegisterBtn {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid rgba(23, 86, 118, 0.28);
+    color: var(--color-brand-primary);
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    padding: 7px 14px;
+    border-radius: var(--primitive-radius-full, 9999px);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    white-space: nowrap;
+}
+
+.headerRegisterBtn:hover {
+    background: rgba(23, 86, 118, 0.08);
+    border-color: var(--color-brand-primary);
+}
+
+[data-theme='dark'] .headerRegisterBtn {
+    background: rgba(15, 23, 42, 0.72);
+    border-color: rgba(75, 163, 195, 0.35);
+    color: var(--primitive-cyan-500);
+}
+
+[data-theme='dark'] .headerRegisterBtn:hover {
+    background: rgba(75, 163, 195, 0.16);
+}
+
 .mobileMenuBtn {
     display: none;
     background: transparent;
@@ -1977,6 +2051,16 @@
    RESPONSIVE QUERIES
    ---------------------------------------------------------------------------- */
 
+@media (max-width: 1160px) {
+    .navLinks {
+        display: none;
+    }
+
+    .mobileMenuBtn {
+        display: inline-flex;
+    }
+}
+
 @media (max-width: 900px) {
     .navLinks {
         display: none;
@@ -1986,7 +2070,9 @@
         display: inline-flex;
     }
 
-    .headerTestBtn {
+    .headerTestBtn,
+    .headerProfileBtn,
+    .headerRegisterBtn {
         display: none;
     }
 

@@ -20,6 +20,16 @@ const withSuspense = (Component: React.ComponentType) => (
 const LoginPage = lazy(() =>
     import('@/pages/auth/Login').then((m) => ({ default: m.LoginPage }))
 )
+const RegisterPage = lazy(() =>
+    import('@/pages/auth/RegisterPage').then((m) => ({
+        default: m.RegisterPage,
+    }))
+)
+const AuthCallbackPage = lazy(() =>
+    import('@/pages/auth/AuthCallbackPage').then((m) => ({
+        default: m.AuthCallbackPage,
+    }))
+)
 const ForgotPasswordPage = lazy(() =>
     import('@/pages/auth/ForgotPassword').then((m) => ({
         default: m.ForgotPasswordPage,
@@ -220,6 +230,8 @@ import GuestTestTakerWrapper from '@/pages/public/GuestTestTakerWrapper'
 import GuestTestResultPage from '@/pages/public/GuestTestResultPage'
 import RootEntryRoute from '@/pages/public/RootEntryRoute'
 
+const GuestProfilePage = lazy(() => import('@/pages/public/GuestProfilePage'))
+
 export const router = createBrowserRouter([
     {
         element: (
@@ -234,6 +246,11 @@ export const router = createBrowserRouter([
                 element: <RootEntryRoute />,
             },
             { path: '/login', element: withSuspense(LoginPage) },
+            { path: '/register', element: withSuspense(RegisterPage) },
+            {
+                path: '/auth/callback',
+                element: withSuspense(AuthCallbackPage),
+            },
             {
                 path: '/forgot-password',
                 element: withSuspense(ForgotPasswordPage),
@@ -264,6 +281,10 @@ export const router = createBrowserRouter([
 
             // Guest routes
             { path: '/public/tests', element: <GuestTestListPage /> },
+            {
+                path: '/public/profile',
+                element: withSuspense(GuestProfilePage),
+            },
             {
                 path: '/public/tests/:testId/take/:attemptId',
                 element: <GuestTestTakerWrapper />,

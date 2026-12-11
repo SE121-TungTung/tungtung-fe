@@ -1,0 +1,108 @@
+.divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: var(--primitive-space-4) 0;
+    color: var(--color-text-secondary);
+    font-size: var(--primitive-text-xs, 12px);
+    font-weight: var(--primitive-font-medium, 500);
+}
+
+.divider::before,
+.divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--glass-panel-border, rgba(15, 23, 42, 0.14));
+}
+
+:global([data-theme='dark']) .divider {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.fieldSpacer {
+    height: var(--primitive-space-4);
+}
+
+.otpHeader {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-bottom: var(--primitive-space-4);
+}
+
+.otpTitle {
+    margin: 0;
+    font-size: 1.125rem;
+    font-weight: var(--primitive-font-semibold, 600);
+    color: var(--color-text-primary);
+}
+
+.otpSubtitle {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+}
+
+.otpActionsRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-top: var(--primitive-space-2);
+    flex-wrap: wrap;
+}
+
+.resendBtn {
+    background: transparent;
+    border: none;
+    padding: 4px 0;
+    font-family: var(--primitive-font-sans);
+    font-size: 0.8125rem;
+    font-weight: var(--primitive-font-medium, 500);
+    color: var(--color-brand-primary);
+    cursor: pointer;
+    transition: opacity 0.18s ease;
+}
+
+.resendBtn:hover:not(:disabled) {
+    text-decoration: underline;
+}
+
+.resendBtn:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+:global([data-theme='dark']) .resendBtn {
+    color: var(--primitive-cyan-500);
+}
+
+.footerLinkRow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: var(--primitive-space-4);
+    font-size: var(--primitive-text-sm, 14px);
+    color: var(--color-text-secondary);
+}
+
+.footerLink {
+    color: var(--color-brand-primary);
+    font-weight: var(--primitive-font-medium, 500);
+    text-decoration: none;
+}
+
+.footerLink:hover {
+    text-decoration: underline;
+}
+
+:global([data-theme='dark']) .footerLinkRow {
+    color: rgba(255, 255, 255, 0.78);
+}
+
+:global([data-theme='dark']) .footerLink {
+    color: var(--primitive-cyan-500);
+}

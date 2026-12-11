@@ -18,6 +18,7 @@ import { testApi } from '@/lib/test'
 import type { StudentTestListItem, TestListItem } from '@/types/test.types'
 import { SkillArea } from '@/types/test.types'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
 import ExamGrid from '@/components/feature/exams/ExamGrid'
 import { useNavigate } from 'react-router-dom'
 import { useDialog } from '@/hooks/useDialog'
@@ -631,6 +632,13 @@ export default function GuestTestListPage() {
                         )}
 
                         <div className={s.viewControls}>
+                            <ButtonGhost
+                                mode={uiMode}
+                                size="sm"
+                                onClick={() => navigate('/public/profile')}
+                            >
+                                Lịch sử bài thi &amp; Hạn mức
+                            </ButtonGhost>
                             <SegmentedControl
                                 items={contentModeItems}
                                 value={contentMode}
@@ -709,10 +717,12 @@ export default function GuestTestListPage() {
                 tone="brand"
                 badgeText="Yêu cầu tài khoản miễn phí"
                 title="Bài thi Speaking cần tài khoản trải nghiệm"
-                primaryLabel="Đăng nhập / Đăng ký miễn phí"
+                primaryLabel="Đăng ký miễn phí"
                 onPrimary={() => {
                     setSpeakingAuthNotice(null)
-                    navigate('/login')
+                    navigate(
+                        `/register?redirect=${encodeURIComponent('/student/tests')}`
+                    )
                 }}
                 secondaryLabel="Chọn kỹ năng khác"
                 onSecondary={() => setSpeakingAuthNotice(null)}

@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useUIStore } from '@/stores/ui.store'
+import { publicApi } from '@/lib/public'
+import { useGuestSession } from '@/stores/guestSession.store'
 import { Tooltip } from '@/components/core/Tooltip'
 import { BrandLogo } from '@/components/common/brand/BrandLogo'
 import s from './PublicHomePage.module.css'
@@ -46,9 +48,12 @@ const MoonIcon = () => (
 export default function PublicHeader() {
     const navigate = useNavigate()
     const { theme, setTheme } = useUIStore()
+    const guestSessionId = useGuestSession((st) => st.guestSessionId)
     const isDark = theme === 'dark'
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
     const [scrolled, setScrolled] = useState(false)
+    const [chatRemaining, setChatRemaining] = useState<number | null>(null)
+    const [chatLimit, setChatLimit] = useState<number>(5)
 
     useEffect(() => {
         const handleScroll = () => {
@@ -58,6 +63,27 @@ export default function PublicHeader() {
         handleScroll()
         return () => window.removeEventListener('scroll', handleScroll)
     }, [])
+
+    useEffect(() => {
+        let cancelled = false
+        publicApi
+            .getPublicQuota(guestSessionId || undefined)
+            .then((quota) => {
+                if (cancelled) return
+                if (typeof quota?.chatbot?.limit === 'number') {
+                    setChatLimit(quota.chatbot.limit)
+                }
+                if (typeof quota?.chatbot?.remaining === 'number') {
+                    setChatRemaining(quota.chatbot.remaining)
+                }
+            })
+            .catch(() => {
+                // Non-blocking quota badge fetch
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [guestSessionId])
 
     const toggleTheme = () => {
         setTheme(isDark ? 'light' : 'dark')
@@ -107,6 +133,13 @@ export default function PublicHeader() {
                         className={s.navLink}
                     >
                         Khóa học
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => scrollTo('open-classes')}
+                        className={s.navLink}
+                    >
+                        Lịch khai giảng
                     </button>
                     <button
                         type="button"
@@ -160,6 +193,27 @@ export default function PublicHeader() {
                         className={s.headerTestBtn}
                     >
                         Thi thử IELTS
+                    </button>
+
+                    <button
+                        type="button"
+                        onClick={() => navigate('/public/profile')}
+                        className={s.headerProfileBtn}
+                    >
+                        <span>Hồ sơ khách</span>
+                        {chatRemaining !== null && (
+                            <span className={s.headerQuotaBadge}>
+                                {chatRemaining}/{chatLimit}
+                            </span>
+                        )}
+                    </button>
+
+                    <button
+                        type="button"
+                        className={s.headerRegisterBtn}
+                        onClick={() => navigate('/register')}
+                    >
+                        Đăng ký
                     </button>
 
                     <button
@@ -230,6 +284,13 @@ export default function PublicHeader() {
                     </button>
                     <button
                         type="button"
+                        onClick={() => scrollTo('open-classes')}
+                        className={s.mobileNavLink}
+                    >
+                        Lịch khai giảng
+                    </button>
+                    <button
+                        type="button"
                         onClick={() => scrollTo('faq')}
                         className={s.mobileNavLink}
                     >
@@ -252,6 +313,30 @@ export default function PublicHeader() {
                         className={s.mobileNavAction}
                     >
                         Thi thử IELTS trực tuyến
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileMenuOpen(false)
+                            navigate('/public/profile')
+                        }}
+                        className={s.mobileNavAction}
+                    >
+                        Hồ sơ khách
+                        {chatRemaining !== null
+                            ? ` (${chatRemaining}/${chatLimit})`
+                            : ''}
+                    </button>
+                    <button
+                        type="button"
+                        onClick={() => {
+                            setMobileMenuOpen(false)
+                            navigate('/register')
+                        }}
+                        className={s.headerRegisterBtn}
+                        style={{ width: '100%' }}
+                    >
+                        Đăng ký
                     </button>
                     <button
                         type="button"
