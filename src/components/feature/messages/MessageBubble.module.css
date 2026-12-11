@@ -150,6 +150,20 @@
     color: var(--color-text-muted);
 }
 
+.actedByCaption {
+    margin-top: 2px;
+    font-size: 0.6875rem;
+    line-height: 1.3;
+    text-align: right;
+    opacity: 0.85;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.received .actedByCaption {
+    text-align: left;
+    color: var(--color-text-muted);
+}
+
 .statusIcon {
     display: inline-flex;
     align-items: center;

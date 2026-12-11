@@ -97,6 +97,12 @@ const guestStudentNavItems: AppNavItem[] = [
         label: 'Học tập miễn phí',
         dropdownItems: guestStudyMenuItems,
     },
+    {
+        id: 'messages',
+        label: 'Tin nhắn Trung tâm',
+        href: '/messages',
+        rightIcon: <UnreadBadge />,
+    },
 ]
 
 const studentNavItems: AppNavItem[] = [
@@ -458,6 +464,8 @@ export const getUserMenuItems = (
 
     switch (role) {
         case 'student':
+        case 'guest_student':
+        case 'guest':
         case 'teacher':
         case 'office_admin':
         case 'center_admin':
@@ -476,10 +484,15 @@ export const getUserMenuItems = (
     }
 
     return menu.map((item) => {
-        const { href, ...restOfItem } = item
+        const { href, onClick, ...restOfItem } = item
         return {
             ...restOfItem,
-            onClick: () => href && navigate(href),
+            onClick: (e) => {
+                onClick?.(e)
+                if (href) {
+                    navigate(href)
+                }
+            },
         }
     })
 }

@@ -101,12 +101,51 @@
     gap: var(--spacing-2);
 }
 
+.actionCell {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-2);
+    flex-wrap: wrap;
+}
+
 .actionSelect {
     padding: var(--spacing-1) var(--spacing-2);
     border: 1px solid var(--color-border);
     border-radius: var(--radius-md);
     font-size: var(--font-size-sm);
     background: var(--color-background);
+}
+
+.chatBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: var(--radius-md);
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary) 28%, transparent);
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary) 10%,
+        transparent
+    );
+    color: var(--color-brand-primary);
+    font-size: var(--font-size-sm);
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    transition:
+        background-color 150ms ease,
+        border-color 150ms ease;
+}
+
+.chatBtn:hover {
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary) 18%,
+        transparent
+    );
+    border-color: var(--color-brand-primary);
 }
 
 .pagination {
@@ -147,7 +186,8 @@
     cursor: not-allowed;
 }
 
-.loading, .error {
+.loading,
+.error {
     text-align: center;
     padding: var(--spacing-8);
     color: var(--color-text-secondary);
@@ -169,4 +209,11 @@
 
 .errorBox h3 {
     margin-bottom: var(--spacing-2);
+}
+
+.errorTitle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
 }

@@ -360,7 +360,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/flashcards',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <DeckListPage />
                             </ProtectedRoute>
                         ),
@@ -368,7 +370,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/flashcards/stats',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <DeckStatsPage />
                             </ProtectedRoute>
                         ),
@@ -376,7 +380,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/flashcards/custom/:deckId',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <DeckDetailHubPage isCustom />
                             </ProtectedRoute>
                         ),
@@ -384,7 +390,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/flashcards/custom/:deckId/study',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <CustomDeckStudyPage />
                             </ProtectedRoute>
                         ),
@@ -392,7 +400,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/flashcards/custom/:deckId/:mode',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <FlashcardModePage isCustom />
                             </ProtectedRoute>
                         ),
@@ -400,7 +410,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/flashcards/:deckId',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <DeckDetailHubPage />
                             </ProtectedRoute>
                         ),
@@ -408,7 +420,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/flashcards/:deckId/study',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <FlipCardStudyPage />
                             </ProtectedRoute>
                         ),
@@ -416,7 +430,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/flashcards/:deckId/stats',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <DeckStatsPage />
                             </ProtectedRoute>
                         ),
@@ -424,7 +440,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/flashcards/:deckId/:mode',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <FlashcardModePage />
                             </ProtectedRoute>
                         ),
@@ -464,7 +482,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/messages',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <MessagesPage />
                             </ProtectedRoute>
                         ),
@@ -472,7 +492,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/messages/direct/:userId',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <MessagesPage />
                             </ProtectedRoute>
                         ),
@@ -488,7 +510,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/pronunciation',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <PronunciationPracticePage />
                             </ProtectedRoute>
                         ),
@@ -496,7 +520,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/pronunciation/history',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <PronunciationHistoryPage />
                             </ProtectedRoute>
                         ),
@@ -504,7 +530,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/pronunciation/assessment',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <PronunciationAssessmentPage />
                             </ProtectedRoute>
                         ),

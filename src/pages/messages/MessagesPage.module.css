@@ -67,6 +67,89 @@
     letter-spacing: -0.015em;
 }
 
+.tabBar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--color-border-soft);
+    background: var(--color-surface-card);
+    flex-shrink: 0;
+}
+
+.tabBtn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: 7px 10px;
+    border-radius: var(--primitive-radius-md, 10px);
+    border: 1px solid transparent;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: var(--primitive-font-medium, 500);
+    cursor: pointer;
+    transition:
+        background-color 150ms ease,
+        color 150ms ease,
+        border-color 150ms ease;
+    white-space: nowrap;
+}
+
+.tabBtn:hover {
+    background: color-mix(in oklab, var(--color-brand-primary) 7%, transparent);
+    color: var(--color-text-primary);
+}
+
+.tabBtnActive {
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary) 12%,
+        transparent
+    );
+    border-color: color-mix(
+        in oklab,
+        var(--color-brand-primary) 24%,
+        transparent
+    );
+    color: var(--color-brand-primary);
+    font-weight: var(--primitive-font-semibold, 600);
+}
+
+:global([data-theme='dark']) .tabBtnActive {
+    background: rgba(75, 163, 195, 0.18);
+    border-color: rgba(75, 163, 195, 0.34);
+    color: var(--color-brand-accent);
+}
+
+.tabUnreadBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    border-radius: var(--primitive-radius-full, 9999px);
+    background: var(--color-brand-secondary);
+    color: var(--primitive-white, #ffffff);
+    font-size: 0.6875rem;
+    font-weight: var(--primitive-font-semibold, 600);
+    line-height: 1;
+}
+
+.centerSupportBar {
+    padding: 10px 14px 4px;
+    background: var(--color-surface-card);
+    flex-shrink: 0;
+}
+
+.centerSupportBarBtn {
+    width: 100%;
+    justify-content: center;
+}
+
 /* --- CHAT PANEL --- */
 .chatPanel {
     background-color: var(--color-surface-page);
@@ -125,6 +208,13 @@
     font-size: 0.875rem;
     line-height: 1.5;
     color: var(--color-text-muted);
+}
+
+.emptyActions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
 }
 
 /* --- DETAIL PANEL --- */

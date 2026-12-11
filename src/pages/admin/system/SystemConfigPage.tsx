@@ -3,6 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getAttendanceConfig, updateAttendanceConfig } from '@/lib/attendance'
 import type { AttendanceConfig } from '@/lib/attendance'
+import {
+    getCenterWelcomeConfig,
+    updateCenterWelcomeConfig,
+    type CenterWelcomeConfig,
+} from '@/lib/systemConfig'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
@@ -49,10 +54,13 @@ export default function SystemConfigPage() {
             showAlert('Gửi thông báo hệ thống thành công!', 'Thành công')
             setBroadcastTitle('')
             setBroadcastContent('')
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể gửi thông báo hệ thống. Vui lòng thử lại!'
             showAlert(
-                err.message ||
-                    'Không thể gửi thông báo hệ thống. Vui lòng thử lại!',
+                msg || 'Không thể gửi thông báo hệ thống. Vui lòng thử lại!',
                 'Thất bại'
             )
         } finally {
@@ -97,14 +105,85 @@ export default function SystemConfigPage() {
             )
             queryClient.invalidateQueries({ queryKey: ['attendanceConfig'] })
         },
-        onError: (error: any) => {
+        onError: (error: unknown) => {
             console.error('Update config failed:', error)
+            const msg =
+                error instanceof Error
+                    ? error.message
+                    : 'Có lỗi xảy ra khi cập nhật cấu hình.'
+            showAlert(msg || 'Có lỗi xảy ra khi cập nhật cấu hình.', 'Lỗi')
+        },
+    })
+
+    // Center Welcome Message Config
+    const { data: welcomeConfigData, isLoading: isWelcomeLoading } =
+        useQuery<CenterWelcomeConfig>({
+            queryKey: ['centerWelcomeConfig'],
+            queryFn: getCenterWelcomeConfig,
+        })
+
+    const [welcomeEnabled, setWelcomeEnabled] = useState(false)
+    const [welcomeMessage, setWelcomeMessage] = useState('')
+
+    useEffect(() => {
+        if (welcomeConfigData) {
+            setWelcomeEnabled(Boolean(welcomeConfigData.enabled))
+            setWelcomeMessage(welcomeConfigData.message || '')
+        }
+    }, [welcomeConfigData])
+
+    const updateWelcomeMutation = useMutation({
+        mutationFn: (payload: CenterWelcomeConfig) =>
+            updateCenterWelcomeConfig(payload),
+        onSuccess: () => {
             showAlert(
-                error.message || 'Có lỗi xảy ra khi cập nhật cấu hình.',
+                'Đã cập nhật tin nhắn chào mừng tự động thành công.',
+                'Thành công'
+            )
+            queryClient.invalidateQueries({ queryKey: ['centerWelcomeConfig'] })
+        },
+        onError: (error: unknown) => {
+            console.error('Update center welcome config failed:', error)
+            const msg =
+                error instanceof Error
+                    ? error.message
+                    : 'Không thể cập nhật tin nhắn chào mừng tự động.'
+            showAlert(
+                msg || 'Không thể cập nhật tin nhắn chào mừng tự động.',
                 'Lỗi'
             )
         },
     })
+
+    const handleSaveWelcome = () => {
+        const trimmedMessage = welcomeMessage.trim()
+        if (welcomeEnabled && !trimmedMessage) {
+            showAlert(
+                'Vui lòng nhập nội dung tin nhắn chào mừng khi kích hoạt tính năng này.',
+                'Lỗi nhập liệu'
+            )
+            return
+        }
+        if (welcomeMessage.length > 2000) {
+            showAlert(
+                'Nội dung tin nhắn chào mừng không được vượt quá 2000 ký tự.',
+                'Lỗi nhập liệu'
+            )
+            return
+        }
+
+        updateWelcomeMutation.mutate({
+            enabled: welcomeEnabled,
+            message: trimmedMessage,
+        })
+    }
+
+    const handleResetWelcome = () => {
+        if (welcomeConfigData) {
+            setWelcomeEnabled(Boolean(welcomeConfigData.enabled))
+            setWelcomeMessage(welcomeConfigData.message || '')
+        }
+    }
 
     const handleSave = () => {
         // Validate inputs
@@ -440,7 +519,13 @@ export default function SystemConfigPage() {
                             <select
                                 value={targetRole}
                                 onChange={(e) =>
-                                    setTargetRole(e.target.value as any)
+                                    setTargetRole(
+                                        e.target.value as
+                                            | 'student'
+                                            | 'teacher'
+                                            | 'admin'
+                                            | 'center_admin'
+                                    )
                                 }
                                 style={{
                                     width: '100%',
@@ -517,7 +602,13 @@ export default function SystemConfigPage() {
                         <select
                             value={broadcastPriority}
                             onChange={(e) =>
-                                setBroadcastPriority(e.target.value as any)
+                                setBroadcastPriority(
+                                    e.target.value as
+                                        | 'low'
+                                        | 'normal'
+                                        | 'high'
+                                        | 'urgent'
+                                )
                             }
                             style={{
                                 width: '100%',
@@ -551,6 +642,110 @@ export default function SystemConfigPage() {
                             {isSendingBroadcast
                                 ? 'Đang gửi...'
                                 : 'Gửi thông báo hệ thống'}
+                        </ButtonPrimary>
+                    </div>
+                </Card>
+
+                <Card className={s.configCard} style={{ marginTop: '24px' }}>
+                    <div className={s.cardHeader}>
+                        <h2 className={s.cardTitle}>
+                            Tin nhắn chào mừng tự động (Fanpage Trung tâm)
+                        </h2>
+                        <p className={s.cardDescription}>
+                            Cấu hình lời chào tự động gửi tới học viên hoặc
+                            khách khi họ mở hộp thư hỗ trợ Trung tâm lần đầu.
+                        </p>
+                    </div>
+
+                    <div className={s.formGroup}>
+                        <label className={s.toggleRow}>
+                            <input
+                                type="checkbox"
+                                className={s.toggleCheckbox}
+                                checked={welcomeEnabled}
+                                onChange={(e) =>
+                                    setWelcomeEnabled(e.target.checked)
+                                }
+                                disabled={
+                                    isWelcomeLoading ||
+                                    updateWelcomeMutation.isPending
+                                }
+                            />
+                            <span className={s.fieldLabel}>
+                                Tự động gửi lời chào khi học viên nhắn tin lần
+                                đầu
+                            </span>
+                        </label>
+                        <p className={s.fieldDescription}>
+                            Khi bật, hệ thống sẽ tự động gửi tin nhắn chào mừng
+                            ngay khi cuộc trò chuyện hỗ trợ mới được tạo.
+                        </p>
+                    </div>
+
+                    <div className={s.formGroup}>
+                        <div className={s.labelWrapper}>
+                            <label
+                                htmlFor="center-welcome-message"
+                                className={s.fieldLabel}
+                            >
+                                Nội dung tin nhắn chào mừng
+                            </label>
+                            <span className={s.charCounter}>
+                                {welcomeMessage.length}/2000
+                            </span>
+                        </div>
+                        <textarea
+                            id="center-welcome-message"
+                            className={s.textareaInput}
+                            value={welcomeMessage}
+                            onChange={(e) => setWelcomeMessage(e.target.value)}
+                            maxLength={2000}
+                            rows={5}
+                            required={welcomeEnabled}
+                            disabled={
+                                isWelcomeLoading ||
+                                updateWelcomeMutation.isPending
+                            }
+                            placeholder="Xin chào! Trung tâm Anh ngữ TungTung rất hân hạnh được hỗ trợ bạn. Bạn đang quan tâm đến khóa học hoặc lộ trình IELTS nào ạ?"
+                        />
+                        <p className={s.fieldDescription}>
+                            Tối đa 2000 ký tự. Nên nêu rõ khung giờ làm việc và
+                            gợi ý thông tin học viên cần cung cấp.
+                        </p>
+                    </div>
+
+                    <div className={s.actions}>
+                        <ButtonGhost
+                            onClick={handleResetWelcome}
+                            disabled={
+                                isWelcomeLoading ||
+                                updateWelcomeMutation.isPending ||
+                                !welcomeConfigData
+                            }
+                        >
+                            Khôi phục ban đầu
+                        </ButtonGhost>
+                        <ButtonPrimary
+                            onClick={handleSaveWelcome}
+                            disabled={
+                                isWelcomeLoading ||
+                                updateWelcomeMutation.isPending
+                            }
+                        >
+                            {updateWelcomeMutation.isPending ? (
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                    }}
+                                >
+                                    <span className={s.loadingSpinner} />
+                                    Đang lưu...
+                                </div>
+                            ) : (
+                                'Lưu thay đổi'
+                            )}
                         </ButtonPrimary>
                     </div>
                 </Card>

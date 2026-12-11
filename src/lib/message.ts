@@ -58,6 +58,8 @@ interface RawMessageRecord {
     is_starred?: boolean
     attachments?: Attachment[]
     sender?: RawMessageSender | null
+    acted_by_user_id?: string | null
+    acted_by?: RawMessageSender | null
 }
 
 const MESSAGE_STATUSES: ReadonlySet<string> = new Set([
@@ -115,25 +117,28 @@ function mapParticipant(member: BackendMemberResponse): Participant {
     }
 }
 
+function mapRawSender(raw: RawMessageSender, fallbackName = ''): Participant {
+    const originalFullName =
+        raw.full_name ||
+        `${raw.first_name || ''} ${raw.last_name || ''}`.trim() ||
+        fallbackName
+    const { firstName, lastName } = parseFullName(originalFullName)
+
+    return {
+        id: raw.id,
+        fullName: originalFullName,
+        firstName: raw.first_name ?? firstName,
+        lastName: raw.last_name ?? lastName,
+        avatarUrl: raw.avatar_url || null,
+        email: raw.email || '',
+    }
+}
+
 function mapMessage(msg: RawMessageRecord): Message {
     let sender: Participant | undefined
 
     if (msg.sender) {
-        const originalFullName =
-            msg.sender.full_name ||
-            `${msg.sender.first_name || ''} ${msg.sender.last_name || ''}`.trim() ||
-            msg.sender_name ||
-            ''
-        const { firstName, lastName } = parseFullName(originalFullName)
-
-        sender = {
-            id: msg.sender.id,
-            fullName: originalFullName,
-            firstName: msg.sender.first_name ?? firstName,
-            lastName: msg.sender.last_name ?? lastName,
-            avatarUrl: msg.sender.avatar_url || null,
-            email: msg.sender.email || '',
-        }
+        sender = mapRawSender(msg.sender, msg.sender_name || '')
     } else if (msg.sender_id && msg.sender_name) {
         const { firstName, lastName } = parseFullName(msg.sender_name)
         sender = {
@@ -145,6 +150,8 @@ function mapMessage(msg: RawMessageRecord): Message {
             email: '',
         }
     }
+
+    const actedBy = msg.acted_by ? mapRawSender(msg.acted_by) : null
 
     return {
         id: msg.id || msg.message_id || '',
@@ -160,6 +167,8 @@ function mapMessage(msg: RawMessageRecord): Message {
         isStarred: msg.is_starred,
         attachments: msg.attachments || [],
         sender,
+        actedByUserId: msg.acted_by_user_id ?? null,
+        actedBy,
     }
 }
 
@@ -178,6 +187,7 @@ function mapConversation(
         updatedAt: dto.last_message_at || new Date().toISOString(),
         participants: [],
         memberCount: dto.member_count,
+        isCenterSupport: Boolean(dto.is_center_support),
         lastMessage: dto.last_message
             ? {
                   id: dto.last_message.message_id,
@@ -225,6 +235,41 @@ export const messageApi = {
         return mapConversation(response)
     },
 
+    getCenterSupportConversation: async (): Promise<Conversation> => {
+        const response = await api<BackendConversationResponse>(
+            `${BASE_URL}/center-support`,
+            { method: 'GET' }
+        )
+        return mapConversation(response)
+    },
+
+    getCenterInbox: async (page = 1, limit = 50): Promise<Conversation[]> => {
+        try {
+            const response = await api<
+                PaginatedOrList<BackendConversationResponse>
+            >(`${BASE_URL}/center-inbox?page=${page}&limit=${limit}`, {
+                method: 'GET',
+            })
+            const data = Array.isArray(response)
+                ? response
+                : response.data || []
+            return data.map(mapConversation)
+        } catch (error) {
+            console.error('Error fetching center inbox:', error)
+            return []
+        }
+    },
+
+    openCenterInboxForLearner: async (
+        learnerUserId: string
+    ): Promise<Conversation> => {
+        const response = await api<BackendConversationResponse>(
+            `${BASE_URL}/center-inbox/${learnerUserId}`,
+            { method: 'POST' }
+        )
+        return mapConversation(response)
+    },
+
     // ========================================
     // MESSAGES
     // ========================================
@@ -254,6 +299,7 @@ export const messageApi = {
             room_id: payload.room_id,
             receiver_id: payload.receiver_id,
             content: payload.content,
+            ...(payload.as_center ? { as_center: true } : {}),
         }
 
         const response = await api<BackendMessageResponse>(`${BASE_URL}/send`, {

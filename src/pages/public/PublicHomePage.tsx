@@ -18,6 +18,7 @@ import s from './PublicHomePage.module.css'
 import { Helmet } from 'react-helmet-async'
 import PublicHeader from './PublicHeader'
 import { BrandLogo } from '@/components/common/brand/BrandLogo'
+import { OpenClassesSection } from '@/components/feature/public/OpenClassesSection'
 
 // Custom component for scroll reveal block
 const RevealBlock = ({
@@ -138,7 +139,8 @@ export default function PublicHomePage() {
     const isDark = theme === 'dark'
 
     const [courses, setCourses] = useState<PublicCourse[]>([])
-    const [, setClasses] = useState<PublicClass[]>([])
+    const [classes, setClasses] = useState<PublicClass[]>([])
+    const [classesLoading, setClassesLoading] = useState(true)
     const [openFaq, setOpenFaq] = useState<number | null>(0)
     const [showBackToTop, setShowBackToTop] = useState(false)
 
@@ -189,10 +191,32 @@ export default function PublicHomePage() {
             } catch (error) {
                 console.error('Failed to load public data', error)
                 setCourses(DEFAULT_COURSES)
+            } finally {
+                setClassesLoading(false)
             }
         }
         fetchData()
     }, [])
+
+    const formatDateVi = (dateStr: string) => {
+        const parsed = new Date(dateStr)
+        if (Number.isNaN(parsed.getTime())) return dateStr
+        return parsed.toLocaleDateString('vi-VN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+        })
+    }
+
+    const handleSelectOpenClass = (cls: PublicClass) => {
+        setFormData((prev) => ({
+            ...prev,
+            intent: `Quan tâm lớp ${cls.name} (${cls.course_name}, khai giảng ${formatDateVi(cls.start_date)})`,
+        }))
+        document
+            .getElementById('consultation')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
 
     const scrollToTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -257,11 +281,15 @@ export default function PublicHomePage() {
                 target_band: '',
                 intent: '',
             })
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to submit lead', error)
+            const errObj = error as {
+                response?: { data?: { message?: string } }
+                message?: string
+            }
             const msg =
-                error?.response?.data?.message ||
-                error?.message ||
+                errObj?.response?.data?.message ||
+                (error instanceof Error ? error.message : undefined) ||
                 'Có lỗi xảy ra, vui lòng thử lại sau.'
             await alert(msg)
         } finally {
@@ -819,6 +847,17 @@ export default function PublicHomePage() {
                         </div>
                     </RevealBlock>
 
+                    {/* Open Classes Section */}
+                    <RevealBlock className={s.section} id="open-classes">
+                        <OpenClassesSection
+                            classes={classes}
+                            isLoading={classesLoading}
+                            isDark={isDark}
+                            formatLevel={formatLevel}
+                            onSelectClass={handleSelectOpenClass}
+                        />
+                    </RevealBlock>
+
                     {/* Interactive FAQ Section */}
                     <RevealBlock className={s.section} id="faq">
                         <div className={s.sectionHeader}>
@@ -982,6 +1021,24 @@ export default function PublicHomePage() {
                                                 setFormData({
                                                     ...formData,
                                                     target_band: e.target.value,
+                                                })
+                                            }
+                                        />
+                                    </div>
+
+                                    <div className={s.formGroup}>
+                                        <label className={s.label}>
+                                            Lớp học / Nhu cầu tư vấn
+                                        </label>
+                                        <input
+                                            className={s.input}
+                                            type="text"
+                                            placeholder="Ví dụ: Quan tâm lớp IELTS Foundation buổi tối"
+                                            value={formData.intent || ''}
+                                            onChange={(e) =>
+                                                setFormData({
+                                                    ...formData,
+                                                    intent: e.target.value,
                                                 })
                                             }
                                         />

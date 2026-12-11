@@ -17,7 +17,6 @@ import {
     MicIcon,
     CalendarIcon,
     CloseIcon,
-    SparklesIcon,
 } from '@/components/feature/pronunciation/PronunciationIcons'
 import type {
     PronunciationPracticeResponse,
