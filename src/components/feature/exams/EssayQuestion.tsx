@@ -1,6 +1,5 @@
-import { useState, useEffect } from 'react'
+import { useMemo } from 'react'
 import s from './EssayQuestion.module.css'
-import InputField from '@/components/common/input/InputField'
 
 interface EssayQuestionProps {
     questionId: string
@@ -22,63 +21,87 @@ export function EssayQuestion({
     onChange,
     registerRef,
     minWords = 150,
-    maxWords = 250,
     hideHeader = false,
 }: EssayQuestionProps) {
-    const [wordCount, setWordCount] = useState(0)
-
-    useEffect(() => {
-        const words = value.trim().split(/\s+/).filter(Boolean)
-        setWordCount(words.length)
+    const wordCount = useMemo(() => {
+        const trimmed = value.trim()
+        if (!trimmed) return 0
+        return trimmed.split(/\s+/).filter(Boolean).length
     }, [value])
 
-    const getWordCountColor = () => {
-        if (wordCount < minWords) return '#dc2626'
-        if (wordCount > maxWords) return '#f59e0b'
-        return '#10b981'
-    }
+    const charCount = value.length
+    const hasMetMinimum = wordCount >= minWords
 
     return (
         <div
             ref={(el) => registerRef(questionId, el)}
             className={s.essayContainer}
         >
-            {!hideHeader && (
-                <div className={s.essayHeader}>
-                    <p className={s.questionText}>
-                        <strong>{questionNumber}.</strong> {questionText}
-                    </p>
-                    <div
-                        className={s.wordCount}
-                        style={{ color: getWordCountColor() }}
-                    >
-                        {wordCount} / {minWords}-{maxWords} words
-                    </div>
+            <div className={s.essayToolbar}>
+                <div className={s.toolbarLeft}>
+                    {!hideHeader && questionText ? (
+                        <p className={s.questionText}>
+                            <strong>{questionNumber}.</strong> {questionText}
+                        </p>
+                    ) : (
+                        <span className={s.editorLabel}>Your Response</span>
+                    )}
                 </div>
-            )}
 
-            {hideHeader && (
                 <div
-                    className={s.wordCount}
-                    style={{
-                        color: getWordCountColor(),
-                        marginBottom: '12px',
-                        textAlign: 'right',
-                    }}
+                    className={`${s.wordCountPill} ${
+                        hasMetMinimum
+                            ? s.wordCountPillMet
+                            : wordCount > 0
+                              ? s.wordCountPillActive
+                              : ''
+                    }`}
+                    aria-live="polite"
                 >
-                    {wordCount} / {minWords}-{maxWords} words
+                    <span className={s.wordCountNum}>{wordCount}</span>
+                    <span className={s.wordCountTarget}>
+                        / {minWords}+ words
+                    </span>
                 </div>
-            )}
+            </div>
 
-            <InputField
-                fullWidth
-                multiline={true}
-                className={s.essayTextarea}
-                value={value}
-                onChange={(e) => onChange(e.target.value)}
-                placeholder="Write your essay here..."
-                rows={15}
-            />
+            <div className={s.textareaWrap}>
+                <textarea
+                    id={`essay-editor-${questionId}`}
+                    className={s.essayTextarea}
+                    value={value}
+                    onChange={(e) => onChange(e.target.value)}
+                    placeholder="Type your response here..."
+                    spellCheck={false}
+                    autoCorrect="off"
+                    autoCapitalize="off"
+                    aria-label="Essay response editor"
+                />
+            </div>
+
+            <div className={s.essayFooterBar}>
+                <div className={s.footerStats}>
+                    <span>
+                        Words: <strong>{wordCount}</strong>
+                    </span>
+                    <span className={s.statDivider} aria-hidden="true">
+                        ·
+                    </span>
+                    <span>
+                        Characters: <strong>{charCount}</strong>
+                    </span>
+                </div>
+
+                <span
+                    className={`${s.requirementStatus} ${
+                        hasMetMinimum ? s.requirementStatusMet : ''
+                    }`}
+                >
+                    {hasMetMinimum
+                        ? `Minimum word count met (${minWords}+ words)`
+                        : `Minimum required: ${minWords} words`}
+                </span>
+            </div>
         </div>
     )
 }

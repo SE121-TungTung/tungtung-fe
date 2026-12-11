@@ -89,19 +89,19 @@ const REACTIONS: Array<{
         type: 'like',
         label: 'Thích',
         Icon: ThumbsUpIcon,
-        activeColor: '#3b82f6',
+        activeColor: 'var(--color-brand-primary)',
     },
     {
         type: 'heart',
         label: 'Yêu thích',
         Icon: HeartIcon,
-        activeColor: '#ef4444',
+        activeColor: 'var(--color-brand-secondary)',
     },
     {
         type: 'understood',
         label: 'Đã hiểu',
         Icon: CheckBadgeIcon,
-        activeColor: '#22c55e',
+        activeColor: 'var(--color-brand-accent)',
     },
 ]
 

@@ -307,3 +307,44 @@ export const RATING_DESCRIPTIONS: Record<FSRSRating, string> = {
     [FSRSRating.GOOD]: 'Nhớ được',
     [FSRSRating.EASY]: 'Nhớ ngay',
 }
+
+// ── Study Studio & Multi-Mode Gamification Types ─────────────────────────────
+
+export type StudyStudioTab = 'flip' | 'quiz' | 'write' | 'match' | 'blitz'
+
+export type CardFaceOrientation = 'term-first' | 'def-first'
+
+export type AIQuizQuestionType =
+    'contextual_mcq' | 'cloze_sentence' | 'definition_match' | 'synonym_usage'
+
+export interface AIStudyQuizQuestion {
+    id: string
+    card_id: string
+    word: string
+    question_type: AIQuizQuestionType
+    prompt: string
+    options: string[]
+    correct_index: number
+    explanation_vi: string
+    memory_tip: string | null
+}
+
+export interface AIStudyQuizResponse {
+    source: 'ai' | 'smart_local'
+    questions: AIStudyQuizQuestion[]
+}
+
+export interface AICardInsight {
+    card_id: string
+    word: string
+    memory_tip_vi: string
+    synonyms: string[]
+    collocations: string[]
+    source: 'ai' | 'smart_local'
+}
+
+export interface StudyActivityPayload {
+    mode: 'quiz' | 'write' | 'match' | 'blitz'
+    cards_practiced: number
+    score_pct?: number
+}

@@ -17,6 +17,7 @@ import { useAnswerManager } from '@/hooks/useAnswerManager'
 import { useTestSubmit } from '@/hooks/useTestSubmit'
 import { useDialog } from '@/hooks/useDialog'
 import { useExamExitGuard } from '@/hooks/useExamExitGuard'
+import { useForceLightExamTheme } from '@/hooks/useForceLightExamTheme'
 
 // Shared Components
 import { TestHeader } from '@/components/feature/exams/shared/TextHeader'
@@ -46,6 +47,7 @@ import FileIcon from '@/assets/File.svg'
 // MAIN WRAPPER COMPONENT
 // ============================================
 export default function TestTakerWrapper() {
+    useForceLightExamTheme()
     const { testId, attemptId } = useParams<{
         testId: string
         attemptId: string

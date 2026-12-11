@@ -5,6 +5,7 @@ import s from './do/ReadingTestPage.module.css'
 import SentenceCompletionQuestion from '@/components/feature/exams/SentenceCompletionQuestion'
 import TrueFalseNotGivenQuestion from '@/components/feature/exams/TrueFalseNotGivenQuestion'
 import MultipleChoiceQuestion from '@/components/feature/exams/MultipleChoiceQuestion'
+import MultiSelectChoiceGroup from '@/components/feature/exams/MultiSelectChoiceGroup'
 import { SpeakingQuestion } from '@/components/feature/exams/SpeakingQuestion'
 import { EssayQuestion } from '@/components/feature/exams/EssayQuestion'
 
@@ -161,6 +162,43 @@ export const UniversalQuestionRenderer =
                         onToggleReview={onToggleReview}
                     />
                 )
+            }
+
+            if (
+                groupType === QuestionType.MULTIPLE_CHOICE &&
+                group.questions.length === 2
+            ) {
+                const [firstQ, secondQ] = group.questions
+                const opts1 = firstQ.options ?? []
+                const opts2 = secondQ.options ?? []
+                const hasIdenticalOptions =
+                    opts1.length >= 4 &&
+                    opts1.length === opts2.length &&
+                    opts1.every(
+                        (opt, idx) =>
+                            (opt.key || String.fromCharCode(65 + idx)) ===
+                            (opts2[idx]?.key || String.fromCharCode(65 + idx))
+                    )
+                const isChooseTwoPrompt =
+                    /choose\s+two/i.test(group.instructions || '') ||
+                    /\((?:first|second)\s+choice/i.test(
+                        firstQ.questionText || ''
+                    ) ||
+                    /which\s+two/i.test(firstQ.questionText || '')
+
+                if (hasIdenticalOptions && isChooseTwoPrompt) {
+                    return (
+                        <MultiSelectChoiceGroup
+                            key={group.id}
+                            questions={[firstQ, secondQ]}
+                            answers={answers}
+                            onAnswerChange={onAnswerChange}
+                            registerRef={registerRef}
+                            reviewed={reviewed}
+                            onToggleReview={onToggleReview}
+                        />
+                    )
+                }
             }
             return (
                 <>

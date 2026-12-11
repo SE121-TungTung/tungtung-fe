@@ -50,6 +50,12 @@ const RoadmapPage = lazy(() => import('@/pages/student/roadmap/RoadmapPage'))
 const DeckListPage = lazy(
     () => import('@/pages/student/flashcards/DeckListPage')
 )
+const DeckDetailHubPage = lazy(
+    () => import('@/pages/student/flashcards/DeckDetailHubPage')
+)
+const FlashcardModePage = lazy(
+    () => import('@/pages/student/flashcards/FlashcardModePage')
+)
 const FlipCardStudyPage = lazy(
     () => import('@/pages/student/flashcards/FlipCardStudyPage')
 )
@@ -153,6 +159,9 @@ const GASchedulePage = lazy(
 const AuditLogPage = lazy(() => import('@/pages/admin/audit/AuditLogPage'))
 const SystemConfigPage = lazy(
     () => import('@/pages/admin/system/SystemConfigPage')
+)
+const StreakConfigPage = lazy(
+    () => import('@/pages/admin/system/StreakConfigPage')
 )
 const ChatbotUploadPage = lazy(
     () => import('@/pages/admin/system/ChatbotUploadPage')
@@ -344,6 +353,38 @@ export const router = createBrowserRouter([
                         ),
                     },
                     {
+                        path: '/student/flashcards/custom/:deckId',
+                        element: (
+                            <ProtectedRoute allowedRoles={['student']}>
+                                <DeckDetailHubPage isCustom />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/student/flashcards/custom/:deckId/study',
+                        element: (
+                            <ProtectedRoute allowedRoles={['student']}>
+                                <CustomDeckStudyPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/student/flashcards/custom/:deckId/:mode',
+                        element: (
+                            <ProtectedRoute allowedRoles={['student']}>
+                                <FlashcardModePage isCustom />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/student/flashcards/:deckId',
+                        element: (
+                            <ProtectedRoute allowedRoles={['student']}>
+                                <DeckDetailHubPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
                         path: '/student/flashcards/:deckId/study',
                         element: (
                             <ProtectedRoute allowedRoles={['student']}>
@@ -360,10 +401,10 @@ export const router = createBrowserRouter([
                         ),
                     },
                     {
-                        path: '/student/flashcards/custom/:deckId/study',
+                        path: '/student/flashcards/:deckId/:mode',
                         element: (
                             <ProtectedRoute allowedRoles={['student']}>
-                                <CustomDeckStudyPage />
+                                <FlashcardModePage />
                             </ProtectedRoute>
                         ),
                     },
@@ -750,6 +791,16 @@ export const router = createBrowserRouter([
                                 allowedRoles={['system_admin', 'center_admin']}
                             >
                                 <SystemConfigPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/system/streak',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['system_admin', 'center_admin']}
+                            >
+                                <StreakConfigPage />
                             </ProtectedRoute>
                         ),
                     },

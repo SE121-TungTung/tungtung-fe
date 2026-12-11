@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -8,7 +8,11 @@ import {
 } from '@/lib/pronunciation'
 import { createCard, getDeckList } from '@/lib/flashcard'
 import { useSession } from '@/stores/session.store'
-import type { TargetType } from '@/types/pronunciation.types'
+import type {
+    PronunciationWordListItem,
+    PronunciationWordListResponse,
+    TargetType,
+} from '@/types/pronunciation.types'
 import s from './TargetLinkActions.module.css'
 
 interface TargetLinkActionsProps {
@@ -18,6 +22,8 @@ interface TargetLinkActionsProps {
 }
 
 const WORD_LIST_KEY = ['pronunciation-word-list'] as const
+
+const normKey = (text: string) => text.trim().toLowerCase().replace(/\s+/g, ' ')
 
 /**
  * Hành động liên kết Pronunciation -> Flashcard cho từ/câu đang luyện:
@@ -37,6 +43,14 @@ export function TargetLinkActions({
         ok: boolean
         text: string
     } | null>(null)
+    const [listMsg, setListMsg] = useState<{
+        ok: boolean
+        text: string
+    } | null>(null)
+
+    useEffect(() => {
+        setListMsg(null)
+    }, [targetText])
 
     const { data: wordList } = useQuery({
         queryKey: WORD_LIST_KEY,
@@ -57,10 +71,8 @@ export function TargetLinkActions({
         [decks, userId]
     )
 
-    const key = targetText.trim().toLowerCase()
-    const existing = wordList?.items.find(
-        (i) => i.target_text.trim().toLowerCase() === key
-    )
+    const key = normKey(targetText)
+    const existing = wordList?.items.find((i) => normKey(i.target_text) === key)
 
     const invalidate = () =>
         queryClient.invalidateQueries({ queryKey: WORD_LIST_KEY })
@@ -70,14 +82,61 @@ export function TargetLinkActions({
             addToPronunciationWordList({
                 target_text: targetText,
                 target_type: targetType === 'word' ? 'word' : 'sentence',
-                ipa: ipa ?? undefined,
+                ipa: ipa ? ipa.slice(0, 200) : undefined,
             }),
-        onSuccess: invalidate,
+        onSuccess: (created: PronunciationWordListItem) => {
+            queryClient.setQueryData<PronunciationWordListResponse>(
+                WORD_LIST_KEY,
+                (prev) => {
+                    if (!prev) return { items: [created], total: 1 }
+                    const exists = prev.items.some((i) => i.id === created.id)
+                    if (exists) return prev
+                    return {
+                        items: [created, ...prev.items],
+                        total: prev.total + 1,
+                    }
+                }
+            )
+            invalidate()
+            setListMsg({
+                ok: true,
+                text: 'Đã lưu vào danh sách luyện (tab Của tôi).',
+            })
+        },
+        onError: (err: Error) => {
+            setListMsg({
+                ok: false,
+                text: err.message || 'Không thể lưu vào danh sách luyện.',
+            })
+        },
     })
 
     const removeMutation = useMutation({
         mutationFn: (id: string) => removeFromPronunciationWordList(id),
-        onSuccess: invalidate,
+        onSuccess: (_data, id) => {
+            queryClient.setQueryData<PronunciationWordListResponse>(
+                WORD_LIST_KEY,
+                (prev) => {
+                    if (!prev) return prev
+                    const nextItems = prev.items.filter((i) => i.id !== id)
+                    return {
+                        items: nextItems,
+                        total: Math.max(0, nextItems.length),
+                    }
+                }
+            )
+            invalidate()
+            setListMsg({
+                ok: true,
+                text: 'Đã bỏ khỏi danh sách luyện.',
+            })
+        },
+        onError: (err: Error) => {
+            setListMsg({
+                ok: false,
+                text: err.message || 'Không thể xóa khỏi danh sách luyện.',
+            })
+        },
     })
 
     const cardMutation = useMutation({
@@ -113,15 +172,22 @@ export function TargetLinkActions({
                     className={`${s.btn} ${existing ? s.btnActive : ''}`}
                     disabled={busy || !targetText.trim()}
                     aria-pressed={!!existing}
-                    onClick={() =>
-                        existing
-                            ? removeMutation.mutate(existing.id)
-                            : addMutation.mutate()
-                    }
+                    onClick={() => {
+                        setListMsg(null)
+                        if (existing) {
+                            removeMutation.mutate(existing.id)
+                        } else {
+                            addMutation.mutate()
+                        }
+                    }}
                 >
-                    {existing
-                        ? 'Trong danh sách luyện'
-                        : 'Lưu vào danh sách luyện'}
+                    {addMutation.isPending
+                        ? 'Đang lưu...'
+                        : removeMutation.isPending
+                          ? 'Đang xóa...'
+                          : existing
+                            ? 'Đã lưu (Bỏ lưu)'
+                            : 'Lưu vào danh sách luyện'}
                 </button>
 
                 {existing?.flashcard_id && existing.deck_id ? (
@@ -185,6 +251,12 @@ export function TargetLinkActions({
                         </>
                     )}
                 </div>
+            )}
+
+            {listMsg && (
+                <span className={listMsg.ok ? s.msgOk : s.msgErr} role="status">
+                    {listMsg.text}
+                </span>
             )}
 
             {flashMsg && (

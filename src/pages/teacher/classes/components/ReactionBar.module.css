@@ -1,9 +1,9 @@
-/* ReactionBar.module.css — Reaction buttons with SVG icons */
+/* ReactionBar.module.css — Mode-Aware Glass Reaction Buttons */
 
 .reactionBar {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 6px;
     flex-wrap: wrap;
 }
 
@@ -11,13 +11,14 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    padding: 4px 10px;
+    padding: 5px 11px;
     border-radius: 20px;
-    border: 1.5px solid transparent;
-    background: transparent;
-    color: var(--text-secondary, #64748b);
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    color: var(--color-text-secondary);
+    font-family: var(--primitive-font-sans);
     font-size: 12px;
-    font-weight: 500;
+    font-weight: var(--primitive-font-medium);
     cursor: pointer;
     transition:
         background 0.15s ease,
@@ -30,8 +31,9 @@
 }
 
 .reactionBtn:hover:not(:disabled) {
-    background: rgba(100, 116, 139, 0.08);
-    border-color: rgba(100, 116, 139, 0.25);
+    background: color-mix(in srgb, var(--color-brand-accent) 12%, transparent);
+    border-color: var(--color-brand-accent);
+    color: var(--color-text-primary);
 }
 
 .reactionBtn:active:not(:disabled) {
@@ -43,15 +45,24 @@
     opacity: 0.7;
 }
 
-/* Active state: border and background tinted with active color */
+/* Active state: border and background tinted with active brand token */
 .reactionBtn.active {
-    border-color: var(--active-color, #3b82f6);
+    border-color: var(--active-color, var(--color-brand-primary));
     background: color-mix(
         in srgb,
-        var(--active-color, #3b82f6) 10%,
+        var(--active-color, var(--color-brand-primary)) 14%,
         transparent
     );
-    color: var(--active-color, #3b82f6);
+    color: var(--active-color, var(--color-brand-primary));
+}
+
+:global([data-theme='dark']) .reactionBtn.active {
+    border-color: color-mix(
+        in srgb,
+        var(--active-color, var(--color-brand-accent)) 65%,
+        #ffffff
+    );
+    color: var(--color-text-primary);
 }
 
 .reactionIcon {
@@ -69,7 +80,7 @@
 }
 
 .reactionCount {
-    font-weight: 600;
+    font-weight: var(--primitive-font-semibold);
     min-width: 10px;
     text-align: center;
 }

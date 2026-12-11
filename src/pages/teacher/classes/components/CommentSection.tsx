@@ -335,19 +335,25 @@ function CommentItem({
                 {/* Replies (1 cấp) */}
                 {!isReply && comment.replies?.length > 0 && (
                     <div className={s.repliesList}>
-                        {comment.replies.map((reply) => (
-                            <CommentItem
-                                key={reply.id}
-                                comment={reply}
-                                classId={classId}
-                                postId={postId}
-                                currentUserId={currentUserId}
-                                currentUserRole={currentUserRole}
-                                teacherId={teacherId}
-                                isLocked={isLocked}
-                                isReply
-                            />
-                        ))}
+                        {[...comment.replies]
+                            .sort(
+                                (a, b) =>
+                                    new Date(a.created_at).getTime() -
+                                    new Date(b.created_at).getTime()
+                            )
+                            .map((reply) => (
+                                <CommentItem
+                                    key={reply.id}
+                                    comment={reply}
+                                    classId={classId}
+                                    postId={postId}
+                                    currentUserId={currentUserId}
+                                    currentUserRole={currentUserRole}
+                                    teacherId={teacherId}
+                                    isLocked={isLocked}
+                                    isReply
+                                />
+                            ))}
                     </div>
                 )}
             </div>

@@ -8,22 +8,21 @@ import {
     hideDeck,
     type CreateDeckPayload,
 } from '@/lib/flashcard'
+import { getCustomDecks } from '@/lib/self-study'
 import Skeleton from '@/components/effect/Skeleton'
 import type { FlashcardDeck } from '@/types/flashcard'
 import { DECK_LEVEL_LABELS, DECK_TOPIC_LABELS } from '@/types/flashcard'
 import {
-    SparklesIcon,
-    LayersIcon,
-    FlameIcon,
-    CheckCircleIcon,
-    BookOpenIcon,
     PlusIcon,
     BarChartIcon,
     ArrowRightIcon,
     InboxIcon,
     SettingsIcon,
     EyeOffIcon,
+    SearchIcon,
+    SparklesIcon,
 } from '@/components/flashcard/FlashcardIcons'
+import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
 import { CreateDeckModal } from '@/components/flashcard/CreateDeckModal'
 import { ManageDeckModal } from '@/components/flashcard/ManageDeckModal'
 import { HideDeckModal } from '@/components/flashcard/HideDeckModal'
@@ -41,12 +40,19 @@ export default function DeckListPage() {
     const queryClient = useQueryClient()
     const [page] = useState(1)
     const [selectedTopic, setSelectedTopic] = useState<string>('all')
+    const [searchQuery, setSearchQuery] = useState('')
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
     const [managingDeck, setManagingDeck] = useState<FlashcardDeck | null>(null)
+    const [hidingDeck, setHidingDeck] = useState<FlashcardDeck | null>(null)
 
     const { data, isLoading } = useQuery({
         queryKey: ['flashcard-decks', page],
-        queryFn: () => getDeckList({ page, limit: 20 }),
+        queryFn: () => getDeckList({ page, limit: 30 }),
+    })
+
+    const { data: customDecksData } = useQuery({
+        queryKey: ['custom-decks'],
+        queryFn: getCustomDecks,
     })
 
     const { data: stats } = useQuery({
@@ -67,8 +73,6 @@ export default function DeckListPage() {
         await createMutation.mutateAsync(payload)
     }
 
-    const [hidingDeck, setHidingDeck] = useState<FlashcardDeck | null>(null)
-
     const hideMutation = useMutation({
         mutationFn: ({ deckId, reason }: { deckId: string; reason: string }) =>
             hideDeck(deckId, reason),
@@ -79,149 +83,152 @@ export default function DeckListPage() {
     })
 
     const decks = data?.decks ?? []
+    const customDecks = customDecksData?.items ?? []
 
-    // Filter decks by topic
     const filteredDecks = useMemo(() => {
-        if (selectedTopic === 'all') return decks
-        return decks.filter(
-            (d) =>
-                d.topicTag?.toLowerCase() === selectedTopic.toLowerCase() ||
-                d.level?.toLowerCase() === selectedTopic.toLowerCase()
-        )
-    }, [decks, selectedTopic])
+        const q = searchQuery.trim().toLowerCase()
+        return decks.filter((d) => {
+            if (selectedTopic === 'due' && d.dueTodayCount <= 0) return false
+            if (selectedTopic === 'mine' && d.createdBy !== currentUserId)
+                return false
+            if (
+                !['all', 'due', 'mine'].includes(selectedTopic) &&
+                d.topicTag?.toLowerCase() !== selectedTopic.toLowerCase() &&
+                d.level?.toLowerCase() !== selectedTopic.toLowerCase()
+            ) {
+                return false
+            }
+            if (!q) return true
+            return (
+                d.title.toLowerCase().includes(q) ||
+                (d.description && d.description.toLowerCase().includes(q))
+            )
+        })
+    }, [decks, selectedTopic, searchQuery, currentUserId])
 
-    // Total due cards across decks
     const totalDue = decks.reduce((sum, d) => sum + (d.dueTodayCount || 0), 0)
 
     const topics = [
         { id: 'all', label: 'Tất cả' },
+        { id: 'due', label: 'Cần ôn hôm nay' },
+        { id: 'mine', label: 'Của tôi' },
         { id: 'ielts', label: 'IELTS' },
         { id: 'toeic', label: 'TOEIC' },
         { id: 'academic', label: 'Học thuật' },
+        { id: 'business', label: 'Kinh doanh' },
         { id: 'general', label: 'Tổng quát' },
     ]
 
     return (
         <div className={styles.container}>
-            {/* ── Centered Hero Header (Chuẩn Template Pronunciation) ────────── */}
-            <div className={styles.pageHeaderCentered}>
-                <div className={styles.badgeLabel}>
-                    <SparklesIcon size={14} />
-                    <span>Phương Pháp Ôn Tập Ngắt Quãng</span>
-                </div>
-                <h1 className={styles.pageTitle}>
-                    <span>Bộ Thẻ Ghi Nhớ </span>
-                    <span className={styles.gradientText}>
-                        Flashcard Thông Minh
+            {/* ── Unified Student Hero Header ─────────────────────────────── */}
+            <StudentPageHeader
+                badge="Ôn tập ngắt quãng FSRS"
+                badgeIcon={<SparklesIcon size={13} />}
+                title="Thư viện"
+                gradientTitle="Flashcard Thông Minh"
+                description="Chọn một bộ thẻ để học tập trung bằng Flashcard hoặc luyện tập qua Quiz AI, Điền chữ và Ghép thẻ."
+                actions={
+                    <>
+                        <button
+                            type="button"
+                            className={styles.primaryBtn}
+                            onClick={() => setIsCreateModalOpen(true)}
+                        >
+                            <PlusIcon size={16} />
+                            <span>Tạo bộ thẻ mới</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            onClick={() =>
+                                navigate('/student/flashcards/stats')
+                            }
+                        >
+                            <BarChartIcon size={16} />
+                            <span>Thống kê tiến độ</span>
+                        </button>
+                    </>
+                }
+            />
+
+            {/* ── Compact Glass KPI Row (No Icon-Box Overuse) ─────────────── */}
+            <div className={styles.kpiRow}>
+                <div className={styles.kpiItem}>
+                    <span className={styles.kpiLabel}>Bộ thẻ hiện có</span>
+                    <span className={styles.kpiValue}>
+                        {decks.length + customDecks.length}
                     </span>
-                </h1>
-                <p className={styles.pageDescription}>
-                    Ứng dụng phương pháp ôn tập ngắt quãng thông minh giúp tối
-                    ưu hóa đường cong trí nhớ, ghi nhớ từ vựng sâu sắc và bền
-                    vững theo thời gian.
-                </p>
-
-                {/* Toolbar cân đối */}
-                <div className={styles.toolbar}>
-                    <button
-                        type="button"
-                        className={styles.primaryBtn}
-                        onClick={() => setIsCreateModalOpen(true)}
+                </div>
+                <div className={styles.kpiDivider} aria-hidden="true" />
+                <div className={styles.kpiItem}>
+                    <span className={styles.kpiLabel}>Cần ôn hôm nay</span>
+                    <span
+                        className={`${styles.kpiValue} ${styles.kpiValueAccent}`}
                     >
-                        <PlusIcon size={18} />
-                        <span>Tạo Bộ Thẻ Mới</span>
-                    </button>
-                    <button
-                        type="button"
-                        className={styles.secondaryBtn}
-                        onClick={() => navigate('/student/flashcards/stats')}
-                    >
-                        <BarChartIcon size={18} />
-                        <span>Thống Kê Cá Nhân</span>
-                    </button>
+                        {stats?.dueToday ?? totalDue}
+                    </span>
+                </div>
+                <div className={styles.kpiDivider} aria-hidden="true" />
+                <div className={styles.kpiItem}>
+                    <span className={styles.kpiLabel}>Đã ghi nhớ sâu</span>
+                    <span className={styles.kpiValue}>
+                        {stats?.totalMastered ?? 0}
+                    </span>
                 </div>
             </div>
 
-            {/* ── Overview Stats Banner ─────────────────────────────────────── */}
-            <div className={styles.statsBanner}>
-                <div className={styles.statItem}>
-                    <div className={styles.statIcon}>
-                        <LayersIcon size={22} />
-                    </div>
-                    <div className={styles.statMeta}>
-                        <span className={styles.statLabel}>Tổng số bộ thẻ</span>
-                        <span className={styles.statValue}>{decks.length}</span>
-                    </div>
+            {/* ── Search + Filter Pills ────────────────────────────────────── */}
+            <div className={styles.filterToolbar}>
+                <div className={styles.filterRow}>
+                    {topics.map((t) => (
+                        <button
+                            key={t.id}
+                            type="button"
+                            className={`${styles.filterPill} ${selectedTopic === t.id ? styles.filterPillActive : ''}`}
+                            onClick={() => setSelectedTopic(t.id)}
+                        >
+                            {t.label}
+                        </button>
+                    ))}
                 </div>
 
-                <div className={styles.statItem}>
-                    <div className={`${styles.statIcon} ${styles.statIconDue}`}>
-                        <FlameIcon size={22} />
-                    </div>
-                    <div className={styles.statMeta}>
-                        <span className={styles.statLabel}>Cần ôn hôm nay</span>
-                        <span className={styles.statValue}>
-                            {stats?.dueToday ?? totalDue}
-                        </span>
-                    </div>
-                </div>
-
-                <div className={styles.statItem}>
-                    <div
-                        className={`${styles.statIcon} ${styles.statIconMastered}`}
-                    >
-                        <CheckCircleIcon size={22} />
-                    </div>
-                    <div className={styles.statMeta}>
-                        <span className={styles.statLabel}>Đã ghi nhớ sâu</span>
-                        <span className={styles.statValue}>
-                            {stats?.totalMastered ?? 0}
-                        </span>
-                    </div>
+                <div className={styles.searchBox}>
+                    <SearchIcon size={14} className={styles.searchIcon} />
+                    <input
+                        type="text"
+                        className={styles.searchInput}
+                        placeholder="Tìm bộ thẻ..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                    />
                 </div>
             </div>
 
-            {/* ── Filter Pills ───────────────────────────────────────────── */}
-            <div className={styles.filterRow}>
-                {topics.map((t) => (
-                    <button
-                        key={t.id}
-                        type="button"
-                        className={`${styles.filterPill} ${selectedTopic === t.id ? styles.filterPillActive : ''}`}
-                        onClick={() => setSelectedTopic(t.id)}
-                    >
-                        {t.label}
-                    </button>
-                ))}
-            </div>
-
-            {/* ── Decks Grid ─────────────────────────────────────────────── */}
+            {/* ── Decks Grid ───────────────────────────────────────────────── */}
             {isLoading ? (
                 <div className={styles.grid}>
-                    {[1, 2, 3, 4].map((i) => (
-                        <Skeleton key={i} height="230px" />
+                    {[1, 2, 3, 4, 5, 6].map((i) => (
+                        <Skeleton key={i} height="196px" />
                     ))}
                 </div>
             ) : filteredDecks.length === 0 ? (
                 <div className={styles.emptyCard}>
-                    <div className={styles.emptyIconWrapper}>
-                        <InboxIcon size={32} />
-                    </div>
+                    <InboxIcon size={28} className={styles.emptyIcon} />
                     <h3 className={styles.emptyTitle}>
                         Chưa tìm thấy bộ thẻ nào
                     </h3>
                     <p className={styles.emptyText}>
-                        Hiện chưa có bộ thẻ ghi nhớ nào trong danh mục này. Hãy
-                        tạo một bộ thẻ mới để bắt đầu học tập ngay bây giờ.
+                        Thử đổi bộ lọc chủ đề hoặc tạo bộ thẻ mới để bắt đầu học
+                        từ vựng.
                     </p>
                     <button
                         type="button"
                         className={styles.primaryBtn}
                         onClick={() => setIsCreateModalOpen(true)}
-                        style={{ marginTop: '8px' }}
                     >
-                        <PlusIcon size={16} />
-                        <span>Tạo Bộ Thẻ Đầu Tiên</span>
+                        <PlusIcon size={15} />
+                        <span>Tạo bộ thẻ mới</span>
                     </button>
                 </div>
             ) : (
@@ -235,158 +242,240 @@ export default function DeckListPage() {
                             : null
 
                         return (
-                            <div key={deck.id} className={styles.deckCard}>
-                                <div className={styles.deckCardAccent} />
-                                <div className={styles.deckCardBody}>
-                                    <div className={styles.badgeRow}>
-                                        <span className={styles.topicBadge}>
+                            <article
+                                key={deck.id}
+                                className={styles.deckCard}
+                                onClick={() =>
+                                    navigate(`/student/flashcards/${deck.id}`)
+                                }
+                            >
+                                <div className={styles.cardTop}>
+                                    <div className={styles.metaLine}>
+                                        <span className={styles.topicText}>
                                             {topicLabel}
                                         </span>
                                         {levelLabel && (
-                                            <span className={styles.levelBadge}>
-                                                {levelLabel}
-                                            </span>
+                                            <>
+                                                <span
+                                                    className={styles.metaDot}
+                                                    aria-hidden="true"
+                                                />
+                                                <span
+                                                    className={styles.levelText}
+                                                >
+                                                    {levelLabel}
+                                                </span>
+                                            </>
                                         )}
                                     </div>
 
-                                    <h3 className={styles.deckTitle}>
-                                        {deck.title}
-                                    </h3>
-
-                                    <p className={styles.deckDescription}>
-                                        {deck.description ||
-                                            'Bộ từ vựng ôn tập thông minh với các ví dụ thực tế.'}
-                                    </p>
-
-                                    <div className={styles.deckFooter}>
-                                        <div className={styles.deckStats}>
-                                            <span
-                                                className={
-                                                    styles.cardCountBadge
-                                                }
+                                    <div
+                                        className={styles.cardTools}
+                                        onClick={(e) => e.stopPropagation()}
+                                    >
+                                        {deck.createdBy === currentUserId && (
+                                            <Tooltip
+                                                content="Quản lý từ vựng"
+                                                placement="top"
                                             >
-                                                <BookOpenIcon size={14} />
-                                                <span>
-                                                    {deck.cardCount} thẻ
-                                                </span>
-                                            </span>
-                                            <span
-                                                className={`${styles.dueBadge} ${deck.dueTodayCount > 0 ? styles.dueBadgeActive : ''}`}
-                                            >
-                                                <FlameIcon size={13} />
-                                                <span>
-                                                    {deck.dueTodayCount > 0
-                                                        ? `${deck.dueTodayCount} cần ôn hôm nay`
-                                                        : 'Đã hoàn thành hôm nay'}
-                                                </span>
-                                            </span>
-                                        </div>
+                                                <button
+                                                    type="button"
+                                                    className={
+                                                        styles.toolIconBtn
+                                                    }
+                                                    onClick={() =>
+                                                        setManagingDeck(deck)
+                                                    }
+                                                    aria-label={`Quản lý ${deck.title}`}
+                                                >
+                                                    <SettingsIcon size={15} />
+                                                </button>
+                                            </Tooltip>
+                                        )}
 
-                                        <div className={styles.deckActionGroup}>
-                                            {deck.createdBy ===
-                                                currentUserId && (
+                                        {isModerator &&
+                                            deck.createdBy !== currentUserId &&
+                                            deck.isPublic && (
                                                 <Tooltip
-                                                    content="Quản lý từ vựng & cài đặt bộ thẻ"
+                                                    content="Ẩn bộ thẻ (kiểm duyệt)"
                                                     placement="top"
                                                 >
                                                     <button
                                                         type="button"
                                                         className={
-                                                            styles.manageDeckBtn
+                                                            styles.toolIconBtn
+                                                        }
+                                                        disabled={
+                                                            hideMutation.isPending
                                                         }
                                                         onClick={() =>
-                                                            setManagingDeck(
-                                                                deck
-                                                            )
+                                                            setHidingDeck(deck)
                                                         }
-                                                        aria-label={`Quản lý bộ thẻ ${deck.title}`}
+                                                        aria-label={`Ẩn ${deck.title}`}
                                                     >
-                                                        <SettingsIcon
-                                                            size={16}
-                                                        />
+                                                        <EyeOffIcon size={15} />
                                                     </button>
                                                 </Tooltip>
                                             )}
-
-                                            {isModerator &&
-                                                deck.createdBy !==
-                                                    currentUserId &&
-                                                deck.isPublic && (
-                                                    <Tooltip
-                                                        content="Ẩn bộ thẻ đã publish (kiểm duyệt)"
-                                                        placement="top"
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            className={
-                                                                styles.manageDeckBtn
-                                                            }
-                                                            disabled={
-                                                                hideMutation.isPending
-                                                            }
-                                                            onClick={() =>
-                                                                setHidingDeck(
-                                                                    deck
-                                                                )
-                                                            }
-                                                            aria-label={`Ẩn bộ thẻ ${deck.title}`}
-                                                        >
-                                                            <EyeOffIcon
-                                                                size={16}
-                                                            />
-                                                        </button>
-                                                    </Tooltip>
-                                                )}
-
-                                            {deck.cardCount === 0 &&
-                                            deck.createdBy === currentUserId ? (
-                                                <button
-                                                    type="button"
-                                                    className={`${styles.studyBtn} ${styles.addCardsBtn}`}
-                                                    onClick={() =>
-                                                        setManagingDeck(deck)
-                                                    }
-                                                >
-                                                    <PlusIcon size={14} />
-                                                    <span>Thêm Từ</span>
-                                                </button>
-                                            ) : deck.cardCount === 0 ? (
-                                                <span
-                                                    className={styles.dueBadge}
-                                                >
-                                                    Chưa có thẻ
-                                                </span>
-                                            ) : (
-                                                <button
-                                                    type="button"
-                                                    className={styles.studyBtn}
-                                                    onClick={() =>
-                                                        navigate(
-                                                            `/student/flashcards/${deck.id}/study`
-                                                        )
-                                                    }
-                                                >
-                                                    <span>Học Ngay</span>
-                                                    <ArrowRightIcon size={14} />
-                                                </button>
-                                            )}
-                                        </div>
                                     </div>
                                 </div>
-                            </div>
+
+                                <h3 className={styles.deckTitle}>
+                                    {deck.title}
+                                </h3>
+
+                                <p className={styles.deckDescription}>
+                                    {deck.description ||
+                                        'Bộ từ vựng ôn tập thông minh với ví dụ ngữ cảnh.'}
+                                </p>
+
+                                <div
+                                    className={styles.cardFooter}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <div className={styles.statsText}>
+                                        <span className={styles.cardCount}>
+                                            {deck.cardCount} thẻ
+                                        </span>
+                                        <span
+                                            className={styles.metaDot}
+                                            aria-hidden="true"
+                                        />
+                                        <span
+                                            className={
+                                                deck.dueTodayCount > 0
+                                                    ? styles.dueActive
+                                                    : styles.dueDone
+                                            }
+                                        >
+                                            {deck.dueTodayCount > 0
+                                                ? `${deck.dueTodayCount} cần ôn`
+                                                : 'Đã hoàn thành'}
+                                        </span>
+                                    </div>
+
+                                    {deck.cardCount === 0 &&
+                                    deck.createdBy === currentUserId ? (
+                                        <button
+                                            type="button"
+                                            className={styles.cardActionLink}
+                                            onClick={() =>
+                                                setManagingDeck(deck)
+                                            }
+                                        >
+                                            <span>Thêm từ</span>
+                                            <ArrowRightIcon size={14} />
+                                        </button>
+                                    ) : deck.cardCount > 0 ? (
+                                        <div className={styles.footerBtns}>
+                                            <button
+                                                type="button"
+                                                className={styles.cardOpenBtn}
+                                                onClick={() =>
+                                                    navigate(
+                                                        `/student/flashcards/${deck.id}/study`
+                                                    )
+                                                }
+                                            >
+                                                <span>Lật thẻ</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={
+                                                    styles.cardActionLink
+                                                }
+                                                onClick={() =>
+                                                    navigate(
+                                                        `/student/flashcards/${deck.id}`
+                                                    )
+                                                }
+                                            >
+                                                <span>Chi tiết</span>
+                                                <ArrowRightIcon size={13} />
+                                            </button>
+                                        </div>
+                                    ) : null}
+                                </div>
+                            </article>
                         )
                     })}
                 </div>
             )}
 
-            {/* ── Create Deck Modal ───────────────────────────────────────── */}
+            {/* ── Personal Custom Decks ────────────────────────────────────── */}
+            {customDecks.length > 0 && (
+                <section className={styles.customSection}>
+                    <h2 className={styles.sectionHeading}>
+                        Bộ thẻ tự học cá nhân ({customDecks.length})
+                    </h2>
+
+                    <div className={styles.grid}>
+                        {customDecks.map((cd) => (
+                            <article
+                                key={cd.id}
+                                className={styles.deckCard}
+                                onClick={() =>
+                                    navigate(
+                                        `/student/flashcards/custom/${cd.id}`
+                                    )
+                                }
+                            >
+                                <div className={styles.cardTop}>
+                                    <span className={styles.topicTextCustom}>
+                                        Cá nhân
+                                    </span>
+                                </div>
+                                <h3 className={styles.deckTitle}>{cd.title}</h3>
+                                <p className={styles.deckDescription}>
+                                    {cd.description ||
+                                        'Bộ từ vựng tự tạo cho lộ trình ôn tập cá nhân.'}
+                                </p>
+                                <div
+                                    className={styles.cardFooter}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    <span className={styles.cardCount}>
+                                        {cd.card_count} thẻ
+                                    </span>
+                                    <div className={styles.footerBtns}>
+                                        <button
+                                            type="button"
+                                            className={styles.cardOpenBtn}
+                                            onClick={() =>
+                                                navigate(
+                                                    `/student/flashcards/custom/${cd.id}/study`
+                                                )
+                                            }
+                                        >
+                                            Lật thẻ
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={styles.cardActionLink}
+                                            onClick={() =>
+                                                navigate(
+                                                    `/student/flashcards/custom/${cd.id}`
+                                                )
+                                            }
+                                        >
+                                            <span>Chi tiết</span>
+                                            <ArrowRightIcon size={13} />
+                                        </button>
+                                    </div>
+                                </div>
+                            </article>
+                        ))}
+                    </div>
+                </section>
+            )}
+
+            {/* ── Modals ───────────────────────────────────────────────────── */}
             <CreateDeckModal
                 isOpen={isCreateModalOpen}
                 onClose={() => setIsCreateModalOpen(false)}
                 onSubmit={handleCreateDeck}
             />
 
-            {/* ── Manage Deck Modal (Thêm/Sửa/Xóa từ & Cài đặt bộ thẻ) ────────── */}
             <ManageDeckModal
                 deck={managingDeck}
                 isOpen={!!managingDeck}
@@ -401,7 +490,6 @@ export default function DeckListPage() {
                 }}
             />
 
-            {/* ── Hide Deck Modal (Kiểm duyệt: nhập lý do) ───────────────── */}
             <HideDeckModal
                 deckTitle={hidingDeck?.title ?? null}
                 isOpen={!!hidingDeck}

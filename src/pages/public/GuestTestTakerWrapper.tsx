@@ -19,6 +19,7 @@ import { useAnswerManager } from '@/hooks/useAnswerManager'
 import { useTestSubmit } from '@/hooks/useTestSubmit'
 import { useDialog } from '@/hooks/useDialog'
 import { useExamExitGuard } from '@/hooks/useExamExitGuard'
+import { useForceLightExamTheme } from '@/hooks/useForceLightExamTheme'
 import { clearGuestActiveAttempt } from '@/lib/activeExamSession'
 
 // Shared Components
@@ -49,6 +50,7 @@ import FileIcon from '@/assets/File.svg'
 // MAIN WRAPPER COMPONENT
 // ============================================
 export default function GuestTestTakerWrapper() {
+    useForceLightExamTheme()
     const { testId, attemptId } = useParams<{
         testId: string
         attemptId: string
@@ -133,7 +135,7 @@ export default function GuestTestTakerWrapper() {
             if (!testId || !attemptId) return
 
             try {
-                const testData = await testApi.getTest(testId)
+                const testData = await testApi.getPublicTest(testId)
                 setTest(testData)
 
                 const enhanced = enhanceTestWithQuestionNumbers(testData)

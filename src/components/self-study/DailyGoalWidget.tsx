@@ -154,7 +154,20 @@ export function DailyGoalWidget() {
                     </div>
                     {goal.is_achieved && (
                         <p className={styles.celebration}>
-                            ✨ Tuyệt vời! Hẹn gặp bạn ngày mai.
+                            <svg
+                                width="15"
+                                height="15"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.4"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <polyline points="20 6 9 17 4 12" />
+                            </svg>
+                            <span>Tuyệt vời! Hẹn gặp bạn ngày mai.</span>
                         </p>
                     )}
                 </>

@@ -1,6 +1,7 @@
 import React from 'react'
 import { Modal } from '@/components/core/Modal'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
 import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
 import type { EnhancedSection } from '@/pages/student/exam/QuestionGroupRenderer'
 import s from './ReviewOverviewModal.module.css'
@@ -65,13 +66,30 @@ export const ReviewOverviewModal: React.FC<ReviewOverviewModalProps> = ({
             title="Test Overview & Question Review"
             footer={
                 <div className={s.footerContainer}>
-                    <button
+                    <ButtonGhost
                         type="button"
-                        className={s.closeBtn}
+                        mode="light"
+                        size="md"
                         onClick={onClose}
+                        leftIcon={
+                            <svg
+                                width="15"
+                                height="15"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2.1"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <line x1="19" y1="12" x2="5" y2="12" />
+                                <polyline points="12 19 5 12 12 5" />
+                            </svg>
+                        }
                     >
                         Return to test
-                    </button>
+                    </ButtonGhost>
                     {onSubmit && (
                         <ButtonPrimary
                             size="md"
@@ -80,6 +98,21 @@ export const ReviewOverviewModal: React.FC<ReviewOverviewModalProps> = ({
                                 onClose()
                                 onSubmit()
                             }}
+                            rightIcon={
+                                <svg
+                                    width="15"
+                                    height="15"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.3"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                            }
                         >
                             {isLastStep ? 'Submit' : 'Submit early'}
                         </ButtonPrimary>

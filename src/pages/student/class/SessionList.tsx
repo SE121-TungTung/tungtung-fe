@@ -5,6 +5,7 @@ import NavigationOutline from '@/components/common/menu/NavigationOutline'
 import LessonItem, {
     type Lesson,
 } from '@/components/common/typography/LessonItem'
+import { useUIStore } from '@/stores/ui.store'
 
 interface SessionListProps {
     sessions: Lesson[]
@@ -14,6 +15,8 @@ const SESSIONS_PER_PAGE = 5
 
 export default function SessionList({ sessions }: SessionListProps) {
     const [currentPage, setCurrentPage] = useState(0)
+    const theme = useUIStore((state) => state.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
 
     const totalPages = Math.ceil(sessions.length / SESSIONS_PER_PAGE)
 
@@ -35,12 +38,13 @@ export default function SessionList({ sessions }: SessionListProps) {
     return (
         <Card
             title="Danh sách buổi học"
-            mode="light"
-            variant="outline"
+            mode={cardMode}
+            variant="glass"
             className={s.sessionCard}
             footer={
                 <NavigationOutline
                     size="sm"
+                    mode={cardMode}
                     onPrev={handlePrev}
                     onNext={handleNext}
                     disabledPrev={currentPage === 0}
@@ -54,7 +58,7 @@ export default function SessionList({ sessions }: SessionListProps) {
                         <LessonItem
                             key={session.id}
                             {...session}
-                            mode="light"
+                            mode={cardMode}
                         />
                     ))
                 ) : (

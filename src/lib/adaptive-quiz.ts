@@ -74,30 +74,38 @@ export const adaptiveQuizApi = {
     /**
      * Submit an answer to the current question and update theta
      */
-    submitResponse(
+    async submitResponse(
         sessionId: string,
         payload: SubmitResponsePayload
     ): Promise<SubmitResponseResult> {
-        return api<SubmitResponseResult>(
+        const res = await api<SubmitResponseResult>(
             `${BASE_URL}/sessions/${sessionId}/responses`,
             {
                 method: 'POST',
                 body: JSON.stringify(payload),
             }
         )
+        if (typeof window !== 'undefined' && res.is_finished) {
+            window.dispatchEvent(new Event('streak:updated'))
+        }
+        return res
     },
 
     /**
      * Finalize an adaptive session manually or when terminating early
      */
-    finishSession(sessionId: string): Promise<FinishSessionResult> {
-        return api<FinishSessionResult>(
+    async finishSession(sessionId: string): Promise<FinishSessionResult> {
+        const res = await api<FinishSessionResult>(
             `${BASE_URL}/sessions/${sessionId}/finish`,
             {
                 method: 'POST',
                 body: JSON.stringify({}),
             }
         )
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('streak:updated'))
+        }
+        return res
     },
 
     /**

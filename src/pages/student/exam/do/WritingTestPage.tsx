@@ -7,18 +7,21 @@ import { type Test, QuestionType } from '@/types/test.types'
 import { useTestTimer } from '@/hooks/useTestTimer'
 import { useAnswerManager } from '@/hooks/useAnswerManager'
 import { useTestSubmit } from '@/hooks/useTestSubmit'
+import { useDialog } from '@/hooks/useDialog'
 
 import { TestHeader } from '@/components/feature/exams/shared/TextHeader'
 import { TestFooter } from '@/components/feature/exams/shared/TextFooter'
 import { PromptViewer } from '@/components/feature/exams/MediaViewers/PromptViewer'
 import { EssayQuestion } from '@/components/feature/exams/EssayQuestion'
 import { enhanceTestWithQuestionNumbers } from '@/utils/examHelpers'
+import PenIcon from '@/assets/Pen.svg'
 
 export default function WritingTestPage() {
     const { testId, attemptId } = useParams<{
         testId: string
         attemptId: string
     }>()
+    const { confirm } = useDialog()
 
     const [sections, setSections] = useState<any[]>([])
     const [test, setTest] = useState<Test | null>(null)
@@ -74,10 +77,10 @@ export default function WritingTestPage() {
     }, [testId, attemptId])
 
     const handleFinalSubmit = useCallback(async () => {
-        if (window.confirm('Are you sure you want to submit?')) {
+        if (await confirm('Are you sure you want to submit?')) {
             await submit(answers)
         }
-    }, [answers, submit])
+    }, [answers, submit, confirm])
 
     if (isLoading) return <div className={s.loadingContainer}>Loading...</div>
     if (!sections.length) return <div>No content.</div>
@@ -92,7 +95,7 @@ export default function WritingTestPage() {
         <div className={`${s.pageWrapper} lightMode`}>
             <TestHeader
                 skillName="IELTS Academic Writing"
-                icon="✍️"
+                icon={<img src={PenIcon} width={18} alt="" />}
                 timeLeft={timeLeft}
                 formattedTime={formattedTime}
                 isLowTime={isLowTime}
@@ -100,12 +103,14 @@ export default function WritingTestPage() {
 
             <main className={s.mainContent}>
                 {/* Left: Task Prompt */}
-                <PromptViewer
-                    taskNumber={taskNumber}
-                    title={currentTask?.title || `Task ${taskNumber}`}
-                    prompt={currentTask?.questionText || ''}
-                    imageUrl={currentTask?.imageUrl}
-                />
+                <div className={s.promptPane}>
+                    <PromptViewer
+                        taskNumber={taskNumber}
+                        title={currentTask?.title || `Task ${taskNumber}`}
+                        prompt={currentTask?.questionText || ''}
+                        imageUrl={currentTask?.imageUrl}
+                    />
+                </div>
 
                 {/* Right: Essay Editor */}
                 <div className={s.editorContainer}>

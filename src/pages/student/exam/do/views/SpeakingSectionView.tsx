@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useEffect, useMemo, useRef } from 'react'
 import s from './SectionViews.module.css'
 
 import { CueCardViewer } from '@/components/feature/exams/MediaViewers/CueCardViewer'
@@ -17,6 +17,10 @@ interface SpeakingSectionViewProps {
     onSpeakingProgress: (results: BatchSubmitSpeakingResponse) => void
 }
 
+const MIN_SPLIT_PERCENT = 34
+const MAX_SPLIT_PERCENT = 66
+const DEFAULT_SPLIT_PERCENT = 44
+
 const SpeakingSectionView: React.FC<SpeakingSectionViewProps> = ({
     section,
     registerRef,
@@ -25,26 +29,89 @@ const SpeakingSectionView: React.FC<SpeakingSectionViewProps> = ({
     onSpeakingProgress,
 }) => {
     const currentPart = section.parts[partIndex] || section.parts[0]
-    const currentQuestions =
-        currentPart?.questionGroups?.flatMap((g) => g.questions) || []
+    const currentQuestions = useMemo(
+        () => currentPart?.questionGroups?.flatMap((g) => g.questions) || [],
+        [currentPart]
+    )
+    const allSectionQuestions = useMemo(
+        () =>
+            section.parts.flatMap(
+                (p) => p.questionGroups?.flatMap((g) => g.questions) || []
+            ),
+        [section.parts]
+    )
+
     const partNumber = (partIndex + 1) as 1 | 2 | 3
     const { alert } = useDialog()
 
-    // Upload management
+    const [splitPercent, setSplitPercent] = useState(DEFAULT_SPLIT_PERCENT)
+    const [isDragging, setIsDragging] = useState(false)
+    const containerRef = useRef<HTMLElement | null>(null)
+    const successTimerRef = useRef<number | null>(null)
+
     const {
         uploadState,
         isSubmitting,
         uploadAudio,
         batchSubmit,
-        getProgress,
+        retryUpload,
         isReadyToSubmit,
     } = useSpeakingUpload(attemptId)
 
     const [showSuccessMessage, setShowSuccessMessage] = useState(false)
 
-    // ============================================
-    // HANDLE UPLOAD (Step 1)
-    // ============================================
+    const updateSplitFromClientX = useCallback((clientX: number) => {
+        const el = containerRef.current
+        if (!el) return
+        const rect = el.getBoundingClientRect()
+        if (rect.width <= 0) return
+        const raw = ((clientX - rect.left) / rect.width) * 100
+        const clamped = Math.min(
+            MAX_SPLIT_PERCENT,
+            Math.max(MIN_SPLIT_PERCENT, raw)
+        )
+        setSplitPercent(clamped)
+    }, [])
+
+    useEffect(() => {
+        if (!isDragging) return
+
+        const handlePointerMove = (e: PointerEvent) => {
+            updateSplitFromClientX(e.clientX)
+        }
+        const handlePointerUp = () => {
+            setIsDragging(false)
+        }
+
+        window.addEventListener('pointermove', handlePointerMove)
+        window.addEventListener('pointerup', handlePointerUp)
+        return () => {
+            window.removeEventListener('pointermove', handlePointerMove)
+            window.removeEventListener('pointerup', handlePointerUp)
+        }
+    }, [isDragging, updateSplitFromClientX])
+
+    useEffect(() => {
+        return () => {
+            if (successTimerRef.current !== null) {
+                window.clearTimeout(successTimerRef.current)
+            }
+        }
+    }, [])
+
+    const handleSeparatorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'ArrowLeft') {
+            e.preventDefault()
+            setSplitPercent((prev) => Math.max(MIN_SPLIT_PERCENT, prev - 2))
+        } else if (e.key === 'ArrowRight') {
+            e.preventDefault()
+            setSplitPercent((prev) => Math.min(MAX_SPLIT_PERCENT, prev + 2))
+        } else if (e.key === 'Home') {
+            e.preventDefault()
+            setSplitPercent(DEFAULT_SPLIT_PERCENT)
+        }
+    }
+
     const handleUpload = useCallback(
         async (questionId: string, audioBlob: Blob, duration: number) => {
             try {
@@ -56,19 +123,18 @@ const SpeakingSectionView: React.FC<SpeakingSectionViewProps> = ({
         [uploadAudio]
     )
 
-    // ============================================
-    // HANDLE SAVE RECORDINGS (Step 2)
-    // ============================================
     const handleSaveRecordings = async () => {
         try {
             const results = await batchSubmit()
-
-            // Pass results to parent
             onSpeakingProgress(results)
-
-            // Show success message
             setShowSuccessMessage(true)
-            setTimeout(() => setShowSuccessMessage(false), 3000)
+            if (successTimerRef.current !== null) {
+                window.clearTimeout(successTimerRef.current)
+            }
+            successTimerRef.current = window.setTimeout(
+                () => setShowSuccessMessage(false),
+                4000
+            )
         } catch (error) {
             console.error('Save error:', error)
             alert(
@@ -77,95 +143,199 @@ const SpeakingSectionView: React.FC<SpeakingSectionViewProps> = ({
         }
     }
 
-    // ============================================
-    // PROGRESS
-    // ============================================
-    const progress = getProgress()
-    const questionIds = currentQuestions.map((q: Question) => q.id)
-    const canSubmit = isReadyToSubmit(questionIds) && !isSubmitting
+    const partTotal = currentQuestions.length
+    const partUploaded = currentQuestions.filter(
+        (q: Question) => uploadState[q.id]?.status === 'uploaded'
+    ).length
+    const partPercentage =
+        partTotal > 0 ? Math.round((partUploaded / partTotal) * 100) : 0
 
-    // Timing for parts
+    const sectionTotal = allSectionQuestions.length
+    const sectionUploaded = allSectionQuestions.filter(
+        (q: Question) => uploadState[q.id]?.status === 'uploaded'
+    ).length
+
+    const questionIds = currentQuestions.map((q: Question) => q.id)
+    const canSubmit =
+        questionIds.length > 0 && isReadyToSubmit(questionIds) && !isSubmitting
+
     const prepTime = partNumber === 2 ? 60 : undefined
     const speakTime = partNumber === 2 ? 120 : 180
 
     return (
-        <main className={s.sectionMain}>
+        <main
+            ref={containerRef}
+            className={`${s.sectionMain} ${s.readingSplitMain} ${
+                isDragging ? s.isResizing : ''
+            }`}
+        >
             {/* Left: Cue Card */}
-            <CueCardViewer
-                partNumber={partNumber}
-                title={currentPart?.name || `Part ${partNumber}`}
-                instructions={currentPart?.instructions || ''}
-                questions={currentQuestions.map(
-                    (q: any) => q.questionText || ''
-                )}
-                imageUrl={currentPart?.imageUrl}
-                prepTime={prepTime}
-                speakTime={speakTime}
-            />
+            <div
+                className={s.readingPaneLeft}
+                style={{ width: `${splitPercent}%` }}
+            >
+                <CueCardViewer
+                    partNumber={partNumber}
+                    title={currentPart?.name || `Part ${partNumber}`}
+                    instructions={currentPart?.instructions || ''}
+                    questions={currentQuestions.map(
+                        (q: Question) => q.questionText || ''
+                    )}
+                    imageUrl={currentPart?.imageUrl}
+                    prepTime={prepTime}
+                    speakTime={speakTime}
+                />
+            </div>
+
+            <div
+                role="separator"
+                tabIndex={0}
+                aria-orientation="vertical"
+                aria-label="Adjust cue card and recording panel split ratio"
+                aria-valuemin={MIN_SPLIT_PERCENT}
+                aria-valuemax={MAX_SPLIT_PERCENT}
+                aria-valuenow={Math.round(splitPercent)}
+                className={`${s.splitHandle} ${
+                    isDragging ? s.splitHandleActive : ''
+                }`}
+                onPointerDown={(e) => {
+                    e.preventDefault()
+                    setIsDragging(true)
+                }}
+                onDoubleClick={() => setSplitPercent(DEFAULT_SPLIT_PERCENT)}
+                onKeyDown={handleSeparatorKeyDown}
+            >
+                <span className={s.splitGripPill} aria-hidden="true">
+                    <svg
+                        width="14"
+                        height="14"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2.1"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    >
+                        <polyline points="8 9 4 12 8 15" />
+                        <polyline points="16 9 20 12 16 15" />
+                        <line x1="4" y1="12" x2="20" y2="12" />
+                    </svg>
+                </span>
+            </div>
 
             {/* Right: Recording Controls */}
-            <div className={s.recordingContainer}>
-                {/* Progress Bar */}
-                <div className={s.progressSection}>
-                    <div className={s.progressHeader}>
-                        <span>
-                            Recording progress: {progress.uploaded} /{' '}
-                            {progress.total}
-                        </span>
-                        <span>{progress.percentage}%</span>
-                    </div>
-                    <div className={s.progressBar}>
-                        <div
-                            className={s.progressFill}
-                            style={{ width: `${progress.percentage}%` }}
-                        />
-                    </div>
-                </div>
-
-                {/* Questions */}
-                {currentQuestions.map((q: any) => {
-                    const state = uploadState[q.id]
-
-                    return (
-                        <SpeakingQuestion
-                            key={q.id}
-                            questionId={q.id}
-                            globalNumber={q.globalNumber}
-                            questionText={q.questionText || ''}
-                            audioUrl={q.audioUrl}
-                            onUpload={handleUpload}
-                            uploadStatus={state?.status || 'idle'}
-                            uploadError={state?.error}
-                            uploadedAudioUrl={state?.file?.audioUrl}
-                            registerRef={registerRef}
-                        />
-                    )
-                })}
-
-                {/* Save Section */}
-                <div className={s.saveSection}>
-                    <ButtonPrimary
-                        onClick={handleSaveRecordings}
-                        loading={isSubmitting}
-                        disabled={!canSubmit}
-                        size="lg"
+            <div className={s.readingPaneRight}>
+                <div className={s.recordingContainer}>
+                    {/* Progress Card */}
+                    <section
+                        className={s.speakingProgressCard}
+                        aria-label="Recording progress"
                     >
-                        Save recordings
-                    </ButtonPrimary>
-
-                    {showSuccessMessage && (
-                        <div className={s.successMessage}>
-                            All recordings saved successfully. You can continue
-                            to other parts or submit your test.
+                        <div className={s.progressHeader}>
+                            <div className={s.progressTitleGroup}>
+                                <span className={s.progressTitle}>
+                                    Part {partNumber} recordings:{' '}
+                                    <strong>
+                                        {partUploaded} / {partTotal}
+                                    </strong>
+                                </span>
+                                {section.parts.length > 1 && (
+                                    <span className={s.progressSubmeta}>
+                                        Overall section: {sectionUploaded} /{' '}
+                                        {sectionTotal}
+                                    </span>
+                                )}
+                            </div>
+                            <span className={s.progressPercent}>
+                                {partPercentage}%
+                            </span>
                         </div>
-                    )}
+                        <div
+                            className={s.progressBar}
+                            role="progressbar"
+                            aria-valuemin={0}
+                            aria-valuemax={100}
+                            aria-valuenow={partPercentage}
+                        >
+                            <div
+                                className={s.progressFill}
+                                style={{ width: `${partPercentage}%` }}
+                            />
+                        </div>
+                    </section>
 
-                    {!showSuccessMessage && (
-                        <p className={s.hint}>
-                            Your recordings are saved safely. You can re-record
-                            any response before submitting the test.
-                        </p>
-                    )}
+                    {/* Questions */}
+                    <div className={s.speakingQuestionsList}>
+                        {currentQuestions.map((q) => {
+                            const state = uploadState[q.id]
+
+                            return (
+                                <SpeakingQuestion
+                                    key={q.id}
+                                    questionId={q.id}
+                                    globalNumber={q.globalNumber}
+                                    questionText={q.questionText || ''}
+                                    audioUrl={q.audioUrl ?? undefined}
+                                    onUpload={handleUpload}
+                                    onReRecord={retryUpload}
+                                    recommendedSeconds={speakTime}
+                                    uploadStatus={state?.status || 'idle'}
+                                    uploadError={state?.error}
+                                    uploadedAudioUrl={state?.file?.audioUrl}
+                                    registerRef={registerRef}
+                                />
+                            )
+                        })}
+                    </div>
+
+                    {/* Save Section */}
+                    <div className={s.saveSection}>
+                        <div className={s.saveSectionRow}>
+                            <div className={s.saveMetaGroup}>
+                                <span className={s.saveTitle}>
+                                    {partUploaded} of {partTotal} recordings
+                                    ready in Part {partNumber}
+                                </span>
+                                <span className={s.saveHint}>
+                                    Your recordings are saved safely. You can
+                                    re-record any response before submitting the
+                                    test.
+                                </span>
+                            </div>
+
+                            <ButtonPrimary
+                                onClick={handleSaveRecordings}
+                                loading={isSubmitting}
+                                disabled={!canSubmit}
+                                size="md"
+                                tone="brand"
+                            >
+                                Save Recordings
+                            </ButtonPrimary>
+                        </div>
+
+                        {showSuccessMessage && (
+                            <div className={s.saveSuccessBanner} role="status">
+                                <svg
+                                    width="16"
+                                    height="16"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2.3"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <polyline points="20 6 9 17 4 12" />
+                                </svg>
+                                <span>
+                                    All recordings saved successfully. You can
+                                    continue to other parts or submit your test.
+                                </span>
+                            </div>
+                        )}
+                    </div>
                 </div>
             </div>
         </main>

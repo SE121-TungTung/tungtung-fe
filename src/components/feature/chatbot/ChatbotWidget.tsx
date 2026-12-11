@@ -6,6 +6,7 @@ import { useSession } from '@/stores/session.store'
 import { useNavigate } from 'react-router-dom'
 import RobotIcon from '@/assets/Robot.svg'
 import BookOpenIcon from '@/assets/Book Open.svg'
+import UpgradeConsultationModal from '@/components/feature/guest/UpgradeConsultationModal'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import s from './ChatbotWidget.module.css'
@@ -78,6 +79,7 @@ export default function ChatbotWidget() {
     const [input, setInput] = useState('')
     const [isLoading, setIsLoading] = useState(false)
     const [quotaExceeded, setQuotaExceeded] = useState(false)
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false)
     const messagesEndRef = useRef<HTMLDivElement>(null)
 
     useEffect(() => {
@@ -221,13 +223,21 @@ export default function ChatbotWidget() {
     const renderCTA = () => {
         if (!quotaExceeded) return null
 
-        const isGuestStudent = isAuthenticated && user?.role === 'guest_student'
-        const limit = isGuestStudent ? 10 : 5
+        const isFreemiumAccount =
+            isAuthenticated &&
+            (user?.role === 'guest_student' || user?.role === 'guest')
+        const limit = isFreemiumAccount ? 10 : 5
         const message = `Bạn đã hết lượt hỏi miễn phí hôm nay (${limit}/${limit}).`
-        const ctaText = isGuestStudent
+        const ctaText = isFreemiumAccount
             ? 'Liên hệ nâng cấp khóa học'
             : 'Đăng ký để mở khóa thêm lượt'
-        const onClickAction = () => navigate(isGuestStudent ? '/' : '/login')
+        const onClickAction = () => {
+            if (isFreemiumAccount) {
+                setShowUpgradeModal(true)
+            } else {
+                navigate('/login')
+            }
+        }
 
         return (
             <div className={s.ctaOverlay}>
@@ -340,6 +350,11 @@ export default function ChatbotWidget() {
                     <img src={RobotIcon} alt="Chatbot" />
                 </button>
             )}
+            <UpgradeConsultationModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                sourceContext="CHATBOT_QUOTA_UPGRADE"
+            />
         </div>
     )
 }

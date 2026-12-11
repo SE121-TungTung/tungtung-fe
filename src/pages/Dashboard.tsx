@@ -24,6 +24,7 @@ export default function GeneralDashboard() {
     if (!role) return null
 
     switch (role) {
+        case 'guest':
         case 'guest_student':
             return <GuestStudentDashboard />
 

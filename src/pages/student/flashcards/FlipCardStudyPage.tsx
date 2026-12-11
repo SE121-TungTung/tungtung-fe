@@ -1,10 +1,22 @@
-import { useState, useEffect, useMemo } from 'react'
-import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
+import { useState, useEffect, useMemo, useCallback } from 'react'
+import { createPortal } from 'react-dom'
+import {
+    useParams,
+    useNavigate,
+    useSearchParams,
+    Navigate,
+} from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { getDueCards, getDeckCards, submitReview } from '@/lib/flashcard'
+import {
+    getDueCards,
+    getDeckCards,
+    getDeckDetail,
+    getDeckList,
+    submitReview,
+} from '@/lib/flashcard'
+import { getCustomDecks, starCard } from '@/lib/self-study'
 import { FlipCard } from '@/components/flashcard/FlipCard'
-import { AudioButton } from '@/components/flashcard/AudioButton'
-import { PronunciationLinkBar } from '@/components/flashcard/PronunciationLinkBar'
+import { DeckStudySidebar } from '@/components/flashcard/DeckStudySidebar'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Skeleton from '@/components/effect/Skeleton'
@@ -13,12 +25,26 @@ import {
     ArrowLeftIcon,
     SparklesIcon,
     RotateCwIcon,
-    BookOpenIcon,
+    ShuffleIcon,
+    StarIcon,
+    StarFilledIcon,
+    SwapHorizontalIcon,
+    PlayIcon,
+    PauseIcon,
+    SidebarLeftIcon,
     LayersIcon,
+    XIcon,
+    ChevronDownIcon,
 } from '@/components/flashcard/FlashcardIcons'
-import { Tooltip } from '@/components/core/Tooltip'
-import type { Flashcard, FSRSRating } from '@/types/flashcard'
+import { shuffleArray } from '@/components/flashcard/modes/quizGenerator'
+import type {
+    Flashcard,
+    FSRSRating,
+    CardFaceOrientation,
+} from '@/types/flashcard'
 import styles from './FlipCardStudyPage.module.css'
+
+const EXTERNAL_MODES = ['quiz', 'write', 'match', 'blitz'] as const
 
 export default function FlipCardStudyPage() {
     const { deckId } = useParams<{ deckId: string }>()
@@ -26,63 +52,147 @@ export default function FlipCardStudyPage() {
     const navigate = useNavigate()
     const queryClient = useQueryClient()
 
+    const legacyTab = searchParams.get('tab')
     const initialMode = searchParams.get('mode') === 'all' ? 'all' : 'due'
+    const targetCardId = searchParams.get('card')
+
     const [studyMode, setStudyMode] = useState<'due' | 'all'>(initialMode)
     const [currentIndex, setCurrentIndex] = useState(0)
-    const [showWordList, setShowWordList] = useState(false)
-    const [wordSearchQuery, setWordSearchQuery] = useState('')
+    const [isDeckDrawerOpen, setIsDeckDrawerOpen] = useState(false)
+    const [showMiniStrip, setShowMiniStrip] = useState(false)
+    const [onlyStarred, setOnlyStarred] = useState(false)
+    const [isShuffled, setIsShuffled] = useState(false)
+    const [orientation, setOrientation] =
+        useState<CardFaceOrientation>('term-first')
+    const [isAutoPlaying, setIsAutoPlaying] = useState(false)
+    const [loadedKey, setLoadedKey] = useState('')
+    const [sessionCards, setSessionCards] = useState<Flashcard[]>([])
 
-    // 1. Query due cards
+    const { data: deckDetail } = useQuery({
+        queryKey: ['flashcard-deck-detail', deckId],
+        queryFn: () => getDeckDetail(deckId!),
+        enabled: !!deckId,
+    })
+
+    const { data: decksData } = useQuery({
+        queryKey: ['flashcard-decks', 1],
+        queryFn: () => getDeckList({ page: 1, limit: 50 }),
+        enabled: isDeckDrawerOpen,
+    })
+
+    const { data: customDecksData } = useQuery({
+        queryKey: ['custom-decks'],
+        queryFn: getCustomDecks,
+        enabled: isDeckDrawerOpen,
+    })
+
     const { data: dueCards, isLoading: isLoadingDue } = useQuery({
         queryKey: ['flashcards-due', deckId],
         queryFn: () => getDueCards(deckId),
         refetchOnWindowFocus: false,
+        enabled: !!deckId,
     })
 
-    // 2. Query all cards in deck (for review/browse)
     const { data: allCardsData, isLoading: isLoadingAll } = useQuery({
         queryKey: ['deck-cards', deckId],
         queryFn: () =>
             deckId ? getDeckCards(deckId, 1, 200) : { cards: [], total: 0 },
         refetchOnWindowFocus: false,
+        enabled: !!deckId,
     })
 
     const allCards = useMemo(() => allCardsData?.cards ?? [], [allCardsData])
 
-    const [sessionCards, setSessionCards] = useState<Flashcard[]>([])
-    const [isSessionLoaded, setIsSessionLoaded] = useState(false)
-
-    // Snapshot session cards based on active mode
+    // Reset state cleanly when deckId changes
     useEffect(() => {
-        if (!isSessionLoaded) {
-            if (studyMode === 'all') {
-                if (allCards.length > 0 || !isLoadingAll) {
-                    setSessionCards(allCards)
-                    setIsSessionLoaded(true)
+        setCurrentIndex(0)
+        setOnlyStarred(false)
+        setIsShuffled(false)
+        setIsAutoPlaying(false)
+        setIsDeckDrawerOpen(false)
+        setLoadedKey('')
+    }, [deckId])
+
+    // Hydrate session cards
+    useEffect(() => {
+        const expectedKey = `${deckId}:${studyMode}:${targetCardId ?? ''}`
+        if (loadedKey === expectedKey) return
+
+        if (studyMode === 'all' || targetCardId) {
+            if (allCards.length > 0 || !isLoadingAll) {
+                setSessionCards(allCards)
+                if (targetCardId) {
+                    const idx = allCards.findIndex((c) => c.id === targetCardId)
+                    setCurrentIndex(idx >= 0 ? idx : 0)
+                } else {
+                    setCurrentIndex(0)
                 }
-            } else {
-                if (dueCards !== undefined) {
-                    setSessionCards(dueCards)
-                    setIsSessionLoaded(true)
-                }
+                setLoadedKey(expectedKey)
             }
+        } else if (dueCards !== undefined) {
+            setSessionCards(dueCards)
+            setCurrentIndex(0)
+            setLoadedKey(expectedKey)
         }
-    }, [studyMode, dueCards, allCards, isSessionLoaded, isLoadingAll])
+    }, [
+        deckId,
+        studyMode,
+        targetCardId,
+        dueCards,
+        allCards,
+        isLoadingAll,
+        loadedKey,
+    ])
 
     const reviewMutation = useMutation({
         mutationFn: submitReview,
     })
 
+    const handleToggleStar = useCallback(
+        async (cardId: string): Promise<boolean> => {
+            const res = await starCard(cardId)
+            const nextStar = res.is_starred
+            setSessionCards((prev) =>
+                prev.map((c) =>
+                    c.id === cardId ? { ...c, isStarred: nextStar } : c
+                )
+            )
+            queryClient.setQueryData<{ cards: Flashcard[]; total: number }>(
+                ['deck-cards', deckId],
+                (old) =>
+                    old
+                        ? {
+                              ...old,
+                              cards: old.cards.map((c) =>
+                                  c.id === cardId
+                                      ? { ...c, isStarred: nextStar }
+                                      : c
+                              ),
+                          }
+                        : old
+            )
+            return nextStar
+        },
+        [deckId, queryClient]
+    )
+
+    const activeCards = useMemo(() => {
+        if (!onlyStarred) return sessionCards
+        return sessionCards.filter((c) => c.isStarred)
+    }, [onlyStarred, sessionCards])
+
+    const starredCount = useMemo(
+        () => sessionCards.filter((c) => c.isStarred).length,
+        [sessionCards]
+    )
+
     const handleRate = async (cardId: string, rating: FSRSRating) => {
-        await reviewMutation.mutateAsync({
-            card_id: cardId,
-            rating,
-        })
+        await reviewMutation.mutateAsync({ card_id: cardId, rating })
         const nextIndex = currentIndex + 1
         setCurrentIndex(nextIndex)
 
-        // Invalidate queries when full session finishes
-        if (nextIndex >= sessionCards.length) {
+        if (nextIndex >= activeCards.length) {
+            setIsAutoPlaying(false)
             queryClient.invalidateQueries({
                 queryKey: ['flashcards-due', deckId],
             })
@@ -91,258 +201,360 @@ export default function FlipCardStudyPage() {
         }
     }
 
-    // Switch to Cram / All cards mode
-    const handleStartCramMode = () => {
-        setStudyMode('all')
-        setSearchParams({ mode: 'all' })
-        setSessionCards(allCards)
+    const handleSwitchStudyMode = (mode: 'due' | 'all') => {
+        setStudyMode(mode)
+        const nextParams = new URLSearchParams(searchParams)
+        if (mode === 'all') nextParams.set('mode', 'all')
+        else nextParams.delete('mode')
+        nextParams.delete('card')
+        setSearchParams(nextParams, { replace: true })
+        const base = mode === 'all' ? allCards : (dueCards ?? [])
+        setSessionCards(isShuffled ? shuffleArray(base) : base)
         setCurrentIndex(0)
-        setIsSessionLoaded(true)
+        setLoadedKey(`${deckId}:${mode}:`)
     }
 
-    // Restart current session
-    const handleRestartSession = () => {
+    const handleToggleShuffle = () => {
+        const next = !isShuffled
+        setIsShuffled(next)
+        if (next) {
+            setSessionCards((prev) => shuffleArray(prev))
+        } else {
+            const base = studyMode === 'all' ? allCards : (dueCards ?? [])
+            setSessionCards(base)
+        }
         setCurrentIndex(0)
     }
 
-    const filteredWords = useMemo(() => {
-        const pool = allCards.length > 0 ? allCards : sessionCards
-        if (!wordSearchQuery.trim()) return pool
-        const q = wordSearchQuery.toLowerCase()
-        return pool.filter(
-            (c) =>
-                c.word.toLowerCase().includes(q) ||
-                (c.definitionVi && c.definitionVi.toLowerCase().includes(q))
-        )
-    }, [allCards, sessionCards, wordSearchQuery])
-
-    const isLoading = studyMode === 'all' ? isLoadingAll : isLoadingDue
-
-    if (isLoading || !isSessionLoaded) {
+    // Legacy ?tab=quiz|write|match|blitz redirects cleanly to dedicated mode route
+    if (
+        legacyTab &&
+        (EXTERNAL_MODES as readonly string[]).includes(legacyTab) &&
+        deckId
+    ) {
         return (
-            <div className={styles.loadingContainer}>
-                <Skeleton height="380px" />
-            </div>
+            <Navigate
+                to={`/student/flashcards/${deckId}/${legacyTab}`}
+                replace
+            />
         )
     }
 
-    const currentCard = sessionCards[currentIndex]
-    const hadNoCardsInitially = sessionCards.length === 0
+    const isLoading =
+        (studyMode === 'all' || !!targetCardId ? isLoadingAll : isLoadingDue) ||
+        !loadedKey
+
+    const currentCard = activeCards[currentIndex]
+    const total = activeCards.length
     const progressPercent =
-        sessionCards.length > 0
-            ? Math.round((currentIndex / sessionCards.length) * 100)
+        total > 0
+            ? Math.min(
+                  100,
+                  Math.round(
+                      ((currentCard ? currentIndex + 1 : total) / total) * 100
+                  )
+              )
             : 100
 
     return (
-        <div className={styles.container}>
-            <div className={styles.topBar}>
-                <ButtonGhost onClick={() => navigate('/student/flashcards')}>
-                    <span className={styles.backBtnContent}>
+        <div className={styles.focusPage}>
+            {/* ── Ultra-Clean Single Top Bar ──────────────────────────────── */}
+            <header className={styles.topBar}>
+                <div className={styles.topLeft}>
+                    <button
+                        type="button"
+                        className={styles.backBtn}
+                        onClick={() =>
+                            navigate(`/student/flashcards/${deckId}`)
+                        }
+                    >
                         <ArrowLeftIcon size={16} />
-                        <span>Danh sách bộ thẻ</span>
-                    </span>
-                </ButtonGhost>
+                        <span className={styles.deckName}>
+                            {deckDetail?.title || 'Chi tiết bộ thẻ'}
+                        </span>
+                    </button>
 
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '10px',
-                    }}
-                >
-                    <span className={styles.modeBadge}>
+                    <button
+                        type="button"
+                        className={styles.iconActionBtn}
+                        onClick={() => setIsDeckDrawerOpen(true)}
+                        title="Chuyển nhanh bộ thẻ khác"
+                        aria-label="Mở danh sách chuyển bộ thẻ"
+                    >
+                        <SidebarLeftIcon size={16} />
+                    </button>
+                </div>
+
+                <div className={styles.topCenter}>
+                    <span className={styles.counterText}>
+                        {total > 0 && currentCard
+                            ? `${currentIndex + 1} / ${total}`
+                            : `${total} / ${total}`}
+                    </span>
+                </div>
+
+                <div className={styles.topRight}>
+                    <button
+                        type="button"
+                        className={styles.modeSwitchPill}
+                        onClick={() =>
+                            handleSwitchStudyMode(
+                                studyMode === 'all' ? 'due' : 'all'
+                            )
+                        }
+                        title="Chuyển giữa thẻ đến hạn FSRS và toàn bộ thẻ"
+                    >
                         <LayersIcon size={13} />
                         <span>
                             {studyMode === 'all'
-                                ? 'Ôn tập tự do (Tất cả từ)'
-                                : 'Ôn tập theo lịch FSRS'}
+                                ? `Tất cả (${allCards.length})`
+                                : 'Lịch FSRS'}
                         </span>
-                    </span>
+                    </button>
 
-                    {studyMode === 'due' && allCards.length > 0 && (
-                        <Tooltip
-                            content="Ôn tập toàn bộ từ vựng trong bộ thẻ mà không phụ thuộc hạn"
-                            placement="bottom"
+                    {starredCount > 0 && (
+                        <button
+                            type="button"
+                            className={`${styles.iconActionBtn} ${onlyStarred ? styles.iconActionStarActive : ''}`}
+                            onClick={() => {
+                                setOnlyStarred((v) => !v)
+                                setCurrentIndex(0)
+                            }}
+                            title={`Chỉ học thẻ gắn sao (${starredCount})`}
+                            aria-pressed={onlyStarred}
                         >
-                            <button
-                                type="button"
-                                className={styles.modeToggleBtn}
-                                onClick={handleStartCramMode}
-                            >
-                                <SparklesIcon size={14} />
-                                <span>Ôn tất cả ({allCards.length})</span>
-                            </button>
-                        </Tooltip>
+                            {onlyStarred ? (
+                                <StarFilledIcon size={15} />
+                            ) : (
+                                <StarIcon size={15} />
+                            )}
+                        </button>
                     )}
-                </div>
 
-                <div className={styles.progressGroup}>
-                    <div className={styles.progressBarTrack}>
-                        <div
-                            className={styles.progressBarFill}
-                            style={{ width: `${progressPercent}%` }}
-                        />
-                    </div>
-                    <span className={styles.progressCounter}>
-                        {sessionCards.length > 0 && currentCard
-                            ? `${currentIndex + 1} / ${sessionCards.length}`
-                            : `${sessionCards.length} / ${sessionCards.length}`}
-                    </span>
+                    <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${isShuffled ? styles.iconActionActive : ''}`}
+                        onClick={handleToggleShuffle}
+                        title="Trộn thứ tự thẻ"
+                        aria-pressed={isShuffled}
+                    >
+                        <ShuffleIcon size={15} />
+                    </button>
+
+                    <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${orientation === 'def-first' ? styles.iconActionActive : ''}`}
+                        onClick={() =>
+                            setOrientation((prev) =>
+                                prev === 'term-first'
+                                    ? 'def-first'
+                                    : 'term-first'
+                            )
+                        }
+                        title={
+                            orientation === 'term-first'
+                                ? 'Đang hiện: Từ trước (Bấm để đảo Nghĩa trước)'
+                                : 'Đang hiện: Nghĩa trước (Bấm để đảo Từ trước)'
+                        }
+                    >
+                        <SwapHorizontalIcon size={15} />
+                    </button>
+
+                    <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${isAutoPlaying ? styles.iconActionActive : ''}`}
+                        onClick={() => setIsAutoPlaying((v) => !v)}
+                        title={
+                            isAutoPlaying
+                                ? 'Dừng tự động phát'
+                                : 'Tự động phát & lật thẻ'
+                        }
+                        aria-pressed={isAutoPlaying}
+                    >
+                        {isAutoPlaying ? (
+                            <PauseIcon size={14} />
+                        ) : (
+                            <PlayIcon size={14} />
+                        )}
+                    </button>
                 </div>
+            </header>
+
+            {/* ── Single Slim Progress Line ───────────────────────────────── */}
+            <div className={styles.slimProgressTrack}>
+                <div
+                    className={styles.slimProgressFill}
+                    style={{ width: `${progressPercent}%` }}
+                />
             </div>
 
-            {!currentCard ? (
-                <div className={styles.completedCard}>
-                    <div className={styles.iconWrapper}>
-                        {hadNoCardsInitially ? (
-                            <SparklesIcon size={36} />
-                        ) : (
-                            <CheckCircleIcon size={36} />
-                        )}
+            {/* ── Spacious Anti-Fatigue Center Stage ──────────────────────── */}
+            <main className={styles.zenStage}>
+                {isLoading ? (
+                    <div className={styles.skeletonWrap}>
+                        <Skeleton height="420px" />
                     </div>
-                    <h2 className={styles.completedTitle}>
-                        {hadNoCardsInitially
-                            ? 'Không có thẻ nào cần ôn hôm nay!'
-                            : 'Hoàn thành lượt học!'}
-                    </h2>
-                    <p className={styles.completedText}>
-                        {hadNoCardsInitially
-                            ? 'Tất cả thẻ trong bộ này đã được ôn tập đúng chu kỳ. Bạn có thể ôn tập tự do tất cả từ vựng hoặc xem lại danh sách bên dưới.'
-                            : `Bạn đã ôn tập xong toàn bộ ${sessionCards.length} thẻ trong phiên học này.`}
-                    </p>
-                    <div className={styles.actionGroup}>
-                        {sessionCards.length > 0 && (
-                            <ButtonPrimary onClick={handleRestartSession}>
-                                <RotateCwIcon size={16} />
-                                <span>Học Lại Lượt Này</span>
-                            </ButtonPrimary>
-                        )}
-
-                        {allCards.length > 0 && (
-                            <ButtonGhost onClick={handleStartCramMode}>
-                                <SparklesIcon size={16} />
-                                <span>
-                                    Ôn Tập Tất Cả ({allCards.length} Từ)
-                                </span>
-                            </ButtonGhost>
-                        )}
-
-                        <ButtonGhost
-                            onClick={() => setShowWordList((prev) => !prev)}
-                        >
-                            <BookOpenIcon size={16} />
-                            <span>
-                                {showWordList
-                                    ? 'Ẩn Danh Sách Từ Vựng'
-                                    : 'Xem Lại Toàn Bộ Từ Vựng'}
-                            </span>
-                        </ButtonGhost>
-
-                        <ButtonGhost
-                            onClick={() => navigate('/student/flashcards')}
-                        >
-                            Về Danh Sách Bộ Thẻ
-                        </ButtonGhost>
-                    </div>
-
-                    {/* Word List Browser Section */}
-                    {showWordList && (
-                        <div className={styles.wordListSection}>
-                            <div className={styles.wordListHeader}>
-                                <h3 className={styles.wordListTitle}>
-                                    <BookOpenIcon size={18} />
-                                    <span>Từ Vựng Trong Bộ Thẻ</span>
-                                    <span className={styles.wordListCount}>
-                                        {filteredWords.length} từ
+                ) : !currentCard ? (
+                    <div className={styles.completedCard}>
+                        <div className={styles.completedIcon}>
+                            {total === 0 ? (
+                                <SparklesIcon size={32} />
+                            ) : (
+                                <CheckCircleIcon size={32} />
+                            )}
+                        </div>
+                        <h2 className={styles.completedTitle}>
+                            {total === 0
+                                ? 'Hôm nay chưa có thẻ đến hạn'
+                                : 'Hoàn thành phiên Flashcard'}
+                        </h2>
+                        <p className={styles.completedDesc}>
+                            {total === 0
+                                ? 'Các thẻ trong bộ này đã ôn đúng lịch FSRS. Bạn có thể ôn tự do tất cả thẻ hoặc chuyển sang chế độ luyện tập khác.'
+                                : `Bạn đã hoàn tất ${total} thẻ trong lượt học này.`}
+                        </p>
+                        <div className={styles.completedActions}>
+                            {total > 0 && (
+                                <ButtonPrimary
+                                    onClick={() => {
+                                        setCurrentIndex(0)
+                                        setIsAutoPlaying(false)
+                                    }}
+                                >
+                                    <RotateCwIcon size={15} />
+                                    <span>Học lại lượt này</span>
+                                </ButtonPrimary>
+                            )}
+                            {studyMode !== 'all' && allCards.length > 0 && (
+                                <ButtonPrimary
+                                    onClick={() => handleSwitchStudyMode('all')}
+                                >
+                                    <SparklesIcon size={15} />
+                                    <span>
+                                        Ôn tất cả ({allCards.length} từ)
                                     </span>
-                                </h3>
-                                <input
-                                    type="text"
-                                    className={styles.wordSearchInput}
-                                    placeholder="Tìm kiếm từ vựng hoặc nghĩa..."
-                                    value={wordSearchQuery}
-                                    onChange={(e) =>
-                                        setWordSearchQuery(e.target.value)
-                                    }
-                                />
-                            </div>
+                                </ButtonPrimary>
+                            )}
+                            <ButtonGhost
+                                onClick={() =>
+                                    navigate(`/student/flashcards/${deckId}`)
+                                }
+                            >
+                                <span>Chọn chế độ khác</span>
+                            </ButtonGhost>
+                        </div>
+                    </div>
+                ) : (
+                    <FlipCard
+                        card={currentCard}
+                        index={currentIndex}
+                        total={total}
+                        onRate={handleRate}
+                        onToggleStar={handleToggleStar}
+                        orientation={orientation}
+                        isAutoPlaying={isAutoPlaying}
+                        onToggleAutoPlay={() => setIsAutoPlaying((v) => !v)}
+                        onPrev={() =>
+                            setCurrentIndex((i) => Math.max(0, i - 1))
+                        }
+                        onNext={() =>
+                            setCurrentIndex((i) => Math.min(total - 1, i + 1))
+                        }
+                        canPrev={currentIndex > 0}
+                        canNext={currentIndex < total - 1}
+                    />
+                )}
+            </main>
 
-                            <div className={styles.wordTable}>
-                                {filteredWords.map((card) => (
-                                    <div
-                                        key={card.id}
-                                        className={styles.wordRow}
-                                    >
-                                        <div className={styles.wordMainCol}>
-                                            <div
-                                                className={styles.wordHeadline}
-                                            >
-                                                <span
-                                                    className={styles.wordText}
-                                                >
-                                                    {card.word}
-                                                </span>
-                                                {card.ipa && (
-                                                    <span
-                                                        className={
-                                                            styles.wordIpa
-                                                        }
-                                                    >
-                                                        /
-                                                        {card.ipa.replace(
-                                                            /^\/|\/$/g,
-                                                            ''
-                                                        )}
-                                                        /
-                                                    </span>
-                                                )}
-                                                {card.wordType && (
-                                                    <span
-                                                        className={
-                                                            styles.wordTypeTag
-                                                        }
-                                                    >
-                                                        {card.wordType}
-                                                    </span>
-                                                )}
-                                            </div>
-                                            <div className={styles.wordDef}>
-                                                {card.definitionVi ||
-                                                    card.definitionEn}
-                                            </div>
-                                            {card.exampleSentence && (
-                                                <div
-                                                    className={
-                                                        styles.wordExample
-                                                    }
-                                                >
-                                                    "{card.exampleSentence}"
-                                                </div>
-                                            )}
-                                        </div>
+            {/* ── Optional Collapsible Bottom Mini Preview Strip ──────────── */}
+            {total > 1 && (
+                <footer className={styles.bottomDock}>
+                    <button
+                        type="button"
+                        className={styles.stripToggleBtn}
+                        onClick={() => setShowMiniStrip((v) => !v)}
+                        aria-expanded={showMiniStrip}
+                    >
+                        <span>
+                            {showMiniStrip
+                                ? 'Ẩn dải xem trước'
+                                : `Xem nhanh ${total} thẻ trong phiên`}
+                        </span>
+                        <ChevronDownIcon
+                            size={14}
+                            className={
+                                showMiniStrip
+                                    ? styles.chevronUp
+                                    : styles.chevronDown
+                            }
+                        />
+                    </button>
 
-                                        <div className={styles.wordActionCol}>
-                                            <AudioButton
-                                                audioUrl={card.audioUrl}
-                                                word={card.word}
-                                                size="sm"
-                                            />
-                                            <PronunciationLinkBar card={card} />
-                                        </div>
-                                    </div>
-                                ))}
-                            </div>
+                    {showMiniStrip && (
+                        <div className={styles.miniStripRow}>
+                            {activeCards.map((card, idx) => (
+                                <button
+                                    key={card.id}
+                                    type="button"
+                                    className={`${styles.miniPill} ${idx === currentIndex ? styles.miniPillActive : ''}`}
+                                    onClick={() => setCurrentIndex(idx)}
+                                >
+                                    <span className={styles.miniPillNum}>
+                                        {idx + 1}
+                                    </span>
+                                    <span className={styles.miniPillWord}>
+                                        {card.word}
+                                    </span>
+                                </button>
+                            ))}
                         </div>
                     )}
-                </div>
-            ) : (
-                <FlipCard
-                    card={currentCard}
-                    index={currentIndex}
-                    total={sessionCards.length}
-                    onRate={handleRate}
-                />
+                </footer>
             )}
+
+            {/* ── Portaled Slide-Over Deck Switcher Drawer (Opaque High Contrast) */}
+            {isDeckDrawerOpen &&
+                createPortal(
+                    <div
+                        className={styles.drawerOverlay}
+                        onClick={() => setIsDeckDrawerOpen(false)}
+                    >
+                        <div
+                            className={styles.drawerPanel}
+                            onClick={(e) => e.stopPropagation()}
+                        >
+                            <div className={styles.drawerCloseRow}>
+                                <span className={styles.drawerTitle}>
+                                    Chuyển nhanh bộ thẻ
+                                </span>
+                                <button
+                                    type="button"
+                                    className={styles.iconActionBtn}
+                                    onClick={() => setIsDeckDrawerOpen(false)}
+                                    aria-label="Đóng"
+                                >
+                                    <XIcon size={16} />
+                                </button>
+                            </div>
+                            <DeckStudySidebar
+                                decks={decksData?.decks ?? []}
+                                customDecks={customDecksData?.items ?? []}
+                                activeDeckId={deckId}
+                                isCollapsed={false}
+                                onToggleCollapse={() =>
+                                    setIsDeckDrawerOpen(false)
+                                }
+                                onSelectDeck={(nextId) => {
+                                    setIsDeckDrawerOpen(false)
+                                    navigate(
+                                        `/student/flashcards/${nextId}/study`
+                                    )
+                                }}
+                            />
+                        </div>
+                    </div>,
+                    document.body
+                )}
         </div>
     )
 }

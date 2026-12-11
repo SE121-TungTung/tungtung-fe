@@ -5,6 +5,7 @@ import InputField from '@/components/common/input/InputField'
 import MemberList from '../MemberList'
 import SearchIcon from '@/assets/Book Search.svg'
 import type { ClassMember } from '@/components/common/card/MemberCard'
+import { useUIStore } from '@/stores/ui.store'
 
 interface ClassMembersTabProps {
     members: ClassMember[]
@@ -15,13 +16,15 @@ export default function ClassMembersTab({ members }: ClassMembersTabProps) {
     const [memberFilterRole, setMemberFilterRole] = useState<
         'all' | 'student' | 'teacher'
     >('all')
+    const theme = useUIStore((state) => state.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
 
     return (
         <div className={s.card}>
             <Card
                 title={`Thành viên lớp (${members.length})`}
-                variant="outline"
-                mode="light"
+                variant="glass"
+                mode={cardMode}
                 controls={
                     <div className={s.memberControls}>
                         <InputField
@@ -32,7 +35,7 @@ export default function ClassMembersTab({ members }: ClassMembersTabProps) {
                             }
                             leftIcon={<img src={SearchIcon} alt="search" />}
                             variant="glass"
-                            mode="light"
+                            mode={cardMode}
                             uiSize="sm"
                         />
                         <select

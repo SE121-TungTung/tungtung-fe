@@ -3,7 +3,7 @@ import ButtonGhost from '@/components/common/button/ButtonGhost'
 import s from './MemberCard.module.css'
 
 import { UserAvatar } from '@/components/common/avatar'
-import MessageIcon from '@/assets/Send Paper Plane.svg'
+import { useUIStore } from '@/stores/ui.store'
 
 export interface ClassMember {
     id: string
@@ -19,8 +19,27 @@ interface MemberCardProps {
     member: ClassMember
 }
 
+const SendMessageSvg = () => (
+    <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M22 2L11 13" />
+        <path d="M22 2L15 22L11 13L2 9L22 2Z" />
+    </svg>
+)
+
 export default function MemberCard({ member }: MemberCardProps) {
     const navigate = useNavigate()
+    const theme = useUIStore((state) => state.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
 
     const handleSendMessage = () => {
         navigate('/messages', {
@@ -29,6 +48,7 @@ export default function MemberCard({ member }: MemberCardProps) {
     }
 
     const fullName = `${member.firstName} ${member.lastName}`
+    const isTeacher = member.role === 'teacher'
 
     return (
         <div className={s.card} title={member.email}>
@@ -38,7 +58,7 @@ export default function MemberCard({ member }: MemberCardProps) {
                 name={fullName}
                 alt={`${fullName}'s avatar`}
                 className={s.avatar}
-                size={48}
+                size={46}
             />
             <div className={s.info}>
                 <div className={s.nameWrapper}>
@@ -48,22 +68,17 @@ export default function MemberCard({ member }: MemberCardProps) {
                         title={member.isOnline ? 'Online' : 'Offline'}
                     />
                 </div>
-                <p className={s.role}>
-                    {member.role === 'teacher' ? 'Giáo viên' : 'Học viên'}
-                </p>
+                <span
+                    className={`${s.roleBadge} ${isTeacher ? s.roleTeacher : ''}`}
+                >
+                    {isTeacher ? 'Giáo viên' : 'Học viên'}
+                </span>
             </div>
             <div className={s.actions}>
                 <ButtonGhost
                     size="sm"
-                    mode="light"
-                    leftIcon={
-                        <img
-                            src={MessageIcon}
-                            alt="message icon"
-                            width={16}
-                            height={16}
-                        />
-                    }
+                    mode={cardMode}
+                    leftIcon={<SendMessageSvg />}
                     onClick={handleSendMessage}
                     className={s.messageButton}
                 >

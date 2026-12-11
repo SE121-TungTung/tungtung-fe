@@ -38,6 +38,9 @@ import {
     type RoadmapGroup,
 } from '@/data/pronunciationPracticeData'
 import { IPA_PHONEMES } from '@/components/feature/pronunciation/ipaData'
+import { getIpaVideoUrl } from '@/components/feature/pronunciation/ipaVideoMap'
+import { useUIStore } from '@/stores/ui.store'
+import { notifyStreakUpdated } from '@/hooks/useSystemStreak'
 import {
     useIpaLookup,
     formatIpa,
@@ -95,6 +98,9 @@ type SidebarTab =
     'roadmap' | 'phonemes' | 'daily' | 'presets' | 'drill' | 'mylist'
 
 export default function PronunciationPracticePage() {
+    const theme = useUIStore((state) => state.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
+
     const [targetType, setTargetType] = useState<TargetType>('word')
     const [targetText, setTargetText] = useState('comfortable')
     const [customInput, setCustomInput] = useState('')
@@ -261,10 +267,26 @@ export default function PronunciationPracticePage() {
                 accent
             )
             setAnalysisResult(res)
-            // Cập nhật điểm trong danh sách luyện cá nhân
+            // Cập nhật điểm trong danh sách luyện cá nhân, mastery dashboard & chuỗi toàn hệ thống
             queryClient.invalidateQueries({
                 queryKey: ['pronunciation-word-list'],
             })
+            queryClient.invalidateQueries({
+                queryKey: ['pronunciation-mastery-summary'],
+            })
+            queryClient.invalidateQueries({
+                queryKey: ['pronunciation-mastery-map'],
+            })
+            queryClient.invalidateQueries({
+                queryKey: ['pronunciation-daily-missions'],
+            })
+            queryClient.invalidateQueries({
+                queryKey: ['pronunciation-history'],
+            })
+            queryClient.invalidateQueries({
+                queryKey: ['pronunciation-stats'],
+            })
+            notifyStreakUpdated(queryClient)
         } catch (err: unknown) {
             console.error('Lỗi khi chấm điểm phát âm:', err)
             const error = err as Error
@@ -704,13 +726,13 @@ export default function PronunciationPracticePage() {
                         </Link>
                     </Tooltip>
 
-                    <Tooltip content="Xem chuỗi streak và lịch sử luyện tập">
+                    <Tooltip content="Xem lịch sử luyện tập phát âm">
                         <Link
                             to="/student/pronunciation/history"
                             className={s.btnHistoryLink}
                         >
                             <HistoryIcon size={15} />
-                            <span>Lịch Sử &amp; Streak</span>
+                            <span>Lịch Sử Luyện Tập</span>
                         </Link>
                     </Tooltip>
                 </div>
@@ -719,7 +741,11 @@ export default function PronunciationPracticePage() {
             {/* Section mở rộng Bảng 44 Âm IPA (Expand/Collapse tinh tế ngay trên trang) */}
             {showIpaModal && (
                 <section className={s.ipaCollapsibleSection}>
-                    <Card variant="outline" className={s.ipaCardWrapper}>
+                    <Card
+                        variant="glass"
+                        mode={cardMode}
+                        className={s.ipaCardWrapper}
+                    >
                         <div className={s.ipaCardHeader}>
                             <div className={s.ipaCardTitleGroup}>
                                 <div className={s.ipaIconBadge}>
@@ -767,6 +793,22 @@ export default function PronunciationPracticePage() {
                         onStartPractice={(text, type) => {
                             handleSelectTarget(text, type as TargetType)
                             setPracticeMode('self-guide')
+                        }}
+                        onSelectPhoneme={(symbol) => {
+                            const aliasMap: Record<string, string> = {
+                                ɡ: 'g',
+                                ɹ: 'r',
+                                ɛ: 'e',
+                            }
+                            const normalized = aliasMap[symbol] ?? symbol
+                            const entry =
+                                IPA_PHONEMES.find(
+                                    (p) => p.symbol === normalized
+                                ) ?? IPA_PHONEMES[0]
+                            setSelectedPhonemeSymbol(entry.symbol)
+                            setPracticeMode('self-guide')
+                            setActiveSidebarTab('phonemes')
+                            handleSelectTarget(entry.sampleWord, 'word')
                         }}
                     />
                 </div>
@@ -1101,6 +1143,29 @@ export default function PronunciationPracticePage() {
                                                     ?.technique
                                             }
                                         </p>
+                                        {getIpaVideoUrl(
+                                            activePhoneme.symbol
+                                        ) && (
+                                            <div
+                                                className={
+                                                    s.activePhonemeVideoWrap
+                                                }
+                                            >
+                                                <video
+                                                    key={activePhoneme.symbol}
+                                                    src={getIpaVideoUrl(
+                                                        activePhoneme.symbol
+                                                    )}
+                                                    className={
+                                                        s.activePhonemeVideo
+                                                    }
+                                                    controls
+                                                    loop
+                                                    muted
+                                                    playsInline
+                                                />
+                                            </div>
+                                        )}
                                     </div>
 
                                     <div className={s.phonemeWordsList}>

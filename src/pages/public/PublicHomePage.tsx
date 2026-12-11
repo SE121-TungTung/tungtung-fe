@@ -163,6 +163,17 @@ export default function PublicHomePage() {
     }, [])
 
     useEffect(() => {
+        const hash = window.location.hash.replace(/^#/, '')
+        if (!hash) return
+        const timer = window.setTimeout(() => {
+            document
+                .getElementById(hash)
+                ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+        }, 120)
+        return () => window.clearTimeout(timer)
+    }, [])
+
+    useEffect(() => {
         const fetchData = async () => {
             try {
                 const [coursesData, classesData] = await Promise.all([

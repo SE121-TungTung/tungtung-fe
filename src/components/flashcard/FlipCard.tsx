@@ -1,26 +1,37 @@
-import { useState, useEffect, useCallback, useRef } from 'react'
+import { useState, useEffect, useCallback, useRef, Fragment } from 'react'
 import styles from './FlipCard.module.css'
 import { AudioButton } from './AudioButton'
 import { RatingBar } from './RatingBar'
 import { PronunciationLinkBar } from './PronunciationLinkBar'
 import {
-    BookOpenIcon,
     RotateCwIcon,
     ArrowLeftIcon,
     ArrowRightIcon,
     XIcon,
     CheckCircleIcon,
+    StarIcon,
+    StarFilledIcon,
+    SparklesIcon,
+    QuoteMarksIcon,
+    LightbulbIcon,
+    PlayIcon,
+    PauseIcon,
 } from './FlashcardIcons'
-import { type Flashcard, FSRSRating } from '@/types/flashcard'
+import { getAICardInsight } from '@/lib/flashcard'
+import {
+    type Flashcard,
+    type AICardInsight,
+    type CardFaceOrientation,
+    FSRSRating,
+    FSRSState,
+} from '@/types/flashcard'
 
-import { Tooltip } from '@/components/core/Tooltip'
-
-// ── State Machine ─────────────────────────────────────────────────────────────
 type CardPhase = 'idle' | 'flipped' | 'rated'
+type BackTab = 'definition' | 'context' | 'ai'
 
-interface FlipCardProps {
+export interface FlipCardProps {
     card: Flashcard
-    onRate: (cardId: string, rating: FSRSRating) => void | Promise<void>
+    onRate?: (cardId: string, rating: FSRSRating) => void | Promise<void>
     /** Progress: current card index (0-based) */
     index: number
     /** Total cards in session */
@@ -28,44 +39,172 @@ interface FlipCardProps {
     /** Estimated intervals from backend for next review */
     estimatedIntervals?: Partial<Record<FSRSRating, number>>
     onToggleStar?: (cardId: string) => Promise<boolean>
+    orientation?: CardFaceOrientation
+    isAutoPlaying?: boolean
+    onToggleAutoPlay?: () => void
+    onPrev?: () => void
+    onNext?: () => void
+    canPrev?: boolean
+    canNext?: boolean
+    /** Custom deck linear review callback (when onRate is omitted) */
+    onCustomReview?: (cardId: string) => void | Promise<void>
+    isLastCard?: boolean
+    isCustomCard?: boolean
 }
 
-const SWIPE_THRESHOLD = 75 // px drag required to trigger swipe rating
+const SWIPE_THRESHOLD = 85
+
+const FSRS_STATE_LABEL: Record<string, string> = {
+    [FSRSState.NEW]: 'Thẻ mới',
+    [FSRSState.LEARNING]: 'Đang học',
+    [FSRSState.RELEARNING]: 'Ôn lại',
+    [FSRSState.REVIEW]: 'Đã thuộc',
+}
+
+function speakText(text: string, rate = 0.9, onEnd?: () => void) {
+    if (
+        typeof window === 'undefined' ||
+        !('speechSynthesis' in window) ||
+        !text.trim()
+    ) {
+        return
+    }
+    window.speechSynthesis.cancel()
+    const utterance = new SpeechSynthesisUtterance(text)
+    utterance.lang = 'en-US'
+    utterance.rate = rate
+    if (onEnd) {
+        utterance.onend = onEnd
+        utterance.onerror = onEnd
+    }
+    window.speechSynthesis.speak(utterance)
+}
+
+function highlightTargetWord(sentence: string, word: string) {
+    const cleanWord = word.trim()
+    if (!cleanWord) return sentence
+    const escaped = cleanWord.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const regex = new RegExp(`(\\b${escaped}\\w*\\b)`, 'gi')
+    const parts = sentence.split(regex)
+    if (parts.length <= 1) return sentence
+    return parts.map((part, idx) =>
+        idx % 2 === 1 ? (
+            <mark key={idx} className={styles.highlightWord}>
+                {part}
+            </mark>
+        ) : (
+            <Fragment key={idx}>{part}</Fragment>
+        )
+    )
+}
+
+function buildLocalFallbackInsight(card: Flashcard): AICardInsight {
+    const wt = card.wordType || 'từ vựng'
+    const cleanIpa = card.ipa ? `/${card.ipa.replace(/^\/|\/$/g, '')}/` : ''
+    const meaning = card.definitionVi || card.definitionEn || card.word
+    return {
+        card_id: card.id,
+        word: card.word,
+        memory_tip_vi: `Đọc chậm ${cleanIpa || card.word} kết hợp nghĩa "${meaning}" (${wt}) và đặt một câu gắn với tình huống quen thuộc.`,
+        synonyms: card.wordType ? [card.wordType] : [],
+        collocations: [`use ${card.word}`],
+        source: 'smart_local',
+    }
+}
 
 export function FlipCard({
     card,
     onRate,
-    index,
-    total,
     estimatedIntervals,
     onToggleStar,
+    orientation = 'term-first',
+    isAutoPlaying = false,
+    onToggleAutoPlay,
+    onPrev,
+    onNext,
+    canPrev = false,
+    canNext = false,
+    onCustomReview,
+    isLastCard = false,
+    isCustomCard = false,
 }: FlipCardProps) {
     const [phase, setPhase] = useState<CardPhase>('idle')
+    const [activeBackTab, setActiveBackTab] = useState<BackTab>('definition')
+    const [showFrontHint, setShowFrontHint] = useState(false)
     const [isSubmitting, setIsSubmitting] = useState(false)
     const [isStarred, setIsStarred] = useState(card.isStarred)
     const [isSavingStar, setIsSavingStar] = useState(false)
     const [swipeExit, setSwipeExit] = useState<'left' | 'right' | null>(null)
-    const cardRef = useRef<HTMLDivElement>(null)
+    const [isPlayingSentence, setIsPlayingSentence] = useState(false)
+    const [slowSentence, setSlowSentence] = useState(false)
 
-    // Gesture & Drag state
+    const [insightCache, setInsightCache] = useState<
+        Record<string, AICardInsight>
+    >({})
+    const [isLoadingInsight, setIsLoadingInsight] = useState(false)
+
+    const cardRef = useRef<HTMLDivElement>(null)
     const [dragOffset, setDragOffset] = useState({ x: 0, y: 0 })
     const [isDragging, setIsDragging] = useState(false)
     const dragStartRef = useRef<{ x: number; y: number } | null>(null)
     const hasDraggedPastClickRef = useRef(false)
 
-    // Reset state when card changes
     useEffect(() => {
         setPhase('idle')
+        setActiveBackTab('definition')
+        setShowFrontHint(false)
         setIsSubmitting(false)
         setDragOffset({ x: 0, y: 0 })
         setIsDragging(false)
         setSwipeExit(null)
         setIsStarred(card.isStarred)
+        setIsPlayingSentence(false)
+        if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+            window.speechSynthesis.cancel()
+        }
     }, [card.id, card.isStarred])
 
+    useEffect(() => {
+        cardRef.current?.focus()
+    }, [card.id])
+
+    // Auto-play slideshow
+    useEffect(() => {
+        if (!isAutoPlaying || isSubmitting) return
+
+        if (phase === 'idle') {
+            if (orientation === 'term-first') {
+                speakText(card.word, 0.88)
+            }
+            const flipTimer = window.setTimeout(() => setPhase('flipped'), 2600)
+            return () => window.clearTimeout(flipTimer)
+        }
+
+        if (phase === 'flipped') {
+            const nextTimer = window.setTimeout(() => {
+                if (onNext && canNext) {
+                    onNext()
+                } else {
+                    onToggleAutoPlay?.()
+                }
+            }, 3400)
+            return () => window.clearTimeout(nextTimer)
+        }
+    }, [
+        isAutoPlaying,
+        phase,
+        card.id,
+        card.word,
+        orientation,
+        onNext,
+        canNext,
+        onToggleAutoPlay,
+        isSubmitting,
+    ])
+
     const toggleStar = useCallback(
-        async (event: React.MouseEvent<HTMLButtonElement>) => {
-            event.stopPropagation()
+        async (event?: React.MouseEvent<HTMLButtonElement>) => {
+            event?.stopPropagation()
             if (!onToggleStar || isSavingStar) return
             setIsSavingStar(true)
             try {
@@ -77,11 +216,6 @@ export function FlipCard({
         [card.id, isSavingStar, onToggleStar]
     )
 
-    // Focus card for keyboard handling
-    useEffect(() => {
-        cardRef.current?.focus()
-    }, [card.id])
-
     const handleFlip = useCallback(() => {
         if (isDragging || isSubmitting) return
         setPhase((prev) => (prev === 'idle' ? 'flipped' : 'idle'))
@@ -90,6 +224,19 @@ export function FlipCard({
     const handleRate = useCallback(
         async (rating: FSRSRating) => {
             if (isSubmitting) return
+            if (!onRate) {
+                if (onCustomReview) {
+                    setIsSubmitting(true)
+                    try {
+                        await onCustomReview(card.id)
+                    } finally {
+                        setIsSubmitting(false)
+                    }
+                } else if (onNext && canNext) {
+                    onNext()
+                }
+                return
+            }
             setIsSubmitting(true)
             setPhase('rated')
             try {
@@ -98,25 +245,69 @@ export function FlipCard({
                 setIsSubmitting(false)
             }
         },
-        [isSubmitting, onRate, card.id]
+        [isSubmitting, onRate, onCustomReview, card.id, onNext, canNext]
     )
 
-    // ── Gesture / Pointer Handlers ────────────────────────────────────────────
+    const handleLoadInsight = useCallback(
+        async (e: React.MouseEvent<HTMLButtonElement>) => {
+            e.stopPropagation()
+            if (insightCache[card.id] || isLoadingInsight) return
+            if (isCustomCard) {
+                setInsightCache((prev) => ({
+                    ...prev,
+                    [card.id]: buildLocalFallbackInsight(card),
+                }))
+                return
+            }
+            setIsLoadingInsight(true)
+            try {
+                const res = await getAICardInsight(card.id)
+                setInsightCache((prev) => ({ ...prev, [card.id]: res }))
+            } catch {
+                setInsightCache((prev) => ({
+                    ...prev,
+                    [card.id]: buildLocalFallbackInsight(card),
+                }))
+            } finally {
+                setIsLoadingInsight(false)
+            }
+        },
+        [card, insightCache, isCustomCard, isLoadingInsight]
+    )
+
+    const handlePlayExampleSentence = useCallback(
+        (e: React.MouseEvent<HTMLButtonElement>) => {
+            e.stopPropagation()
+            if (!card.exampleSentence) return
+            if (isPlayingSentence) {
+                window.speechSynthesis?.cancel()
+                setIsPlayingSentence(false)
+                return
+            }
+            setIsPlayingSentence(true)
+            speakText(card.exampleSentence, slowSentence ? 0.72 : 0.92, () =>
+                setIsPlayingSentence(false)
+            )
+        },
+        [card.exampleSentence, isPlayingSentence, slowSentence]
+    )
+
+    // Pointer Swipe Handlers
     const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
-        // Do not intercept interactive controls
         if (
             (e.target as HTMLElement).closest(
-                'button, a, input, [role="button"]:not([tabIndex="0"])'
+                'button, a, input, [role="tab"], [data-no-flip="true"]'
             )
-        )
+        ) {
             return
+        }
         dragStartRef.current = { x: e.clientX, y: e.clientY }
         hasDraggedPastClickRef.current = false
         setIsDragging(true)
         try {
             ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
         } catch {
-            // Ignore capture error if unsupported
+            // ignore
         }
     }
 
@@ -135,39 +326,30 @@ export function FlipCard({
         try {
             ;(e.currentTarget as HTMLElement).releasePointerCapture(e.pointerId)
         } catch {
-            // ignore if not captured
+            // ignore
         }
 
         const dx = dragOffset.x
         setIsDragging(false)
         dragStartRef.current = null
 
-        // Check if swipe threshold was reached to rate
-        if (dx < -SWIPE_THRESHOLD) {
-            // Swiped Left = Quên rồi (Again)
+        if (onRate && dx < -SWIPE_THRESHOLD) {
             setSwipeExit('left')
-            setTimeout(() => {
-                void handleRate(FSRSRating.AGAIN)
-            }, 180)
-        } else if (dx > SWIPE_THRESHOLD) {
-            // Swiped Right = Nhớ tốt (Good)
+            window.setTimeout(() => void handleRate(FSRSRating.AGAIN), 170)
+        } else if (onRate && dx > SWIPE_THRESHOLD) {
             setSwipeExit('right')
-            setTimeout(() => {
-                void handleRate(FSRSRating.GOOD)
-            }, 180)
+            window.setTimeout(() => void handleRate(FSRSRating.GOOD), 170)
         } else {
-            // Snap back
             setDragOffset({ x: 0, y: 0 })
-            // Tap without significant drag flips card
             if (!hasDraggedPastClickRef.current || Math.abs(dx) < 12) {
                 handleFlip()
             }
         }
     }
 
-    // ── Global Keyboard Navigation (Always active) ───────────────────────────
+    // Keyboard shortcuts
     useEffect(() => {
-        const handleGlobalKeyDown = (e: KeyboardEvent) => {
+        const onKeyDown = (e: KeyboardEvent) => {
             const activeElem = document.activeElement as HTMLElement | null
             if (
                 activeElem &&
@@ -177,98 +359,127 @@ export function FlipCard({
             }
             if (isSubmitting) return
 
-            // Space to flip
             if (e.code === 'Space' || e.key === ' ') {
                 e.preventDefault()
                 handleFlip()
                 return
             }
 
-            // Quick rating keys (1: Again, 2: Hard, 3: Good, 4: Easy)
-            const ratingMap: Record<string, FSRSRating> = {
-                '1': FSRSRating.AGAIN,
-                '2': FSRSRating.HARD,
-                '3': FSRSRating.GOOD,
-                '4': FSRSRating.EASY,
-                ArrowLeft: FSRSRating.AGAIN,
-                ArrowDown: FSRSRating.HARD,
-                ArrowRight: FSRSRating.GOOD,
-                ArrowUp: FSRSRating.EASY,
+            if (e.key === 's' || e.key === 'S') {
+                if (onToggleStar) {
+                    e.preventDefault()
+                    void toggleStar()
+                }
+                return
             }
 
-            if (e.key in ratingMap) {
+            if (e.key === 'a' || e.key === 'A') {
                 e.preventDefault()
-                const rating = ratingMap[e.key]
-                if (rating === FSRSRating.AGAIN) {
-                    setSwipeExit('left')
-                    setTimeout(() => void handleRate(rating), 160)
-                } else if (
-                    rating === FSRSRating.GOOD ||
-                    rating === FSRSRating.EASY
-                ) {
-                    setSwipeExit('right')
-                    setTimeout(() => void handleRate(rating), 160)
-                } else {
-                    void handleRate(rating)
+                speakText(card.word, 0.88)
+                return
+            }
+
+            if (
+                e.key === 'ArrowLeft' &&
+                phase === 'idle' &&
+                onPrev &&
+                canPrev
+            ) {
+                e.preventDefault()
+                onPrev()
+                return
+            }
+
+            if (
+                e.key === 'ArrowRight' &&
+                phase === 'idle' &&
+                onNext &&
+                canNext
+            ) {
+                e.preventDefault()
+                onNext()
+                return
+            }
+
+            if (onRate && phase === 'flipped') {
+                const ratingMap: Record<string, FSRSRating> = {
+                    '1': FSRSRating.AGAIN,
+                    '2': FSRSRating.HARD,
+                    '3': FSRSRating.GOOD,
+                    '4': FSRSRating.EASY,
+                }
+                if (e.key in ratingMap) {
+                    e.preventDefault()
+                    void handleRate(ratingMap[e.key])
                 }
             }
         }
 
-        window.addEventListener('keydown', handleGlobalKeyDown)
-        return () => window.removeEventListener('keydown', handleGlobalKeyDown)
-    }, [handleFlip, handleRate, isSubmitting])
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [
+        card.word,
+        canNext,
+        canPrev,
+        handleFlip,
+        handleRate,
+        isSubmitting,
+        onNext,
+        onPrev,
+        onRate,
+        onToggleStar,
+        phase,
+        toggleStar,
+    ])
 
     const isFlipped = phase === 'flipped' || phase === 'rated'
-
-    // Compute dynamic transform while dragging
     const cardTransform = isDragging
-        ? `translate3d(${dragOffset.x}px, ${dragOffset.y * 0.25}px, 0) rotate(${dragOffset.x * 0.06}deg) ${isFlipped ? 'rotateY(180deg)' : ''}`
+        ? `translate3d(${dragOffset.x}px, ${dragOffset.y * 0.18}px, 0) rotate(${dragOffset.x * 0.04}deg) ${isFlipped ? 'rotateY(180deg)' : ''}`
         : isFlipped
           ? 'rotateY(180deg)'
           : 'none'
 
-    // Stamp Opacity (Visible when dragging or exiting)
     const stampAgainOpacity =
-        swipeExit === 'left' ? 1 : Math.min(1, Math.max(0, -dragOffset.x / 60))
+        swipeExit === 'left'
+            ? 1
+            : onRate
+              ? Math.min(1, Math.max(0, -dragOffset.x / 70))
+              : 0
     const stampGoodOpacity =
-        swipeExit === 'right' ? 1 : Math.min(1, Math.max(0, dragOffset.x / 60))
+        swipeExit === 'right'
+            ? 1
+            : onRate
+              ? Math.min(1, Math.max(0, dragOffset.x / 70))
+              : 0
+
+    const cleanIpa = card.ipa ? `/${card.ipa.replace(/^\/|\/$/g, '')}/` : null
+    const stateLabel =
+        FSRS_STATE_LABEL[card.reviewState || FSRSState.NEW] || 'Thẻ mới'
+    const hintText = `${card.word.slice(0, Math.min(2, card.word.length))}${'•'.repeat(Math.max(1, card.word.length - 2))} (${card.word.length} ký tự)`
+    const currentInsight = insightCache[card.id]
+
+    const renderStarBtn = () =>
+        onToggleStar ? (
+            <button
+                type="button"
+                className={`${styles.iconBtn} ${isStarred ? styles.starredBtn : ''}`}
+                aria-label={isStarred ? 'Bỏ gắn sao' : 'Gắn sao từ khó'}
+                aria-pressed={isStarred}
+                disabled={isSavingStar}
+                onClick={(e) => void toggleStar(e)}
+                title={isStarred ? 'Bỏ gắn sao (S)' : 'Gắn sao (S)'}
+            >
+                {isStarred ? (
+                    <StarFilledIcon size={17} />
+                ) : (
+                    <StarIcon size={17} />
+                )}
+            </button>
+        ) : null
 
     return (
         <div className={styles.wrapper}>
-            {onToggleStar && (
-                <button
-                    type="button"
-                    className={`${styles.starButton} ${isStarred ? styles.starred : ''}`}
-                    aria-label={isStarred ? 'Bỏ gắn sao thẻ' : 'Gắn sao thẻ'}
-                    aria-pressed={isStarred}
-                    disabled={isSavingStar}
-                    onClick={(event) => void toggleStar(event)}
-                >
-                    {isStarred ? '★' : '☆'}
-                </button>
-            )}
-            {/* ── Top Header & Progress ────────────────────────────────────── */}
-            <div className={styles.topBar}>
-                <div className={styles.topInfo}>
-                    <span className={styles.deckBadge}>
-                        <BookOpenIcon size={13} />
-                        <span>Flashcard Thông Minh</span>
-                    </span>
-                    <span className={styles.progressCounter}>
-                        Thẻ <strong>{index + 1}</strong> / {total}
-                    </span>
-                </div>
-                <div className={styles.progressBar}>
-                    <div
-                        className={styles.progressFill}
-                        style={{
-                            width: `${Math.min(100, ((index + 1) / total) * 100)}%`,
-                        }}
-                    />
-                </div>
-            </div>
-
-            {/* ── 3D Scene with Touch & Mouse Swipe ────────────────────────── */}
+            {/* ── Pure Landscape 3D Card ──────────────────────────────────── */}
             <div
                 ref={cardRef}
                 className={`${styles.scene} ${isFlipped ? styles.flipped : ''} ${isDragging ? styles.dragging : ''}`}
@@ -276,29 +487,32 @@ export function FlipCard({
                 tabIndex={0}
                 aria-label={
                     phase === 'idle'
-                        ? 'Nhấn Space, click hoặc vuốt để xem đáp án'
-                        : 'Thẻ đã lật — chọn mức độ nhớ'
+                        ? 'Nhấn Space hoặc chạm để lật thẻ'
+                        : 'Mặt sau thẻ — đánh giá mức độ nhớ'
                 }
                 onPointerDown={handlePointerDown}
                 onPointerMove={handlePointerMove}
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
             >
-                {/* Floating Stamps during swipe */}
-                <div
-                    className={`${styles.swipeStamp} ${styles.swipeStampAgain}`}
-                    style={{ opacity: stampAgainOpacity }}
-                >
-                    <XIcon size={18} />
-                    <span>QUÊN RỒI</span>
-                </div>
-                <div
-                    className={`${styles.swipeStamp} ${styles.swipeStampGood}`}
-                    style={{ opacity: stampGoodOpacity }}
-                >
-                    <CheckCircleIcon size={18} />
-                    <span>ĐÃ NHỚ</span>
-                </div>
+                {onRate && (
+                    <>
+                        <div
+                            className={`${styles.swipeStamp} ${styles.swipeStampAgain}`}
+                            style={{ opacity: stampAgainOpacity }}
+                        >
+                            <XIcon size={16} />
+                            <span>Quên</span>
+                        </div>
+                        <div
+                            className={`${styles.swipeStamp} ${styles.swipeStampGood}`}
+                            style={{ opacity: stampGoodOpacity }}
+                        >
+                            <CheckCircleIcon size={16} />
+                            <span>Đã nhớ</span>
+                        </div>
+                    </>
+                )}
 
                 <div
                     className={`${styles.card} ${isDragging ? styles.noTransition : ''} ${
@@ -310,203 +524,440 @@ export function FlipCard({
                     }`}
                     style={{ transform: swipeExit ? undefined : cardTransform }}
                 >
-                    {/* ── FRONT FACE ──────────────────────────────────────── */}
+                    {/* ── FRONT FACE (Minimal Dictionary Aesthetic) ───────── */}
                     <div
                         className={`${styles.face} ${styles.front}`}
                         aria-hidden={isFlipped}
                     >
-                        <div className={styles.frontHeader}>
-                            {card.wordType ? (
-                                <span className={styles.wordTypeTag}>
-                                    {card.wordType}
-                                </span>
-                            ) : (
-                                <span />
-                            )}
-                            <AudioButton
-                                audioUrl={card.audioUrl}
-                                word={card.word}
-                                size="md"
-                            />
+                        <div className={styles.faceHeader}>
+                            <div className={styles.metaCluster}>
+                                {card.wordType && (
+                                    <span className={styles.wordTypeLabel}>
+                                        {card.wordType}
+                                    </span>
+                                )}
+                                {!isCustomCard && (
+                                    <span className={styles.stateDotLabel}>
+                                        <span
+                                            className={`${styles.stateDot} ${
+                                                card.reviewState ===
+                                                FSRSState.REVIEW
+                                                    ? styles.dotMastered
+                                                    : card.reviewState ===
+                                                            FSRSState.LEARNING ||
+                                                        card.reviewState ===
+                                                            FSRSState.RELEARNING
+                                                      ? styles.dotLearning
+                                                      : styles.dotNew
+                                            }`}
+                                        />
+                                        <span>{stateLabel}</span>
+                                    </span>
+                                )}
+                            </div>
+
+                            <div className={styles.toolCluster}>
+                                <AudioButton
+                                    audioUrl={card.audioUrl}
+                                    word={card.word}
+                                    size="sm"
+                                />
+                                {renderStarBtn()}
+                            </div>
                         </div>
 
-                        <div className={styles.frontCenter}>
-                            <h2 className={styles.word}>{card.word}</h2>
-                            {card.ipa && (
-                                <div className={styles.ipaBadge}>
-                                    <span>
-                                        /{card.ipa.replace(/^\/|\/$/g, '')}/
-                                    </span>
-                                </div>
+                        <div className={styles.frontBody}>
+                            {orientation === 'term-first' ? (
+                                <>
+                                    <h2 className={styles.word}>{card.word}</h2>
+                                    {cleanIpa && (
+                                        <span className={styles.ipa}>
+                                            {cleanIpa}
+                                        </span>
+                                    )}
+                                </>
+                            ) : (
+                                <>
+                                    <h2 className={styles.meaningFront}>
+                                        {card.definitionVi ||
+                                            card.definitionEn ||
+                                            'Chưa có định nghĩa'}
+                                    </h2>
+                                    {card.definitionVi && card.definitionEn && (
+                                        <p className={styles.meaningFrontSub}>
+                                            {card.definitionEn}
+                                        </p>
+                                    )}
+                                </>
+                            )}
+
+                            {!showFrontHint ? (
+                                <button
+                                    type="button"
+                                    className={styles.hintLink}
+                                    onClick={(e) => {
+                                        e.stopPropagation()
+                                        setShowFrontHint(true)
+                                    }}
+                                >
+                                    <LightbulbIcon size={13} />
+                                    <span>Hiện gợi ý</span>
+                                </button>
+                            ) : (
+                                <span
+                                    className={styles.hintReveal}
+                                    onClick={(e) => e.stopPropagation()}
+                                >
+                                    {orientation === 'term-first'
+                                        ? card.definitionVi ||
+                                          card.definitionEn ||
+                                          hintText
+                                        : hintText}
+                                </span>
                             )}
                         </div>
 
                         <div className={styles.frontFooter}>
-                            <button
-                                type="button"
-                                className={styles.flipCta}
-                                onClick={(e) => {
-                                    e.stopPropagation()
-                                    handleFlip()
-                                }}
-                            >
-                                <RotateCwIcon
-                                    size={14}
-                                    className={styles.flipIcon}
-                                />
-                                <span>Nhấn để lật xem đáp án (Space)</span>
-                            </button>
+                            <span className={styles.whisperHint}>
+                                Chạm vào thẻ hoặc nhấn Space để lật
+                            </span>
                         </div>
                     </div>
 
-                    {/* ── BACK FACE ───────────────────────────────────────── */}
+                    {/* ── BACK FACE (Restrained Pill Tabs) ─────────────────── */}
                     <div
                         className={`${styles.face} ${styles.back}`}
                         aria-hidden={!isFlipped}
                     >
                         <div className={styles.backHeader}>
-                            <div className={styles.backWordInfo}>
+                            <div className={styles.backWordMeta}>
                                 <span className={styles.backWord}>
                                     {card.word}
                                 </span>
-                                {card.ipa && (
+                                {cleanIpa && (
                                     <span className={styles.backIpa}>
-                                        /{card.ipa.replace(/^\/|\/$/g, '')}/
+                                        {cleanIpa}
+                                    </span>
+                                )}
+                                {card.wordType && (
+                                    <span className={styles.wordTypeLabel}>
+                                        {card.wordType}
                                     </span>
                                 )}
                             </div>
-                            <AudioButton
-                                audioUrl={card.audioUrl}
-                                word={card.word}
-                                size="sm"
-                                autoPlay={isFlipped}
-                            />
-                        </div>
-
-                        <div className={styles.backDefinitions}>
-                            {card.definitionVi && (
-                                <div className={styles.defCard}>
-                                    <div className={styles.defTagRow}>
-                                        <span
-                                            className={`${styles.defLangBadge} ${styles.defLangBadgeVi}`}
-                                        >
-                                            VI
-                                        </span>
-                                        <span className={styles.defLabel}>
-                                            Nghĩa Tiếng Việt
-                                        </span>
-                                    </div>
-                                    <p className={styles.defText}>
-                                        {card.definitionVi}
-                                    </p>
-                                </div>
-                            )}
-
-                            {card.definitionEn && (
-                                <div className={styles.defCard}>
-                                    <div className={styles.defTagRow}>
-                                        <span className={styles.defLangBadge}>
-                                            EN
-                                        </span>
-                                        <span className={styles.defLabel}>
-                                            English Definition
-                                        </span>
-                                    </div>
-                                    <p className={styles.defText}>
-                                        {card.definitionEn}
-                                    </p>
-                                </div>
-                            )}
-                        </div>
-
-                        {card.exampleSentence && (
-                            <div className={styles.exampleCard}>
-                                <span className={styles.exampleTag}>
-                                    Câu Ví Dụ Minh Họa
-                                </span>
-                                <p className={styles.exampleSentence}>
-                                    "{card.exampleSentence}"
-                                </p>
+                            <div className={styles.toolCluster}>
+                                <AudioButton
+                                    audioUrl={card.audioUrl}
+                                    word={card.word}
+                                    size="sm"
+                                    autoPlay={
+                                        isFlipped &&
+                                        !isAutoPlaying &&
+                                        orientation === 'term-first'
+                                    }
+                                />
+                                {renderStarBtn()}
                             </div>
-                        )}
+                        </div>
 
-                        {isFlipped && <PronunciationLinkBar card={card} />}
+                        {/* Clean Pill Tabs (Reference Image 1) */}
+                        <div
+                            className={styles.tabTrack}
+                            role="tablist"
+                            aria-label="Nội dung thẻ"
+                        >
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeBackTab === 'definition'}
+                                className={`${styles.tabBtn} ${activeBackTab === 'definition' ? styles.tabBtnActive : ''}`}
+                                onClick={(e) => {
+                                    e.stopPropagation()
+                                    setActiveBackTab('definition')
+                                }}
+                            >
+                                Định nghĩa
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeBackTab === 'context'}
+                                className={`${styles.tabBtn} ${activeBackTab === 'context' ? styles.tabBtnActive : ''}`}
+                                onClick={(e) => {
+                                    e.stopPropagation()
+                                    setActiveBackTab('context')
+                                }}
+                            >
+                                Ví dụ
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeBackTab === 'ai'}
+                                className={`${styles.tabBtn} ${activeBackTab === 'ai' ? styles.tabBtnActive : ''}`}
+                                onClick={(e) => {
+                                    e.stopPropagation()
+                                    setActiveBackTab('ai')
+                                }}
+                            >
+                                Mẹo AI & Phát âm
+                            </button>
+                        </div>
+
+                        <div className={styles.backBody} data-no-flip="true">
+                            {activeBackTab === 'definition' && (
+                                <div className={styles.defStage}>
+                                    {card.definitionVi && (
+                                        <p className={styles.defPrimary}>
+                                            {card.definitionVi}
+                                        </p>
+                                    )}
+                                    {card.definitionEn && (
+                                        <p
+                                            className={
+                                                card.definitionVi
+                                                    ? styles.defSecondary
+                                                    : styles.defPrimary
+                                            }
+                                        >
+                                            {card.definitionEn}
+                                        </p>
+                                    )}
+                                    {card.exampleSentence && (
+                                        <p className={styles.defInlineExample}>
+                                            “
+                                            {highlightTargetWord(
+                                                card.exampleSentence,
+                                                card.word
+                                            )}
+                                            ”
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
+                            {activeBackTab === 'context' && (
+                                <div className={styles.contextStage}>
+                                    {card.exampleSentence ? (
+                                        <>
+                                            <div className={styles.quoteBlock}>
+                                                <QuoteMarksIcon
+                                                    size={18}
+                                                    className={styles.quoteIcon}
+                                                />
+                                                <p className={styles.quoteText}>
+                                                    {highlightTargetWord(
+                                                        card.exampleSentence,
+                                                        card.word
+                                                    )}
+                                                </p>
+                                            </div>
+                                            <div
+                                                className={styles.audioPillRow}
+                                            >
+                                                <button
+                                                    type="button"
+                                                    className={
+                                                        styles.audioPillBtn
+                                                    }
+                                                    onClick={
+                                                        handlePlayExampleSentence
+                                                    }
+                                                >
+                                                    {isPlayingSentence ? (
+                                                        <PauseIcon size={13} />
+                                                    ) : (
+                                                        <PlayIcon size={13} />
+                                                    )}
+                                                    <span>
+                                                        {isPlayingSentence
+                                                            ? 'Dừng đọc'
+                                                            : 'Nghe cả câu'}
+                                                    </span>
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    className={styles.speedBtn}
+                                                    onClick={(e) => {
+                                                        e.stopPropagation()
+                                                        setSlowSentence(
+                                                            (v) => !v
+                                                        )
+                                                    }}
+                                                >
+                                                    {slowSentence
+                                                        ? '0.7x'
+                                                        : '1.0x'}
+                                                </button>
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <p className={styles.emptyTabText}>
+                                            Thẻ này chưa có câu ví dụ minh họa.
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
+                            {activeBackTab === 'ai' && (
+                                <div className={styles.aiStage}>
+                                    {!currentInsight && !isLoadingInsight ? (
+                                        <button
+                                            type="button"
+                                            className={styles.aiFetchBtn}
+                                            onClick={(e) =>
+                                                void handleLoadInsight(e)
+                                            }
+                                        >
+                                            <SparklesIcon size={14} />
+                                            <span>
+                                                Tạo mẹo nhớ & Collocations bằng
+                                                AI
+                                            </span>
+                                        </button>
+                                    ) : isLoadingInsight ? (
+                                        <div className={styles.aiLoading}>
+                                            <span className={styles.spinner} />
+                                            <span>Đang phân tích...</span>
+                                        </div>
+                                    ) : currentInsight ? (
+                                        <div className={styles.aiContent}>
+                                            <p className={styles.aiTipText}>
+                                                {currentInsight.memory_tip_vi}
+                                            </p>
+                                            <div className={styles.aiTags}>
+                                                {currentInsight.synonyms.map(
+                                                    (s) => (
+                                                        <span
+                                                            key={s}
+                                                            className={
+                                                                styles.aiTag
+                                                            }
+                                                        >
+                                                            {s}
+                                                        </span>
+                                                    )
+                                                )}
+                                                {currentInsight.collocations.map(
+                                                    (c) => (
+                                                        <span
+                                                            key={c}
+                                                            className={
+                                                                styles.aiTagAccent
+                                                            }
+                                                        >
+                                                            {c}
+                                                        </span>
+                                                    )
+                                                )}
+                                            </div>
+                                        </div>
+                                    ) : null}
+
+                                    {isFlipped && !isCustomCard && (
+                                        <div className={styles.pronunWrap}>
+                                            <PronunciationLinkBar card={card} />
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
 
-            {/* ── Gesture Guidance / Quick Swipe Actions ──────────────────── */}
-            <div className={styles.gestureBar}>
-                <Tooltip
-                    content="Vuốt trái hoặc bấm số 1 để đánh dấu Quên rồi"
-                    placement="top"
-                >
-                    <button
-                        type="button"
-                        className={`${styles.swipeActionBtn} ${styles.swipeBtnAgain}`}
-                        onClick={() => {
-                            setSwipeExit('left')
-                            setTimeout(
-                                () => void handleRate(FSRSRating.AGAIN),
-                                160
-                            )
-                        }}
-                    >
-                        <ArrowLeftIcon size={14} />
-                        <span>Vuốt trái: Quên (1)</span>
-                    </button>
-                </Tooltip>
+            {/* ── Single Clean Action Dock (No Duplicate Controls) ────────── */}
+            <div className={styles.actionDock}>
+                {!isFlipped ? (
+                    <div className={styles.idleControls}>
+                        <button
+                            type="button"
+                            className={styles.navCircleBtn}
+                            disabled={!canPrev}
+                            onClick={onPrev}
+                            aria-label="Thẻ trước"
+                            title="Thẻ trước (←)"
+                        >
+                            <ArrowLeftIcon size={17} />
+                        </button>
 
-                <div
-                    className={styles.flipPill}
-                    onClick={handleFlip}
-                    role="button"
-                    tabIndex={0}
-                    style={{ cursor: 'pointer' }}
-                >
-                    <span className={styles.kbKey}>Space</span>{' '}
-                    {isFlipped ? 'quay lại từ vựng' : 'lật xem đáp án'}
-                </div>
+                        <button
+                            type="button"
+                            className={styles.flipMainBtn}
+                            onClick={handleFlip}
+                        >
+                            <RotateCwIcon size={15} />
+                            <span>Lật thẻ</span>
+                            <kbd className={styles.kbd}>Space</kbd>
+                        </button>
 
-                <Tooltip
-                    content="Vuốt phải hoặc bấm số 3 để đánh dấu Đã nhớ"
-                    placement="top"
-                >
-                    <button
-                        type="button"
-                        className={`${styles.swipeActionBtn} ${styles.swipeBtnGood}`}
-                        onClick={() => {
-                            setSwipeExit('right')
-                            setTimeout(
-                                () => void handleRate(FSRSRating.GOOD),
-                                160
-                            )
-                        }}
-                    >
-                        <span>Vuốt phải: Đã nhớ (3)</span>
-                        <ArrowRightIcon size={14} />
-                    </button>
-                </Tooltip>
+                        <button
+                            type="button"
+                            className={styles.navCircleBtn}
+                            disabled={!canNext}
+                            onClick={onNext}
+                            aria-label="Thẻ tiếp theo"
+                            title="Thẻ tiếp theo (→)"
+                        >
+                            <ArrowRightIcon size={17} />
+                        </button>
+                    </div>
+                ) : onRate ? (
+                    <div className={styles.ratingWrap}>
+                        <RatingBar
+                            onRate={handleRate}
+                            disabled={phase !== 'flipped' || isSubmitting}
+                            estimatedIntervals={estimatedIntervals}
+                        />
+                    </div>
+                ) : onCustomReview ? (
+                    <div className={styles.idleControls}>
+                        <button
+                            type="button"
+                            className={styles.navCircleBtn}
+                            disabled={!canPrev}
+                            onClick={onPrev}
+                            aria-label="Thẻ trước"
+                        >
+                            <ArrowLeftIcon size={17} />
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.primaryContinueBtn}
+                            disabled={isSubmitting}
+                            onClick={() => {
+                                setIsSubmitting(true)
+                                void Promise.resolve(
+                                    onCustomReview(card.id)
+                                ).finally(() => setIsSubmitting(false))
+                            }}
+                        >
+                            <CheckCircleIcon size={16} />
+                            <span>
+                                {isLastCard
+                                    ? 'Hoàn thành lượt ôn'
+                                    : 'Đã nhớ — Thẻ tiếp theo'}
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.navCircleBtn}
+                            disabled={!canNext}
+                            onClick={onNext}
+                            aria-label="Thẻ tiếp theo"
+                        >
+                            <ArrowRightIcon size={17} />
+                        </button>
+                    </div>
+                ) : null}
+
+                {phase === 'rated' && (
+                    <div className={styles.savingRow}>
+                        <span className={styles.spinner} />
+                        <span>Đang lưu tiến độ...</span>
+                    </div>
+                )}
             </div>
-
-            {/* ── Rating Bar (Visible after flip) ─────────────────────────── */}
-            <div
-                className={`${styles.ratingSection} ${isFlipped && phase !== 'rated' ? styles.ratingVisible : ''}`}
-                aria-hidden={!isFlipped || phase === 'rated'}
-            >
-                <RatingBar
-                    onRate={handleRate}
-                    disabled={phase !== 'flipped' || isSubmitting}
-                    estimatedIntervals={estimatedIntervals}
-                />
-            </div>
-
-            {phase === 'rated' && (
-                <div className={styles.submittingOverlay}>
-                    <div className={styles.spinner} />
-                    <span>Đang lưu kết quả ôn tập...</span>
-                </div>
-            )}
         </div>
     )
 }

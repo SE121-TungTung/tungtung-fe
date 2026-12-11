@@ -4,8 +4,9 @@ import { loginSchema, type LoginValues } from '@/forms/login.schema'
 import { useMutation } from '@tanstack/react-query'
 import { login } from '@/lib/auth'
 import { useSession } from '@/stores/session.store'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { homePathByRole } from '@/utils/role'
+import { useGuestSession } from '@/stores/guestSession.store'
 import { useState } from 'react'
 import InputField from '@/components/common/input/InputField'
 import Button from '@/components/common/button/Button'
@@ -23,6 +24,8 @@ export function LoginPage() {
     const loginStore = useSession((st) => st.login)
     const setUser = useSession((st) => st.setUser)
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
+    const { guestSessionId, clearGuestSessionId } = useGuestSession()
     const [apiError, setApiError] = useState<string | undefined>()
 
     const {
@@ -63,9 +66,19 @@ export function LoginPage() {
                 // Update user in store
                 setUser(me)
 
-                // Navigate to dashboard
-                // FirstLoginGuard will handle first login modal
-                const redirectPath = homePathByRole(me.role)
+                if (guestSessionId) {
+                    clearGuestSessionId()
+                }
+
+                // Navigate to safe redirect target or role dashboard
+                const rawRedirect = searchParams.get('redirect')
+                const safeRedirect =
+                    rawRedirect &&
+                    rawRedirect.startsWith('/') &&
+                    !rawRedirect.startsWith('//')
+                        ? rawRedirect
+                        : null
+                const redirectPath = safeRedirect || homePathByRole(me.role)
                 navigate(redirectPath, { replace: true })
             } catch (e: any) {
                 console.error('Failed to fetch user info', e)
@@ -116,7 +129,10 @@ export function LoginPage() {
     const onSubmit = (v: LoginValues) => {
         // Clear previous errors before submitting
         setApiError(undefined)
-        mutation.mutate(v)
+        mutation.mutate({
+            ...v,
+            ...(guestSessionId ? { guest_session_id: guestSessionId } : {}),
+        })
     }
 
     return (

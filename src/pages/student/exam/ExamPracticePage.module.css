@@ -5,6 +5,23 @@
     align-items: center;
 }
 
+.publicPageShell {
+    width: 100%;
+    min-height: 100vh;
+    padding: 116px 24px 64px;
+    box-sizing: border-box;
+    background: var(--bg-page-gradient);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+@media (max-width: 768px) {
+    .publicPageShell {
+        padding: 96px 16px 48px;
+    }
+}
+
 .header {
     margin-bottom: 40px;
     position: relative;

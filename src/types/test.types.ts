@@ -332,6 +332,12 @@ export interface BackendSubmitAttemptResponse {
     passed: boolean | null
     graded_at: string | null
     graded_by: string | null
+    test_title?: string | null
+    primary_skill?: string | null
+    total_questions?: number
+    correct_count?: number
+    incorrect_count?: number
+    unanswered_count?: number
     question_results: BackendQuestionResult[]
     ai_feedback: Record<string, any> | null
     teacher_feedback: string | null
@@ -815,6 +821,12 @@ export interface SubmitResult {
     passed: boolean | null
     gradedAt: string | null
     gradedBy: string | null
+    testTitle?: string | null
+    primarySkill?: string | null
+    totalQuestions?: number
+    correctCount?: number
+    incorrectCount?: number
+    unansweredCount?: number
     aiFeedback: Record<string, any> | null
     teacherFeedback: string | null
     questionResults: QuestionResult[]

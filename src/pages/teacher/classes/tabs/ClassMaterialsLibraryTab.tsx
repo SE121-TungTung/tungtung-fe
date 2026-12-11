@@ -12,7 +12,7 @@
  * - Nút "Tải về" trực tiếp từ Cloudinary CDN
  */
 
-import React, { useState, useMemo } from 'react'
+import React, { useState, useMemo, useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import {
     getClassMaterials,
@@ -50,6 +50,10 @@ interface MaterialItem {
 const ALL_CATEGORIES = Object.keys(
     MATERIAL_CATEGORY_LABELS
 ) as MaterialCategory[]
+
+const ITEMS_PER_PAGE = 9
+
+type ViewMode = 'grid' | 'list'
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -290,6 +294,78 @@ const DownloadSvg = () => (
     </svg>
 )
 
+const GridViewSvg = () => (
+    <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        width="14"
+        height="14"
+        aria-hidden="true"
+    >
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+    </svg>
+)
+
+const ListViewSvg = () => (
+    <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        width="14"
+        height="14"
+        aria-hidden="true"
+    >
+        <line x1="8" y1="6" x2="21" y2="6" />
+        <line x1="8" y1="12" x2="21" y2="12" />
+        <line x1="8" y1="18" x2="21" y2="18" />
+        <line x1="3" y1="6" x2="3.01" y2="6" />
+        <line x1="3" y1="12" x2="3.01" y2="12" />
+        <line x1="3" y1="18" x2="3.01" y2="18" />
+    </svg>
+)
+
+const ChevronLeftSvg = () => (
+    <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        width="16"
+        height="16"
+        aria-hidden="true"
+    >
+        <polyline points="15 18 9 12 15 6" />
+    </svg>
+)
+
+const ChevronRightSvg = () => (
+    <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        width="16"
+        height="16"
+        aria-hidden="true"
+    >
+        <polyline points="9 18 15 12 9 6" />
+    </svg>
+)
+
 // ─── Component ────────────────────────────────────────────────────────────────
 
 export function ClassMaterialsLibraryTab({
@@ -299,6 +375,8 @@ export function ClassMaterialsLibraryTab({
     const [searchInput, setSearchInput] = useState('')
     const [selectedCategory, setSelectedCategory] =
         useState<MaterialCategory | null>(null)
+    const [viewMode, setViewMode] = useState<ViewMode>('grid')
+    const [currentPage, setCurrentPage] = useState(1)
 
     const debouncedSearch = useDebounce(searchInput, 400)
 
@@ -320,6 +398,19 @@ export function ClassMaterialsLibraryTab({
 
     const posts = data?.data ?? []
     const materialItems = useMemo(() => flattenMaterials(posts), [posts])
+
+    useEffect(() => {
+        setCurrentPage(1)
+    }, [classId, selectedCategory, debouncedSearch])
+
+    const totalPages = Math.max(
+        1,
+        Math.ceil(materialItems.length / ITEMS_PER_PAGE)
+    )
+    const paginatedItems = useMemo(() => {
+        const start = (currentPage - 1) * ITEMS_PER_PAGE
+        return materialItems.slice(start, start + ITEMS_PER_PAGE)
+    }, [materialItems, currentPage])
 
     // ─── Category Toggle ──────────────────────────────────────────────────────
     const handleCategoryClick = (cat: MaterialCategory) => {
@@ -355,8 +446,8 @@ export function ClassMaterialsLibraryTab({
                         style={
                             selectedCategory === null
                                 ? {
-                                      background: '#6366f1',
-                                      borderColor: '#6366f1',
+                                      background: 'var(--color-brand-primary)',
+                                      borderColor: 'var(--color-brand-primary)',
                                   }
                                 : undefined
                         }
@@ -395,7 +486,7 @@ export function ClassMaterialsLibraryTab({
                 </div>
             </div>
 
-            {/* ═══ Stats Bar ══════════════════════════════════════════════ */}
+            {/* ═══ Stats Bar + View Mode Toggle ═══════════════════════════ */}
             {!isLoading && (
                 <div className={s.statsBar}>
                     <span>
@@ -407,10 +498,35 @@ export function ClassMaterialsLibraryTab({
                             ` trong "${MATERIAL_CATEGORY_LABELS[selectedCategory]}"`}
                         {debouncedSearch && ` phù hợp "${debouncedSearch}"`}
                     </span>
+
+                    <div
+                        className={s.viewToggle}
+                        role="group"
+                        aria-label="Chế độ hiển thị tài liệu"
+                    >
+                        <button
+                            type="button"
+                            className={`${s.viewToggleBtn} ${viewMode === 'grid' ? s.viewToggleBtnActive : ''}`}
+                            onClick={() => setViewMode('grid')}
+                            aria-pressed={viewMode === 'grid'}
+                        >
+                            <GridViewSvg />
+                            <span>Lưới</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={`${s.viewToggleBtn} ${viewMode === 'list' ? s.viewToggleBtnActive : ''}`}
+                            onClick={() => setViewMode('list')}
+                            aria-pressed={viewMode === 'list'}
+                        >
+                            <ListViewSvg />
+                            <span>Danh sách</span>
+                        </button>
+                    </div>
                 </div>
             )}
 
-            {/* ═══ Materials Grid ═════════════════════════════════════════ */}
+            {/* ═══ Materials Grid / List ══════════════════════════════════ */}
             {isLoading ? (
                 <div className={s.materialsGrid}>
                     {Array.from({ length: 6 }).map((_, i) => (
@@ -429,7 +545,7 @@ export function ClassMaterialsLibraryTab({
                             height="48"
                             viewBox="0 0 24 24"
                             fill="none"
-                            stroke="#94a3b8"
+                            stroke="currentColor"
                             strokeWidth="1.5"
                             strokeLinecap="round"
                             strokeLinejoin="round"
@@ -450,15 +566,75 @@ export function ClassMaterialsLibraryTab({
                     </p>
                 </div>
             ) : (
-                <div className={s.materialsGrid}>
-                    {materialItems.map((item) => (
-                        <MaterialCard
-                            key={item.id}
-                            item={item}
-                            classId={classId}
-                        />
-                    ))}
-                </div>
+                <>
+                    {viewMode === 'grid' ? (
+                        <div className={s.materialsGrid}>
+                            {paginatedItems.map((item) => (
+                                <MaterialCard
+                                    key={item.id}
+                                    item={item}
+                                    classId={classId}
+                                />
+                            ))}
+                        </div>
+                    ) : (
+                        <div className={s.materialsList}>
+                            {paginatedItems.map((item) => (
+                                <MaterialRow
+                                    key={item.id}
+                                    item={item}
+                                    classId={classId}
+                                />
+                            ))}
+                        </div>
+                    )}
+
+                    {totalPages > 1 && (
+                        <div className={s.pagination}>
+                            <button
+                                type="button"
+                                className={s.pageBtn}
+                                onClick={() =>
+                                    setCurrentPage((p) => Math.max(1, p - 1))
+                                }
+                                disabled={currentPage === 1}
+                            >
+                                <ChevronLeftSvg />
+                                <span>Trang trước</span>
+                            </button>
+
+                            <div className={s.pageNumbers}>
+                                {Array.from(
+                                    { length: totalPages },
+                                    (_, i) => i + 1
+                                ).map((pageNum) => (
+                                    <button
+                                        key={pageNum}
+                                        type="button"
+                                        className={`${s.pageNumBtn} ${currentPage === pageNum ? s.pageNumBtnActive : ''}`}
+                                        onClick={() => setCurrentPage(pageNum)}
+                                    >
+                                        {pageNum}
+                                    </button>
+                                ))}
+                            </div>
+
+                            <button
+                                type="button"
+                                className={s.pageBtn}
+                                onClick={() =>
+                                    setCurrentPage((p) =>
+                                        Math.min(totalPages, p + 1)
+                                    )
+                                }
+                                disabled={currentPage === totalPages}
+                            >
+                                <span>Trang sau</span>
+                                <ChevronRightSvg />
+                            </button>
+                        </div>
+                    )}
+                </>
             )}
         </div>
     )
@@ -508,7 +684,7 @@ function MaterialCard({
     }
 
     return (
-        <div className={s.materialCard} style={{ borderLeftColor: catColor }}>
+        <div className={s.materialCard}>
             {/* Header: icon + filename */}
             <div className={s.cardHeader}>
                 <div
@@ -549,6 +725,106 @@ function MaterialCard({
 
             {/* Footer: author + download */}
             <div className={s.cardFooter}>
+                <div className={s.authorInfo}>
+                    <span className={s.authorAvatar}>
+                        {author?.full_name ? getInitial(author.full_name) : '?'}
+                    </span>
+                    <span className={s.authorName}>
+                        {author?.full_name ?? 'Ẩn danh'}
+                    </span>
+                    <span className={s.createdDate}>· {date}</span>
+                </div>
+                <button
+                    type="button"
+                    onClick={handleDownload}
+                    disabled={isDownloading}
+                    className={s.downloadBtn}
+                    title={`Tải ${attachment.file_name}`}
+                >
+                    <DownloadSvg />
+                    {isDownloading ? 'Đang tải...' : 'Tải về'}
+                </button>
+            </div>
+        </div>
+    )
+}
+
+function MaterialRow({
+    item,
+    classId,
+}: {
+    item: MaterialItem
+    classId: string
+}) {
+    const { attachment, materialCategory, postTitle, author, createdAt } = item
+    const [isDownloading, setIsDownloading] = useState(false)
+
+    const ext = getFileExtension(attachment.file_name)
+    const icon = getFileIcon(attachment.mime_type)
+    const size = formatFileSize(attachment.file_size)
+    const date = formatDate(createdAt)
+    const catColor = materialCategory
+        ? MATERIAL_CATEGORY_COLORS[materialCategory]
+        : '#6b7280'
+    const catLabel = materialCategory
+        ? MATERIAL_CATEGORY_LABELS[materialCategory]
+        : 'Khác'
+
+    const handleDownload = async () => {
+        if (classId) {
+            void recordPostFileDownload(
+                classId,
+                item.postId,
+                attachment.file_name,
+                attachment.file_url
+            )
+        }
+        setIsDownloading(true)
+        try {
+            await downloadFileWithOriginalName(
+                attachment.file_url,
+                attachment.file_name
+            )
+        } finally {
+            setIsDownloading(false)
+        }
+    }
+
+    return (
+        <div className={s.materialRow}>
+            <div className={s.rowMain}>
+                <div
+                    className={s.fileIconBox}
+                    style={{
+                        background: `${catColor}14`,
+                        color: catColor,
+                    }}
+                >
+                    {icon}
+                </div>
+                <div className={s.fileInfo}>
+                    <div className={s.fileName} title={attachment.file_name}>
+                        {attachment.file_name}
+                    </div>
+                    <div className={s.rowMeta}>
+                        <span
+                            className={s.categoryBadge}
+                            style={{ background: catColor, marginBottom: 0 }}
+                        >
+                            {catLabel}
+                        </span>
+                        <span>{size}</span>
+                        <span className={s.fileDot} />
+                        <span>{ext}</span>
+                        <span className={s.fileDot} />
+                        <span className={s.rowPostTitle} title={postTitle}>
+                            {postTitle}
+                        </span>
+                    </div>
+                </div>
+            </div>
+
+            <div className={s.rowActions}>
                 <div className={s.authorInfo}>
                     <span className={s.authorAvatar}>
                         {author?.full_name ? getInitial(author.full_name) : '?'}

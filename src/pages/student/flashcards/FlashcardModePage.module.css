@@ -1,0 +1,157 @@
+.page {
+    max-width: 1040px;
+    margin: 0 auto;
+    padding: 20px 24px 72px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    font-family: var(--primitive-font-sans);
+}
+
+.topBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+    padding-bottom: 14px;
+    border-bottom: 1px solid var(--glass-panel-border);
+}
+
+.leftGroup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.backBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 4px 10px 4px 4px;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: 0.88rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition:
+        color 0.16s ease,
+        background 0.16s ease;
+}
+
+.backBtn:hover {
+    color: var(--color-brand-primary);
+    background: var(--glass-subcard-bg);
+}
+
+.sep {
+    color: var(--color-text-muted);
+    opacity: 0.5;
+}
+
+.modeHeading {
+    margin: 0;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.rightGroup {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.starChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 32px;
+    padding: 4px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-panel-bg);
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.starChipActive {
+    border-color: var(--color-brand-secondary);
+    color: var(--color-brand-secondary);
+    background: rgba(214, 40, 57, 0.08);
+}
+
+.modeNav {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 3px;
+    border-radius: 12px;
+    background: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+}
+
+.navChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    min-height: 30px;
+    padding: 4px 10px;
+    border-radius: 9px;
+    border: none;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.navChip:hover {
+    color: var(--color-text-primary);
+}
+
+.navChipActive {
+    background: var(--color-brand-primary);
+    color: #ffffff;
+}
+
+.navChipActive:hover {
+    color: #ffffff;
+}
+
+.stage {
+    width: 100%;
+    padding: 12px 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+}
+
+.loadingWrap {
+    width: 100%;
+    max-width: 760px;
+}
+
+@media (max-width: 768px) {
+    .page {
+        padding: 16px 14px 56px;
+        gap: 20px;
+    }
+    .modeNav {
+        overflow-x: auto;
+        max-width: 100%;
+    }
+}
