@@ -267,7 +267,7 @@
     inset: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(15, 23, 42, 0.65);
+    background: rgba(5, 17, 24, 0.42);
     backdrop-filter: blur(8px);
     -webkit-backdrop-filter: blur(8px);
     display: flex;
@@ -279,14 +279,18 @@
 }
 
 .modalContent {
-    background: var(--color-surface-card, #ffffff);
-    border: 1px solid var(--color-border-soft, #cbd5e1);
+    background: linear-gradient(
+        180deg,
+        rgba(255, 255, 255, 0.96) 0%,
+        rgba(245, 250, 253, 0.94) 100%
+    );
+    border: 1px solid var(--glass-panel-border);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
     border-radius: 20px;
-    width: min(720px, calc(100vw - 32px));
-    max-height: min(88vh, 820px);
-    box-shadow:
-        0 25px 60px -15px rgba(0, 0, 0, 0.35),
-        0 0 0 1px rgba(0, 0, 0, 0.05);
+    width: min(740px, calc(100vw - 32px));
+    max-height: min(88vh, 840px);
+    box-shadow: var(--glass-panel-shadow-hover);
     overflow: hidden;
     display: flex;
     flex-direction: column;
@@ -294,11 +298,17 @@
 }
 
 :global([data-theme='dark']) .modalContent {
-    background: #0f172a;
-    border-color: rgba(255, 255, 255, 0.12);
-    box-shadow:
-        0 25px 60px -15px rgba(0, 0, 0, 0.6),
-        0 0 0 1px rgba(255, 255, 255, 0.1);
+    background: linear-gradient(
+        180deg,
+        rgba(14, 52, 72, 0.95) 0%,
+        rgba(9, 35, 48, 0.96) 100%
+    );
+    border-color: var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow-hover);
+}
+
+:global([data-theme='monochrome']) .modalContent {
+    background: #ffffff;
 }
 
 .modalHeader {
@@ -404,12 +414,57 @@
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
+    gap: 12px;
+}
+
+.mediaToggleBar {
+    display: inline-flex;
+    width: 100%;
+    padding: 3px;
+    border-radius: 10px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    gap: 4px;
+}
+
+.mediaToggleBtn {
+    flex: 1;
+    padding: 5px 8px;
+    border-radius: 7px;
+    border: none;
+    background: transparent;
+    color: var(--color-text-secondary);
+    font-family: var(--primitive-font-sans);
+    font-size: 11.5px;
+    font-weight: var(--primitive-font-medium);
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.mediaToggleBtnActive {
+    background: var(--color-brand-primary);
+    color: var(--color-text-on-primary);
+    font-weight: var(--primitive-font-semibold);
 }
 
 .diagramFrame {
-    width: 220px;
+    width: 240px;
     height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 14px;
+    overflow: hidden;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
+.mouthVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    background: #051118;
 }
 
 .wordSampleBox {

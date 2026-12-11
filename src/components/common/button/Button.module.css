@@ -38,6 +38,7 @@
     font-size: var(--primitive-text-base);
     font-weight: var(--primitive-font-medium);
     line-height: var(--primitive-leading-none);
+    letter-spacing: -0.005em;
     white-space: nowrap;
 
     /* Interaction */
@@ -46,7 +47,10 @@
     text-decoration: none;
 
     /* Transitions */
-    transition: var(--transition-colors), var(--transition-shadow);
+    transition:
+        var(--transition-colors),
+        var(--transition-shadow),
+        transform 0.16s ease;
 
     /* Misc */
     outline: none;
@@ -59,6 +63,7 @@
 
 .btn:where(:hover):not(:disabled):not([aria-busy='true']) {
     background: var(--btn-bg-hover);
+    transform: translateY(-1px);
     box-shadow: var(--primitive-shadow-md);
 }
 
@@ -164,7 +169,16 @@
 
 /* ---------- SOLID (default filled button) ---------- */
 .variant-solid {
-    --btn-shadow: var(--primitive-shadow-sm);
+    --btn-border: transparent;
+    --btn-shadow:
+        0 2px 6px rgba(14, 52, 72, 0.14),
+        inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+.variant-solid:where(:hover):not(:disabled):not([aria-busy='true']) {
+    box-shadow:
+        0 6px 16px -4px rgba(14, 52, 72, 0.24),
+        inset 0 1px 0 rgba(255, 255, 255, 0.2);
 }
 
 /* ---------- SUBTLE (soft background) ---------- */
@@ -442,21 +456,22 @@
 }
 
 .size-sm {
-    --button-padding-y: var(--primitive-space-2);
-    --button-padding-x: var(--primitive-space-4);
-    --button-gap: var(--primitive-space-2);
-    --button-radius: var(--primitive-radius-sm);
+    --button-padding-y: var(--primitive-space-3);
+    --button-padding-x: var(--primitive-space-7, 14px);
+    --button-gap: var(--primitive-space-3);
+    --button-radius: 8px;
     font-size: var(--primitive-text-sm);
-    min-height: 32px;
-    min-width: 32px;
+    min-height: 34px;
+    min-width: 34px;
 }
 
 .size-md {
-    --button-padding-y: var(--primitive-space-3);
-    --button-padding-x: var(--primitive-space-6);
-    --button-gap: var(--primitive-space-2);
-    --button-radius: var(--primitive-radius-sm);
-    font-size: var(--primitive-text-base);
+    --button-padding-y: var(--primitive-space-5);
+    --button-padding-x: var(--primitive-space-10);
+    --button-gap: var(--primitive-space-4);
+    --button-radius: 10px;
+    font-size: var(--primitive-text-sm);
+    min-height: 40px;
 }
 
 .size-lg {

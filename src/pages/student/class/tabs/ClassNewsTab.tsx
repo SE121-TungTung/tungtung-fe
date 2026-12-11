@@ -166,17 +166,6 @@ interface PinnedCarouselProps {
 }
 
 function PinnedPostsCarousel({ posts, onClickPost }: PinnedCarouselProps) {
-    const scrollRef = useRef<HTMLDivElement>(null)
-
-    const scroll = (dir: 'left' | 'right') => {
-        if (!scrollRef.current) return
-        const amount = 320
-        scrollRef.current.scrollBy({
-            left: dir === 'left' ? -amount : amount,
-            behavior: 'smooth',
-        })
-    }
-
     if (posts.length === 0) return null
 
     return (
@@ -188,17 +177,7 @@ function PinnedPostsCarousel({ posts, onClickPost }: PinnedCarouselProps) {
                 </h3>
             </div>
             <div className={s.pinnedCarouselViewport}>
-                {posts.length > 1 && (
-                    <button
-                        type="button"
-                        className={`${s.carouselArrow} ${s.carouselArrowLeft}`}
-                        onClick={() => scroll('left')}
-                        aria-label="Mục trước đó"
-                    >
-                        <ChevronLeftIcon />
-                    </button>
-                )}
-                <div className={s.pinnedCarouselTrack} ref={scrollRef}>
+                <div className={s.pinnedCarouselTrack}>
                     {posts.map((post) => (
                         <button
                             key={post.id}
@@ -227,16 +206,6 @@ function PinnedPostsCarousel({ posts, onClickPost }: PinnedCarouselProps) {
                         </button>
                     ))}
                 </div>
-                {posts.length > 1 && (
-                    <button
-                        type="button"
-                        className={`${s.carouselArrow} ${s.carouselArrowRight}`}
-                        onClick={() => scroll('right')}
-                        aria-label="Mục tiếp theo"
-                    >
-                        <ChevronRightIcon />
-                    </button>
-                )}
             </div>
         </div>
     )

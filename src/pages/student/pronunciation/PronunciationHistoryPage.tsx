@@ -6,9 +6,9 @@ import {
     getPronunciationStats,
     getPronunciationDetail,
 } from '@/lib/pronunciation'
-import { StreakCard } from '@/components/feature/pronunciation/StreakCard'
 import { PracticeHistoryChart } from '@/components/feature/pronunciation/PracticeHistoryChart'
 import { PhonemeHighlight } from '@/components/feature/pronunciation/PhonemeHighlight'
+import { AIFeedbackMarkdown } from '@/components/feature/pronunciation/AIFeedbackMarkdown'
 import {
     HistoryIcon,
     ArrowLeftIcon,
@@ -23,6 +23,7 @@ import type {
     PronunciationPracticeResponse,
     TargetType,
 } from '@/types/pronunciation.types'
+import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
 import s from './PronunciationHistoryPage.module.css'
 
 export default function PronunciationHistoryPage() {
@@ -87,36 +88,99 @@ export default function PronunciationHistoryPage() {
 
     return (
         <div className={s.pageWrapper}>
-            {/* Header */}
-            <div className={s.pageHeader}>
-                <div>
-                    <div className={s.breadcrumb}>
-                        <Link
-                            to="/student/pronunciation"
-                            className={s.backLink}
-                        >
-                            <ArrowLeftIcon size={14} />
-                            <span>Quay lại Phòng Luyện Phát Âm</span>
-                        </Link>
-                    </div>
-                    <div className={s.pageTitleRow}>
-                        <HistoryIcon size={24} color="#0284c7" />
-                        <h1 className={s.pageTitle}>
-                            Lịch Sử & Tiến Độ Luyện Phát Âm
-                        </h1>
-                    </div>
-                    <p className={s.pageDescription}>
-                        Theo dõi sự cải thiện của từng âm vị và lịch sử các lượt
-                        ghi âm đã qua của bạn.
-                    </p>
-                </div>
-            </div>
+            <StudentPageHeader
+                topLeft={
+                    <Link to="/student/pronunciation" className={s.backLink}>
+                        <ArrowLeftIcon size={14} />
+                        <span>Quay lại Phòng Luyện Phát Âm</span>
+                    </Link>
+                }
+                badge="AI IELTS Speech Lab"
+                badgeIcon={<HistoryIcon size={13} />}
+                title="Lịch sử & Tiến độ"
+                gradientTitle="Luyện Phát Âm"
+                description="Theo dõi sự cải thiện của từng âm vị và lịch sử các lượt ghi âm đã qua của bạn."
+            />
 
             {/* Layout 2 cột */}
             <div className={s.contentLayout}>
-                {/* Cột trái: StreakCard + PracticeHistoryChart */}
+                {/* Cột trái: Tổng quan phát âm + PracticeHistoryChart */}
                 <aside className={s.leftSidebar}>
-                    <StreakCard />
+                    <div
+                        className={s.tableCard}
+                        style={{ padding: '18px 20px' }}
+                    >
+                        <h3
+                            className={s.toolbarTitle}
+                            style={{ marginBottom: '12px' }}
+                        >
+                            Tổng Quan Luyện Phát Âm
+                        </h3>
+                        <div
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(3, 1fr)',
+                                gap: '10px',
+                            }}
+                        >
+                            <div>
+                                <div
+                                    style={{
+                                        fontSize: '12px',
+                                        color: 'var(--color-text-muted)',
+                                    }}
+                                >
+                                    Tổng lượt
+                                </div>
+                                <strong
+                                    style={{
+                                        fontSize: '20px',
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    {statsData?.total_practices ?? total}
+                                </strong>
+                            </div>
+                            <div>
+                                <div
+                                    style={{
+                                        fontSize: '12px',
+                                        color: 'var(--color-text-muted)',
+                                    }}
+                                >
+                                    Điểm TB
+                                </div>
+                                <strong
+                                    style={{
+                                        fontSize: '20px',
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    {statsData
+                                        ? Math.round(statsData.average_score)
+                                        : '—'}
+                                </strong>
+                            </div>
+                            <div>
+                                <div
+                                    style={{
+                                        fontSize: '12px',
+                                        color: 'var(--color-text-muted)',
+                                    }}
+                                >
+                                    Âm cần ôn
+                                </div>
+                                <strong
+                                    style={{
+                                        fontSize: '20px',
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    {statsData?.weak_phonemes?.length ?? 0}
+                                </strong>
+                            </div>
+                        </div>
+                    </div>
                     <PracticeHistoryChart trendData={statsData?.recent_trend} />
                 </aside>
 
@@ -350,37 +414,64 @@ export default function PronunciationHistoryPage() {
 
                                         <div className={s.detailSubScores}>
                                             <div className={s.detailSubItem}>
-                                                <span>Phát âm:</span>
+                                                <span>Âm vị:</span>
                                                 <strong>
-                                                    {Math.round(
-                                                        detailData
-                                                            .component_scores
-                                                            ?.accuracy ??
-                                                            detailData.overall_score
-                                                    )}
-                                                    %
+                                                    {detailData.component_scores
+                                                        ?.individual_sounds !=
+                                                    null
+                                                        ? `${Math.round(detailData.component_scores.individual_sounds)}%`
+                                                        : detailData
+                                                                .component_scores
+                                                                ?.accuracy !=
+                                                            null
+                                                          ? `${Math.round(detailData.component_scores.accuracy)}%`
+                                                          : `${Math.round(detailData.overall_score)}%`}
                                                 </strong>
                                             </div>
                                             <div className={s.detailSubItem}>
-                                                <span>Lưu loát:</span>
+                                                <span>Trọng âm từ:</span>
                                                 <strong>
-                                                    {Math.round(
-                                                        detailData
-                                                            .component_scores
-                                                            ?.fluency ?? 80
-                                                    )}
-                                                    %
+                                                    {detailData.component_scores
+                                                        ?.word_stress != null
+                                                        ? `${Math.round(detailData.component_scores.word_stress)}%`
+                                                        : detailData
+                                                                .component_scores
+                                                                ?.stress != null
+                                                          ? `${Math.round(detailData.component_scores.stress)}%`
+                                                          : '—'}
                                                 </strong>
                                             </div>
                                             <div className={s.detailSubItem}>
-                                                <span>Hoàn thiện:</span>
+                                                <span>
+                                                    {detailData.target_type ===
+                                                    'sentence'
+                                                        ? 'Trọng âm câu:'
+                                                        : 'Nối âm:'}
+                                                </span>
                                                 <strong>
-                                                    {Math.round(
-                                                        detailData
-                                                            .component_scores
-                                                            ?.completeness ?? 85
-                                                    )}
-                                                    %
+                                                    {detailData.target_type ===
+                                                    'sentence'
+                                                        ? detailData
+                                                              .component_scores
+                                                              ?.sentence_stress !=
+                                                          null
+                                                            ? `${Math.round(detailData.component_scores.sentence_stress)}%`
+                                                            : '—'
+                                                        : detailData
+                                                                .component_scores
+                                                                ?.linking !=
+                                                            null
+                                                          ? `${Math.round(detailData.component_scores.linking)}%`
+                                                          : '—'}
+                                                </strong>
+                                            </div>
+                                            <div className={s.detailSubItem}>
+                                                <span>Ngữ điệu:</span>
+                                                <strong>
+                                                    {detailData.component_scores
+                                                        ?.intonation != null
+                                                        ? `${Math.round(detailData.component_scores.intonation)}%`
+                                                        : '—'}
                                                 </strong>
                                             </div>
                                         </div>
@@ -396,16 +487,9 @@ export default function PronunciationHistoryPage() {
 
                                     {/* Nhận xét AI */}
                                     {detailData.feedback_text && (
-                                        <div className={s.aiFeedback}>
-                                            <div className={s.aiFeedbackHeader}>
-                                                <SparklesIcon
-                                                    size={16}
-                                                    color="#0284c7"
-                                                />
-                                                <strong>Nhận xét AI:</strong>
-                                            </div>
-                                            <p>{detailData.feedback_text}</p>
-                                        </div>
+                                        <AIFeedbackMarkdown
+                                            content={detailData.feedback_text}
+                                        />
                                     )}
                                 </div>
                             ) : (

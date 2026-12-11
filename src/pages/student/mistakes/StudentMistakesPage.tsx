@@ -7,6 +7,7 @@ import {
     type MistakeList,
     type RetrySession,
 } from '@/lib/self-study'
+import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
 import styles from './StudentMistakesPage.module.css'
 
 const SKILLS = [
@@ -245,23 +246,21 @@ export default function StudentMistakesPage() {
             : 0
     return (
         <main className={styles.page}>
-            <header className={styles.header}>
-                <div>
-                    <p className={styles.eyebrow}>TỰ HỌC CÓ CHỦ ĐÍCH</p>
-                    <h1>Sổ tay lỗi sai</h1>
-                    <p>
-                        Xem lại câu hỏi, hiểu đáp án và luyện đến khi thành
-                        thạo.
-                    </p>
-                </div>
-                <button
-                    className={styles.primary}
-                    disabled={unresolved === 0}
-                    onClick={() => void startRetry()}
-                >
-                    Luyện tập câu sai ngay ({unresolved})
-                </button>
-            </header>
+            <StudentPageHeader
+                badge="Tự học có chủ đích"
+                title="Sổ tay"
+                gradientTitle="lỗi sai"
+                description="Xem lại câu hỏi, hiểu rõ đáp án và luyện lại đến khi thành thạo."
+                actions={
+                    <button
+                        className={styles.primary}
+                        disabled={unresolved === 0}
+                        onClick={() => void startRetry()}
+                    >
+                        Luyện tập câu sai ngay ({unresolved})
+                    </button>
+                }
+            />
             <section className={styles.stats}>
                 <article>
                     <span>Tổng câu sai</span>

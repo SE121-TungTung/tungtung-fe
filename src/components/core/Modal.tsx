@@ -1,4 +1,5 @@
 import React, { type PropsWithChildren, useEffect, useId } from 'react'
+import { createPortal } from 'react-dom'
 import styles from './Modal.module.css'
 import { ButtonPrimary } from '../common/button/ButtonPrimary'
 
@@ -20,6 +21,9 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
 
     useEffect(() => {
         if (!isOpen) return
+        const prevOverflow = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
+
         const handleEsc = (event: KeyboardEvent) => {
             if (event.key === 'Escape') {
                 onClose()
@@ -27,15 +31,16 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
         }
         document.addEventListener('keydown', handleEsc)
         return () => {
+            document.body.style.overflow = prevOverflow
             document.removeEventListener('keydown', handleEsc)
         }
     }, [isOpen, onClose])
 
-    if (!isOpen) {
+    if (!isOpen || typeof document === 'undefined') {
         return null
     }
 
-    return (
+    return createPortal(
         <div className={styles.overlay} onClick={onClose}>
             <div
                 className={styles.modal}
@@ -75,6 +80,7 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
 
                 {footer && <footer className={styles.footer}>{footer}</footer>}
             </div>
-        </div>
+        </div>,
+        document.body
     )
 }

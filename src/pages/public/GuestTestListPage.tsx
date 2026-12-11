@@ -201,6 +201,9 @@ export default function GuestTestListPage() {
         targetExamId: string
         targetExamTitle: string
     } | null>(null)
+    const [speakingAuthNotice, setSpeakingAuthNotice] = useState<string | null>(
+        null
+    )
     const [startingGuestExam, setStartingGuestExam] = useState(false)
 
     const loadTests = async () => {
@@ -282,9 +285,18 @@ export default function GuestTestListPage() {
     }
 
     const handleExamClick = async (examId: string) => {
+        const targetTest = tests.find((t) => t.id === examId)
+        if (
+            targetTest &&
+            'skill' in targetTest &&
+            targetTest.skill === SkillArea.SPEAKING
+        ) {
+            setSpeakingAuthNotice(targetTest.title)
+            return
+        }
+
         const activeGuest = getGuestActiveAttempt()
         if (activeGuest) {
-            const targetTest = tests.find((t) => t.id === examId)
             setGuestConflict({
                 activeSession: activeGuest,
                 targetExamId: examId,
@@ -490,7 +502,9 @@ export default function GuestTestListPage() {
     return (
         <>
             <PublicHeader />
-            <div className={s.pageWrapperWithoutHeader}>
+            <div
+                className={`${s.pageWrapperWithoutHeader} ${s.publicPageShell}`}
+            >
                 <main className={s.mainContent}>
                     <h1 className={s.pageTitle}>
                         <TextType
@@ -688,6 +702,28 @@ export default function GuestTestListPage() {
                         quay lại làm tiếp ngay không?
                     </p>
                 )}
+            </ExamSessionModal>
+
+            <ExamSessionModal
+                isOpen={speakingAuthNotice !== null}
+                tone="brand"
+                badgeText="Yêu cầu tài khoản miễn phí"
+                title="Bài thi Speaking cần tài khoản trải nghiệm"
+                primaryLabel="Đăng nhập / Đăng ký miễn phí"
+                onPrimary={() => {
+                    setSpeakingAuthNotice(null)
+                    navigate('/login')
+                }}
+                secondaryLabel="Chọn kỹ năng khác"
+                onSecondary={() => setSpeakingAuthNotice(null)}
+                onDismiss={() => setSpeakingAuthNotice(null)}
+            >
+                <p>
+                    Đề thi <strong>{speakingAuthNotice}</strong> sử dụng tính
+                    năng ghi âm và lưu trữ tệp âm thanh Speaking AI. Vui lòng
+                    đăng nhập hoặc hoàn thành một bài thi Đọc / Nghe / Viết để
+                    mở khóa tài khoản trải nghiệm miễn phí.
+                </p>
             </ExamSessionModal>
 
             <ExamSessionModal

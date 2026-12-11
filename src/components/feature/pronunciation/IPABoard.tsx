@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
 import { IPA_PHONEMES } from './ipaData'
+import { getIpaVideoUrl } from './ipaVideoMap'
 import { MouthDiagram } from './MouthDiagram'
 import {
     VolumeIcon,
@@ -27,7 +28,18 @@ export const IPABoard: React.FC<IPABoardProps> = ({
     const [searchQuery, setSearchQuery] = useState('')
     const [activeDetailPhoneme, setActiveDetailPhoneme] =
         useState<IPAPhonemeInfo | null>(null)
+    const [mediaMode, setMediaMode] = useState<'video' | 'diagram'>('video')
+    const [videoError, setVideoError] = useState(false)
     const [playingSymbol, setPlayingSymbol] = useState<string | null>(null)
+
+    useEffect(() => {
+        if (activeDetailPhoneme) {
+            setVideoError(false)
+            setMediaMode(
+                getIpaVideoUrl(activeDetailPhoneme.symbol) ? 'video' : 'diagram'
+            )
+        }
+    }, [activeDetailPhoneme])
 
     // Khóa cuộn trang khi modal mở và lắng nghe phím ESC để đóng
     useEffect(() => {
@@ -283,14 +295,92 @@ export const IPABoard: React.FC<IPABoardProps> = ({
                             </div>
 
                             <div className={s.modalBody}>
-                                {/* Cột trái: Sơ đồ mặt cắt giải phẫu khẩu hình */}
+                                {/* Cột trái: Video khẩu hình thực tế hoặc Sơ đồ mặt cắt giải phẫu */}
                                 <div className={s.diagramCol}>
-                                    <div className={s.diagramFrame}>
-                                        <MouthDiagram
-                                            phoneme={activeDetailPhoneme}
-                                            size={220}
-                                        />
-                                    </div>
+                                    {(() => {
+                                        const videoUrl = getIpaVideoUrl(
+                                            activeDetailPhoneme.symbol
+                                        )
+                                        const showVideo =
+                                            Boolean(videoUrl) &&
+                                            !videoError &&
+                                            mediaMode === 'video'
+
+                                        return (
+                                            <>
+                                                {videoUrl && !videoError && (
+                                                    <div
+                                                        className={
+                                                            s.mediaToggleBar
+                                                        }
+                                                        role="tablist"
+                                                        aria-label="Chế độ xem khẩu hình"
+                                                    >
+                                                        <button
+                                                            type="button"
+                                                            role="tab"
+                                                            aria-selected={
+                                                                mediaMode ===
+                                                                'video'
+                                                            }
+                                                            className={`${s.mediaToggleBtn} ${mediaMode === 'video' ? s.mediaToggleBtnActive : ''}`}
+                                                            onClick={() =>
+                                                                setMediaMode(
+                                                                    'video'
+                                                                )
+                                                            }
+                                                        >
+                                                            Video khẩu hình
+                                                        </button>
+                                                        <button
+                                                            type="button"
+                                                            role="tab"
+                                                            aria-selected={
+                                                                mediaMode ===
+                                                                'diagram'
+                                                            }
+                                                            className={`${s.mediaToggleBtn} ${mediaMode === 'diagram' ? s.mediaToggleBtnActive : ''}`}
+                                                            onClick={() =>
+                                                                setMediaMode(
+                                                                    'diagram'
+                                                                )
+                                                            }
+                                                        >
+                                                            Sơ đồ giải phẫu
+                                                        </button>
+                                                    </div>
+                                                )}
+
+                                                <div className={s.diagramFrame}>
+                                                    {showVideo && videoUrl ? (
+                                                        <video
+                                                            key={videoUrl}
+                                                            src={videoUrl}
+                                                            className={
+                                                                s.mouthVideo
+                                                            }
+                                                            controls
+                                                            autoPlay
+                                                            loop
+                                                            playsInline
+                                                            onError={() =>
+                                                                setVideoError(
+                                                                    true
+                                                                )
+                                                            }
+                                                        />
+                                                    ) : (
+                                                        <MouthDiagram
+                                                            phoneme={
+                                                                activeDetailPhoneme
+                                                            }
+                                                            size={220}
+                                                        />
+                                                    )}
+                                                </div>
+                                            </>
+                                        )
+                                    })()}
                                     <div className={s.wordSampleBox}>
                                         <span className={s.wordSampleLabel}>
                                             Từ mẫu:

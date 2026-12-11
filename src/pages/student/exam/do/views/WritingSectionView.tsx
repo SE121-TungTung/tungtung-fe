@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
 import s from './SectionViews.module.css'
 
 import { PromptViewer } from '@/components/feature/exams/MediaViewers/PromptViewer'
@@ -16,6 +16,10 @@ interface WritingSectionViewProps {
     onPartChange?: (index: number) => void
 }
 
+const MIN_SPLIT_PERCENT = 34
+const MAX_SPLIT_PERCENT = 66
+const DEFAULT_SPLIT_PERCENT = 48
+
 const WritingSectionView: React.FC<WritingSectionViewProps> = ({
     section,
     answers,
@@ -25,10 +29,57 @@ const WritingSectionView: React.FC<WritingSectionViewProps> = ({
     onPartChange,
 }) => {
     const [localPartIndex, setLocalPartIndex] = useState(partIndex)
+    const [splitPercent, setSplitPercent] = useState(DEFAULT_SPLIT_PERCENT)
+    const [isDragging, setIsDragging] = useState(false)
+    const containerRef = useRef<HTMLElement | null>(null)
 
     useEffect(() => {
         setLocalPartIndex(partIndex)
     }, [partIndex])
+
+    const updateSplitFromClientX = useCallback((clientX: number) => {
+        const el = containerRef.current
+        if (!el) return
+        const rect = el.getBoundingClientRect()
+        if (rect.width <= 0) return
+        const raw = ((clientX - rect.left) / rect.width) * 100
+        const clamped = Math.min(
+            MAX_SPLIT_PERCENT,
+            Math.max(MIN_SPLIT_PERCENT, raw)
+        )
+        setSplitPercent(clamped)
+    }, [])
+
+    useEffect(() => {
+        if (!isDragging) return
+
+        const handlePointerMove = (e: PointerEvent) => {
+            updateSplitFromClientX(e.clientX)
+        }
+        const handlePointerUp = () => {
+            setIsDragging(false)
+        }
+
+        window.addEventListener('pointermove', handlePointerMove)
+        window.addEventListener('pointerup', handlePointerUp)
+        return () => {
+            window.removeEventListener('pointermove', handlePointerMove)
+            window.removeEventListener('pointerup', handlePointerUp)
+        }
+    }, [isDragging, updateSplitFromClientX])
+
+    const handleSeparatorKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'ArrowLeft') {
+            e.preventDefault()
+            setSplitPercent((prev) => Math.max(MIN_SPLIT_PERCENT, prev - 2))
+        } else if (e.key === 'ArrowRight') {
+            e.preventDefault()
+            setSplitPercent((prev) => Math.min(MAX_SPLIT_PERCENT, prev + 2))
+        } else if (e.key === 'Home') {
+            e.preventDefault()
+            setSplitPercent(DEFAULT_SPLIT_PERCENT)
+        }
+    }
 
     const handleSwitchPart = (index: number) => {
         setLocalPartIndex(index)
@@ -103,28 +154,78 @@ const WritingSectionView: React.FC<WritingSectionViewProps> = ({
                 </div>
             )}
 
-            <main className={s.sectionMain}>
-                {/* Task Prompt */}
-                <PromptViewer
-                    taskNumber={taskNumber as 1 | 2}
-                    title={promptTitle}
-                    prompt={promptText}
-                    imageUrl={imageUrl}
-                />
-
-                {/* Essay Editor */}
-                <div className={s.editorContainer}>
-                    <EssayQuestion
-                        questionId={question.id}
-                        questionNumber={question.globalNumber}
-                        questionText=""
-                        value={answers[question.id] || ''}
-                        onChange={(v: any) => onAnswerChange(question.id, v)}
-                        registerRef={registerRef}
-                        minWords={minWords}
-                        maxWords={maxWords}
-                        hideHeader
+            <main
+                ref={containerRef}
+                className={`${s.sectionMain} ${s.readingSplitMain} ${
+                    isDragging ? s.isResizing : ''
+                }`}
+            >
+                {/* Left: Task Prompt */}
+                <div
+                    className={s.readingPaneLeft}
+                    style={{ width: `${splitPercent}%` }}
+                >
+                    <PromptViewer
+                        taskNumber={taskNumber as 1 | 2}
+                        title={promptTitle}
+                        prompt={promptText}
+                        imageUrl={imageUrl}
                     />
+                </div>
+
+                <div
+                    role="separator"
+                    tabIndex={0}
+                    aria-orientation="vertical"
+                    aria-label="Adjust task prompt and essay editor split ratio"
+                    aria-valuemin={MIN_SPLIT_PERCENT}
+                    aria-valuemax={MAX_SPLIT_PERCENT}
+                    aria-valuenow={Math.round(splitPercent)}
+                    className={`${s.splitHandle} ${
+                        isDragging ? s.splitHandleActive : ''
+                    }`}
+                    onPointerDown={(e) => {
+                        e.preventDefault()
+                        setIsDragging(true)
+                    }}
+                    onDoubleClick={() => setSplitPercent(DEFAULT_SPLIT_PERCENT)}
+                    onKeyDown={handleSeparatorKeyDown}
+                >
+                    <span className={s.splitGripPill} aria-hidden="true">
+                        <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.1"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <polyline points="8 9 4 12 8 15" />
+                            <polyline points="16 9 20 12 16 15" />
+                            <line x1="4" y1="12" x2="20" y2="12" />
+                        </svg>
+                    </span>
+                </div>
+
+                {/* Right: Essay Editor */}
+                <div className={s.readingPaneRight}>
+                    <div className={s.editorContainer}>
+                        <EssayQuestion
+                            questionId={question.id}
+                            questionNumber={question.globalNumber}
+                            questionText=""
+                            value={answers[question.id] || ''}
+                            onChange={(v: any) =>
+                                onAnswerChange(question.id, v)
+                            }
+                            registerRef={registerRef}
+                            minWords={minWords}
+                            maxWords={maxWords}
+                            hideHeader
+                        />
+                    </div>
                 </div>
             </main>
         </div>

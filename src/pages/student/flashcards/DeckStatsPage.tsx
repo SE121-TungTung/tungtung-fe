@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
 import { getStats } from '@/lib/flashcard'
 import Skeleton from '@/components/effect/Skeleton'
+import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
 import { StudyHeatmap } from '@/components/flashcard/StudyHeatmap'
 import { ForgettingCurveChart } from '@/components/flashcard/ForgettingCurveChart'
 import { StreakBadge } from '@/components/flashcard/StreakBadge'
@@ -27,19 +28,13 @@ export default function DeckStatsPage() {
     if (isLoading) {
         return (
             <div className={styles.container}>
-                <Skeleton height="140px" />
-                <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(4, 1fr)',
-                        gap: '16px',
-                    }}
-                >
+                <Skeleton height="130px" />
+                <div className={styles.kpiGrid}>
                     {[1, 2, 3, 4].map((i) => (
-                        <Skeleton key={i} height="120px" />
+                        <Skeleton key={i} height="128px" />
                     ))}
                 </div>
-                <Skeleton height="260px" />
+                <Skeleton height="280px" />
             </div>
         )
     }
@@ -48,183 +43,146 @@ export default function DeckStatsPage() {
     const totalMastered = stats?.totalMastered ?? 0
     const dueToday = stats?.dueToday ?? 0
     const streakDays = stats?.streakDays ?? 0
+    const masteryRate =
+        totalReviews > 0
+            ? Math.min(100, Math.round((totalMastered / totalReviews) * 100))
+            : 0
 
     return (
         <div className={styles.container}>
-            {/* ── Centered Hero Header ─────────────────────────────────────── */}
-            <div className={styles.pageHeaderCentered}>
-                <div className={styles.badgeLabel}>
-                    <SparklesIcon size={14} />
-                    <span>Phân Tích Tiến Độ Học Tập</span>
-                </div>
-                <h1 className={styles.pageTitle}>
-                    <span>Thống Kê Tiến Độ </span>
-                    <span className={styles.gradientText}>
-                        Ghi Nhớ Flashcard
-                    </span>
-                </h1>
-                <p className={styles.pageDescription}>
-                    Phân tích hiệu suất ghi nhớ, biểu đồ đường cong quên lãng và
-                    chuỗi ngày rèn luyện từ vựng liên tục.
-                </p>
+            {/* ── Unified Student Hero Header ─────────────────────────────── */}
+            <StudentPageHeader
+                badge="Phân tích tiến độ FSRS"
+                badgeIcon={<SparklesIcon size={13} />}
+                title="Thống kê"
+                gradientTitle="Ghi nhớ Flashcard"
+                description="Theo dõi hiệu suất ôn tập, biểu đồ đường cong quên lãng và nhịp học từ vựng hằng ngày."
+                actions={
+                    <>
+                        <button
+                            type="button"
+                            className={styles.secondaryBtn}
+                            onClick={() => navigate('/student/flashcards')}
+                        >
+                            <ArrowLeftIcon size={15} />
+                            <span>Thư viện bộ thẻ</span>
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.primaryBtn}
+                            onClick={() => navigate('/student/flashcards')}
+                        >
+                            <span>Bắt đầu ôn tập</span>
+                            <ArrowRightIcon size={15} />
+                        </button>
+                    </>
+                }
+            />
 
-                {/* Toolbar */}
-                <div className={styles.toolbar}>
-                    <button
-                        type="button"
-                        className={styles.backBtn}
-                        onClick={() => navigate('/student/flashcards')}
+            {/* ── Clean 4-Column Glass KPI Grid ───────────────────────────── */}
+            <section className={styles.kpiGrid} aria-label="Chỉ số tổng quan">
+                <article className={styles.kpiCard}>
+                    <div className={styles.kpiTop}>
+                        <span className={styles.kpiLabel}>Tổng lượt ôn</span>
+                        <RotateCwIcon
+                            size={16}
+                            className={styles.iconPrimary}
+                        />
+                    </div>
+                    <div className={styles.kpiValue}>{totalReviews}</div>
+                    <p className={styles.kpiSub}>
+                        Lượt đánh giá trí nhớ toàn thời gian
+                    </p>
+                </article>
+
+                <article className={styles.kpiCard}>
+                    <div className={styles.kpiTop}>
+                        <span className={styles.kpiLabel}>Đã ghi nhớ sâu</span>
+                        <CheckCircleIcon
+                            size={16}
+                            className={styles.iconSuccess}
+                        />
+                    </div>
+                    <div
+                        className={`${styles.kpiValue} ${styles.valueSuccess}`}
                     >
-                        <ArrowLeftIcon size={15} />
-                        <span>Danh Sách Bộ Thẻ</span>
-                    </button>
-                    <button
-                        type="button"
-                        className={styles.studyBtn}
-                        onClick={() => navigate('/student/flashcards')}
+                        {totalMastered}
+                    </div>
+                    <p className={styles.kpiSub}>
+                        Thẻ đạt chu kỳ ổn định trên 21 ngày
+                    </p>
+                </article>
+
+                <article className={styles.kpiCard}>
+                    <div className={styles.kpiTop}>
+                        <span className={styles.kpiLabel}>Cần ôn hôm nay</span>
+                        <FlameIcon size={16} className={styles.iconSecondary} />
+                    </div>
+                    <div
+                        className={`${styles.kpiValue} ${dueToday > 0 ? styles.valueSecondary : ''}`}
                     >
-                        <span>Ôn Tập Ngay</span>
-                        <ArrowRightIcon size={15} />
-                    </button>
-                </div>
-            </div>
+                        {dueToday}
+                    </div>
+                    <p className={styles.kpiSub}>
+                        {dueToday > 0
+                            ? 'Ôn ngay để giữ xác suất nhớ trên 90%'
+                            : 'Đã hoàn thành hết thẻ đến hạn hôm nay'}
+                    </p>
+                </article>
 
-            {/* ── KPI Bento Grid ──────────────────────────────────────────── */}
-            <div className={styles.kpiGrid}>
-                {/* 1. Total Reviews */}
-                <div className={styles.kpiCard}>
-                    <div className={styles.kpiHeader}>
-                        <div
-                            className={`${styles.kpiIconWrapper} ${styles.iconReviews}`}
-                        >
-                            <RotateCwIcon size={20} />
-                        </div>
-                        <span className={styles.kpiBadgePill}>
-                            Toàn thời gian
-                        </span>
+                <article className={styles.kpiCard}>
+                    <div className={styles.kpiTop}>
+                        <span className={styles.kpiLabel}>Chuỗi ngày học</span>
+                        <SparklesIcon size={16} className={styles.iconAccent} />
                     </div>
-                    <div className={styles.kpiBody}>
-                        <span className={styles.kpiLabel}>
-                            Tổng Lượt Ôn Tập
-                        </span>
-                        <span className={styles.kpiValue}>{totalReviews}</span>
-                        <p className={styles.kpiSubtext}>
-                            Lượt đánh giá mức độ nhớ từ vựng
-                        </p>
+                    <div className={styles.streakSlot}>
+                        <StreakBadge streakDays={streakDays} />
                     </div>
-                </div>
+                    <p className={styles.kpiSub}>
+                        Duy trì ôn mỗi ngày để củng cố phản xạ
+                    </p>
+                </article>
+            </section>
 
-                {/* 2. Mastered Words */}
-                <div className={styles.kpiCard}>
-                    <div className={styles.kpiHeader}>
-                        <div
-                            className={`${styles.kpiIconWrapper} ${styles.iconMastered}`}
-                        >
-                            <CheckCircleIcon size={20} />
-                        </div>
-                        <span className={styles.kpiBadgePill}>
-                            Độ ổn định cao
-                        </span>
+            {/* ── Refined FSRS Insight Strip ──────────────────────────────── */}
+            <section className={styles.insightStrip}>
+                <div className={styles.insightInfo}>
+                    <div className={styles.insightTitleRow}>
+                        <LayersIcon size={16} className={styles.iconPrimary} />
+                        <h2 className={styles.insightTitle}>
+                            Thuật toán lặp lại ngắt quãng FSRS
+                        </h2>
                     </div>
-                    <div className={styles.kpiBody}>
-                        <span className={styles.kpiLabel}>Đã Ghi Nhớ Sâu</span>
-                        <span
-                            className={`${styles.kpiValue} ${styles.kpiValueMastered}`}
-                        >
-                            {totalMastered}
-                        </span>
-                        <p className={styles.kpiSubtext}>
-                            Từ vựng đạt ngưỡng nhớ trên 21 ngày
-                        </p>
-                    </div>
-                </div>
-
-                {/* 3. Due Today */}
-                <div className={styles.kpiCard}>
-                    <div className={styles.kpiHeader}>
-                        <div
-                            className={`${styles.kpiIconWrapper} ${styles.iconDue}`}
-                        >
-                            <FlameIcon size={20} />
-                        </div>
-                        <span className={styles.kpiBadgePill}>Hôm nay</span>
-                    </div>
-                    <div className={styles.kpiBody}>
-                        <span className={styles.kpiLabel}>Cần Ôn Hôm Nay</span>
-                        <span
-                            className={`${styles.kpiValue} ${styles.kpiValueDue}`}
-                        >
-                            {dueToday}
-                        </span>
-                        <p className={styles.kpiSubtext}>
-                            {dueToday > 0
-                                ? 'Cần ôn để duy trì khả năng nhớ trên 90%'
-                                : 'Đã hoàn thành toàn bộ thẻ cần ôn hôm nay'}
-                        </p>
-                    </div>
-                </div>
-
-                {/* 4. Streak Days */}
-                <div className={styles.kpiCard}>
-                    <div className={styles.kpiHeader}>
-                        <div
-                            className={`${styles.kpiIconWrapper} ${styles.iconStreak}`}
-                        >
-                            <SparklesIcon size={20} />
-                        </div>
-                        <span className={styles.kpiBadgePill}>Kỷ luật học</span>
-                    </div>
-                    <div className={styles.kpiBody}>
-                        <span className={styles.kpiLabel}>Chuỗi Ngày Học</span>
-                        <div style={{ marginTop: '6px' }}>
-                            <StreakBadge streakDays={streakDays} />
-                        </div>
-                        <p
-                            className={styles.kpiSubtext}
-                            style={{ marginTop: '8px' }}
-                        >
-                            Duy trì học mỗi ngày để củng cố phản xạ
-                        </p>
-                    </div>
-                </div>
-            </div>
-
-            {/* ── Learning Insights Callout Banner ─────────────────────────── */}
-            <div className={styles.insightBanner}>
-                <div className={styles.insightLeft}>
-                    <div className={styles.insightIcon}>
-                        <LayersIcon size={22} />
-                    </div>
-                    <div className={styles.insightTextGroup}>
-                        <h4 className={styles.insightTitle}>
-                            Phương Pháp Ôn Tập Ngắt Quãng Thông Minh
-                        </h4>
-                        <p className={styles.insightDesc}>
-                            Hệ thống tự động tính toán thời điểm bạn sắp quên từ
-                            vựng để nhắc ôn lại đúng lúc, giúp bạn ghi nhớ sâu
-                            và lâu hơn gấp 3 lần mà không phải học dồn dập.
-                        </p>
-                    </div>
+                    <p className={styles.insightDesc}>
+                        Hệ thống tự động ước lượng đường cong trí nhớ từng thẻ
+                        và nhắc bạn ôn lại đúng thời điểm sắp quên.
+                    </p>
                 </div>
 
                 <div className={styles.insightMetrics}>
-                    <div className={styles.metricItem}>
-                        <span className={styles.metricLabel}>Mục Tiêu Nhớ</span>
-                        <span className={styles.metricValue}>90.0%</span>
+                    <div className={styles.metricBlock}>
+                        <span className={styles.metricLabel}>Mục tiêu nhớ</span>
+                        <span className={styles.metricValue}>90%</span>
                     </div>
-                    <div className={styles.metricItem}>
+                    <div className={styles.metricDivider} aria-hidden="true" />
+                    <div className={styles.metricBlock}>
                         <span className={styles.metricLabel}>
-                            Chu Kỳ Tối Ưu
+                            Tỷ lệ thuộc sâu
                         </span>
                         <span className={styles.metricValue}>
-                            Tự động tối ưu
+                            {masteryRate}%
                         </span>
                     </div>
+                    <div className={styles.metricDivider} aria-hidden="true" />
+                    <div className={styles.metricBlock}>
+                        <span className={styles.metricLabel}>Chu kỳ ôn</span>
+                        <span className={styles.metricValueText}>Tự động</span>
+                    </div>
                 </div>
-            </div>
+            </section>
 
-            {/* ── Deep Dive Visualizations ─────────────────────────────────── */}
-            <div className={styles.chartsGrid}>
+            {/* ── Charts Section ──────────────────────────────────────────── */}
+            <section className={styles.chartsGrid}>
                 {stats?.heatmap && stats.heatmap.length > 0 && (
                     <StudyHeatmap data={stats.heatmap} />
                 )}
@@ -233,7 +191,7 @@ export default function DeckStatsPage() {
                     stability={7}
                     dueDateDaysFromNow={dueToday > 0 ? 0 : 3}
                 />
-            </div>
+            </section>
         </div>
     )
 }

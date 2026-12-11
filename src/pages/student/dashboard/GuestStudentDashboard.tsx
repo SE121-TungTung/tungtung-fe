@@ -1,230 +1,363 @@
-import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { testApi } from '@/lib/test'
+import { getMyQuotas } from '@/lib/users'
+import { useSession } from '@/stores/session.store'
+import { useUIStore } from '@/stores/ui.store'
+import type { TestAttemptHistoryResponse } from '@/types/test.types'
 import Card from '@/components/common/card/Card'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
-import s from './Dashboard.module.css' // Reuse student dashboard styles
+import TextType from '@/components/common/text/TextType'
+import UpgradeConsultationModal from '@/components/feature/guest/UpgradeConsultationModal'
+import BookOpenIcon from '@/assets/Book Open.svg'
+import MicrophoneIcon from '@/assets/Microphone.svg'
+import ChartBarIcon from '@/assets/Chart Bar.svg'
+import CardIcon from '@/assets/Card.svg'
+import CheckCircleIcon from '@/assets/Check Circle.svg'
+import RotateLockIcon from '@/assets/Rotate Lock.svg'
+import s from './GuestStudentDashboard.module.css'
+
+interface LearningToolShortcut {
+    id: string
+    title: string
+    subtitle: string
+    href: string
+    icon: string
+    badge: string
+}
+
+const FREE_LEARNING_TOOLS: LearningToolShortcut[] = [
+    {
+        id: 'tests',
+        title: 'Luyện thi IELTS thử',
+        subtitle: 'Làm bộ đề Listening, Reading, Writing và xem điểm ngay.',
+        href: '/student/tests',
+        icon: BookOpenIcon,
+        badge: 'Miễn phí',
+    },
+    {
+        id: 'flashcards',
+        title: 'Flashcards FSRS',
+        subtitle:
+            'Ghi nhớ từ vựng thông minh theo thuật toán lặp lại ngắt quãng.',
+        href: '/student/flashcards',
+        icon: CardIcon,
+        badge: 'Miễn phí',
+    },
+    {
+        id: 'pronunciation',
+        title: 'Luyện phát âm AI',
+        subtitle: 'Chấm điểm âm vị IPA chi tiết theo chuẩn quốc tế.',
+        href: '/student/pronunciation',
+        icon: MicrophoneIcon,
+        badge: '10 lượt/ngày',
+    },
+    {
+        id: 'adaptive',
+        title: 'Đánh giá năng lực CAT',
+        subtitle: 'Kiểm tra thích ứng IRT ước lượng band điểm nhanh.',
+        href: '/student/adaptive-quiz',
+        icon: ChartBarIcon,
+        badge: 'Miễn phí',
+    },
+]
+
+const LOCKED_BENEFITS = [
+    'Lớp học chính thức cùng giảng viên IELTS 8.5+ & điểm danh QR',
+    'Mở khóa phân tích lỗi Writing & Speaking AI không làm mờ',
+    'Trợ lý học tập AI Chatbot & Sổ tay từ vựng không giới hạn 24/7',
+    'Lộ trình học tập cá nhân hóa và sổ tay lỗi sai theo lớp',
+]
+
+function formatAttemptStatus(status: string): string {
+    const normalized = status?.toLowerCase()
+    if (normalized === 'graded') return 'Đã chấm'
+    if (normalized === 'submitted') return 'Đã nộp'
+    if (normalized === 'in_progress') return 'Đang làm'
+    return status || 'Hoàn thành'
+}
 
 export default function GuestStudentDashboard() {
     const navigate = useNavigate()
-    const [showRegisterModal, setShowRegisterModal] = useState(false)
+    const [searchParams, setSearchParams] = useSearchParams()
+    const user = useSession((state) => state.user)
+    const theme = useUIStore((state) => state.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
-    // Load recent attempts for the guest_student
-    const { data: attemptsData, isLoading } = useQuery({
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false)
+
+    useEffect(() => {
+        if (searchParams.get('upgrade') === '1') {
+            setShowUpgradeModal(true)
+            const next = new URLSearchParams(searchParams)
+            next.delete('upgrade')
+            setSearchParams(next, { replace: true })
+        }
+    }, [searchParams, setSearchParams])
+
+    const { data: attemptsData, isLoading: attemptsLoading } = useQuery({
         queryKey: ['my_attempts', 'guest_student'],
         queryFn: () => testApi.getMyAttempts({ limit: 5 }),
     })
 
-    const sampleRoadmap = [
-        { title: 'Kiểm tra trình độ đầu vào', status: 'done' },
-        {
-            title: 'Xây dựng nền tảng từ vựng & ngữ pháp (Target 4.0)',
-            status: 'locked',
-        },
-        { title: 'Luyện kỹ năng cơ bản (Target 5.0)', status: 'locked' },
-        {
-            title: 'Phát triển chiến thuật làm bài (Target 6.0)',
-            status: 'locked',
-        },
-        { title: 'Luyện đề chuyên sâu (Target 7.0+)', status: 'locked' },
-    ]
+    const { data: quotasData, isLoading: quotasLoading } = useQuery({
+        queryKey: ['my_quotas', user?.id],
+        queryFn: getMyQuotas,
+        enabled: !!user,
+    })
+
+    const attempts = (attemptsData?.items ?? []) as TestAttemptHistoryResponse[]
+    const fullName = `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim()
+    const displayName = fullName || 'Học viên trải nghiệm'
+
+    const chatbotUsed = quotasData?.chatbot?.used ?? 0
+    const chatbotLimit = quotasData?.chatbot?.limit ?? 10
+    const pronUsed = quotasData?.pronunciation?.used ?? 0
+    const pronLimit = quotasData?.pronunciation?.limit ?? 10
+
+    const calcPct = (used: number, limit: number | null) => {
+        if (!limit || limit <= 0) return 0
+        return Math.min(100, Math.round((used / limit) * 100))
+    }
 
     return (
-        <div className={s.dashboardWrapper}>
-            <header className={s.header}>
-                <h1 className={s.welcomeText}>
-                    Xin chào, Học viên trải nghiệm! 👋
-                </h1>
-                <p className={s.subtitle}>
-                    Khám phá lộ trình học IELTS dành riêng cho bạn
-                </p>
-            </header>
+        <div className={s.dashboard}>
+            <div className={s.ambientBackdrop} aria-hidden="true">
+                <span className={`${s.ambientOrb} ${s.orbPrimary}`} />
+                <span className={`${s.ambientOrb} ${s.orbSecondary}`} />
+                <span className={`${s.ambientOrb} ${s.orbCyan}`} />
+            </div>
 
-            <div className={s.mainGrid}>
-                {/* Left Column */}
-                <div className={s.leftColumn}>
-                    {/* Roadmap Card */}
-                    <Card variant="outline" title="Lộ trình học đề xuất">
-                        <div className={s.roadmapContainer}>
-                            <p className={s.roadmapDesc}>
-                                Đây là lộ trình mẫu dựa trên các bài thi thử bạn
-                                đã tham gia. Đăng ký để mở khóa toàn bộ lộ trình
-                                và bắt đầu học!
-                            </p>
-                            <ul
-                                className={s.roadmapList}
-                                style={{
-                                    listStyle: 'none',
-                                    padding: 0,
-                                    marginTop: '1rem',
-                                }}
-                            >
-                                {sampleRoadmap.map((item, idx) => (
-                                    <li
-                                        key={idx}
-                                        style={{
-                                            padding: '0.75rem 0',
-                                            borderBottom: '1px solid #e5e7eb',
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                        }}
+            <main className={s.mainContent}>
+                <header className={s.heroHeader}>
+                    <span className={s.roleBadge}>
+                        Tài khoản Trải nghiệm Miễn phí
+                    </span>
+                    <h1 className={s.welcomeMessage}>
+                        <TextType
+                            text="Xin chào, "
+                            typingSpeed={42}
+                            loop={false}
+                            showCursor={false}
+                        />
+                        <span className={s.gradientText}>{displayName}</span>
+                    </h1>
+                    <p className={s.subtitle}>
+                        Trải nghiệm hệ thống luyện thi IELTS thông minh trước
+                        khi đăng ký lộ trình học chính thức.
+                    </p>
+                </header>
+
+                <div className={s.mainGrid}>
+                    <div className={s.leftColumn}>
+                        <Card
+                            variant="glass"
+                            mode={uiMode}
+                            title="Tính năng học tập miễn phí"
+                        >
+                            <div className={s.toolsGrid}>
+                                {FREE_LEARNING_TOOLS.map((tool) => (
+                                    <button
+                                        key={tool.id}
+                                        type="button"
+                                        className={s.toolCard}
+                                        onClick={() => navigate(tool.href)}
                                     >
-                                        <span
-                                            style={{
-                                                color:
-                                                    item.status === 'locked'
-                                                        ? '#9ca3af'
-                                                        : '#111827',
-                                            }}
-                                        >
-                                            {item.title}
-                                        </span>
-                                        {item.status === 'done' ? (
-                                            <span
-                                                style={{
-                                                    color: '#16a34a',
-                                                    fontWeight: 'bold',
-                                                }}
-                                            >
-                                                ✓ Đã hoàn thành
+                                        <div className={s.toolHeader}>
+                                            <img
+                                                src={tool.icon}
+                                                alt=""
+                                                className={s.toolIcon}
+                                                aria-hidden="true"
+                                            />
+                                            <span className={s.toolBadge}>
+                                                {tool.badge}
                                             </span>
-                                        ) : (
-                                            <span style={{ color: '#9ca3af' }}>
-                                                🔒 Bị khóa
-                                            </span>
-                                        )}
+                                        </div>
+                                        <div className={s.toolTitle}>
+                                            {tool.title}
+                                        </div>
+                                        <div className={s.toolSubtitle}>
+                                            {tool.subtitle}
+                                        </div>
+                                    </button>
+                                ))}
+                            </div>
+                        </Card>
+
+                        <Card
+                            variant="glass"
+                            mode={uiMode}
+                            title="Mở khóa toàn bộ hệ sinh thái TungTung"
+                        >
+                            <ul className={s.benefitsList}>
+                                {LOCKED_BENEFITS.map((benefit) => (
+                                    <li key={benefit} className={s.benefitItem}>
+                                        <img
+                                            src={
+                                                attempts.length > 0 &&
+                                                benefit === LOCKED_BENEFITS[0]
+                                                    ? CheckCircleIcon
+                                                    : RotateLockIcon
+                                            }
+                                            alt=""
+                                            className={s.benefitIcon}
+                                            aria-hidden="true"
+                                        />
+                                        <span>{benefit}</span>
                                     </li>
                                 ))}
                             </ul>
-                            <div
-                                style={{
-                                    marginTop: '1.5rem',
-                                    textAlign: 'center',
-                                }}
-                            >
+                            <div className={s.upgradeActionRow}>
                                 <ButtonPrimary
-                                    onClick={() => setShowRegisterModal(true)}
+                                    onClick={() => setShowUpgradeModal(true)}
                                 >
-                                    Đăng ký học chính thức
+                                    Đăng ký tư vấn & Nâng cấp khóa học
                                 </ButtonPrimary>
+                                <ButtonGhost
+                                    mode={uiMode}
+                                    onClick={() => navigate('/student/tests')}
+                                >
+                                    Tiếp tục thi thử miễn phí
+                                </ButtonGhost>
                             </div>
-                        </div>
-                    </Card>
-                </div>
+                        </Card>
+                    </div>
 
-                {/* Right Column */}
-                <div className={s.rightColumn}>
-                    {/* Test History Card */}
-                    <Card
-                        variant="outline"
-                        title="Lịch sử bài thi thử"
-                        controls={
-                            <ButtonGhost
-                                onClick={() => navigate('/public/tests')}
-                            >
-                                Thi thử tiếp
-                            </ButtonGhost>
-                        }
-                    >
-                        {isLoading ? (
-                            <p>Đang tải...</p>
-                        ) : (
-                            <div className={s.classList}>
-                                {attemptsData?.items.length === 0 ? (
-                                    <p className={s.emptyState}>
-                                        Chưa có bài thi nào.
+                    <div className={s.rightColumn}>
+                        <Card
+                            variant="glass"
+                            mode={uiMode}
+                            title="Hạn mức miễn phí hôm nay"
+                        >
+                            {quotasLoading ? (
+                                <p className={s.mutedText}>
+                                    Đang tải thông tin hạn mức...
+                                </p>
+                            ) : (
+                                <div className={s.quotaList}>
+                                    <div className={s.quotaItem}>
+                                        <div className={s.quotaHeader}>
+                                            <span className={s.quotaLabel}>
+                                                Trợ lý AI Chatbot
+                                            </span>
+                                            <span className={s.quotaValue}>
+                                                {chatbotUsed}/{chatbotLimit}{' '}
+                                                lượt
+                                            </span>
+                                        </div>
+                                        <div className={s.progressTrack}>
+                                            <div
+                                                className={s.progressFill}
+                                                style={{
+                                                    width: `${calcPct(chatbotUsed, chatbotLimit)}%`,
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
+
+                                    <div className={s.quotaItem}>
+                                        <div className={s.quotaHeader}>
+                                            <span className={s.quotaLabel}>
+                                                Luyện phát âm IPA
+                                            </span>
+                                            <span className={s.quotaValue}>
+                                                {pronUsed}/{pronLimit} lượt
+                                            </span>
+                                        </div>
+                                        <div className={s.progressTrack}>
+                                            <div
+                                                className={s.progressFillAccent}
+                                                style={{
+                                                    width: `${calcPct(pronUsed, pronLimit)}%`,
+                                                }}
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                            )}
+                        </Card>
+
+                        <Card
+                            variant="glass"
+                            mode={uiMode}
+                            title="Lịch sử bài thi thử"
+                            controls={
+                                <ButtonGhost
+                                    mode={uiMode}
+                                    onClick={() => navigate('/student/tests')}
+                                >
+                                    Thi thử tiếp
+                                </ButtonGhost>
+                            }
+                        >
+                            {attemptsLoading ? (
+                                <p className={s.mutedText}>
+                                    Đang tải lịch sử bài thi...
+                                </p>
+                            ) : attempts.length === 0 ? (
+                                <div className={s.emptyHistory}>
+                                    <p className={s.mutedText}>
+                                        Bạn chưa có bài thi thử nào trong tài
+                                        khoản này.
                                     </p>
-                                ) : (
-                                    attemptsData?.items.map((attempt: any) => (
-                                        <div
+                                    <ButtonPrimary
+                                        onClick={() =>
+                                            navigate('/student/tests')
+                                        }
+                                    >
+                                        Làm bài kiểm tra đầu tiên
+                                    </ButtonPrimary>
+                                </div>
+                            ) : (
+                                <div className={s.historyList}>
+                                    {attempts.map((attempt) => (
+                                        <button
                                             key={attempt.id}
-                                            className={s.classItem}
+                                            type="button"
+                                            className={s.historyItem}
                                             onClick={() =>
                                                 navigate(
-                                                    `/public/tests/results/${attempt.id}`
+                                                    `/student/tests/results/${attempt.id}`
                                                 )
                                             }
-                                            style={{ cursor: 'pointer' }}
                                         >
-                                            <div>
-                                                <h4 className={s.className}>
-                                                    {attempt.testTitle}
-                                                </h4>
-                                                <p className={s.classInfo}>
+                                            <div className={s.historyMeta}>
+                                                <div className={s.historyTitle}>
+                                                    {attempt.test_title ||
+                                                        'Bài kiểm tra IELTS'}
+                                                </div>
+                                                <div className={s.historySub}>
                                                     Điểm:{' '}
-                                                    {attempt.totalScore
-                                                        ? attempt.totalScore.toFixed(
-                                                              1
-                                                          )
-                                                        : 'N/A'}
-                                                </p>
+                                                    {attempt.score !== null &&
+                                                    attempt.score !== undefined
+                                                        ? Number(
+                                                              attempt.score
+                                                          ).toFixed(1)
+                                                        : 'Đang cập nhật'}
+                                                </div>
                                             </div>
-                                            <div className={s.statusBadge}>
-                                                {attempt.status}
-                                            </div>
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-                        )}
-                    </Card>
-                </div>
-            </div>
-            {showRegisterModal && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        background: 'rgba(0,0,0,0.5)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 1000,
-                    }}
-                >
-                    <div
-                        style={{
-                            background: 'white',
-                            padding: '2rem',
-                            borderRadius: '8px',
-                            maxWidth: '400px',
-                            textAlign: 'center',
-                        }}
-                    >
-                        <h3>Liên hệ ghi danh</h3>
-                        <p style={{ margin: '1rem 0' }}>
-                            Vui lòng liên hệ với trung tâm qua Fanpage hoặc
-                            Hotline để đăng ký học chính thức và mở khóa lộ
-                            trình cá nhân hóa.
-                        </p>
-                        <div
-                            style={{
-                                display: 'flex',
-                                gap: '1rem',
-                                justifyContent: 'center',
-                            }}
-                        >
-                            <ButtonGhost
-                                onClick={() => setShowRegisterModal(false)}
-                            >
-                                Đóng
-                            </ButtonGhost>
-                            <ButtonPrimary
-                                onClick={() =>
-                                    window.open(
-                                        'https://m.me/tungtung',
-                                        '_blank'
-                                    )
-                                }
-                            >
-                                Chat với tư vấn viên
-                            </ButtonPrimary>
-                        </div>
+                                            <span className={s.statusPill}>
+                                                {formatAttemptStatus(
+                                                    attempt.status
+                                                )}
+                                            </span>
+                                        </button>
+                                    ))}
+                                </div>
+                            )}
+                        </Card>
                     </div>
                 </div>
-            )}
+            </main>
+
+            <UpgradeConsultationModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                sourceContext="GUEST_STUDENT_DASHBOARD"
+            />
         </div>
     )
 }

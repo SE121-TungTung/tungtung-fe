@@ -1,0 +1,391 @@
+.dashboard {
+    position: relative;
+    min-height: 100vh;
+    width: 100%;
+    padding-bottom: 48px;
+    background: var(--bg-page-gradient);
+    font-family: var(--primitive-font-sans);
+    color: var(--color-text-primary);
+    box-sizing: border-box;
+    overflow-x: hidden;
+    isolation: isolate;
+}
+
+.ambientBackdrop {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    overflow: hidden;
+}
+
+.ambientOrb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(88px);
+    opacity: 0.42;
+}
+
+.orbPrimary {
+    width: 440px;
+    height: 440px;
+    top: -80px;
+    right: -60px;
+    background: radial-gradient(
+        circle,
+        rgba(36, 132, 181, 0.34) 0%,
+        rgba(75, 163, 195, 0.14) 55%,
+        transparent 75%
+    );
+}
+
+.orbSecondary {
+    width: 400px;
+    height: 400px;
+    top: 40px;
+    left: -80px;
+    background: radial-gradient(
+        circle,
+        rgba(214, 40, 57, 0.22) 0%,
+        rgba(209, 81, 109, 0.1) 55%,
+        transparent 75%
+    );
+}
+
+.orbCyan {
+    width: 460px;
+    height: 460px;
+    bottom: -120px;
+    left: 34%;
+    background: radial-gradient(
+        circle,
+        rgba(75, 163, 195, 0.28) 0%,
+        rgba(204, 230, 244, 0.12) 55%,
+        transparent 75%
+    );
+}
+
+:global([data-theme='dark']) .ambientOrb {
+    opacity: 0.26;
+}
+
+:global([data-theme='monochrome']) .ambientOrb {
+    display: none;
+}
+
+.mainContent {
+    position: relative;
+    z-index: 1;
+    max-width: 1300px;
+    margin: 0 auto;
+    padding: 16px 24px 0;
+}
+
+.heroHeader {
+    text-align: center;
+    margin: 6px 0 28px;
+}
+
+.roleBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: var(--primitive-font-medium);
+    color: var(--color-brand-primary);
+    background: rgba(23, 86, 118, 0.1);
+    border: 1px solid rgba(23, 86, 118, 0.2);
+    margin-bottom: 10px;
+}
+
+:global([data-theme='dark']) .roleBadge {
+    color: var(--primitive-cyan-600);
+    background: rgba(75, 163, 195, 0.16);
+    border-color: rgba(75, 163, 195, 0.3);
+}
+
+.welcomeMessage {
+    margin: 0 0 8px;
+    font-size: clamp(1.75rem, 2.8vw, 2.35rem);
+    font-weight: var(--primitive-font-bold);
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+    color: var(--color-text-primary);
+}
+
+.gradientText {
+    background: var(--gradient-text);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    -webkit-text-fill-color: transparent;
+}
+
+.subtitle {
+    margin: 0 auto;
+    max-width: 680px;
+    font-size: 0.95rem;
+    font-weight: var(--primitive-font-normal);
+    color: var(--color-text-secondary);
+    line-height: 1.5;
+}
+
+.mainGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.9fr);
+    gap: 20px;
+    align-items: start;
+}
+
+@media (max-width: 960px) {
+    .mainGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.leftColumn,
+.rightColumn {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    min-width: 0;
+}
+
+.toolsGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+@media (max-width: 640px) {
+    .toolsGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+.toolCard {
+    text-align: left;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    cursor: pointer;
+    font-family: var(--primitive-font-sans);
+    transition:
+        transform 0.16s ease,
+        border-color 0.16s ease;
+}
+
+.toolCard:hover {
+    transform: translateY(-2px);
+    border-color: var(--color-brand-primary);
+}
+
+.toolHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.toolIcon {
+    width: 20px;
+    height: 20px;
+    opacity: 0.8;
+}
+
+:global([data-theme='dark']) .toolIcon,
+:global([data-theme='dark']) .benefitIcon {
+    filter: invert(1);
+}
+
+.toolBadge {
+    font-size: 0.72rem;
+    font-weight: var(--primitive-font-medium);
+    padding: 3px 8px;
+    border-radius: 999px;
+    color: var(--color-brand-primary);
+    background: rgba(23, 86, 118, 0.1);
+}
+
+:global([data-theme='dark']) .toolBadge {
+    color: var(--primitive-cyan-600);
+    background: rgba(75, 163, 195, 0.16);
+}
+
+.toolTitle {
+    font-size: 0.96rem;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+    margin-bottom: 4px;
+}
+
+.toolSubtitle {
+    font-size: 0.82rem;
+    font-weight: var(--primitive-font-normal);
+    color: var(--color-text-secondary);
+    line-height: 1.45;
+}
+
+.benefitsList {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.benefitItem {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    font-size: 0.875rem;
+    color: var(--color-text-secondary);
+}
+
+.benefitIcon {
+    width: 17px;
+    height: 17px;
+    opacity: 0.76;
+    flex-shrink: 0;
+}
+
+.upgradeActionRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 16px;
+}
+
+.quotaList {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.quotaItem {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.quotaHeader {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.85rem;
+}
+
+.quotaLabel {
+    font-weight: var(--primitive-font-medium);
+    color: var(--color-text-primary);
+}
+
+.quotaValue {
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-secondary);
+}
+
+.progressTrack {
+    width: 100%;
+    height: 8px;
+    border-radius: 999px;
+    background: rgba(23, 86, 118, 0.12);
+    overflow: hidden;
+}
+
+.progressFill {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-brand-primary);
+    transition: width 0.25s ease;
+}
+
+.progressFillAccent {
+    height: 100%;
+    border-radius: 999px;
+    background: var(--color-brand-accent);
+    transition: width 0.25s ease;
+}
+
+.mutedText {
+    margin: 0;
+    font-size: 0.875rem;
+    color: var(--color-text-muted);
+}
+
+.emptyHistory {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+}
+
+.historyList {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.historyItem {
+    width: 100%;
+    text-align: left;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    cursor: pointer;
+    font-family: var(--primitive-font-sans);
+    transition:
+        border-color 0.16s ease,
+        transform 0.16s ease;
+}
+
+.historyItem:hover {
+    border-color: var(--color-brand-primary);
+    transform: translateY(-1px);
+}
+
+.historyMeta {
+    min-width: 0;
+}
+
+.historyTitle {
+    font-size: 0.9rem;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.historySub {
+    font-size: 0.8rem;
+    color: var(--color-text-secondary);
+    margin-top: 2px;
+}
+
+.statusPill {
+    flex-shrink: 0;
+    font-size: 0.75rem;
+    font-weight: var(--primitive-font-medium);
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: rgba(23, 86, 118, 0.1);
+    color: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .statusPill {
+    background: rgba(75, 163, 195, 0.16);
+    color: var(--primitive-cyan-600);
+}

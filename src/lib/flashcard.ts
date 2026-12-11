@@ -15,6 +15,9 @@ import type {
     ReviewSubmitRequest,
     ImportFromVocabularyRequest,
     PaginatedResponse,
+    AIStudyQuizResponse,
+    AICardInsight,
+    StudyActivityPayload,
 } from '@/types/flashcard'
 import { mapDeck, mapCard, mapReview, mapStats } from '@/types/flashcard'
 
@@ -275,6 +278,9 @@ export async function submitReview(
             body: JSON.stringify(payload),
         }
     )
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('streak:updated'))
+    }
     return mapReview(res)
 }
 
@@ -301,5 +307,64 @@ export async function importFromVocabulary(
             body: JSON.stringify(payload),
         }
     )
+    return res
+}
+
+export interface GenerateAIStudyQuizParams {
+    question_count?: number
+    card_ids?: string[]
+    use_ai?: boolean
+}
+
+/**
+ * POST /flashcard-decks/:id/ai/study-quiz
+ * Generates 4-option contextual/cloze quiz questions for any accessible deck.
+ */
+export async function generateAIStudyQuiz(
+    deckId: string,
+    params: GenerateAIStudyQuizParams = {}
+): Promise<AIStudyQuizResponse> {
+    return api<AIStudyQuizResponse>(
+        `${BASE}/flashcard-decks/${deckId}/ai/study-quiz`,
+        {
+            method: 'POST',
+            body: JSON.stringify({
+                question_count: params.question_count ?? 8,
+                card_ids: params.card_ids,
+                use_ai: params.use_ai ?? true,
+            }),
+        }
+    )
+}
+
+/**
+ * POST /flashcards/:cardId/ai-insight
+ * Generates Vietnamese memory tip, synonyms, and collocations for a card.
+ */
+export async function getAICardInsight(cardId: string): Promise<AICardInsight> {
+    return api<AICardInsight>(`${BASE}/flashcards/${cardId}/ai-insight`, {
+        method: 'POST',
+    })
+}
+
+/**
+ * POST /flashcards/study-activity
+ * Records completion of Quiz/Write/Match/Blitz mode towards daily goal and system streak.
+ */
+export async function recordFlashcardStudyActivity(
+    payload: StudyActivityPayload
+): Promise<{ mode: string; cards_practiced: number; score_pct?: number }> {
+    const res = await api<{
+        mode: string
+        cards_practiced: number
+        score_pct?: number
+    }>(`${BASE}/flashcards/study-activity`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+    })
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('streak:updated'))
+        window.dispatchEvent(new Event('self-study:updated'))
+    }
     return res
 }

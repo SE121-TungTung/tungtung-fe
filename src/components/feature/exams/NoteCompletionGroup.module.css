@@ -88,7 +88,26 @@
     display: inline-flex;
     align-items: center;
     vertical-align: baseline;
+    gap: 6px;
     margin: 2px 5px;
+}
+
+.blankNumBadge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 24px;
+    height: 24px;
+    padding: 0 6px;
+    border-radius: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1;
+    color: #175676;
+    background: #e8f2f7;
+    border: 1px solid #bfd7e4;
+    flex-shrink: 0;
+    user-select: none;
 }
 
 .inlineBlankInput {

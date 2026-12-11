@@ -7,23 +7,30 @@ import {
     getMasteryMap,
     getMasterySummary,
     getLatestAssessment,
-    getPronunciationStreak,
     type MissionItem,
 } from '@/lib/pronunciation'
 import { MasteryRadarChart } from './MasteryRadarChart'
 import { PhonemeGrid } from './PhonemeGrid'
 import { MissionBoard } from './MissionBoard'
+import { IPA_PHONEMES } from './ipaData'
 import {
     SparklesIcon,
     TargetIcon,
-    FlameIcon,
     CheckCircleIcon,
     ZapIcon,
 } from './PronunciationIcons'
+import { useUIStore } from '@/stores/ui.store'
 import s from './PronunciationDashboard.module.css'
+
+const PHONEME_SYMBOL_ALIASES: Record<string, string> = {
+    ɡ: 'g',
+    ɹ: 'r',
+    ɛ: 'e',
+}
 
 interface PronunciationDashboardProps {
     onStartPractice: (text: string, type: string) => void
+    onSelectPhoneme?: (symbol: string) => void
 }
 
 /**
@@ -32,7 +39,11 @@ interface PronunciationDashboardProps {
  */
 export const PronunciationDashboard: React.FC<PronunciationDashboardProps> = ({
     onStartPractice,
+    onSelectPhoneme,
 }) => {
+    const theme = useUIStore((state) => state.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
+
     // ── Queries ──
     const { data: assessment, isLoading: loadingAssessment } = useQuery({
         queryKey: ['pronunciation-assessment-latest'],
@@ -61,12 +72,6 @@ export const PronunciationDashboard: React.FC<PronunciationDashboardProps> = ({
         enabled: !!assessment,
     })
 
-    const { data: streak } = useQuery({
-        queryKey: ['pronunciation-streak'],
-        queryFn: getPronunciationStreak,
-        staleTime: 60 * 1000,
-    })
-
     // ── Handlers ──
     const handleMissionClick = useCallback(
         (mission: MissionItem) => {
@@ -77,32 +82,21 @@ export const PronunciationDashboard: React.FC<PronunciationDashboardProps> = ({
 
     const handlePhonemeClick = useCallback(
         (phoneme: string) => {
-            const sampleWords: Record<string, string> = {
-                θ: 'think',
-                ð: 'the',
-                ʃ: 'she',
-                ʒ: 'vision',
-                tʃ: 'church',
-                dʒ: 'judge',
-                ŋ: 'sing',
-                æ: 'cat',
-                ʌ: 'cup',
-                ə: 'about',
-                ɜː: 'bird',
-                ɪ: 'sit',
-                iː: 'see',
-                ʊ: 'put',
-                uː: 'too',
+            const normalized = PHONEME_SYMBOL_ALIASES[phoneme] ?? phoneme
+            if (onSelectPhoneme) {
+                onSelectPhoneme(normalized)
+                return
             }
-            onStartPractice(sampleWords[phoneme] || phoneme, 'word')
+            const matched = IPA_PHONEMES.find((p) => p.symbol === normalized)
+            onStartPractice(matched?.sampleWord ?? 'comfortable', 'word')
         },
-        [onStartPractice]
+        [onSelectPhoneme, onStartPractice]
     )
 
     // XP level calculation
     const totalAttempts =
         masteryMap?.phonemes?.reduce((sum, p) => sum + p.total_attempts, 0) || 0
-    const xpTotal = totalAttempts * 10 + (streak?.current_streak || 0) * 5
+    const xpTotal = totalAttempts * 10
     const currentLevel = Math.floor(xpTotal / 100) + 1
     const xpInLevel = xpTotal % 100
     const xpForNextLevel = 100
@@ -111,7 +105,7 @@ export const PronunciationDashboard: React.FC<PronunciationDashboardProps> = ({
     if (!loadingAssessment && !assessment) {
         return (
             <div className={s.dashboard}>
-                <Card variant="outline" className={s.ctaCard}>
+                <Card variant="glass" mode={cardMode} className={s.ctaCard}>
                     <div className={s.ctaIcon}>
                         <TargetIcon size={38} />
                     </div>
@@ -160,16 +154,6 @@ export const PronunciationDashboard: React.FC<PronunciationDashboardProps> = ({
                     </span>
                 </div>
 
-                <div className={s.streakMini}>
-                    <FlameIcon size={16} color="var(--color-status-warning)" />
-                    <span className={s.streakNum}>
-                        {streak?.current_streak || 0}
-                    </span>
-                    {streak?.today_practiced ? (
-                        <CheckCircleIcon size={14} />
-                    ) : null}
-                </div>
-
                 {assessment && (
                     <div className={s.cefrBadge}>
                         <span className={s.cefrLabel}>CEFR</span>
@@ -183,7 +167,11 @@ export const PronunciationDashboard: React.FC<PronunciationDashboardProps> = ({
 
             {/* Row 2: Missions + Radar Chart */}
             <div className={s.mainGrid}>
-                <Card variant="outline" className={s.missionsPanel}>
+                <Card
+                    variant="glass"
+                    mode={cardMode}
+                    className={s.missionsPanel}
+                >
                     {isLoading ? (
                         <div className={s.skeleton}>
                             <div className={s.skeletonLine} />
@@ -201,7 +189,7 @@ export const PronunciationDashboard: React.FC<PronunciationDashboardProps> = ({
                     )}
                 </Card>
 
-                <Card variant="outline" className={s.radarPanel}>
+                <Card variant="glass" mode={cardMode} className={s.radarPanel}>
                     <h3 className={s.panelTitle}>Mastery Radar</h3>
                     {masterySummary?.categories ? (
                         <MasteryRadarChart
@@ -231,7 +219,7 @@ export const PronunciationDashboard: React.FC<PronunciationDashboardProps> = ({
             </div>
 
             {/* Row 3: Phoneme Grid */}
-            <Card variant="outline" className={s.gridPanel}>
+            <Card variant="glass" mode={cardMode} className={s.gridPanel}>
                 <h3 className={s.panelTitle}>Bản Đồ 44 Phoneme IPA</h3>
                 {masteryMap?.phonemes ? (
                     <PhonemeGrid

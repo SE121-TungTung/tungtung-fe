@@ -247,3 +247,24 @@ export async function updateTargetBand(targetBand: number): Promise<User> {
     })
     return mapUser(res)
 }
+
+export interface UserQuotaMetric {
+    used: number
+    limit: number | null
+    remaining: number | null
+    unlimited: boolean
+}
+
+export interface UserQuotasResponse {
+    role: string
+    is_freemium: boolean
+    chatbot: UserQuotaMetric
+    pronunciation: UserQuotaMetric
+}
+
+// 12. Get My Quotas
+export async function getMyQuotas(): Promise<UserQuotasResponse> {
+    return api<UserQuotasResponse>('/api/v1/users/me/quotas', {
+        method: 'GET',
+    })
+}

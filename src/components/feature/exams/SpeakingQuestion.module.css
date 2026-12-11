@@ -1,38 +1,124 @@
 .questionCard {
-    padding: 20px;
-    background: white;
-    border: 1px solid #e0e0e0;
-    border-radius: 8px;
-    margin-bottom: 16px;
+    padding: 18px 20px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 12px;
+    font-family: var(--primitive-font-sans, Inter, Arial, sans-serif);
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.questionCardRecording {
+    border-color: rgba(214, 40, 57, 0.48);
+    box-shadow: 0 0 0 3px rgba(214, 40, 57, 0.1);
+}
+
+.questionCardDone {
+    border-color: rgba(22, 163, 74, 0.36);
 }
 
 .questionHeader {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
     margin-bottom: 12px;
 }
 
-.questionNumber {
-    font-size: 16px;
-    font-weight: 600;
-    color: #333;
+.questionTitleGroup {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 
-.uploadStatus {
-    font-size: 14px;
+.questionNumber {
+    font-size: 15px;
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.recommendedPill {
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    font-size: 12px;
     font-weight: 500;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+
+.statusPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid transparent;
+}
+
+.statusPillIdle {
+    background: #f8fafc;
+    border-color: #cbd5e1;
+    color: #475569;
+}
+
+.statusPillRecording {
+    background: rgba(214, 40, 57, 0.1);
+    border-color: rgba(214, 40, 57, 0.35);
+    color: #b91c1c;
+}
+
+.statusPillUploading {
+    background: rgba(23, 86, 118, 0.09);
+    border-color: rgba(23, 86, 118, 0.25);
+    color: var(--color-brand-primary, #175676);
+}
+
+.statusPillSuccess {
+    background: rgba(22, 163, 74, 0.11);
+    border-color: rgba(22, 163, 74, 0.3);
+    color: #15803d;
+}
+
+.statusPillError {
+    background: rgba(214, 40, 57, 0.1);
+    border-color: rgba(214, 40, 57, 0.35);
+    color: #b91c1c;
+}
+
+.statusLiveDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background-color: var(--color-brand-secondary, #d62839);
+    animation: pulse 1.1s ease-in-out infinite;
+}
+
+.miniSpinner {
+    width: 12px;
+    height: 12px;
+    border: 2px solid currentColor;
+    border-top-color: transparent;
+    border-radius: 999px;
+    animation: spin 0.75s linear infinite;
+    flex-shrink: 0;
 }
 
 .questionText {
-    font-size: 15px;
-    line-height: 1.6;
-    color: #555;
-    margin-bottom: 20px;
-    padding: 12px;
-    background: #f8f9fa;
-    border-left: 3px solid #1976d2;
-    border-radius: 4px;
+    font-size: calc(15px * var(--exam-font-scale, 1));
+    line-height: 1.65;
+    color: #0f172a;
+    margin-bottom: 16px;
+    padding: 12px 14px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
 }
 
 .recordingControls {
@@ -41,18 +127,71 @@
     gap: 12px;
 }
 
-.recordingIndicator {
+.idleActionRow {
     display: flex;
     align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.recordingStudioBar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    flex-wrap: wrap;
+    padding: 12px 14px;
+    background: rgba(214, 40, 57, 0.05);
+    border: 1px solid rgba(214, 40, 57, 0.25);
+    border-radius: 10px;
+}
+
+.recordingStudioMeta {
+    display: inline-flex;
+    align-items: center;
     gap: 8px;
-    font-size: 16px;
-    font-weight: 500;
-    color: #d32f2f;
+    font-variant-numeric: tabular-nums;
 }
 
 .recordingDot {
-    font-size: 24px;
-    animation: pulse 1s infinite;
+    width: 10px;
+    height: 10px;
+    border-radius: 999px;
+    background-color: var(--color-brand-secondary, #d62839);
+    animation: pulse 1s ease-in-out infinite;
+    flex-shrink: 0;
+}
+
+.recordingTimerText {
+    font-size: 16px;
+    font-weight: 700;
+    color: #b91c1c;
+}
+
+.recordingTargetText {
+    font-size: 13px;
+    font-weight: 500;
+    color: #64748b;
+}
+
+.waveformBars {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    height: 28px;
+    flex: 1;
+    min-width: 80px;
+    max-width: 180px;
+}
+
+.waveBar {
+    flex: 1;
+    min-width: 4px;
+    min-height: 4px;
+    border-radius: 999px;
+    background: var(--color-brand-secondary, #d62839);
+    opacity: 0.85;
+    transition: height 90ms ease-out;
 }
 
 @keyframes pulse {
@@ -61,68 +200,123 @@
         opacity: 1;
     }
     50% {
-        opacity: 0.3;
+        opacity: 0.35;
+    }
+}
+
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
     }
 }
 
 .playbackSection {
     display: flex;
-    flex-direction: column;
-    gap: 12px;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.audioPlayerFrame {
+    flex: 1;
+    min-width: 220px;
+    padding: 6px 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
 }
 
 .audioPlayer {
     width: 100%;
-    height: 40px;
+    height: 38px;
 }
 
-/* Status Messages */
+/* Status Messages — clean full 1px borders, no border-left-only styling */
 .uploadingMessage {
     margin-top: 12px;
-    padding: 10px;
-    background: #e3f2fd;
-    border-left: 3px solid #1976d2;
-    border-radius: 4px;
-    font-size: 14px;
-    color: #1565c0;
+    padding: 10px 12px;
+    background: rgba(23, 86, 118, 0.07);
+    border: 1px solid rgba(23, 86, 118, 0.24);
+    border-radius: 10px;
+    font-size: 13.5px;
+    color: var(--color-brand-primary, #175676);
+    display: flex;
+    align-items: center;
+    gap: 8px;
 }
 
 .successMessage {
     margin-top: 12px;
-    padding: 10px;
-    background: #e8f5e9;
-    border-left: 3px solid #4caf50;
-    border-radius: 4px;
-    font-size: 14px;
-    color: #2e7d32;
+    padding: 10px 12px;
+    background: rgba(22, 163, 74, 0.08);
+    border: 1px solid rgba(22, 163, 74, 0.28);
+    border-radius: 10px;
+    font-size: 13.5px;
+    color: #15803d;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.successMessage svg {
+    flex-shrink: 0;
 }
 
 .errorMessage {
     margin-top: 12px;
-    padding: 10px;
-    background: #ffebee;
-    border-left: 3px solid #f44336;
-    border-radius: 4px;
-    font-size: 14px;
-    color: #c62828;
+    padding: 10px 12px;
+    background: rgba(214, 40, 57, 0.08);
+    border: 1px solid rgba(214, 40, 57, 0.28);
+    border-radius: 10px;
+    font-size: 13.5px;
+    color: #b91c1c;
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
 }
 
-/* Responsive */
+.errorContent {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.errorContent svg {
+    flex-shrink: 0;
+}
+
 @media (max-width: 768px) {
     .questionCard {
         padding: 16px;
     }
 
-    .questionHeader {
-        flex-direction: column;
-        align-items: flex-start;
-        gap: 8px;
-    }
-
     .questionText {
         font-size: 14px;
+    }
+
+    .recordingStudioBar {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .waveformBars {
+        max-width: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .statusLiveDot,
+    .recordingDot,
+    .miniSpinner {
+        animation: none;
+    }
+
+    .waveBar,
+    .questionCard {
+        transition: none;
     }
 }

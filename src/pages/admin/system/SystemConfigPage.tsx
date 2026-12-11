@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getAttendanceConfig, updateAttendanceConfig } from '@/lib/attendance'
 import type { AttendanceConfig } from '@/lib/attendance'
@@ -10,6 +11,7 @@ import { broadcastNotification } from '@/lib/notifications'
 import s from './SystemConfigPage.module.css'
 
 export default function SystemConfigPage() {
+    const navigate = useNavigate()
     const { alert: showAlert } = useDialog()
     const queryClient = useQueryClient()
 
@@ -194,7 +196,26 @@ export default function SystemConfigPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Cấu hình hệ thống</h1>
+                <div
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        gap: '12px',
+                        marginBottom: '12px',
+                    }}
+                >
+                    <h1 className={s.pageTitle} style={{ margin: 0 }}>
+                        Cấu hình hệ thống
+                    </h1>
+                    <ButtonGhost
+                        size="sm"
+                        onClick={() => navigate('/admin/system/streak')}
+                    >
+                        Cấu hình Chuỗi học tập &amp; Huy hiệu ›
+                    </ButtonGhost>
+                </div>
 
                 <Card className={s.configCard}>
                     <div className={s.cardHeader}>

@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react'
+import { createPortal } from 'react-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
     getDeckCards,
@@ -13,7 +14,6 @@ import type { FlashcardDeck, Flashcard } from '@/types/flashcard'
 import { DeckTopic, DeckLevel, WordType } from '@/types/flashcard'
 import {
     XIcon,
-    LayersIcon,
     PlusIcon,
     TrashIcon,
     EditIcon,
@@ -21,9 +21,10 @@ import {
     SettingsIcon,
     InboxIcon,
     SparklesIcon,
+    SearchIcon,
 } from './FlashcardIcons'
+import { AudioButton } from './AudioButton'
 import { AICardGenerator } from './AICardGenerator'
-import { Tooltip } from '@/components/core/Tooltip'
 import Skeleton from '@/components/effect/Skeleton'
 import styles from './ManageDeckModal.module.css'
 
@@ -45,6 +46,10 @@ export function ManageDeckModal({
     const queryClient = useQueryClient()
     const [activeTab, setActiveTab] = useState<ModalTab>('cards')
     const [searchQuery, setSearchQuery] = useState('')
+    const [confirmDeleteCardId, setConfirmDeleteCardId] = useState<
+        string | null
+    >(null)
+    const [confirmDeleteDeck, setConfirmDeleteDeck] = useState(false)
 
     // Form: Add / Edit Card
     const [editingCardId, setEditingCardId] = useState<string | null>(null)
@@ -70,7 +75,7 @@ export function ManageDeckModal({
     const [deckError, setDeckError] = useState<string | null>(null)
     const [deckSuccess, setDeckSuccess] = useState<string | null>(null)
 
-    // Đồng bộ form với bộ thẻ hiện tại mỗi khi mở modal / đổi bộ thẻ
+    // Sync state on open / deck change
     useEffect(() => {
         if (!isOpen || !deck) return
         setDeckTitle(deck.title || '')
@@ -83,16 +88,32 @@ export function ManageDeckModal({
         setCardError(null)
         setCardSuccess(null)
         setEditingCardId(null)
+        setConfirmDeleteCardId(null)
+        setConfirmDeleteDeck(false)
         setSearchQuery('')
         setActiveTab('cards')
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [isOpen, deck?.id])
 
-    // Query cards in deck
+    // Escape key + body scroll lock
+    useEffect(() => {
+        if (!isOpen) return
+        const prevOverflow = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose()
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        return () => {
+            document.body.style.overflow = prevOverflow
+            window.removeEventListener('keydown', handleKeyDown)
+        }
+    }, [isOpen, onClose])
+
     const { data, isLoading } = useQuery({
         queryKey: ['deck-cards', deck?.id],
         queryFn: () =>
-            deck ? getDeckCards(deck.id, 1, 100) : { cards: [], total: 0 },
+            deck ? getDeckCards(deck.id, 1, 200) : { cards: [], total: 0 },
         enabled: isOpen && !!deck?.id,
     })
 
@@ -104,11 +125,11 @@ export function ManageDeckModal({
         return cards.filter(
             (c) =>
                 c.word.toLowerCase().includes(q) ||
-                (c.definitionVi && c.definitionVi.toLowerCase().includes(q))
+                (c.definitionVi && c.definitionVi.toLowerCase().includes(q)) ||
+                (c.definitionEn && c.definitionEn.toLowerCase().includes(q))
         )
     }, [cards, searchQuery])
 
-    // Card Mutations
     const createCardMutation = useMutation({
         mutationFn: (payload: CardPayload) => {
             if (!deck) throw new Error('No deck selected')
@@ -122,7 +143,7 @@ export function ManageDeckModal({
             queryClient.invalidateQueries({
                 queryKey: ['flashcards-due', deck?.id],
             })
-            setCardSuccess('Đã thêm từ vựng thành công!')
+            setCardSuccess('Đã thêm từ vựng vào bộ thẻ.')
             setCardError(null)
             resetCardForm()
             onUpdated?.()
@@ -149,7 +170,7 @@ export function ManageDeckModal({
                 queryKey: ['deck-cards', deck?.id],
             })
             queryClient.invalidateQueries({ queryKey: ['flashcard-decks'] })
-            setCardSuccess('Đã cập nhật từ vựng thành công!')
+            setCardSuccess('Đã cập nhật từ vựng.')
             setCardError(null)
             setEditingCardId(null)
             resetCardForm()
@@ -168,6 +189,7 @@ export function ManageDeckModal({
             return deleteCard(deck.id, cardId)
         },
         onSuccess: () => {
+            setConfirmDeleteCardId(null)
             queryClient.invalidateQueries({
                 queryKey: ['deck-cards', deck?.id],
             })
@@ -179,7 +201,6 @@ export function ManageDeckModal({
         },
     })
 
-    // Deck Mutations
     const updateDeckMutation = useMutation({
         mutationFn: (payload: {
             title: string
@@ -193,7 +214,10 @@ export function ManageDeckModal({
         },
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: ['flashcard-decks'] })
-            setDeckSuccess('Đã cập nhật thông tin bộ thẻ!')
+            queryClient.invalidateQueries({
+                queryKey: ['flashcard-deck-detail', deck?.id],
+            })
+            setDeckSuccess('Đã lưu thay đổi bộ thẻ.')
             setDeckError(null)
             onUpdated?.()
         },
@@ -284,278 +308,389 @@ export function ManageDeckModal({
         })
     }
 
-    const handleDeleteDeck = () => {
-        if (!deck) return
-        const confirmed = window.confirm(
-            `Bạn có chắc chắn muốn xóa bộ thẻ "${deck.title}"? Toàn bộ thẻ trong bộ này sẽ bị xóa.`
-        )
-        if (confirmed) {
-            deleteDeckMutation.mutate()
-        }
-    }
-
     if (!isOpen || !deck) return null
 
-    return (
-        <div className={styles.backdrop} onClick={onClose}>
+    const modalNode = (
+        <div
+            className={styles.backdrop}
+            onClick={onClose}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="manage-deck-title"
+        >
             <div className={styles.modal} onClick={(e) => e.stopPropagation()}>
-                {/* Header */}
-                <div className={styles.header}>
-                    <div className={styles.titleGroup}>
-                        <div className={styles.iconWrapper}>
-                            <LayersIcon size={20} />
-                        </div>
-                        <div>
-                            <h2 className={styles.title}>Quản Lý Bộ Thẻ</h2>
-                            <div className={styles.deckSubtitle}>
-                                {deck.title}
-                            </div>
-                        </div>
+                {/* ── Clean Modal Header ─────────────────────────────────── */}
+                <header className={styles.header}>
+                    <div className={styles.titleBlock}>
+                        <h2 id="manage-deck-title" className={styles.title}>
+                            Quản lý bộ thẻ
+                        </h2>
+                        <span className={styles.deckSubtitle}>
+                            {deck.title} · {cards.length} từ vựng
+                        </span>
                     </div>
-                    <Tooltip content="Đóng" placement="left">
-                        <button
-                            type="button"
-                            className={styles.closeBtn}
-                            onClick={onClose}
-                        >
-                            <XIcon size={18} />
-                        </button>
-                    </Tooltip>
-                </div>
-
-                {/* Tabs */}
-                <div className={styles.tabsRow}>
                     <button
                         type="button"
-                        className={`${styles.tabBtn} ${activeTab === 'cards' ? styles.tabBtnActive : ''}`}
+                        className={styles.closeBtn}
+                        onClick={onClose}
+                        aria-label="Đóng hộp thoại"
+                    >
+                        <XIcon size={18} />
+                    </button>
+                </header>
+
+                {/* ── Segmented Pill Tab Bar ─────────────────────────────── */}
+                <div className={styles.tabsBar} role="tablist">
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'cards'}
+                        className={`${styles.tabPill} ${activeTab === 'cards' ? styles.tabPillActive : ''}`}
                         onClick={() => {
                             setActiveTab('cards')
                             setEditingCardId(null)
                         }}
                     >
-                        <span>Danh Sách Từ Vựng</span>
-                        <span className={styles.tabCountBadge}>
-                            {cards.length}
-                        </span>
+                        <span>Từ vựng</span>
+                        <span className={styles.tabCount}>{cards.length}</span>
                     </button>
+
                     <button
                         type="button"
-                        className={`${styles.tabBtn} ${activeTab === 'add' ? styles.tabBtnActive : ''}`}
+                        role="tab"
+                        aria-selected={activeTab === 'add'}
+                        className={`${styles.tabPill} ${activeTab === 'add' ? styles.tabPillActive : ''}`}
                         onClick={() => {
                             setActiveTab('add')
                             if (!editingCardId) resetCardForm()
                         }}
                     >
-                        <PlusIcon size={15} />
-                        <span>
-                            {editingCardId ? 'Sửa Từ Vựng' : 'Thêm Từ Mới'}
-                        </span>
+                        <PlusIcon size={14} />
+                        <span>{editingCardId ? 'Sửa từ' : 'Thêm từ mới'}</span>
                     </button>
+
                     <button
                         type="button"
-                        className={`${styles.tabBtn} ${activeTab === 'ai' ? styles.tabBtnActive : ''}`}
+                        role="tab"
+                        aria-selected={activeTab === 'ai'}
+                        className={`${styles.tabPill} ${activeTab === 'ai' ? styles.tabPillActive : ''}`}
                         onClick={() => setActiveTab('ai')}
                     >
-                        <SparklesIcon size={15} />
-                        <span>Tạo Bằng AI</span>
+                        <SparklesIcon size={14} />
+                        <span>Tạo bằng AI</span>
                     </button>
+
                     <button
                         type="button"
-                        className={`${styles.tabBtn} ${activeTab === 'settings' ? styles.tabBtnActive : ''}`}
+                        role="tab"
+                        aria-selected={activeTab === 'settings'}
+                        className={`${styles.tabPill} ${activeTab === 'settings' ? styles.tabPillActive : ''}`}
                         onClick={() => setActiveTab('settings')}
                     >
-                        <SettingsIcon size={15} />
-                        <span>Cài Đặt Bộ Thẻ</span>
+                        <SettingsIcon size={14} />
+                        <span>Cài đặt</span>
                     </button>
                 </div>
 
-                {/* Content */}
+                {/* ── Modal Body ─────────────────────────────────────────── */}
                 <div className={styles.body}>
-                    {/* TAB 1: Danh sách từ */}
+                    {/* TAB 1: Vocabulary List */}
                     {activeTab === 'cards' && (
-                        <div>
+                        <div className={styles.cardsTab}>
+                            {cardSuccess && (
+                                <div className={styles.successBanner}>
+                                    <CheckCircleIcon size={15} />
+                                    <span>{cardSuccess}</span>
+                                </div>
+                            )}
+
                             <div className={styles.cardsTopBar}>
-                                <input
-                                    type="text"
-                                    className={styles.searchInput}
-                                    placeholder="Tìm từ vựng hoặc nghĩa trong bộ thẻ..."
-                                    value={searchQuery}
-                                    onChange={(e) =>
-                                        setSearchQuery(e.target.value)
-                                    }
-                                />
+                                <div className={styles.searchWrap}>
+                                    <SearchIcon
+                                        size={14}
+                                        className={styles.searchIcon}
+                                    />
+                                    <input
+                                        type="text"
+                                        className={styles.searchInput}
+                                        placeholder="Tìm từ vựng hoặc định nghĩa..."
+                                        value={searchQuery}
+                                        onChange={(e) =>
+                                            setSearchQuery(e.target.value)
+                                        }
+                                    />
+                                </div>
                                 <button
                                     type="button"
-                                    className={styles.addQuickBtn}
+                                    className={styles.primaryBtn}
                                     onClick={() => {
                                         setEditingCardId(null)
                                         resetCardForm()
                                         setActiveTab('add')
                                     }}
                                 >
-                                    <PlusIcon size={16} />
-                                    <span>Thêm Từ</span>
+                                    <PlusIcon size={15} />
+                                    <span>Thêm từ</span>
                                 </button>
                             </div>
 
                             {isLoading ? (
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        flexDirection: 'column',
-                                        gap: '8px',
-                                    }}
-                                >
+                                <div className={styles.skeletonList}>
                                     {[1, 2, 3].map((i) => (
-                                        <Skeleton key={i} height="70px" />
+                                        <Skeleton key={i} height="68px" />
                                     ))}
                                 </div>
                             ) : filteredCards.length === 0 ? (
                                 <div className={styles.emptyState}>
-                                    <InboxIcon size={32} />
+                                    <InboxIcon
+                                        size={28}
+                                        className={styles.emptyIcon}
+                                    />
                                     <p className={styles.emptyText}>
                                         {searchQuery
-                                            ? 'Không tìm thấy từ vựng phù hợp với từ khóa.'
-                                            : 'Bộ thẻ này hiện chưa có từ vựng nào.'}
+                                            ? 'Không tìm thấy từ vựng phù hợp.'
+                                            : 'Bộ thẻ này chưa có từ vựng nào.'}
                                     </p>
-                                    <button
-                                        type="button"
-                                        className={styles.addQuickBtn}
-                                        onClick={() => {
-                                            setEditingCardId(null)
-                                            resetCardForm()
-                                            setActiveTab('add')
-                                        }}
-                                    >
-                                        <PlusIcon size={16} />
-                                        <span>Thêm Từ Đầu Tiên</span>
-                                    </button>
+                                    {!searchQuery && (
+                                        <div className={styles.emptyActions}>
+                                            <button
+                                                type="button"
+                                                className={styles.primaryBtn}
+                                                onClick={() => {
+                                                    setEditingCardId(null)
+                                                    resetCardForm()
+                                                    setActiveTab('add')
+                                                }}
+                                            >
+                                                <PlusIcon size={15} />
+                                                <span>Thêm thủ công</span>
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={styles.secondaryBtn}
+                                                onClick={() =>
+                                                    setActiveTab('ai')
+                                                }
+                                            >
+                                                <SparklesIcon size={15} />
+                                                <span>Sinh nhanh bằng AI</span>
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             ) : (
                                 <div className={styles.cardsList}>
-                                    {filteredCards.map((card) => (
-                                        <div
-                                            key={card.id}
-                                            className={styles.cardItem}
-                                        >
-                                            <div className={styles.cardContent}>
-                                                <div
-                                                    className={
-                                                        styles.cardWordRow
-                                                    }
-                                                >
-                                                    <span
-                                                        className={
-                                                            styles.cardWord
-                                                        }
-                                                    >
-                                                        {card.word}
-                                                    </span>
-                                                    {card.ipa && (
-                                                        <span
-                                                            className={
-                                                                styles.cardIpa
-                                                            }
-                                                        >
-                                                            /{card.ipa}/
-                                                        </span>
+                                    {filteredCards.map((card, idx) => {
+                                        const isConfirming =
+                                            confirmDeleteCardId === card.id
+                                        return (
+                                            <div
+                                                key={card.id}
+                                                className={styles.cardRow}
+                                            >
+                                                <span className={styles.rowNum}>
+                                                    {String(idx + 1).padStart(
+                                                        2,
+                                                        '0'
                                                     )}
-                                                    {card.wordType && (
-                                                        <span
-                                                            className={
-                                                                styles.cardWordType
-                                                            }
-                                                        >
-                                                            {card.wordType}
-                                                        </span>
-                                                    )}
-                                                </div>
+                                                </span>
+
                                                 <div
-                                                    className={
-                                                        styles.cardDefinition
-                                                    }
+                                                    className={styles.cardInfo}
                                                 >
-                                                    {card.definitionVi ||
-                                                        card.definitionEn}
-                                                </div>
-                                                {card.exampleSentence && (
                                                     <div
                                                         className={
-                                                            styles.cardExample
+                                                            styles.cardHeadline
                                                         }
                                                     >
-                                                        "{card.exampleSentence}"
-                                                    </div>
-                                                )}
-                                            </div>
-                                            <div className={styles.cardActions}>
-                                                <Tooltip
-                                                    content="Chỉnh sửa từ vựng"
-                                                    placement="top"
-                                                >
-                                                    <button
-                                                        type="button"
-                                                        className={
-                                                            styles.actionBtn
-                                                        }
-                                                        onClick={() =>
-                                                            handleStartEditCard(
-                                                                card
-                                                            )
-                                                        }
-                                                    >
-                                                        <EditIcon size={14} />
-                                                    </button>
-                                                </Tooltip>
-                                                <Tooltip
-                                                    content="Xóa từ khỏi bộ thẻ"
-                                                    placement="top"
-                                                >
-                                                    <button
-                                                        type="button"
-                                                        className={`${styles.actionBtn} ${styles.actionBtnDanger}`}
-                                                        onClick={() => {
-                                                            if (
-                                                                window.confirm(
-                                                                    `Xóa từ "${card.word}" khỏi bộ thẻ?`
-                                                                )
-                                                            ) {
-                                                                deleteCardMutation.mutate(
-                                                                    card.id
-                                                                )
+                                                        <span
+                                                            className={
+                                                                styles.cardWord
                                                             }
-                                                        }}
+                                                        >
+                                                            {card.word}
+                                                        </span>
+                                                        {card.ipa && (
+                                                            <span
+                                                                className={
+                                                                    styles.cardIpa
+                                                                }
+                                                            >
+                                                                /
+                                                                {card.ipa.replace(
+                                                                    /^\/|\/$/g,
+                                                                    ''
+                                                                )}
+                                                                /
+                                                            </span>
+                                                        )}
+                                                        {card.wordType && (
+                                                            <span
+                                                                className={
+                                                                    styles.cardType
+                                                                }
+                                                            >
+                                                                {card.wordType}
+                                                            </span>
+                                                        )}
+                                                    </div>
+                                                    <p
+                                                        className={
+                                                            styles.cardDef
+                                                        }
                                                     >
-                                                        <TrashIcon size={14} />
-                                                    </button>
-                                                </Tooltip>
+                                                        {card.definitionVi ||
+                                                            card.definitionEn}
+                                                    </p>
+                                                    {card.exampleSentence && (
+                                                        <p
+                                                            className={
+                                                                styles.cardExample
+                                                            }
+                                                        >
+                                                            “
+                                                            {
+                                                                card.exampleSentence
+                                                            }
+                                                            ”
+                                                        </p>
+                                                    )}
+                                                </div>
+
+                                                <div
+                                                    className={
+                                                        styles.cardActions
+                                                    }
+                                                >
+                                                    {isConfirming ? (
+                                                        <div
+                                                            className={
+                                                                styles.inlineConfirm
+                                                            }
+                                                        >
+                                                            <button
+                                                                type="button"
+                                                                className={
+                                                                    styles.confirmDangerBtn
+                                                                }
+                                                                disabled={
+                                                                    deleteCardMutation.isPending
+                                                                }
+                                                                onClick={() =>
+                                                                    deleteCardMutation.mutate(
+                                                                        card.id
+                                                                    )
+                                                                }
+                                                            >
+                                                                Xóa
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className={
+                                                                    styles.confirmCancelBtn
+                                                                }
+                                                                onClick={() =>
+                                                                    setConfirmDeleteCardId(
+                                                                        null
+                                                                    )
+                                                                }
+                                                            >
+                                                                Hủy
+                                                            </button>
+                                                        </div>
+                                                    ) : (
+                                                        <>
+                                                            <AudioButton
+                                                                audioUrl={
+                                                                    card.audioUrl
+                                                                }
+                                                                word={card.word}
+                                                                size="sm"
+                                                            />
+                                                            <button
+                                                                type="button"
+                                                                className={
+                                                                    styles.iconBtn
+                                                                }
+                                                                onClick={() =>
+                                                                    handleStartEditCard(
+                                                                        card
+                                                                    )
+                                                                }
+                                                                aria-label={`Sửa ${card.word}`}
+                                                                title="Chỉnh sửa"
+                                                            >
+                                                                <EditIcon
+                                                                    size={14}
+                                                                />
+                                                            </button>
+                                                            <button
+                                                                type="button"
+                                                                className={`${styles.iconBtn} ${styles.iconBtnDanger}`}
+                                                                onClick={() =>
+                                                                    setConfirmDeleteCardId(
+                                                                        card.id
+                                                                    )
+                                                                }
+                                                                aria-label={`Xóa ${card.word}`}
+                                                                title="Xóa từ"
+                                                            >
+                                                                <TrashIcon
+                                                                    size={14}
+                                                                />
+                                                            </button>
+                                                        </>
+                                                    )}
+                                                </div>
                                             </div>
-                                        </div>
-                                    ))}
+                                        )
+                                    })}
                                 </div>
                             )}
                         </div>
                     )}
 
-                    {/* TAB 2: Thêm / Sửa từ */}
+                    {/* TAB 2: Add / Edit Card with Live Preview */}
                     {activeTab === 'add' && (
                         <form
                             onSubmit={handleCardSubmit}
                             className={styles.form}
                         >
                             {cardSuccess && (
-                                <div className={styles.successMessage}>
-                                    <CheckCircleIcon size={16} />
+                                <div className={styles.successBanner}>
+                                    <CheckCircleIcon size={15} />
                                     <span>{cardSuccess}</span>
                                 </div>
                             )}
                             {cardError && (
-                                <div className={styles.errorMessage}>
+                                <div className={styles.errorBanner}>
                                     {cardError}
                                 </div>
                             )}
 
-                            <div className={styles.row}>
+                            {/* Live Mini Card Preview */}
+                            <div className={styles.livePreview}>
+                                <div className={styles.livePreviewLeft}>
+                                    <span className={styles.previewTag}>
+                                        {cardWordType || 'noun'}
+                                    </span>
+                                    <span className={styles.previewWord}>
+                                        {cardWord.trim() || 'Từ vựng mới'}
+                                    </span>
+                                    {cardIpa.trim() && (
+                                        <span className={styles.previewIpa}>
+                                            /{cardIpa.replace(/^\/|\/$/g, '')}/
+                                        </span>
+                                    )}
+                                </div>
+                                <div className={styles.livePreviewRight}>
+                                    {cardDefVi.trim() ||
+                                        cardDefEn.trim() ||
+                                        'Định nghĩa sẽ hiển thị tại đây...'}
+                                </div>
+                            </div>
+
+                            <div className={styles.gridThree}>
                                 <div className={styles.fieldGroup}>
                                     <label className={styles.label}>
                                         Từ vựng{' '}
@@ -566,7 +701,7 @@ export function ManageDeckModal({
                                     <input
                                         type="text"
                                         className={styles.input}
-                                        placeholder="Ví dụ: resilient"
+                                        placeholder="VD: resilient"
                                         value={cardWord}
                                         onChange={(e) =>
                                             setCardWord(e.target.value)
@@ -574,6 +709,7 @@ export function ManageDeckModal({
                                         autoFocus
                                     />
                                 </div>
+
                                 <div className={styles.fieldGroup}>
                                     <label className={styles.label}>
                                         Phiên âm IPA
@@ -581,83 +717,89 @@ export function ManageDeckModal({
                                     <input
                                         type="text"
                                         className={styles.input}
-                                        placeholder="Ví dụ: rɪˈzɪl.i.ənt"
+                                        placeholder="rɪˈzɪl.i.ənt"
                                         value={cardIpa}
                                         onChange={(e) =>
                                             setCardIpa(e.target.value)
                                         }
                                     />
                                 </div>
+
+                                <div className={styles.fieldGroup}>
+                                    <label className={styles.label}>
+                                        Từ loại
+                                    </label>
+                                    <select
+                                        className={styles.select}
+                                        value={cardWordType}
+                                        onChange={(e) =>
+                                            setCardWordType(e.target.value)
+                                        }
+                                    >
+                                        <option value={WordType.NOUN}>
+                                            Danh từ (noun)
+                                        </option>
+                                        <option value={WordType.VERB}>
+                                            Động từ (verb)
+                                        </option>
+                                        <option value={WordType.ADJECTIVE}>
+                                            Tính từ (adjective)
+                                        </option>
+                                        <option value={WordType.ADVERB}>
+                                            Trạng từ (adverb)
+                                        </option>
+                                        <option value={WordType.PRONOUN}>
+                                            Đại từ (pronoun)
+                                        </option>
+                                        <option value={WordType.PREPOSITION}>
+                                            Giới từ (preposition)
+                                        </option>
+                                        <option value={WordType.CONJUNCTION}>
+                                            Liên từ (conjunction)
+                                        </option>
+                                        <option value={WordType.INTERJECTION}>
+                                            Thán từ (interjection)
+                                        </option>
+                                        <option value={WordType.PHRASE}>
+                                            Cụm từ / Thành ngữ
+                                        </option>
+                                    </select>
+                                </div>
                             </div>
 
-                            <div className={styles.fieldGroup}>
-                                <label className={styles.label}>Từ loại</label>
-                                <select
-                                    className={styles.select}
-                                    value={cardWordType}
-                                    onChange={(e) =>
-                                        setCardWordType(e.target.value)
-                                    }
-                                >
-                                    <option value={WordType.NOUN}>
-                                        Danh từ (noun)
-                                    </option>
-                                    <option value={WordType.VERB}>
-                                        Động từ (verb)
-                                    </option>
-                                    <option value={WordType.ADJECTIVE}>
-                                        Tính từ (adjective)
-                                    </option>
-                                    <option value={WordType.ADVERB}>
-                                        Trạng từ (adverb)
-                                    </option>
-                                    <option value={WordType.PRONOUN}>
-                                        Đại từ (pronoun)
-                                    </option>
-                                    <option value={WordType.PREPOSITION}>
-                                        Giới từ (preposition)
-                                    </option>
-                                    <option value={WordType.CONJUNCTION}>
-                                        Liên từ (conjunction)
-                                    </option>
-                                    <option value={WordType.INTERJECTION}>
-                                        Thán từ (interjection)
-                                    </option>
-                                    <option value={WordType.PHRASE}>
-                                        Cụm từ / Thành ngữ (phrase)
-                                    </option>
-                                </select>
-                            </div>
+                            <div className={styles.gridTwo}>
+                                <div className={styles.fieldGroup}>
+                                    <label className={styles.label}>
+                                        Nghĩa Tiếng Việt{' '}
+                                        <span className={styles.required}>
+                                            *
+                                        </span>
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className={styles.input}
+                                        placeholder="VD: kiên cường, phục hồi nhanh"
+                                        value={cardDefVi}
+                                        onChange={(e) =>
+                                            setCardDefVi(e.target.value)
+                                        }
+                                    />
+                                </div>
 
-                            <div className={styles.fieldGroup}>
-                                <label className={styles.label}>
-                                    Nghĩa Tiếng Việt{' '}
-                                    <span className={styles.required}>*</span>
-                                </label>
-                                <input
-                                    type="text"
-                                    className={styles.input}
-                                    placeholder="Ví dụ: kiên cường, có khả năng phục hồi nhanh"
-                                    value={cardDefVi}
-                                    onChange={(e) =>
-                                        setCardDefVi(e.target.value)
-                                    }
-                                />
-                            </div>
-
-                            <div className={styles.fieldGroup}>
-                                <label className={styles.label}>
-                                    Định nghĩa Tiếng Anh (tùy chọn)
-                                </label>
-                                <input
-                                    type="text"
-                                    className={styles.input}
-                                    placeholder="Ví dụ: able to be happy, successful, etc. again after something difficult"
-                                    value={cardDefEn}
-                                    onChange={(e) =>
-                                        setCardDefEn(e.target.value)
-                                    }
-                                />
+                                <div className={styles.fieldGroup}>
+                                    <label className={styles.label}>
+                                        Định nghĩa Tiếng Anh (tùy chọn)
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className={styles.input}
+                                        placeholder="able to recover quickly..."
+                                        value={cardDefEn}
+                                        onChange={(e) =>
+                                            setCardDefEn(e.target.value)
+                                        }
+                                    />
+                                </div>
                             </div>
 
                             <div className={styles.fieldGroup}>
@@ -666,7 +808,7 @@ export function ManageDeckModal({
                                 </label>
                                 <textarea
                                     className={styles.textarea}
-                                    placeholder="Ví dụ: He'll get over it—young people are remarkably resilient."
+                                    placeholder="VD: The community remained resilient after the storm."
                                     value={cardExample}
                                     onChange={(e) =>
                                         setCardExample(e.target.value)
@@ -678,40 +820,40 @@ export function ManageDeckModal({
                                 {editingCardId && (
                                     <button
                                         type="button"
-                                        className={styles.cancelBtn}
+                                        className={styles.secondaryBtn}
                                         onClick={() => {
                                             setEditingCardId(null)
                                             resetCardForm()
                                             setActiveTab('cards')
                                         }}
                                     >
-                                        Hủy Chỉnh Sửa
+                                        Hủy chỉnh sửa
                                     </button>
                                 )}
                                 <button
                                     type="submit"
-                                    className={styles.submitBtn}
+                                    className={styles.primaryBtn}
                                     disabled={
                                         createCardMutation.isPending ||
                                         updateCardMutation.isPending
                                     }
                                 >
-                                    <PlusIcon size={16} />
+                                    <PlusIcon size={15} />
                                     <span>
                                         {editingCardId
                                             ? updateCardMutation.isPending
                                                 ? 'Đang lưu...'
-                                                : 'Lưu Thay Đổi'
+                                                : 'Lưu thay đổi'
                                             : createCardMutation.isPending
                                               ? 'Đang thêm...'
-                                              : 'Thêm Vào Bộ Thẻ'}
+                                              : 'Thêm vào bộ thẻ'}
                                     </span>
                                 </button>
                             </div>
                         </form>
                     )}
 
-                    {/* TAB AI: Tạo thẻ bằng AI */}
+                    {/* TAB 3: AI Generator */}
                     {activeTab === 'ai' && (
                         <AICardGenerator
                             deckId={deck.id}
@@ -735,21 +877,21 @@ export function ManageDeckModal({
                         />
                     )}
 
-                    {/* TAB 3: Cài đặt bộ thẻ */}
+                    {/* TAB 4: Deck Settings */}
                     {activeTab === 'settings' && (
-                        <div>
+                        <div className={styles.settingsTab}>
                             <form
                                 onSubmit={handleDeckUpdateSubmit}
                                 className={styles.form}
                             >
                                 {deckSuccess && (
-                                    <div className={styles.successMessage}>
-                                        <CheckCircleIcon size={16} />
+                                    <div className={styles.successBanner}>
+                                        <CheckCircleIcon size={15} />
                                         <span>{deckSuccess}</span>
                                     </div>
                                 )}
                                 {deckError && (
-                                    <div className={styles.errorMessage}>
+                                    <div className={styles.errorBanner}>
                                         {deckError}
                                     </div>
                                 )}
@@ -781,7 +923,7 @@ export function ManageDeckModal({
                                     />
                                 </div>
 
-                                <div className={styles.row}>
+                                <div className={styles.gridTwo}>
                                     <div className={styles.fieldGroup}>
                                         <label className={styles.label}>
                                             Chủ đề
@@ -843,55 +985,90 @@ export function ManageDeckModal({
                                     </div>
                                 </div>
 
-                                <label className={styles.checkboxLabel}>
-                                    <input
-                                        type="checkbox"
-                                        checked={deckPublic}
-                                        onChange={(e) =>
-                                            setDeckPublic(e.target.checked)
-                                        }
-                                    />
-                                    <span>
-                                        Công khai bộ thẻ cho các học viên khác
-                                    </span>
-                                </label>
+                                <div className={styles.switchRow}>
+                                    <div className={styles.switchMeta}>
+                                        <span className={styles.switchTitle}>
+                                            Công khai bộ thẻ
+                                        </span>
+                                        <span className={styles.switchDesc}>
+                                            Cho phép các học viên khác tìm thấy
+                                            và ôn tập cùng bộ thẻ này.
+                                        </span>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        role="switch"
+                                        aria-checked={deckPublic}
+                                        className={`${styles.switchTrack} ${deckPublic ? styles.switchTrackOn : ''}`}
+                                        onClick={() => setDeckPublic((v) => !v)}
+                                    >
+                                        <span className={styles.switchThumb} />
+                                    </button>
+                                </div>
 
                                 <div className={styles.formFooter}>
                                     <button
                                         type="submit"
-                                        className={styles.submitBtn}
+                                        className={styles.primaryBtn}
                                         disabled={updateDeckMutation.isPending}
                                     >
-                                        <span>
-                                            {updateDeckMutation.isPending
-                                                ? 'Đang lưu...'
-                                                : 'Lưu Thay Đổi'}
-                                        </span>
+                                        {updateDeckMutation.isPending
+                                            ? 'Đang lưu...'
+                                            : 'Lưu thay đổi'}
                                     </button>
                                 </div>
                             </form>
 
-                            {/* Danger Zone */}
+                            {/* Danger Zone with Inline 2-Step Confirmation */}
                             <div className={styles.dangerZone}>
                                 <div>
                                     <div className={styles.dangerTitle}>
-                                        Xóa Bộ Thẻ Này
+                                        Xóa bộ thẻ này
                                     </div>
-                                    <div className={styles.dangerText}>
-                                        Hành động này sẽ xóa bộ thẻ và toàn bộ
-                                        từ vựng liên quan khỏi hệ thống.
-                                    </div>
+                                    <p className={styles.dangerText}>
+                                        Toàn bộ từ vựng trong bộ thẻ sẽ bị xóa
+                                        khỏi danh sách học.
+                                    </p>
                                 </div>
-                                <button
-                                    type="button"
-                                    className={styles.deleteDeckBtn}
-                                    onClick={handleDeleteDeck}
-                                    disabled={deleteDeckMutation.isPending}
-                                >
-                                    {deleteDeckMutation.isPending
-                                        ? 'Đang xóa...'
-                                        : 'Xóa Bộ Thẻ'}
-                                </button>
+
+                                {confirmDeleteDeck ? (
+                                    <div className={styles.inlineConfirm}>
+                                        <button
+                                            type="button"
+                                            className={styles.confirmCancelBtn}
+                                            onClick={() =>
+                                                setConfirmDeleteDeck(false)
+                                            }
+                                        >
+                                            Hủy
+                                        </button>
+                                        <button
+                                            type="button"
+                                            className={styles.dangerBtn}
+                                            disabled={
+                                                deleteDeckMutation.isPending
+                                            }
+                                            onClick={() =>
+                                                deleteDeckMutation.mutate()
+                                            }
+                                        >
+                                            {deleteDeckMutation.isPending
+                                                ? 'Đang xóa...'
+                                                : 'Xác nhận xóa'}
+                                        </button>
+                                    </div>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className={styles.dangerOutlineBtn}
+                                        onClick={() =>
+                                            setConfirmDeleteDeck(true)
+                                        }
+                                    >
+                                        <TrashIcon size={14} />
+                                        <span>Xóa bộ thẻ</span>
+                                    </button>
+                                )}
                             </div>
                         </div>
                     )}
@@ -899,4 +1076,6 @@ export function ManageDeckModal({
             </div>
         </div>
     )
+
+    return createPortal(modalNode, document.body)
 }

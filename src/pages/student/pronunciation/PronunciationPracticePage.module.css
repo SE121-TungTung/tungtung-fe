@@ -72,7 +72,7 @@
     text-align: center;
 }
 
-/* ── Tiered Control Toolbar (2 Wings, Layered) ── */
+/* ── Tiered Control Toolbar (2 Wings, Layered Glass) ── */
 .controlToolbar {
     display: flex;
     justify-content: space-between;
@@ -80,28 +80,23 @@
     flex-wrap: wrap;
     gap: 16px;
     padding: 12px 18px;
-    background: var(--color-surface-card);
-    border: 1px solid var(--color-border-soft);
-    border-radius: var(--primitive-radius-xl, 16px);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.03);
+    background: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border-radius: 18px;
 }
 
 /* ── Segmented Control Switcher (Guided vs Self-guide) ── */
 .practiceSegmentedControl {
     display: inline-flex;
     align-items: center;
-    background: rgba(15, 23, 42, 0.04);
-    border: 1px solid rgba(15, 23, 42, 0.08);
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
     border-radius: var(--primitive-radius-full, 9999px);
     padding: 4px;
     gap: 4px;
-    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.04);
-}
-
-:global([data-theme='dark']) .practiceSegmentedControl {
-    background: rgba(15, 23, 42, 0.65);
-    border-color: rgba(255, 255, 255, 0.08);
-    box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 .practiceSegmentBtn {
@@ -112,7 +107,7 @@
     border: 1px solid transparent;
     border-radius: var(--primitive-radius-full, 9999px);
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: var(--primitive-font-medium);
     cursor: pointer;
     background: transparent;
     color: var(--color-text-secondary);
@@ -132,41 +127,23 @@
 }
 
 .practiceSegmentBtnActive {
-    background: var(--color-surface-card, #ffffff);
-    color: var(--color-brand-primary, #175676) !important;
-    font-weight: 700;
-    box-shadow:
-        0 2px 8px rgba(0, 0, 0, 0.08),
-        0 1px 2px rgba(0, 0, 0, 0.04);
-    border-color: rgba(0, 0, 0, 0.05);
+    background: var(--color-brand-primary);
+    color: var(--color-text-on-primary) !important;
+    font-weight: var(--primitive-font-semibold);
+    box-shadow: var(--glass-panel-shadow);
+    border-color: transparent;
 }
 
 .practiceSegmentBtnActive .segmentIcon {
-    color: var(--color-brand-primary, #175676);
-}
-
-:global([data-theme='dark']) .practiceSegmentBtnActive {
-    background: rgba(30, 41, 59, 0.95);
-    color: #38bdf8 !important;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
-    border-color: rgba(255, 255, 255, 0.12);
-}
-
-:global([data-theme='dark']) .practiceSegmentBtnActive .segmentIcon {
-    color: #38bdf8;
+    color: var(--color-text-on-primary);
 }
 
 .segmentActivePillDot {
     width: 6px;
     height: 6px;
     border-radius: 50%;
-    background: var(--color-brand-primary, #175676);
+    background: var(--color-text-on-primary);
     margin-left: 2px;
-}
-
-:global([data-theme='dark']) .segmentActivePillDot {
-    background: #38bdf8;
-    box-shadow: 0 0 6px rgba(56, 189, 248, 0.6);
 }
 
 .toolbarRight {
@@ -180,27 +157,34 @@
     display: inline-flex;
     align-items: center;
     gap: 8px;
-    background: var(--color-surface-card);
+    background: var(--glass-subcard-bg);
     color: var(--color-text-primary);
-    border: 1px solid var(--color-border-soft);
+    border: 1px solid var(--glass-panel-border);
     padding: 8px 18px;
     border-radius: var(--primitive-radius-full, 9999px);
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: var(--primitive-font-medium);
     cursor: pointer;
     transition: all var(--primitive-duration-fast, 150ms) ease;
 }
 
 .btnIpaToggle:hover {
-    border-color: var(--color-brand-primary);
+    border-color: var(--color-brand-accent);
     color: var(--color-brand-primary);
-    background: var(--color-surface-raised);
+}
+
+:global([data-theme='dark']) .btnIpaToggle:hover {
+    color: var(--color-brand-accent);
 }
 
 .btnIpaToggleActive {
-    background: rgba(36, 132, 181, 0.12);
-    border-color: var(--color-brand-primary);
+    background: color-mix(in srgb, var(--color-brand-accent) 16%, transparent);
+    border-color: var(--color-brand-accent);
     color: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .btnIpaToggleActive {
+    color: var(--color-brand-accent);
 }
 
 .toggleChevron {
@@ -215,16 +199,21 @@
     padding: 8px 16px;
     border-radius: var(--primitive-radius-full, 9999px);
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: var(--primitive-font-medium);
     text-decoration: none;
-    background: rgba(36, 132, 181, 0.1);
+    background: color-mix(in srgb, var(--color-brand-accent) 14%, transparent);
     color: var(--color-brand-primary);
-    border: 1px solid rgba(36, 132, 181, 0.25);
+    border: 1px solid
+        color-mix(in srgb, var(--color-brand-accent) 30%, transparent);
     transition: all var(--primitive-duration-fast, 150ms) ease;
 }
 
+:global([data-theme='dark']) .btnPlacementLink {
+    color: var(--color-brand-accent);
+}
+
 .btnPlacementLink:hover {
-    background: rgba(36, 132, 181, 0.18);
+    background: color-mix(in srgb, var(--color-brand-accent) 22%, transparent);
     transform: translateY(-1px);
     text-decoration: none;
 }
@@ -236,16 +225,25 @@
     padding: 8px 16px;
     border-radius: var(--primitive-radius-full, 9999px);
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: var(--primitive-font-medium);
     text-decoration: none;
-    background: var(--color-status-warning-bg, rgba(255, 238, 0, 0.12));
-    color: var(--color-status-warning, #d97706);
-    border: 1px solid rgba(245, 158, 11, 0.35);
+    background: color-mix(
+        in srgb,
+        var(--color-brand-secondary) 12%,
+        transparent
+    );
+    color: var(--color-brand-secondary);
+    border: 1px solid
+        color-mix(in srgb, var(--color-brand-secondary) 28%, transparent);
     transition: all var(--primitive-duration-fast, 150ms) ease;
 }
 
 .btnHistoryLink:hover {
-    background: rgba(245, 158, 11, 0.22);
+    background: color-mix(
+        in srgb,
+        var(--color-brand-secondary) 20%,
+        transparent
+    );
     transform: translateY(-1px);
     text-decoration: none;
 }
@@ -1573,18 +1571,30 @@
 }
 
 .activePhonemeCard {
-    background: var(--color-surface-raised, #f8fafc);
-    border: 1px solid var(--color-border-soft, #e2e8f0);
-    border-radius: 10px;
-    padding: 10px 12px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    border-radius: 12px;
+    padding: 12px;
     display: flex;
     flex-direction: column;
-    gap: 6px;
+    gap: 8px;
 }
 
-:global([data-theme='dark']) .activePhonemeCard {
-    background: rgba(15, 23, 42, 0.5);
-    border-color: rgba(255, 255, 255, 0.06);
+.activePhonemeVideoWrap {
+    margin-top: 4px;
+    border-radius: 10px;
+    overflow: hidden;
+    border: 1px solid var(--glass-panel-border);
+    background: #051118;
+    aspect-ratio: 16 / 10;
+}
+
+.activePhonemeVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
 }
 
 .activePhonemeHeader {

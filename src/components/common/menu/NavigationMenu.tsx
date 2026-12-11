@@ -21,6 +21,7 @@ export type NavItem = {
 export interface NavigationMenuProps {
     brand?: React.ReactNode
     items?: NavItem[]
+    beforeRightSlot?: React.ReactNode
     rightSlot?: React.ReactNode
     rightSlotDropdownItems?: SideMenuItem[]
     onItemSelect?: (index: number, item: NavItem, e: React.MouseEvent) => void
@@ -53,6 +54,7 @@ export default function NavigationMenu({
         </Link>
     ),
     items = [],
+    beforeRightSlot,
     rightSlot,
     rightSlotDropdownItems = [],
     onItemSelect,
@@ -327,6 +329,7 @@ export default function NavigationMenu({
                 </ul>
 
                 <div className={styles.right}>
+                    {beforeRightSlot}
                     <NotificationBell />
                     <div className={styles.rightSlotContainer}>
                         {rightSlotDropdownItems.length > 0 ? (

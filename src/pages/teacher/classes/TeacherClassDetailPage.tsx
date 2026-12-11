@@ -38,6 +38,7 @@ import { ClassScheduleTab } from './tabs/ClassScheduleTab'
 import { ClassCertificatesTab } from './tabs/ClassCertificatesTab'
 import { ClassReportsTab } from './tabs/ClassReportsTab'
 import { ClassMaterialsLibraryTab } from './tabs/ClassMaterialsLibraryTab'
+import { ClassStreakAnalyticsTab } from '@/components/feature/streak/ClassStreakAnalyticsTab'
 
 // Modals
 import { SubstitutionRequestModal } from './modals/SubstitutionRequestModal'
@@ -394,6 +395,7 @@ export default function TeacherClassDetailPage() {
             { label: 'Buổi học & Điểm danh', value: 'sessions' },
             { label: 'Lịch học (Khung)', value: 'schedule' },
             { label: 'Báo cáo & Thống kê', value: 'reports' },
+            { label: 'Tiến độ & Chuỗi', value: 'streak' },
         ]
         if (classDetail?.status === 'completed') {
             items.push({ label: 'Chứng chỉ', value: 'certificates' })
@@ -719,6 +721,10 @@ export default function TeacherClassDetailPage() {
                             isLoadingEligibility
                         }
                     />
+                )}
+
+                {activeTab === 'streak' && classId && (
+                    <ClassStreakAnalyticsTab classId={classId} />
                 )}
             </div>
 

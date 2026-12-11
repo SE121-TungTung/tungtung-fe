@@ -4,6 +4,7 @@ export type LoginPayload = {
     email: string
     password: string
     remember?: boolean
+    guest_session_id?: string
 }
 export type LoginResponse = {
     access_token: string
@@ -21,6 +22,9 @@ export const login = async (body: LoginPayload) => {
             email: body.email,
             password: body.password,
             remember_me: body.remember ?? false,
+            ...(body.guest_session_id
+                ? { guest_session_id: body.guest_session_id }
+                : {}),
         }),
     })
     return ('data' in res && 'success' in res ? res.data : res) as LoginResponse
@@ -106,7 +110,8 @@ export type DualHookPayload = {
     guest_session_id: string
     full_name: string
     email: string
-    phone: string
+    phone?: string
+    password?: string
     intent?: string
 }
 

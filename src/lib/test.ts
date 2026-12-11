@@ -507,6 +507,12 @@ function mapSubmitResult(dto: BackendSubmitAttemptResponse): SubmitResult {
         passed: dto.passed,
         gradedAt: dto.graded_at,
         gradedBy: dto.graded_by,
+        testTitle: dto.test_title ?? null,
+        primarySkill: dto.primary_skill ?? null,
+        totalQuestions: dto.total_questions,
+        correctCount: dto.correct_count,
+        incorrectCount: dto.incorrect_count,
+        unansweredCount: dto.unanswered_count,
         aiFeedback: dto.ai_feedback,
         teacherFeedback: dto.teacher_feedback,
         questionResults: dto.question_results
@@ -888,18 +894,34 @@ export const testApi = {
                 }
             }
 
+            const tests = Array.isArray(response.data)
+                ? response.data
+                : response.tests || response.items || []
+            const meta = response.meta || {}
             return {
-                total: response.total || 0,
-                skip: response.skip || 0,
-                limit: response.limit || 0,
-                tests: (response.tests || response.items || []).map(
-                    mapStudentTestListItem
-                ),
+                total: meta.total ?? response.total ?? tests.length,
+                skip: meta.page
+                    ? (meta.page - 1) * (meta.limit || 0)
+                    : params?.skip || 0,
+                limit: meta.limit ?? response.limit ?? tests.length,
+                tests: tests.map(mapStudentTestListItem),
             }
         } catch (error) {
             console.error('Error fetching public tests:', error)
             throw error
         }
+    },
+
+    /**
+     * Get public test detail for unauthenticated guests
+     * Endpoint: GET /tests/public/{test_id}
+     */
+    getPublicTest: async (testId: string): Promise<Test> => {
+        const response = await api<BackendTestResponse>(
+            `${BASE_URL}/public/${testId}`,
+            { method: 'GET' }
+        )
+        return mapTest(response)
     },
 
     /**
@@ -1032,6 +1054,9 @@ export const testApi = {
                 body: JSON.stringify(payload),
             }
         )
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('streak:updated'))
+        }
         return mapSubmitResult(response)
     },
 
@@ -1216,6 +1241,9 @@ export const testApi = {
             }
         )
 
+        if (typeof window !== 'undefined') {
+            window.dispatchEvent(new Event('streak:updated'))
+        }
         return mapBatchSubmitSpeaking(response)
     },
 

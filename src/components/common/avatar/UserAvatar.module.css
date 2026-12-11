@@ -44,3 +44,76 @@
     display: block;
     border-radius: inherit;
 }
+
+.streakFrameWrapper {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.hasStreakFrame {
+    width: 100% !important;
+    height: 100% !important;
+}
+
+.frame_cyan_ring {
+    box-shadow:
+        0 0 0 2.5px var(--streak-frame-color, #4ba3c3),
+        0 0 10px rgba(75, 163, 195, 0.35);
+}
+
+.frame_crimson_flame {
+    box-shadow:
+        0 0 0 2.5px var(--streak-frame-color, #d62839),
+        0 0 12px rgba(214, 40, 57, 0.4);
+}
+
+.frame_aurora_prism {
+    box-shadow:
+        0 0 0 2.5px var(--streak-frame-color, #2484b5),
+        0 0 0 4.5px rgba(75, 163, 195, 0.25),
+        0 0 14px rgba(36, 132, 181, 0.38);
+}
+
+.frame_gold_laurel {
+    box-shadow:
+        0 0 0 2.5px var(--streak-frame-color, #f59e0b),
+        0 0 14px rgba(245, 158, 11, 0.42);
+}
+
+.frame_royal_crest {
+    box-shadow:
+        0 0 0 2.5px var(--streak-frame-color, #d62839),
+        0 0 0 5px rgba(251, 191, 36, 0.55),
+        0 0 16px rgba(214, 40, 57, 0.45);
+}
+
+.laurelOverlay,
+.customFrameOverlay {
+    position: absolute;
+    inset: -4px;
+    width: calc(100% + 8px);
+    height: calc(100% + 8px);
+    pointer-events: none;
+    object-fit: contain;
+}
+
+.tierCornerBadge {
+    position: absolute;
+    right: -3px;
+    bottom: -3px;
+    border-radius: 50%;
+    background: var(--color-surface-card, #ffffff);
+    border: 1.5px solid var(--color-brand-secondary, #d62839);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+    pointer-events: none;
+}
+
+:global([data-theme='dark']) .tierCornerBadge {
+    background: #0f172a;
+}

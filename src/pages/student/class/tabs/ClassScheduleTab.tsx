@@ -5,7 +5,9 @@ import SessionList from '../SessionList'
 import SegmentedControl, {
     type SegItem,
 } from '@/components/common/menu/SegmentedControl'
+import ButtonGlow from '@/components/common/button/ButtonGlow'
 import type { Lesson } from '@/components/common/typography/LessonItem'
+import { useUIStore } from '@/stores/ui.store'
 
 interface ClassScheduleTabProps {
     todaySessions: Lesson[]
@@ -19,6 +21,28 @@ const viewModeItems: SegItem[] = [
     { label: 'Tháng', value: 'month' },
 ]
 
+const QrSvg = () => (
+    <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <path d="M14 14h3v3h-3z" />
+        <path d="M17 17h4v4h-4z" />
+        <path d="M14 21h1" />
+        <path d="M21 14v1" />
+    </svg>
+)
+
 export default function ClassScheduleTab({
     todaySessions,
     allSessions,
@@ -26,43 +50,35 @@ export default function ClassScheduleTab({
     onCheckInToday,
 }: ClassScheduleTabProps) {
     const [viewMode, setViewMode] = useState('week')
+    const theme = useUIStore((state) => state.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
 
     return (
         <div className={s.grid}>
             <ScheduleTodayCard
                 title="Lịch học hôm nay"
                 sessions={todaySessions}
+                mode={cardMode}
                 onCheckIn={onCheckInToday}
                 controls={
-                    <div
-                        style={{
-                            display: 'flex',
-                            gap: '8px',
-                            alignItems: 'center',
-                            flexWrap: 'wrap',
-                        }}
-                    >
-                        <button
+                    <div className={s.scheduleControls}>
+                        <ButtonGlow
+                            type="button"
+                            variant="glass"
+                            size="sm"
+                            mode={cardMode}
+                            glow={false}
+                            leftIcon={<QrSvg />}
                             onClick={onOpenQrScanner}
-                            style={{
-                                padding: '8px 16px',
-                                borderRadius: '8px',
-                                background:
-                                    'linear-gradient(135deg, #10b981 0%, #059669 100%)',
-                                color: '#fff',
-                                border: 'none',
-                                fontWeight: '600',
-                                fontSize: '13px',
-                                cursor: 'pointer',
-                                boxShadow: '0 4px 10px rgba(16, 185, 129, 0.3)',
-                            }}
                         >
-                            Quét QR tự điểm danh
-                        </button>
+                            Quét QR điểm danh
+                        </ButtonGlow>
                         <SegmentedControl
                             items={viewModeItems}
                             value={viewMode}
                             onChange={setViewMode}
+                            variant="glass"
+                            mode={cardMode}
                             size="sm"
                         />
                     </div>

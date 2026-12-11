@@ -1,0 +1,343 @@
+.section {
+    width: 100%;
+    max-width: 860px;
+    margin: 12px auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.stripHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 4px;
+}
+
+.stripLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 0.84rem;
+    font-weight: 700;
+    color: var(--color-text-secondary);
+}
+
+.starredSummary {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 0.78rem;
+    font-weight: 700;
+    color: #d97706;
+}
+
+.miniStrip {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 4px 2px 8px;
+    scrollbar-width: thin;
+}
+
+.miniCardPill {
+    min-width: 146px;
+    max-width: 170px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    padding: 10px 12px;
+    border-radius: 14px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-panel-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    text-align: left;
+    cursor: pointer;
+    font-family: inherit;
+    transition: all 0.2s ease;
+}
+
+.miniCardPill:hover {
+    border-color: var(--color-brand-primary, #175676);
+    transform: translateY(-2px);
+}
+
+.miniCardPillActive {
+    border-color: var(--color-brand-primary, #175676);
+    background: rgba(23, 86, 118, 0.12);
+    box-shadow: 0 6px 16px -6px rgba(23, 86, 118, 0.25);
+}
+
+.miniCardTop {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.miniCardIndex {
+    font-family: var(--primitive-font-mono, monospace);
+    font-size: 0.7rem;
+    font-weight: 700;
+    color: var(--color-text-tertiary);
+}
+
+.miniStarBadge {
+    color: #d97706;
+    display: inline-flex;
+}
+
+.miniCardWord {
+    font-size: 0.88rem;
+    font-weight: 800;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+}
+
+.miniCardMeaning {
+    font-size: 0.75rem;
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+}
+
+/* ── Expandable Table Card ───────────────────────────────────────────────── */
+.tableCard {
+    border-radius: 20px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-panel-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    padding: 16px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.tableHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.expandBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: transparent;
+    border: none;
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 0.94rem;
+    font-weight: 800;
+    cursor: pointer;
+    padding: 4px 2px;
+}
+
+.chevronOpen {
+    transform: rotate(0deg);
+    transition: transform 0.2s ease;
+}
+
+.chevronClosed {
+    transform: rotate(-90deg);
+    transition: transform 0.2s ease;
+}
+
+.tableFilters {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.starFilterBtn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 34px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: 0.78rem;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.starFilterBtnActive {
+    background: rgba(245, 158, 11, 0.14);
+    border-color: rgba(245, 158, 11, 0.45);
+    color: #b45309;
+}
+
+.searchWrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.searchIcon {
+    position: absolute;
+    left: 10px;
+    color: var(--color-text-tertiary);
+    pointer-events: none;
+}
+
+.searchInput {
+    min-height: 34px;
+    padding: 5px 12px 5px 30px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 0.8rem;
+    outline: none;
+    min-width: 190px;
+}
+
+.searchInput:focus {
+    border-color: var(--color-brand-primary, #175676);
+}
+
+.rowsWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 440px;
+    overflow-y: auto;
+    padding-right: 4px;
+}
+
+.wordRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.wordRow:hover {
+    border-color: var(--color-brand-primary, #175676);
+}
+
+.wordRowActive {
+    border-color: var(--color-brand-primary, #175676);
+    background: rgba(23, 86, 118, 0.1);
+}
+
+.wordMain {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.wordHeadline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.wordText {
+    font-size: 1rem;
+    font-weight: 800;
+    color: var(--color-text-primary);
+}
+
+.wordIpa {
+    font-family: var(--primitive-font-mono, monospace);
+    font-size: 0.82rem;
+    color: var(--color-text-tertiary);
+}
+
+.wordType {
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    padding: 2px 7px;
+    border-radius: 6px;
+    background: rgba(23, 86, 118, 0.1);
+    color: var(--color-brand-primary, #175676);
+}
+
+:global([data-theme='dark']) .wordType {
+    color: #7cd4f0;
+}
+
+.wordDef {
+    margin: 0;
+    font-size: 0.86rem;
+    color: var(--color-text-secondary);
+}
+
+.wordExample {
+    margin: 0;
+    font-size: 0.8rem;
+    color: var(--color-text-tertiary);
+    font-style: italic;
+}
+
+.wordActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.rowStarBtn {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-panel-bg);
+    color: var(--color-text-tertiary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+}
+
+.rowStarBtnActive {
+    color: #d97706;
+    border-color: rgba(245, 158, 11, 0.4);
+    background: rgba(245, 158, 11, 0.12);
+}
+
+.emptyRows {
+    padding: 20px;
+    text-align: center;
+    font-size: 0.86rem;
+    color: var(--color-text-tertiary);
+}
+
+@media (max-width: 640px) {
+    .wordRow {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    .wordActions {
+        width: 100%;
+        justify-content: flex-end;
+    }
+}

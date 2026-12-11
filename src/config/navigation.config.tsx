@@ -63,6 +63,42 @@ const studyMenuItems: ExtendedSideMenuItem[] = [
     },
 ]
 
+const guestStudyMenuItems: ExtendedSideMenuItem[] = [
+    {
+        id: 'exams',
+        label: 'Luyện thi thử',
+        href: '/student/tests',
+    },
+    {
+        id: 'adaptive-quiz',
+        label: 'Đánh giá năng lực thích ứng',
+        href: '/student/adaptive-quiz',
+    },
+    {
+        id: 'pronunciation',
+        label: 'Luyện phát âm',
+        href: '/student/pronunciation',
+    },
+    {
+        id: 'flashcards',
+        label: 'Flashcards',
+        href: '/student/flashcards',
+    },
+]
+
+const guestStudentNavItems: AppNavItem[] = [
+    {
+        id: 'dashboard',
+        label: 'Dashboard',
+        href: '/dashboard',
+    },
+    {
+        id: 'study',
+        label: 'Học tập miễn phí',
+        dropdownItems: guestStudyMenuItems,
+    },
+]
+
 const studentNavItems: AppNavItem[] = [
     {
         id: 'dashboard',
@@ -286,6 +322,12 @@ const adminNavItems: AppNavItem[] = [
                 allowedRoles: ['system_admin', 'center_admin'],
             },
             {
+                id: 'streak-settings',
+                label: 'Quản lý Chuỗi học tập',
+                href: '/admin/system/streak',
+                allowedRoles: ['system_admin', 'center_admin'],
+            },
+            {
                 id: 'chatbot-documents',
                 label: 'Tài liệu Chatbot',
                 href: '/admin/system/chatbot-documents',
@@ -345,8 +387,11 @@ export const getNavItems = (
 
     switch (role) {
         case 'student':
-        case 'guest_student':
             navs = studentNavItems
+            break
+        case 'guest_student':
+        case 'guest':
+            navs = guestStudentNavItems
             break
         case 'teacher':
             navs = teacherNavItems

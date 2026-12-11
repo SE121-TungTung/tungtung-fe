@@ -30,13 +30,17 @@ export async function selfCheckIn(
     sessionId: string,
     qrToken?: string
 ): Promise<StudentCheckInResponse> {
-    return api<StudentCheckInResponse>(
+    const res = await api<StudentCheckInResponse>(
         `${BASE_URL}/${sessionId}/attendance/self-check-in`,
         {
             method: 'POST',
             body: JSON.stringify({ session_id: sessionId, qr_token: qrToken }),
         }
     )
+    if (typeof window !== 'undefined' && res?.success !== false) {
+        window.dispatchEvent(new Event('streak:updated'))
+    }
+    return res
 }
 
 export async function markAttendance(
@@ -52,9 +56,7 @@ export async function markAttendance(
     )
 }
 
-export async function generateQrToken(
-    sessionId: string
-): Promise<{
+export async function generateQrToken(sessionId: string): Promise<{
     success: boolean
     data: { qr_token: string; expires_at: string }
     message: string

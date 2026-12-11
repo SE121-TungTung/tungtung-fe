@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react'
-import { getDailyGoal } from '@/lib/self-study'
-import { FlameIcon, SparklesIcon } from './FlashcardIcons'
+import { useSystemStreak } from '@/hooks/useSystemStreak'
+import { ColorfulFlameIcon } from '@/components/feature/streak/StreakIcons'
 import styles from './StreakBadge.module.css'
 
 interface StreakBadgeProps {
@@ -10,32 +9,12 @@ interface StreakBadgeProps {
 export function StreakBadge({
     streakDays: initialStreak = 0,
 }: StreakBadgeProps) {
-    const [streakDays, setStreakDays] = useState(initialStreak)
+    const { data: streak } = useSystemStreak(true)
+    const streakDays = streak?.current_streak ?? initialStreak
+    const goalAchieved = streak?.today_completed ?? true
     const isHot = streakDays >= 7
-    const [goalAchieved, setGoalAchieved] = useState(true)
-    const [hour, setHour] = useState(new Date().getHours())
-
-    useEffect(() => {
-        const load = () =>
-            void getDailyGoal()
-                .then((goal) => {
-                    setGoalAchieved(goal.is_achieved)
-                    setStreakDays(goal.streak_count)
-                })
-                .catch(() => setGoalAchieved(true))
-        load()
-        const timer = window.setInterval(
-            () => setHour(new Date().getHours()),
-            60_000
-        )
-        window.addEventListener('self-study:updated', load)
-        return () => {
-            window.clearInterval(timer)
-            window.removeEventListener('self-study:updated', load)
-        }
-    }, [])
-
-    const needsReminder = hour >= 20 && !goalAchieved
+    const hour = new Date().getHours()
+    const needsReminder = hour >= 20 && !goalAchieved && streakDays > 0
 
     return (
         <div
@@ -45,11 +24,11 @@ export function StreakBadge({
             }
         >
             <div className={styles.iconWrapper}>
-                {isHot ? (
-                    <FlameIcon size={18} className={styles.fireAnimation} />
-                ) : (
-                    <SparklesIcon size={16} className={styles.normalIcon} />
-                )}
+                <ColorfulFlameIcon
+                    size={18}
+                    active={goalAchieved || streakDays > 0}
+                    className={isHot ? styles.fireAnimation : undefined}
+                />
             </div>
             <div className={styles.content}>
                 <span className={styles.value}>{streakDays}</span>

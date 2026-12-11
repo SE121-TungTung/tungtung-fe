@@ -20,8 +20,7 @@ import { getTodayRecommendation, type Milestone } from '@/lib/recommendations'
 import type { StudentOverviewStats } from '@/types/user.types'
 import type { Lesson } from '@/components/common/typography/LessonItem'
 import { DailyGoalWidget } from '@/components/self-study/DailyGoalWidget'
-import { PomodoroTimer } from '@/components/self-study/PomodoroTimer'
-import { StreakBadge } from '@/components/flashcard/StreakBadge'
+import { LearningStreakCard } from '@/components/feature/streak/LearningStreakCard'
 
 type SkillKey = 'reading' | 'listening' | 'writing' | 'speaking'
 
@@ -93,6 +92,12 @@ const QUICK_ACTIONS = [
         title: 'Lớp học của tôi',
         path: '/student/class',
         tone: 'secondary' as const,
+    },
+    {
+        id: 'placement-test',
+        title: 'Kiểm tra đầu vào',
+        path: '/student/placement-test',
+        tone: 'primary' as const,
     },
 ]
 
@@ -878,17 +883,6 @@ export default function StudentDashboard() {
                                 )}
                             </Card>
                         </div>
-
-                        <section
-                            className={s.selfStudyRow}
-                            aria-label="Công cụ tự học"
-                        >
-                            <div className={s.selfStudyGoal}>
-                                <DailyGoalWidget />
-                                <StreakBadge />
-                            </div>
-                            <PomodoroTimer />
-                        </section>
                     </div>
 
                     {/* RIGHT SIDEBAR COLUMN */}
@@ -992,7 +986,13 @@ export default function StudentDashboard() {
                             )}
                         </Card>
 
-                        {/* 2. QUICK ACTIONS WITHOUT DESCRIPTION */}
+                        {/* 2. SYSTEM-WIDE LEARNING STREAK */}
+                        <LearningStreakCard />
+
+                        {/* 3. DAILY STUDY PROGRESS */}
+                        <DailyGoalWidget />
+
+                        {/* 4. QUICK ACTIONS WITHOUT DESCRIPTION */}
                         <Card
                             variant="glass"
                             mode={cardMode}
@@ -1028,36 +1028,6 @@ export default function StudentDashboard() {
                                     </li>
                                 ))}
                             </ul>
-                        </Card>
-
-                        {/* 3. PLACEMENT TEST CARD */}
-                        <Card
-                            variant="glass"
-                            mode={cardMode}
-                            className={s.glassSection}
-                        >
-                            <div className={s.sectionHeader}>
-                                <h2 className={s.sectionLabel}>
-                                    KIỂM TRA ĐẦU VÀO
-                                </h2>
-                            </div>
-                            <div className={s.placementBox}>
-                                <p className={s.scheduleEmptyText}>
-                                    Đánh giá lại năng lực 4 kỹ năng để cập nhật
-                                    lộ trình AI.
-                                </p>
-                                <ButtonGlow
-                                    size="sm"
-                                    variant="glass"
-                                    mode={cardMode}
-                                    glow={false}
-                                    onClick={() =>
-                                        navigate('/student/placement-test')
-                                    }
-                                >
-                                    Kiểm tra trình độ
-                                </ButtonGlow>
-                            </div>
                         </Card>
                     </aside>
                 </div>

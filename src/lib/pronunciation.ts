@@ -61,14 +61,41 @@ export async function getPronunciationHistory(params?: {
     const queryString = query.toString()
     const path = `/api/v1/pronunciation/practices${queryString ? `?${queryString}` : ''}`
 
-    return api<{
-        items: PronunciationPracticeListItem[]
-        total: number
-        page: number
-        limit: number
-    }>(path, {
+    type RawHistoryResponse =
+        | {
+              data: PronunciationPracticeListItem[]
+              meta?: { page?: number; limit?: number; total?: number }
+          }
+        | {
+              items: PronunciationPracticeListItem[]
+              total: number
+              page: number
+              limit: number
+          }
+
+    const res = await api<RawHistoryResponse>(path, {
         method: 'GET',
     })
+
+    if ('data' in res && Array.isArray(res.data)) {
+        return {
+            items: res.data,
+            total: res.meta?.total ?? res.data.length,
+            page: res.meta?.page ?? params?.page ?? 1,
+            limit: res.meta?.limit ?? params?.limit ?? 20,
+        }
+    }
+
+    if ('items' in res && Array.isArray(res.items)) {
+        return res
+    }
+
+    return {
+        items: [],
+        total: 0,
+        page: params?.page ?? 1,
+        limit: params?.limit ?? 20,
+    }
 }
 
 /**

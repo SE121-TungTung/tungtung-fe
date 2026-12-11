@@ -25,6 +25,7 @@ import type {
     ComponentScores,
     PhonemeItem,
 } from '@/types/pronunciation.types'
+import { useUIStore } from '@/stores/ui.store'
 import s from './PronunciationAssessmentPage.module.css'
 
 interface AssessmentItem {
@@ -64,6 +65,8 @@ export default function PronunciationAssessmentPage() {
     const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
     // Assessment final result
+    const theme = useUIStore((state) => state.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
     const [assessmentResult, setAssessmentResult] = useState<{
         cefr_level: string
         ielts_band_estimate: number
@@ -195,7 +198,7 @@ export default function PronunciationAssessmentPage() {
     if (step === 'intro') {
         return (
             <div className={s.page}>
-                <Card variant="glass" className={s.introCard}>
+                <Card variant="glass" mode={cardMode} className={s.introCard}>
                     <div className={s.introIcon}>
                         <TargetIcon size={48} />
                     </div>
@@ -253,7 +256,7 @@ export default function PronunciationAssessmentPage() {
     if (step === 'submitting') {
         return (
             <div className={s.page}>
-                <Card variant="glass" className={s.loadingCard}>
+                <Card variant="glass" mode={cardMode} className={s.loadingCard}>
                     <div className={s.spinner} />
                     <h2 className={s.loadingTitle}>
                         Đang tổng hợp & đánh giá trình độ...
@@ -270,7 +273,7 @@ export default function PronunciationAssessmentPage() {
     if (step === 'results') {
         return (
             <div className={s.page}>
-                <Card variant="glass" className={s.resultsCard}>
+                <Card variant="glass" mode={cardMode} className={s.resultsCard}>
                     <h1 className={s.resultsTitle}>
                         <CheckCircleIcon size={28} /> Kết Quả Placement Test
                     </h1>
@@ -509,7 +512,7 @@ export default function PronunciationAssessmentPage() {
                 />
             </div>
 
-            <Card variant="glass" className={s.testCard}>
+            <Card variant="glass" mode={cardMode} className={s.testCard}>
                 {/* Header: Counter & Type */}
                 <div className={s.testHeader}>
                     <div className={s.counterBadge}>

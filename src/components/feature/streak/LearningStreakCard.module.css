@@ -1,0 +1,174 @@
+.card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    padding: 18px 20px;
+}
+
+.header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+}
+
+.headerLeft {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.05em;
+    color: var(--color-text-muted);
+}
+
+.calendarLink {
+    background: transparent;
+    border: none;
+    padding: 0;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--color-brand-primary, #175676);
+    cursor: pointer;
+}
+
+.calendarLink:hover {
+    text-decoration: underline;
+}
+
+.heroRow {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+}
+
+.heroInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    flex: 1;
+}
+
+.streakRow {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.streakNum {
+    font-size: 28px;
+    font-weight: 600;
+    line-height: 1;
+    color: var(--color-text-primary);
+}
+
+.streakUnit {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+}
+
+.statusDone {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 9px;
+    border-radius: 99px;
+    background: rgba(22, 163, 74, 0.14);
+    color: #15803d;
+}
+
+.statusPending {
+    font-size: 11px;
+    font-weight: 500;
+    padding: 2px 9px;
+    border-radius: 99px;
+    background: rgba(214, 40, 57, 0.1);
+    color: var(--color-brand-secondary, #d62839);
+}
+
+.metaLine {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--color-text-muted);
+}
+
+.tierInline {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+}
+
+.nextTierWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+}
+
+.nextTierLabels {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.progressTrack {
+    height: 6px;
+    border-radius: 99px;
+    background: rgba(23, 86, 118, 0.12);
+    overflow: hidden;
+}
+
+.progressFill {
+    height: 100%;
+    border-radius: 99px;
+    background: linear-gradient(
+        90deg,
+        var(--color-brand-primary, #175676),
+        var(--color-brand-secondary, #d62839)
+    );
+    transition: width 0.35s ease;
+}
+
+.chipsRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.actChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 10px;
+    border-radius: 99px;
+    border: 1px solid var(--glass-panel-border, rgba(23, 86, 118, 0.14));
+    background: var(--glass-subcard-bg, rgba(235, 245, 251, 0.72));
+    font-size: 12px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition: border-color 0.14s ease;
+}
+
+.actChip:hover {
+    border-color: var(--color-brand-accent, #4ba3c3);
+}
+
+.actChip strong {
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.actChipDone {
+    border-color: rgba(22, 163, 74, 0.36);
+    background: rgba(22, 163, 74, 0.09);
+}

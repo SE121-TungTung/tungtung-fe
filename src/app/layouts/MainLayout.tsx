@@ -12,6 +12,10 @@ import s from './MainLayout.module.css'
 import RobotIcon from '@/assets/Robot.svg'
 import { useWebSocketConnection } from '@/hooks/useWebSocketConnection'
 import ActiveExamEntryPrompt from '@/components/feature/exams/shared/ActiveExamEntryPrompt'
+import { GlobalStreakPill } from '@/components/feature/streak/GlobalStreakPill'
+import { FloatingPomodoro } from '@/components/self-study/FloatingPomodoro'
+import { useSystemStreak } from '@/hooks/useSystemStreak'
+import { toAvatarFrameProp } from '@/lib/streak'
 
 export const MainLayout = () => {
     const navigate = useNavigate()
@@ -26,6 +30,9 @@ export const MainLayout = () => {
     }, [theme])
 
     const userRole = (user?.role as Role) || 'student'
+    const isLearner = userRole === 'student' || userRole === 'guest_student'
+    const { data: systemStreak } = useSystemStreak(isLearner)
+    const streakFrame = toAvatarFrameProp(systemStreak?.current_tier)
     const currentPath = location.pathname
     const navItems = useMemo(
         () => getNavItems(userRole, currentPath, navigate),
@@ -54,6 +61,9 @@ export const MainLayout = () => {
                 {/* Import style header chung */}
                 <NavigationMenu
                     items={navItems}
+                    beforeRightSlot={
+                        isLearner ? <GlobalStreakPill /> : undefined
+                    }
                     rightSlotDropdownItems={userMenuItems}
                     rightSlot={
                         <UserAvatar
@@ -68,6 +78,7 @@ export const MainLayout = () => {
                             alt="User"
                             className={s.avatar}
                             size={36}
+                            streakFrame={isLearner ? streakFrame : null}
                         />
                     }
                 />
@@ -80,7 +91,10 @@ export const MainLayout = () => {
                 </Suspense>
             </main>
 
-            {/* 3. Global Chatbot */}
+            {/* 3. Floating Pomodoro (dành cho học viên, ẩn khi mở Chatbot) */}
+            {isLearner && <FloatingPomodoro hidden={isChatOpen} />}
+
+            {/* 4. Global Chatbot */}
             <button
                 className={s.floatingBtn}
                 onClick={() => setChatOpen(isChatOpen ? false : true)}

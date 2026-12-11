@@ -1,29 +1,57 @@
-import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
     getCustomDeck,
     markCustomCardReviewed,
     starCard,
     type CustomDeck,
 } from '@/lib/self-study'
-import styles from './CustomDeckStudyPage.module.css'
+import { FlipCard } from '@/components/flashcard/FlipCard'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
+import Skeleton from '@/components/effect/Skeleton'
+import {
+    ArrowLeftIcon,
+    CheckCircleIcon,
+    RotateCwIcon,
+    ShuffleIcon,
+    SwapHorizontalIcon,
+    StarIcon,
+    StarFilledIcon,
+    ChevronDownIcon,
+} from '@/components/flashcard/FlashcardIcons'
+import { shuffleArray } from '@/components/flashcard/modes/quizGenerator'
+import type { Flashcard, CardFaceOrientation } from '@/types/flashcard'
+import styles from './FlipCardStudyPage.module.css'
 
 export default function CustomDeckStudyPage() {
-    const { deckId } = useParams()
+    const { deckId } = useParams<{ deckId: string }>()
+    const [searchParams] = useSearchParams()
     const navigate = useNavigate()
+    const targetCardId = searchParams.get('card')
+
     const [deck, setDeck] = useState<CustomDeck | null>(null)
     const [index, setIndex] = useState(0)
-    const [flipped, setFlipped] = useState(false)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
+    const [onlyStarred, setOnlyStarred] = useState(false)
+    const [isShuffled, setIsShuffled] = useState(false)
+    const [showMiniStrip, setShowMiniStrip] = useState(false)
+    const [orientation, setOrientation] =
+        useState<CardFaceOrientation>('term-first')
 
     const load = useCallback(async () => {
         if (!deckId) return
         setLoading(true)
         try {
-            setDeck(await getCustomDeck(deckId))
-            setIndex(0)
-            setFlipped(false)
+            const loaded = await getCustomDeck(deckId)
+            setDeck(loaded)
+            if (targetCardId && loaded.cards) {
+                const idx = loaded.cards.findIndex((c) => c.id === targetCardId)
+                setIndex(idx >= 0 ? idx : 0)
+            } else {
+                setIndex(0)
+            }
             setError('')
         } catch (err) {
             setError(
@@ -32,116 +60,286 @@ export default function CustomDeckStudyPage() {
         } finally {
             setLoading(false)
         }
-    }, [deckId])
+    }, [deckId, targetCardId])
+
     useEffect(() => {
         void load()
     }, [load])
 
-    const current = deck?.cards?.[index]
-    const toggleStar = async () => {
-        if (!current || !deck) return
-        const result = await starCard(current.id)
-        setDeck({
-            ...deck,
-            cards: deck.cards?.map((card) =>
-                card.id === current.id
-                    ? { ...card, is_starred: result.is_starred }
-                    : card
-            ),
-        })
-    }
-    const advance = async () => {
-        if (!current || !deck) return
-        await markCustomCardReviewed(current.id)
-        setFlipped(false)
-        setIndex((value) => value + 1)
+    const allMappedCards: Flashcard[] = useMemo(
+        () =>
+            (deck?.cards ?? []).map((c) => ({
+                id: c.id,
+                deckId: c.deck_id,
+                word: c.word,
+                ipa: null,
+                wordType: null,
+                definitionEn: c.definition_en,
+                definitionVi: c.definition_vi,
+                exampleSentence: c.example_sentence,
+                audioUrl: c.audio_url,
+                sourceVocabularyId: null,
+                createdAt: c.created_at,
+                updatedAt: null,
+                reviewState: null,
+                dueDate: null,
+                stability: null,
+                difficulty: null,
+                isStarred: c.is_starred,
+            })),
+        [deck]
+    )
+
+    const sessionCards = useMemo(() => {
+        const filtered = onlyStarred
+            ? allMappedCards.filter((c) => c.isStarred)
+            : allMappedCards
+        return isShuffled ? shuffleArray(filtered) : filtered
+    }, [allMappedCards, onlyStarred, isShuffled])
+
+    const handleToggleStar = useCallback(
+        async (cardId: string): Promise<boolean> => {
+            const res = await starCard(cardId)
+            setDeck((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          cards: prev.cards?.map((c) =>
+                              c.id === cardId
+                                  ? { ...c, is_starred: res.is_starred }
+                                  : c
+                          ),
+                      }
+                    : prev
+            )
+            return res.is_starred
+        },
+        []
+    )
+
+    const handleCustomAdvance = useCallback(async (cardId: string) => {
+        await markCustomCardReviewed(cardId)
+        setIndex((v) => v + 1)
+    }, [])
+
+    if (loading) {
+        return (
+            <div className={styles.focusPage}>
+                <div className={styles.zenStage}>
+                    <div className={styles.skeletonWrap}>
+                        <Skeleton height="420px" />
+                    </div>
+                </div>
+            </div>
+        )
     }
 
-    if (loading) return <main className={styles.center}>Đang tải bộ thẻ…</main>
-    if (error)
+    if (error || !deck) {
         return (
-            <main className={styles.center} role="alert">
-                {error}
-                <button onClick={() => void load()}>Thử lại</button>
-            </main>
-        )
-    if (!deck || !current)
-        return (
-            <main className={styles.center}>
-                <div className={styles.complete}>
-                    <span>🎉</span>
-                    <h1>Hoàn thành phiên học</h1>
-                    <p>
-                        Bạn đã ôn {deck?.cards?.length ?? 0} thẻ trong bộ “
-                        {deck?.title}”.
-                    </p>
-                    <button onClick={() => navigate('/student/flashcards')}>
-                        Về thư viện
-                    </button>
+            <div className={styles.focusPage}>
+                <div className={styles.zenStage}>
+                    <div className={styles.completedCard} role="alert">
+                        <h2 className={styles.completedTitle}>
+                            {error || 'Không tìm thấy bộ thẻ'}
+                        </h2>
+                        <div className={styles.completedActions}>
+                            <ButtonPrimary onClick={() => void load()}>
+                                Thử lại
+                            </ButtonPrimary>
+                            <ButtonGhost
+                                onClick={() => navigate('/student/flashcards')}
+                            >
+                                Về thư viện
+                            </ButtonGhost>
+                        </div>
+                    </div>
                 </div>
-            </main>
+            </div>
         )
+    }
+
+    const current = sessionCards[index]
+    const total = sessionCards.length
+    const starredCount = allMappedCards.filter((c) => c.isStarred).length
+    const progressPct =
+        total > 0
+            ? Math.min(
+                  100,
+                  Math.round(((current ? index + 1 : total) / total) * 100)
+              )
+            : 100
 
     return (
-        <main className={styles.page}>
-            <header className={styles.header}>
-                <button onClick={() => navigate('/student/flashcards')}>
-                    ← Thư viện
-                </button>
-                <div>
-                    <strong>{deck.title}</strong>
-                    <span>
-                        {index + 1} / {deck.cards?.length}
+        <div className={styles.focusPage}>
+            <header className={styles.topBar}>
+                <div className={styles.topLeft}>
+                    <button
+                        type="button"
+                        className={styles.backBtn}
+                        onClick={() =>
+                            navigate(`/student/flashcards/custom/${deckId}`)
+                        }
+                    >
+                        <ArrowLeftIcon size={16} />
+                        <span className={styles.deckName}>{deck.title}</span>
+                    </button>
+                </div>
+
+                <div className={styles.topCenter}>
+                    <span className={styles.counterText}>
+                        {total > 0 && current
+                            ? `${index + 1} / ${total}`
+                            : `${total} / ${total}`}
                     </span>
                 </div>
-                <button
-                    className={
-                        current.is_starred ? styles.starred : styles.star
-                    }
-                    onClick={() => void toggleStar()}
-                    aria-pressed={current.is_starred}
-                >
-                    {current.is_starred ? '★' : '☆'}
-                </button>
+
+                <div className={styles.topRight}>
+                    {starredCount > 0 && (
+                        <button
+                            type="button"
+                            className={`${styles.iconActionBtn} ${onlyStarred ? styles.iconActionStarActive : ''}`}
+                            onClick={() => {
+                                setOnlyStarred((v) => !v)
+                                setIndex(0)
+                            }}
+                            title={`Chỉ học thẻ gắn sao (${starredCount})`}
+                        >
+                            {onlyStarred ? (
+                                <StarFilledIcon size={15} />
+                            ) : (
+                                <StarIcon size={15} />
+                            )}
+                        </button>
+                    )}
+
+                    <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${isShuffled ? styles.iconActionActive : ''}`}
+                        onClick={() => {
+                            setIsShuffled((v) => !v)
+                            setIndex(0)
+                        }}
+                        title="Trộn thứ tự thẻ"
+                    >
+                        <ShuffleIcon size={15} />
+                    </button>
+
+                    <button
+                        type="button"
+                        className={`${styles.iconActionBtn} ${orientation === 'def-first' ? styles.iconActionActive : ''}`}
+                        onClick={() =>
+                            setOrientation((prev) =>
+                                prev === 'term-first'
+                                    ? 'def-first'
+                                    : 'term-first'
+                            )
+                        }
+                        title="Đảo mặt hiển thị trước"
+                    >
+                        <SwapHorizontalIcon size={15} />
+                    </button>
+                </div>
             </header>
-            <button
-                className={`${styles.card} ${flipped ? styles.flipped : ''}`}
-                onClick={() => setFlipped((value) => !value)}
-                aria-label={
-                    flipped ? 'Mặt sau của thẻ' : 'Lật thẻ để xem nghĩa'
-                }
-            >
-                <span className={styles.hint}>
-                    {flipped ? 'ĐỊNH NGHĨA' : 'THUẬT NGỮ'}
-                </span>
-                <strong>
-                    {flipped
-                        ? current.definition_vi ||
-                          current.definition_en ||
-                          'Chưa có định nghĩa'
-                        : current.word}
-                </strong>
-                {flipped && current.example_sentence && (
-                    <em>{current.example_sentence}</em>
-                )}
-                {!flipped && <small>Nhấn để lật thẻ</small>}
-            </button>
-            <div className={styles.actions}>
-                <button
-                    disabled={index === 0}
-                    onClick={() => {
-                        setIndex((value) => Math.max(0, value - 1))
-                        setFlipped(false)
-                    }}
-                >
-                    Trước
-                </button>
-                <button className={styles.next} onClick={() => void advance()}>
-                    {index + 1 === deck.cards?.length
-                        ? 'Hoàn thành'
-                        : 'Đã ôn — thẻ tiếp theo'}
-                </button>
+
+            <div className={styles.slimProgressTrack}>
+                <div
+                    className={styles.slimProgressFill}
+                    style={{ width: `${progressPct}%` }}
+                />
             </div>
-        </main>
+
+            <main className={styles.zenStage}>
+                {!current ? (
+                    <div className={styles.completedCard}>
+                        <div className={styles.completedIcon}>
+                            <CheckCircleIcon size={32} />
+                        </div>
+                        <h2 className={styles.completedTitle}>
+                            Hoàn thành phiên học
+                        </h2>
+                        <p className={styles.completedDesc}>
+                            Bạn đã ôn {total} thẻ trong bộ “{deck.title}”.
+                        </p>
+                        <div className={styles.completedActions}>
+                            <ButtonPrimary onClick={() => setIndex(0)}>
+                                <RotateCwIcon size={15} />
+                                <span>Học lại</span>
+                            </ButtonPrimary>
+                            <ButtonGhost
+                                onClick={() =>
+                                    navigate(
+                                        `/student/flashcards/custom/${deckId}`
+                                    )
+                                }
+                            >
+                                <span>Chọn chế độ khác</span>
+                            </ButtonGhost>
+                        </div>
+                    </div>
+                ) : (
+                    <FlipCard
+                        card={current}
+                        index={index}
+                        total={total}
+                        onToggleStar={handleToggleStar}
+                        orientation={orientation}
+                        onPrev={() => setIndex((v) => Math.max(0, v - 1))}
+                        onNext={() =>
+                            setIndex((v) => Math.min(total - 1, v + 1))
+                        }
+                        canPrev={index > 0}
+                        canNext={index < total - 1}
+                        isCustomCard
+                        onCustomReview={handleCustomAdvance}
+                        isLastCard={index + 1 === total}
+                    />
+                )}
+            </main>
+
+            {total > 1 && (
+                <footer className={styles.bottomDock}>
+                    <button
+                        type="button"
+                        className={styles.stripToggleBtn}
+                        onClick={() => setShowMiniStrip((v) => !v)}
+                        aria-expanded={showMiniStrip}
+                    >
+                        <span>
+                            {showMiniStrip
+                                ? 'Ẩn dải xem trước'
+                                : `Xem nhanh ${total} thẻ trong phiên`}
+                        </span>
+                        <ChevronDownIcon
+                            size={14}
+                            className={
+                                showMiniStrip
+                                    ? styles.chevronUp
+                                    : styles.chevronDown
+                            }
+                        />
+                    </button>
+
+                    {showMiniStrip && (
+                        <div className={styles.miniStripRow}>
+                            {sessionCards.map((card, idx) => (
+                                <button
+                                    key={card.id}
+                                    type="button"
+                                    className={`${styles.miniPill} ${idx === index ? styles.miniPillActive : ''}`}
+                                    onClick={() => setIndex(idx)}
+                                >
+                                    <span className={styles.miniPillNum}>
+                                        {idx + 1}
+                                    </span>
+                                    <span className={styles.miniPillWord}>
+                                        {card.word}
+                                    </span>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </footer>
+            )}
+        </div>
     )
 }

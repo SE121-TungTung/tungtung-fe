@@ -14,6 +14,7 @@ import { type StatusBadgeVariant } from '@/components/common/typography/StatusBa
 import { ClassInfoTab } from './tabs/ClassInfoTab'
 import { ClassEnrollmentTab } from './tabs/ClassEnrollmentTab'
 import { ClassCertificatesTab } from './tabs/ClassCertificatesTab'
+import { ClassStreakAnalyticsTab } from '@/components/feature/streak/ClassStreakAnalyticsTab'
 import s from './ClassDetailModal.module.css'
 
 interface Props {
@@ -43,7 +44,7 @@ export const ClassDetailModal: React.FC<Props> = ({
 }) => {
     const { alert } = useDialog()
     const [activeTab, setActiveTab] = useState<
-        'info' | 'enrollment' | 'certificates'
+        'info' | 'enrollment' | 'certificates' | 'streak'
     >('info')
     const [issuingIds, setIssuingIds] = useState<Record<string, boolean>>({})
 
@@ -192,6 +193,12 @@ export const ClassDetailModal: React.FC<Props> = ({
                         Danh sách học viên & Đăng ký (
                         {classItem.currentStudents}/{classItem.maxStudents})
                     </button>
+                    <button
+                        className={`${s.tabButton} ${activeTab === 'streak' ? s.tabActive : ''}`}
+                        onClick={() => setActiveTab('streak')}
+                    >
+                        Tiến độ &amp; Chuỗi
+                    </button>
                     {classItem.status === 'completed' && (
                         <button
                             className={`${s.tabButton} ${activeTab === 'certificates' ? s.tabActive : ''}`}
@@ -240,6 +247,10 @@ export const ClassDetailModal: React.FC<Props> = ({
                             issuingIds={issuingIds}
                             onIssueCertificate={handleIssueCertificate}
                         />
+                    )}
+
+                    {activeTab === 'streak' && (
+                        <ClassStreakAnalyticsTab classId={classItem.id} />
                     )}
                 </div>
             </div>

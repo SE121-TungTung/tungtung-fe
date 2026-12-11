@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from 'react'
 import { Peek, type Expression, type Gaze, type Frame } from '@doan-labs/peek'
 import clsx from 'clsx'
+import type { StreakAvatarFrameProp } from '@/types/streak'
+import { TierBadgeIcon } from '@/components/feature/streak/StreakIcons'
 import s from './UserAvatar.module.css'
 
 export interface UserAvatarProps {
@@ -32,6 +34,8 @@ export interface UserAvatarProps {
     frame?: Frame
     /** Tooltip title or false to hide */
     title?: string | false
+    /** Streak tier frame & badge overlay */
+    streakFrame?: StreakAvatarFrameProp | null
     /** Click event handler */
     onClick?: (e: React.MouseEvent<HTMLSpanElement>) => void
 }
@@ -100,6 +104,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
     square = false,
     frame = 'none', // Default 'none' to reveal brand gradient background
     title,
+    streakFrame,
     onClick,
 }) => {
     const [imageError, setImageError] = useState(false)
@@ -138,16 +143,34 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
         ['--avatar-gradient-dark' as any]: palette.dark,
         ['--avatar-border' as any]: palette.borderLight,
         ['--avatar-border-dark' as any]: palette.borderDark,
+        ...(streakFrame?.color
+            ? { ['--streak-frame-color' as any]: streakFrame.color }
+            : {}),
         ...style,
     }
 
     const hasValidPhoto = Boolean(src && !imageError)
+    const effectiveSize = size || 40
+    const frameStyleKey = streakFrame?.style || 'none'
+    const hasFrame = Boolean(streakFrame && frameStyleKey !== 'none')
 
-    return (
+    const avatarContent = (
         <span
-            className={clsx(s.avatarRoot, className)}
+            className={clsx(
+                s.avatarRoot,
+                hasFrame && s.hasStreakFrame,
+                hasFrame && s[`frame_${frameStyleKey}`],
+                !hasFrame && className
+            )}
             style={rootStyle}
-            title={title === false ? undefined : title || displayName}
+            title={
+                title === false
+                    ? undefined
+                    : title ||
+                      (streakFrame?.tierName
+                          ? `${displayName} · ${streakFrame.tierName}`
+                          : displayName)
+            }
             onClick={onClick}
             role={onClick ? 'button' : undefined}
             tabIndex={onClick ? 0 : undefined}
@@ -163,7 +186,7 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
             ) : (
                 <Peek
                     name={effectiveSeed}
-                    size={size || 40}
+                    size={effectiveSize}
                     square={square}
                     animate={animate}
                     gaze={gaze}
@@ -172,6 +195,64 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
                     title={false}
                     className={s.peekAvatar}
                 />
+            )}
+        </span>
+    )
+
+    if (!hasFrame) {
+        return avatarContent
+    }
+
+    const badgeSize = Math.max(14, Math.round(effectiveSize * 0.36))
+
+    return (
+        <span
+            className={clsx(s.streakFrameWrapper, className)}
+            style={{ width: effectiveSize, height: effectiveSize }}
+        >
+            {avatarContent}
+            {frameStyleKey === 'gold_laurel' && (
+                <svg
+                    className={s.laurelOverlay}
+                    viewBox="0 0 48 48"
+                    fill="none"
+                    aria-hidden="true"
+                >
+                    <circle
+                        cx="24"
+                        cy="24"
+                        r="22.5"
+                        stroke={streakFrame?.color || '#f59e0b'}
+                        strokeWidth="2"
+                        strokeDasharray="4 2"
+                    />
+                </svg>
+            )}
+            {frameStyleKey === 'custom' && streakFrame?.imageUrl && (
+                <img
+                    src={streakFrame.imageUrl}
+                    alt=""
+                    className={s.customFrameOverlay}
+                    aria-hidden="true"
+                />
+            )}
+            {effectiveSize >= 32 && streakFrame?.badgeIconKey && (
+                <span
+                    className={s.tierCornerBadge}
+                    style={{
+                        width: badgeSize,
+                        height: badgeSize,
+                        borderColor: streakFrame.badgeColor || '#d62839',
+                    }}
+                    title={streakFrame.tierName}
+                >
+                    <TierBadgeIcon
+                        iconKey={streakFrame.badgeIconKey}
+                        color={streakFrame.badgeColor}
+                        imageUrl={streakFrame.badgeImageUrl}
+                        size={Math.max(10, badgeSize - 4)}
+                    />
+                </span>
             )}
         </span>
     )

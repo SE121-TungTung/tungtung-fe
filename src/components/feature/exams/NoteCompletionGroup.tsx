@@ -131,6 +131,9 @@ export default function NoteCompletionGroup({
                     ref={(el) => registerRef(targetQ.id, el)}
                     className={s.inlineBlankWrap}
                 >
+                    <span className={s.blankNumBadge} aria-hidden="true">
+                        {qNum}
+                    </span>
                     <input
                         ref={(inputEl) => {
                             if (inputEl) {

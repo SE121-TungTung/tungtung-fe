@@ -1,72 +1,276 @@
 .container {
     flex: 1;
-    min-width: 400px;
-    background-color: #fff;
-    border: 1px solid #d9d9d9;
-    border-radius: var(--radius-md);
-    padding: 20px;
+    min-width: 0;
+    height: 100%;
+    background-color: #ffffff;
+    border: none;
+    border-radius: 0;
+    padding: 24px 28px;
     overflow-y: auto;
-    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+    scrollbar-gutter: stable;
+    font-family: var(--primitive-font-sans, Inter, Arial, sans-serif);
 }
 
 .header {
-    margin-bottom: 20px;
+    margin-bottom: 18px;
     padding-bottom: 16px;
-    border-bottom: 2px solid #f0f0f0;
+    border-bottom: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
 
-.taskLabel {
-    display: inline-block;
+.headerTop {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.taskBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
     font-size: 12px;
-    font-weight: 700;
-    text-transform: uppercase;
-    color: #666;
-    letter-spacing: 0.5px;
-    margin-bottom: 8px;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    color: var(--color-brand-primary, #175676);
+    background: rgba(23, 86, 118, 0.09);
+    border: 1px solid rgba(23, 86, 118, 0.2);
+}
+
+.taskMeta {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #64748b;
+    font-variant-numeric: tabular-nums;
 }
 
 .title {
     font-size: 18px;
-    font-weight: 700;
-    margin: 8px 0 0;
-    color: var(--color-text-primary);
+    font-weight: 600;
+    margin: 0;
+    color: #0f172a;
+    line-height: 1.4;
+}
+
+.cbtInstruction {
+    padding: 10px 14px;
+    border-radius: 8px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.cbtInstructionLine {
+    margin: 0;
+    font-size: 13.5px;
+    line-height: 1.5;
+    color: #334155;
+}
+
+.cbtInstructionLine strong {
+    font-weight: 600;
+    color: #0f172a;
 }
 
 .imageWrapper {
-    margin: 16px 0;
-    text-align: center;
+    margin: 16px 0 20px;
+}
+
+.imageZoomBtn {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 12px;
+    background-color: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 10px;
+    cursor: zoom-in;
+    transition:
+        border-color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.imageZoomBtn:hover {
+    border-color: var(--color-brand-primary, #175676);
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+}
+
+.imageZoomBtn:focus-visible {
+    outline: 2px solid var(--color-focus-ring, #4ba3c3);
+    outline-offset: 2px;
 }
 
 .image {
     max-width: 100%;
-    border-radius: var(--radius-sm);
-    border: 1px solid #e0e0e0;
+    max-height: 360px;
+    object-fit: contain;
+    border-radius: 6px;
+}
+
+.zoomHintPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+    font-size: 12px;
+    font-weight: 500;
+    color: #475569;
 }
 
 .promptContent {
-    font-size: 15px;
-    line-height: 1.7;
-    color: var(--color-text-primary);
+    font-size: calc(15px * var(--exam-font-scale, 1));
+    line-height: 1.72;
+    color: #0f172a;
     margin-bottom: 20px;
 }
 
-.promptContent p {
-    margin-bottom: 1em;
+.paragraph {
+    margin: 0 0 1em;
+}
+
+.paragraph:last-child {
+    margin-bottom: 0;
+}
+
+.bold {
+    font-weight: 600;
+    color: #0f172a;
+}
+
+.list {
+    margin: 8px 0 14px;
+    padding-left: 20px;
+}
+
+.listItem {
+    margin: 4px 0;
 }
 
 .requirements {
-    background-color: #f8f9fa;
-    border-left: 4px solid var(--brand-primary-500-light, #0066ff);
-    padding: 12px 16px;
-    border-radius: var(--radius-sm);
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    background-color: #f8fafc;
+    border: 1px solid #e2e8f0;
+    padding: 12px 14px;
+    border-radius: 10px;
 }
 
-.requirementItem {
-    margin: 4px 0;
+.requirementPill {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 13.5px;
+    color: #475569;
+    font-variant-numeric: tabular-nums;
+}
+
+.requirementPill svg {
+    color: var(--color-brand-primary, #175676);
+    flex-shrink: 0;
+}
+
+.requirementLabel {
+    color: #475569;
+}
+
+.requirementValue {
+    font-weight: 600;
+    color: #0f172a;
+}
+
+/* Lightbox modal for enlarged Task 1 chart */
+.lightboxBackdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    background: rgba(15, 23, 42, 0.65);
+    backdrop-filter: blur(4px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+}
+
+.lightboxCard {
+    width: min(960px, 100%);
+    max-height: 90vh;
+    background: #ffffff;
+    border: 1px solid #cbd5e1;
+    border-radius: 14px;
+    box-shadow: 0 24px 48px rgba(15, 23, 42, 0.25);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.lightboxHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 18px;
+    border-bottom: 1px solid #e2e8f0;
+    background: #f8fafc;
+}
+
+.lightboxTitle {
     font-size: 14px;
-    color: #555;
+    font-weight: 600;
+    color: #0f172a;
 }
 
-.requirementItem strong {
-    color: #333;
+.lightboxCloseBtn {
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    border: 1px solid #cbd5e1;
+    background: #ffffff;
+    color: #334155;
+    cursor: pointer;
+}
+
+.lightboxCloseBtn:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.lightboxBody {
+    padding: 20px;
+    overflow: auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #ffffff;
+}
+
+.lightboxImage {
+    max-width: 100%;
+    max-height: calc(90vh - 96px);
+    object-fit: contain;
+}
+
+@media (max-width: 768px) {
+    .container {
+        min-width: 100%;
+        padding: 16px;
+    }
+
+    .requirements {
+        grid-template-columns: minmax(0, 1fr);
+    }
 }

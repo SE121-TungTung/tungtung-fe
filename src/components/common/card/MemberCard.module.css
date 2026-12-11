@@ -1,44 +1,62 @@
+/* MemberCard.module.css — Mode-Aware Glassmorphism Subcard */
+
 .card {
     display: flex;
     align-items: center;
-    gap: 16px;
-    padding: 16px;
-    border-radius: var(--primitive-radius-md);
-    background: var(--color-surface-raised);
-    border: 1px solid var(--color-border-soft);
-    transition: all 0.2s ease;
+    gap: 14px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    transition:
+        transform var(--primitive-duration-fast) ease,
+        box-shadow var(--primitive-duration-fast) ease,
+        border-color var(--primitive-duration-fast) ease;
 }
 
 .card:hover {
     transform: translateY(-2px);
-    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.08);
+    box-shadow: var(--glass-panel-shadow-hover);
+    border-color: color-mix(
+        in srgb,
+        var(--color-brand-accent) 45%,
+        var(--glass-panel-border)
+    );
 }
 
 .avatar {
-    width: 48px;
-    height: 48px;
+    width: 46px;
+    height: 46px;
     border-radius: 50%;
     object-fit: cover;
     flex-shrink: 0;
-    border: 2px solid #fff;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+    border: 1.5px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
 }
 
 .info {
     flex: 1;
     min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
 }
 
 .nameWrapper {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 4px;
+    width: 100%;
+    min-width: 0;
 }
 
 .name {
-    font-weight: 600;
-    font-size: 15px;
+    font-weight: var(--primitive-font-semibold);
+    font-size: 14.5px;
     color: var(--color-text-primary);
     margin: 0;
     white-space: nowrap;
@@ -51,23 +69,48 @@
     height: 8px;
     border-radius: 50%;
     flex-shrink: 0;
-    border: 1px solid rgba(0, 0, 0, 0.05);
 }
 
 .statusIndicator.online {
     background-color: var(--color-status-success);
-    box-shadow: 0 0 3px 1px
-        color-mix(in srgb, var(--color-status-success) 50%, transparent);
+    box-shadow: 0 0 4px 1px
+        color-mix(in srgb, var(--color-status-success) 55%, transparent);
 }
 
 .statusIndicator.offline {
-    background-color: var(--palette-gray-3);
+    background-color: var(--color-text-muted);
+    opacity: 0.45;
 }
 
-.role {
-    font-size: 13px;
-    color: var(--color-text-secondary);
-    margin: 0;
+.roleBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 9px;
+    border-radius: var(--radius-full);
+    font-size: 11.5px;
+    font-weight: var(--primitive-font-medium);
+    background: color-mix(in srgb, var(--color-brand-accent) 14%, transparent);
+    color: var(--color-brand-primary);
+    border: 1px solid
+        color-mix(in srgb, var(--color-brand-accent) 26%, transparent);
+}
+
+:global([data-theme='dark']) .roleBadge {
+    color: var(--color-brand-accent);
+}
+
+.roleTeacher {
+    background: color-mix(
+        in srgb,
+        var(--color-brand-secondary) 14%,
+        transparent
+    );
+    color: var(--color-brand-secondary);
+    border-color: color-mix(
+        in srgb,
+        var(--color-brand-secondary) 28%,
+        transparent
+    );
 }
 
 .actions {
@@ -75,6 +118,5 @@
 }
 
 .messageButton {
-    /* Ví dụ: có thể giảm padding nếu cần */
-    /* padding: 4px 8px; */
+    white-space: nowrap;
 }

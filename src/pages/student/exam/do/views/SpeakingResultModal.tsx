@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useId } from 'react'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import type { BatchSubmitSpeakingResponse } from '@/types/test.types'
 import s from './SpeakingResultModal.module.css'
@@ -12,32 +12,69 @@ export const SpeakingResultsModal: React.FC<SpeakingResultsModalProps> = ({
     results,
     onClose,
 }) => {
+    const titleId = useId()
     const { aiOverallScores, aiTotalPoints, maxTotalPoints } = results
 
-    // Calculate percentage
+    useEffect(() => {
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                onClose()
+            }
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [onClose])
+
     const percentage =
         maxTotalPoints > 0
             ? Math.round(((aiTotalPoints || 0) / maxTotalPoints) * 100)
             : 0
 
-    // Band color
-    const getBandColor = (band?: number) => {
-        if (!band) return '#999'
-        if (band >= 8) return '#4caf50' // Green
-        if (band >= 7) return '#8bc34a' // Light green
-        if (band >= 6) return '#ffc107' // Yellow
-        if (band >= 5) return '#ff9800' // Orange
-        return '#f44336' // Red
+    const getBandToneClass = (band?: number) => {
+        if (!band) return s.bandNeutral
+        if (band >= 7) return s.bandHigh
+        if (band >= 5.5) return s.bandMid
+        return s.bandLow
     }
 
     return (
-        <div className={s.modalOverlay}>
-            <div className={s.modalContainer}>
+        <div
+            className={s.modalOverlay}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={titleId}
+            onClick={onClose}
+        >
+            <div
+                className={s.modalContainer}
+                onClick={(e) => e.stopPropagation()}
+            >
                 {/* Header */}
                 <div className={s.modalHeader}>
-                    <h2>Speaking Test Results</h2>
-                    <button onClick={onClose} className={s.closeButton}>
-                        ✕
+                    <div className={s.modalTitleGroup}>
+                        <span className={s.modalTag}>AI Assessment</span>
+                        <h2 id={titleId}>Speaking Test Results</h2>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={onClose}
+                        className={s.closeButton}
+                        aria-label="Close results modal"
+                    >
+                        <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                        >
+                            <line x1="18" y1="6" x2="6" y2="18" />
+                            <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
                     </button>
                 </div>
 
@@ -45,12 +82,9 @@ export const SpeakingResultsModal: React.FC<SpeakingResultsModalProps> = ({
                 <div className={s.overallSection}>
                     <div className={s.bandScoreCard}>
                         <div
-                            className={s.bandScore}
-                            style={{
-                                color: getBandColor(
-                                    aiOverallScores?.overallBand
-                                ),
-                            }}
+                            className={`${s.bandScore} ${getBandToneClass(
+                                aiOverallScores?.overallBand
+                            )}`}
                         >
                             {aiOverallScores?.overallBand?.toFixed(1) || 'N/A'}
                         </div>
@@ -59,7 +93,8 @@ export const SpeakingResultsModal: React.FC<SpeakingResultsModalProps> = ({
 
                     <div className={s.pointsCard}>
                         <div className={s.points}>
-                            {aiTotalPoints?.toFixed(1)} / {maxTotalPoints}
+                            {aiTotalPoints?.toFixed(1) ?? '0.0'} /{' '}
+                            {maxTotalPoints}
                         </div>
                         <div className={s.pointsLabel}>
                             Points ({percentage}%)
@@ -75,22 +110,84 @@ export const SpeakingResultsModal: React.FC<SpeakingResultsModalProps> = ({
                             <CriteriaCard
                                 title="Fluency & Coherence"
                                 score={aiOverallScores.fluencyCoherence}
-                                icon="🗣️"
+                                icon={
+                                    <svg
+                                        width="18"
+                                        height="18"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                                    </svg>
+                                }
                             />
                             <CriteriaCard
                                 title="Lexical Resource"
                                 score={aiOverallScores.lexicalResource}
-                                icon="📚"
+                                icon={
+                                    <svg
+                                        width="18"
+                                        height="18"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                                        <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                                    </svg>
+                                }
                             />
                             <CriteriaCard
                                 title="Grammatical Range"
                                 score={aiOverallScores.grammaticalRange}
-                                icon="✍️"
+                                icon={
+                                    <svg
+                                        width="18"
+                                        height="18"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <polyline points="4 7 4 4 20 4 20 7" />
+                                        <line x1="9" y1="20" x2="15" y2="20" />
+                                        <line x1="12" y1="4" x2="12" y2="20" />
+                                    </svg>
+                                }
                             />
                             <CriteriaCard
                                 title="Pronunciation"
                                 score={aiOverallScores.pronunciation}
-                                icon="🎤"
+                                icon={
+                                    <svg
+                                        width="18"
+                                        height="18"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z" />
+                                        <path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+                                        <line x1="12" y1="19" x2="12" y2="23" />
+                                        <line x1="8" y1="23" x2="16" y2="23" />
+                                    </svg>
+                                }
                             />
                         </div>
                     </div>
@@ -138,8 +235,7 @@ export const SpeakingResultsModal: React.FC<SpeakingResultsModalProps> = ({
                         </div>
                         <div className={s.stat}>
                             <span
-                                className={s.statValue}
-                                style={{ color: '#4caf50' }}
+                                className={`${s.statValue} ${s.statValueSuccess}`}
                             >
                                 {results.processedCount}
                             </span>
@@ -148,8 +244,7 @@ export const SpeakingResultsModal: React.FC<SpeakingResultsModalProps> = ({
                         {results.failedCount > 0 && (
                             <div className={s.stat}>
                                 <span
-                                    className={s.statValue}
-                                    style={{ color: '#f44336' }}
+                                    className={`${s.statValue} ${s.statValueDanger}`}
                                 >
                                     {results.failedCount}
                                 </span>
@@ -162,7 +257,22 @@ export const SpeakingResultsModal: React.FC<SpeakingResultsModalProps> = ({
                 {/* Teacher Review Notice */}
                 {results.requiresTeacherReview && (
                     <div className={s.noticeBox}>
-                        <span className={s.noticeIcon}>ℹ️</span>
+                        <span className={s.noticeIcon} aria-hidden="true">
+                            <svg
+                                width="18"
+                                height="18"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="12" y1="16" x2="12" y2="12" />
+                                <line x1="12" y1="8" x2="12.01" y2="8" />
+                            </svg>
+                        </span>
                         <div>
                             <strong>AI Preliminary Assessment</strong>
                             <p>
@@ -191,7 +301,7 @@ export const SpeakingResultsModal: React.FC<SpeakingResultsModalProps> = ({
 const CriteriaCard: React.FC<{
     title: string
     score?: number
-    icon: string
+    icon: React.ReactNode
 }> = ({ title, score, icon }) => (
     <div className={s.criteriaCard}>
         <div className={s.criteriaIcon}>{icon}</div>
