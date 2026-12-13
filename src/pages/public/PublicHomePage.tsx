@@ -518,9 +518,6 @@ export default function PublicHomePage() {
                     {/* Benefits Section: Tại sao chọn TungTung */}
                     <RevealBlock className={s.section} id="features">
                         <div className={s.sectionHeader}>
-                            <span className={s.sectionEyebrow}>
-                                Ưu điểm vượt trội
-                            </span>
                             <h2 className={s.sectionHeading}>
                                 Tại sao chọn TungTung?
                             </h2>
@@ -550,23 +547,6 @@ export default function PublicHomePage() {
                                 glowIntensity={1.15}
                             >
                                 <div className={s.cardInner}>
-                                    <div
-                                        className={`${s.cardIcon} ${s.iconCyan}`}
-                                    >
-                                        <svg
-                                            width="24"
-                                            height="24"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <circle cx="12" cy="12" r="10" />
-                                            <polyline points="12 6 12 12 16 14" />
-                                        </svg>
-                                    </div>
                                     <h3 className={s.cardTitle}>
                                         Tiết kiệm 50% thời gian
                                     </h3>
@@ -576,6 +556,20 @@ export default function PublicHomePage() {
                                         đúng vào kỹ năng bạn còn thiếu.
                                     </p>
                                     <div className={s.cardFooterMeta}>
+                                        <svg
+                                            width="16"
+                                            height="16"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <circle cx="12" cy="12" r="10" />
+                                            <polyline points="12 6 12 12 16 14" />
+                                        </svg>
                                         <span>Lộ trình thông minh</span>
                                     </div>
                                 </div>
@@ -600,24 +594,6 @@ export default function PublicHomePage() {
                                 glowIntensity={1.15}
                             >
                                 <div className={s.cardInner}>
-                                    <div
-                                        className={`${s.cardIcon} ${s.iconLapis}`}
-                                    >
-                                        <svg
-                                            width="24"
-                                            height="24"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <circle cx="12" cy="12" r="10" />
-                                            <circle cx="12" cy="12" r="6" />
-                                            <circle cx="12" cy="12" r="2" />
-                                        </svg>
-                                    </div>
                                     <h3 className={s.cardTitle}>
                                         Hiểu sâu bản chất ngôn ngữ
                                     </h3>
@@ -628,6 +604,21 @@ export default function PublicHomePage() {
                                         thi.
                                     </p>
                                     <div className={s.cardFooterMeta}>
+                                        <svg
+                                            width="16"
+                                            height="16"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <circle cx="12" cy="12" r="10" />
+                                            <circle cx="12" cy="12" r="6" />
+                                            <circle cx="12" cy="12" r="2" />
+                                        </svg>
                                         <span>Chuẩn Cambridge</span>
                                     </div>
                                 </div>
@@ -652,27 +643,8 @@ export default function PublicHomePage() {
                                 glowIntensity={1.15}
                             >
                                 <div className={s.cardInner}>
-                                    <div
-                                        className={`${s.cardIcon} ${s.iconRose}`}
-                                    >
-                                        <svg
-                                            width="24"
-                                            height="24"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                                            <circle cx="9" cy="7" r="4" />
-                                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                                        </svg>
-                                    </div>
                                     <h3 className={s.cardTitle}>
-                                        Đồng hành & Chăm sóc 1-1
+                                        Đồng hành &amp; Chăm sóc 1-1
                                     </h3>
                                     <p className={s.cardDesc}>
                                         Đội ngũ giảng viên 8.5+ cùng cố vấn học
@@ -680,6 +652,22 @@ export default function PublicHomePage() {
                                         thắc mắc và sửa bài chi tiết 24/7.
                                     </p>
                                     <div className={s.cardFooterMeta}>
+                                        <svg
+                                            width="16"
+                                            height="16"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                            <circle cx="9" cy="7" r="4" />
+                                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                                        </svg>
                                         <span>Hỗ trợ trọn đời</span>
                                     </div>
                                 </div>
@@ -690,9 +678,6 @@ export default function PublicHomePage() {
                     {/* 3 Steps Section */}
                     <RevealBlock className={s.section} id="steps">
                         <div className={s.sectionHeader}>
-                            <span className={s.sectionEyebrow}>
-                                Quy trình đơn giản
-                            </span>
                             <h2 className={s.sectionHeading}>
                                 3 bước bắt đầu dễ dàng
                             </h2>
@@ -828,9 +813,6 @@ export default function PublicHomePage() {
                     {/* Featured Courses Section */}
                     <RevealBlock className={s.section} id="courses">
                         <div className={s.sectionHeader}>
-                            <span className={s.sectionEyebrow}>
-                                Chương trình đào tạo
-                            </span>
                             <h2 className={s.sectionHeading}>
                                 Các khóa học nổi bật
                             </h2>
@@ -951,9 +933,6 @@ export default function PublicHomePage() {
                     {/* Interactive FAQ Section */}
                     <RevealBlock className={s.section} id="faq">
                         <div className={s.sectionHeader}>
-                            <span className={s.sectionEyebrow}>
-                                Giải đáp thắc mắc
-                            </span>
                             <h2 className={s.sectionHeading}>
                                 Câu hỏi thường gặp
                             </h2>
@@ -984,9 +963,9 @@ export default function PublicHomePage() {
                                         }}
                                     >
                                         <div className={s.faqQuestionRow}>
-                                            <h4 className={s.faqQuestion}>
+                                            <h3 className={s.faqQuestion}>
                                                 {faq.q}
-                                            </h4>
+                                            </h3>
                                             <span className={s.faqToggleIcon}>
                                                 <ChevronDownIcon
                                                     open={isOpen}

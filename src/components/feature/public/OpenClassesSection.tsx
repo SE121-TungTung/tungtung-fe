@@ -169,7 +169,6 @@ export function OpenClassesSection({
     return (
         <div className={s.wrapper}>
             <div className={s.sectionHeader}>
-                <span className={s.sectionEyebrow}>Lịch khai giảng</span>
                 <h2 className={s.sectionHeading}>Lớp đang mở tuyển sinh</h2>
                 <p className={s.sectionSubtitle}>
                     Chọn lớp học phù hợp với trình độ và hình thức học của bạn

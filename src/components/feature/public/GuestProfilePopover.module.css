@@ -330,7 +330,12 @@
     padding: 8px 12px;
     border-radius: 999px;
     border: none;
-    background: var(--bg-brand-gradient);
+    background: linear-gradient(
+        111deg,
+        #b91c2e 0%,
+        #9e1f38 48%,
+        var(--color-brand-primary, #175676) 100%
+    );
     color: var(--primitive-white, #ffffff);
     font-family: inherit;
     font-size: 13px;

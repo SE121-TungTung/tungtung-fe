@@ -13,18 +13,6 @@
     gap: 10px;
 }
 
-.sectionEyebrow {
-    font-size: 13px;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.08em;
-    color: var(--color-brand-primary);
-}
-
-:global([data-theme='dark']) .sectionEyebrow {
-    color: var(--primitive-cyan-500);
-}
-
 .sectionHeading {
     font-size: clamp(28px, 4.5vw, 40px);
     line-height: 1.15;
