@@ -116,6 +116,103 @@ export function applyChatbotStreamPacket(
     return next
 }
 
+function humanizeFormulaExpression(expr: string): string {
+    return expr
+        .replace(/\\(?:rightarrow|to)\b/g, '→')
+        .replace(/\\Rightarrow\b/g, '⇒')
+        .replace(/\\leftrightarrow\b/g, '↔')
+        .replace(/\\times\b/g, '×')
+        .replace(/\\geq\b/g, '≥')
+        .replace(/\\leq\b/g, '≤')
+        .replace(/\\neq\b/g, '≠')
+        .replace(/\\(?:text|mathrm|mathbf)\{([^}]*)\}/g, '$1')
+        .replace(/([A-Za-z])_\{ed\}/g, '$1-ed')
+        .replace(/_\{([^}]+)\}/g, '$1')
+        .replace(/_([A-Za-z0-9/]+)/g, '$1')
+        .replace(/\^\{([^}]+)\}/g, '^$1')
+        .replace(/\s+/g, ' ')
+        .trim()
+}
+
+function toInlineCodeFormula(rawInner: string): string {
+    const cleaned = humanizeFormulaExpression(rawInner).replace(/`/g, "'")
+    return cleaned ? `\`${cleaned}\`` : rawInner
+}
+
+export function normalizeChatbotMarkdown(raw: string): string {
+    if (!raw) return ''
+
+    const codeSegments = raw.split(/(```[\s\S]*?```|`[^`\n]+`)/g)
+    return codeSegments
+        .map((segment, index) => {
+            if (index % 2 === 1) {
+                return segment
+            }
+
+            const withoutDisplayMath = segment.replace(
+                /\$\$\s*([\s\S]+?)\s*\$\$/g,
+                (_match, inner: string) => toInlineCodeFormula(inner)
+            )
+
+            return withoutDisplayMath.replace(
+                /\$(?!\s)([^$\n]+?)(?<!\s)\$/g,
+                (match, inner: string) => {
+                    const trimmed = inner.trim()
+                    if (/^\d[\d,.]*$/.test(trimmed)) {
+                        return match
+                    }
+                    return toInlineCodeFormula(trimmed)
+                }
+            )
+        })
+        .join('')
+}
+
+export function formatCitationSnippet(raw: string): string {
+    if (!raw) return ''
+
+    let text = raw.replace(/\r\n?/g, '\n')
+
+    // Unwrap Markdown links [label](url) -> label
+    text = text.replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+
+    // Humanize display & inline LaTeX math expressions
+    text = text
+        .replace(/\$\$\s*([\s\S]+?)\s*\$\$/g, (_m, inner: string) =>
+            humanizeFormulaExpression(inner)
+        )
+        .replace(/\$(?!\s)([^$\n]+?)(?<!\s)\$/g, (match, inner: string) => {
+            const trimmed = inner.trim()
+            if (/^\d[\d,.]*$/.test(trimmed)) {
+                return match
+            }
+            return humanizeFormulaExpression(trimmed)
+        })
+
+    // Remove table separator rows/sequences such as |---|---|
+    text = text.replace(/\|\s*:?-{2,}:?\s*(?:\|\s*:?-{2,}:?\s*)+\|?/g, ' ')
+
+    // Strip Markdown heading hashes, blockquotes, and emphasis/code tokens
+    text = text
+        .replace(/(?:^|\s)#{1,6}\s+/g, ' ')
+        .replace(/(?:^|\s)>\s+/g, ' ')
+        .replace(/\*\*|__|~~|`/g, '')
+        .replace(/(^|\s)\*+(?=\S)/g, '$1')
+        .replace(/(\S)\*+(?=\s|$)/g, '$1')
+
+    // Replace remaining table pipes with subtle middle-dots
+    text = text
+        .replace(/\s*\|\s*/g, ' · ')
+        .replace(/(?:^·\s*|\s*·$)/g, '')
+        .replace(/(?:·\s*){2,}/g, '· ')
+
+    // Collapse whitespace & strip leftover unbalanced asterisks from truncation
+    text = text.replace(/\s+/g, ' ').trim()
+    text = text.replace(/\s*\*\s*$/g, '').trim()
+
+    return text
+}
+
 export interface ChatbotResponse {
     reply: string
     sources?: ChatbotSourceCitation[]
@@ -141,7 +238,11 @@ export interface UploadResponse {
 export type DocStatus = 'processing' | 'completed' | 'failed'
 
 export type DocumentAudience =
-    'public' | 'student' | 'teacher' | 'staff' | 'admin'
+    | 'public'
+    | 'student'
+    | 'teacher'
+    | 'staff'
+    | 'admin'
 
 export interface ChatbotDocument {
     id: string

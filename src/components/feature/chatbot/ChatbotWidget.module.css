@@ -178,11 +178,13 @@
 }
 
 .markdownBody code {
-    background: rgba(23, 86, 118, 0.08);
-    padding: 1px 4px;
-    border-radius: 4px;
+    background: rgba(23, 86, 118, 0.09);
+    color: var(--color-brand-primary, #175676);
+    padding: 1.5px 6px;
+    border-radius: 5px;
     font-family: var(--primitive-font-mono, monospace);
-    font-size: 0.82rem;
+    font-size: 0.81rem;
+    font-weight: 600;
 }
 
 .markdownBody table {
@@ -370,4 +372,92 @@
 
 .ctaButton:hover {
     background-color: var(--color-brand-secondary-hover, #df5361);
+}
+
+/* Dark theme adjustments */
+:global([data-theme='dark']) .chatWindow {
+    background: #0f172a;
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 20px 44px rgba(0, 0, 0, 0.65);
+}
+
+:global([data-theme='dark']) .chatBody {
+    background-color: #0b1329;
+}
+
+:global([data-theme='dark']) .emptyState {
+    color: rgba(226, 238, 248, 0.78);
+}
+
+:global([data-theme='dark']) .aiMsg .messageBubble {
+    background-color: #162238;
+    border-color: rgba(255, 255, 255, 0.12);
+    color: rgba(248, 250, 252, 0.94);
+}
+
+:global([data-theme='dark']) .markdownBody strong {
+    color: var(--primitive-cyan-500, #4ba3c3);
+}
+
+:global([data-theme='dark']) .markdownBody code {
+    background: rgba(75, 163, 195, 0.18);
+    color: #e0f2fe;
+}
+
+:global([data-theme='dark']) .citationBox {
+    border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+:global([data-theme='dark']) .citationBadge {
+    color: var(--primitive-cyan-500, #4ba3c3);
+    background: rgba(75, 163, 195, 0.14);
+}
+
+:global([data-theme='dark']) .citationDropdown {
+    background: #0f172a;
+    border-color: rgba(255, 255, 255, 0.12);
+}
+
+:global([data-theme='dark']) .citationPillItem {
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, 0.14);
+    color: rgba(226, 238, 248, 0.85);
+}
+
+:global([data-theme='dark']) .citationPillActive {
+    background: var(--primitive-cyan-500, #4ba3c3);
+    border-color: var(--primitive-cyan-500, #4ba3c3);
+    color: #0b1329;
+}
+
+:global([data-theme='dark']) .citationCardTitle {
+    color: rgba(248, 250, 252, 0.95);
+}
+
+:global([data-theme='dark']) .citationCardSnippet {
+    color: rgba(203, 213, 225, 0.85);
+}
+
+:global([data-theme='dark']) .chatFooter {
+    background: #0f172a;
+    border-top-color: rgba(255, 255, 255, 0.12);
+}
+
+:global([data-theme='dark']) .inputField {
+    background: #1e293b;
+    border-color: rgba(255, 255, 255, 0.16);
+    color: rgba(248, 250, 252, 0.94);
+}
+
+:global([data-theme='dark']) .ctaOverlay {
+    background: linear-gradient(
+        to top,
+        rgba(11, 19, 41, 0.98) 40%,
+        rgba(11, 19, 41, 0.72) 70%,
+        rgba(11, 19, 41, 0) 100%
+    );
+}
+
+:global([data-theme='dark']) .ctaBox {
+    background: #162238;
 }

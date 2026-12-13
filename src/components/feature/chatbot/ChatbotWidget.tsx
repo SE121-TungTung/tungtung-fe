@@ -1,7 +1,11 @@
 import React, { useState, useRef, useEffect, useCallback } from 'react'
 import { publicApi } from '@/lib/public'
 import { API, getAccessToken } from '@/lib/api'
-import type { ChatbotSourceCitation } from '@/lib/chatbot'
+import {
+    formatCitationSnippet,
+    normalizeChatbotMarkdown,
+    type ChatbotSourceCitation,
+} from '@/lib/chatbot'
 import { useSession } from '@/stores/session.store'
 import { useNavigate } from 'react-router-dom'
 import RobotIcon from '@/assets/Robot.svg'
@@ -61,7 +65,9 @@ const WidgetCitationBadge = ({
                             {sources[activeIdx].title}
                         </div>
                         <p className={s.citationCardSnippet}>
-                            &ldquo;{sources[activeIdx].snippet}&rdquo;
+                            &ldquo;
+                            {formatCitationSnippet(sources[activeIdx].snippet)}
+                            &rdquo;
                         </p>
                     </div>
                 </div>
@@ -165,6 +171,41 @@ export default function ChatbotWidget() {
                 const decoder = new TextDecoder('utf-8')
                 let buffer = ''
 
+                const processSseLine = (rawLine: string) => {
+                    const cleanLine = rawLine.trim()
+                    if (!cleanLine.startsWith('data: ')) return
+                    try {
+                        const parsed = JSON.parse(cleanLine.substring(6)) as {
+                            sources?: ChatbotSourceCitation[]
+                            text?: string
+                        }
+                        const hasSources = Array.isArray(parsed.sources)
+                        const deltaText =
+                            typeof parsed.text === 'string' ? parsed.text : ''
+                        if (!hasSources && !deltaText) return
+
+                        setMessages((prev) => {
+                            if (prev.length === 0) return prev
+                            const lastIdx = prev.length - 1
+                            const last = prev[lastIdx]
+                            if (!last || last.role !== 'assistant') return prev
+                            const next = [...prev]
+                            next[lastIdx] = {
+                                ...last,
+                                ...(hasSources
+                                    ? { sources: parsed.sources }
+                                    : {}),
+                                ...(deltaText
+                                    ? { content: last.content + deltaText }
+                                    : {}),
+                            }
+                            return next
+                        })
+                    } catch {
+                        // ignore malformed chunk
+                    }
+                }
+
                 while (true) {
                     const { value, done } = await reader.read()
                     if (done) break
@@ -174,40 +215,12 @@ export default function ChatbotWidget() {
                     buffer = lines.pop() || ''
 
                     for (const line of lines) {
-                        const cleanLine = line.trim()
-                        if (cleanLine.startsWith('data: ')) {
-                            try {
-                                const parsed = JSON.parse(
-                                    cleanLine.substring(6)
-                                )
-                                if (
-                                    parsed.sources &&
-                                    Array.isArray(parsed.sources)
-                                ) {
-                                    setMessages((prev) => {
-                                        const next = [...prev]
-                                        const last = next[next.length - 1]
-                                        if (last && last.role === 'assistant') {
-                                            last.sources = parsed.sources
-                                        }
-                                        return next
-                                    })
-                                }
-                                if (parsed.text) {
-                                    setMessages((prev) => {
-                                        const next = [...prev]
-                                        const last = next[next.length - 1]
-                                        if (last && last.role === 'assistant') {
-                                            last.content += parsed.text
-                                        }
-                                        return next
-                                    })
-                                }
-                            } catch {
-                                // ignore malformed chunk
-                            }
-                        }
+                        processSseLine(line)
                     }
+                }
+
+                if (buffer.trim()) {
+                    processSseLine(buffer)
                 }
             } else {
                 const fallback = await publicApi.chatbotAsk(
@@ -332,7 +345,9 @@ export default function ChatbotWidget() {
                                                             remarkGfm,
                                                         ]}
                                                     >
-                                                        {msg.content}
+                                                        {normalizeChatbotMarkdown(
+                                                            msg.content
+                                                        )}
                                                     </ReactMarkdown>
                                                 ) : isLoading &&
                                                   idx ===

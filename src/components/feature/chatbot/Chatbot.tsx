@@ -4,6 +4,8 @@ import s from './Chatbot.module.css'
 import { API, getAccessToken } from '@/lib/api'
 import {
     applyChatbotStreamPacket,
+    formatCitationSnippet,
+    normalizeChatbotMarkdown,
     type AgentToolCallEvent,
     type AgentUiActionEvent,
     type ChatbotSourceCitation,
@@ -108,7 +110,11 @@ const CitationBadgeGroup = ({
                                 </span>
                             </div>
                             <p className={s.citationSnippet}>
-                                &ldquo;{sources[selectedIdx].snippet}&rdquo;
+                                &ldquo;
+                                {formatCitationSnippet(
+                                    sources[selectedIdx].snippet
+                                )}
+                                &rdquo;
                             </p>
                             <div className={s.citationMeta}>
                                 <span>
@@ -219,7 +225,7 @@ const MessageList = memo(
                                         <ReactMarkdown
                                             remarkPlugins={[remarkGfm]}
                                         >
-                                            {msg.text}
+                                            {normalizeChatbotMarkdown(msg.text)}
                                         </ReactMarkdown>
                                     ) : isPending &&
                                       index === messages.length - 1 ? (
@@ -359,10 +365,13 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
                 if (response.status === 403 || response.status === 429) {
                     setMessages((prev) => {
                         const next = [...prev]
-                        const lastMsg = next[next.length - 1]
+                        const lastIdx = next.length - 1
+                        const lastMsg = next[lastIdx]
                         if (lastMsg && lastMsg.sender === 'bot') {
-                            lastMsg.text =
-                                '**Đã hết lượt sử dụng AI miễn phí hôm nay.**\n\nNâng cấp tài khoản hoặc đăng nhập để tiếp tục sử dụng không giới hạn nhé!'
+                            next[lastIdx] = {
+                                ...lastMsg,
+                                text: '**Đã hết lượt sử dụng AI miễn phí hôm nay.**\n\nNâng cấp tài khoản hoặc đăng nhập để tiếp tục sử dụng không giới hạn nhé!',
+                            }
                         }
                         return next
                     })
@@ -452,11 +461,15 @@ export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
             console.error('Lỗi khi streaming chatbot:', error)
             setMessages((prev) => {
                 const next = [...prev]
-                const lastMsg = next[next.length - 1]
+                const lastIdx = next.length - 1
+                const lastMsg = next[lastIdx]
                 if (lastMsg && lastMsg.sender === 'bot') {
-                    lastMsg.text =
-                        lastMsg.text ||
-                        'Xin lỗi, tôi đang gặp sự cố kết nối. Vui lòng thử lại sau.'
+                    next[lastIdx] = {
+                        ...lastMsg,
+                        text:
+                            lastMsg.text ||
+                            'Xin lỗi, tôi đang gặp sự cố kết nối. Vui lòng thử lại sau.',
+                    }
                 }
                 return next
             })
