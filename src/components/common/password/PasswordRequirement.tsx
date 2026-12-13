@@ -36,6 +36,37 @@ const requirements: Requirement[] = [
     },
 ]
 
+const CheckCircleIcon = () => (
+    <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <circle cx="12" cy="12" r="9" />
+        <polyline points="8.5 12.5 11 15 15.5 9.5" />
+    </svg>
+)
+
+const EmptyCircleIcon = () => (
+    <svg
+        width="14"
+        height="14"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        aria-hidden="true"
+    >
+        <circle cx="12" cy="12" r="9" />
+    </svg>
+)
+
 export default function PasswordRequirements({
     password,
     className = '',
@@ -45,14 +76,20 @@ export default function PasswordRequirements({
             <div className={s.title}>Yêu cầu mật khẩu:</div>
             <ul className={s.list}>
                 {requirements.map((req, index) => {
-                    const isMet = password && req.test(password)
+                    const isMet = Boolean(password && req.test(password))
                     return (
                         <li
                             key={index}
                             className={`${s.item} ${isMet ? s.itemMet : ''}`}
                         >
-                            <span className={s.icon}>{isMet ? '✓' : '○'}</span>
-                            {req.label}
+                            <span className={s.icon}>
+                                {isMet ? (
+                                    <CheckCircleIcon />
+                                ) : (
+                                    <EmptyCircleIcon />
+                                )}
+                            </span>
+                            <span>{req.label}</span>
                         </li>
                     )
                 })}

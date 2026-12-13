@@ -1,10 +1,9 @@
 import { useState, useEffect } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useUIStore } from '@/stores/ui.store'
-import { publicApi } from '@/lib/public'
-import { useGuestSession } from '@/stores/guestSession.store'
 import { Tooltip } from '@/components/core/Tooltip'
 import { BrandLogo } from '@/components/common/brand/BrandLogo'
+import GuestProfilePopover from '@/components/feature/public/GuestProfilePopover'
 import s from './PublicHomePage.module.css'
 
 const SunIcon = () => (
@@ -17,6 +16,7 @@ const SunIcon = () => (
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
+        aria-hidden="true"
     >
         <circle cx="12" cy="12" r="5" />
         <line x1="12" y1="1" x2="12" y2="3" />
@@ -40,20 +40,46 @@ const MoonIcon = () => (
         strokeWidth="2"
         strokeLinecap="round"
         strokeLinejoin="round"
+        aria-hidden="true"
     >
         <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
     </svg>
 )
 
+const UserCircleIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <circle cx="12" cy="12" r="10" />
+        <circle cx="12" cy="10" r="3" />
+        <path d="M7 20.662V19a2 2 0 0 1 2-2h6a2 2 0 0 1 2 2v1.662" />
+    </svg>
+)
+
 export default function PublicHeader() {
     const navigate = useNavigate()
-    const { theme, setTheme } = useUIStore()
-    const guestSessionId = useGuestSession((st) => st.guestSessionId)
+    const location = useLocation()
+    const {
+        theme,
+        setTheme,
+        isGuestProfileOpen,
+        toggleGuestProfile,
+        openGuestProfile,
+    } = useUIStore()
     const isDark = theme === 'dark'
     const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
     const [scrolled, setScrolled] = useState(false)
-    const [chatRemaining, setChatRemaining] = useState<number | null>(null)
-    const [chatLimit, setChatLimit] = useState<number>(5)
+
+    const isLandingPage = location.pathname === '/'
+    const isTestsPage = location.pathname.startsWith('/public/tests')
 
     useEffect(() => {
         const handleScroll = () => {
@@ -64,293 +90,171 @@ export default function PublicHeader() {
         return () => window.removeEventListener('scroll', handleScroll)
     }, [])
 
-    useEffect(() => {
-        let cancelled = false
-        publicApi
-            .getPublicQuota(guestSessionId || undefined)
-            .then((quota) => {
-                if (cancelled) return
-                if (typeof quota?.chatbot?.limit === 'number') {
-                    setChatLimit(quota.chatbot.limit)
-                }
-                if (typeof quota?.chatbot?.remaining === 'number') {
-                    setChatRemaining(quota.chatbot.remaining)
-                }
-            })
-            .catch(() => {
-                // Non-blocking quota badge fetch
-            })
-        return () => {
-            cancelled = true
-        }
-    }, [guestSessionId])
-
     const toggleTheme = () => {
         setTheme(isDark ? 'light' : 'dark')
     }
 
-    const scrollTo = (id: string) => {
+    const handleGo = (path: string) => {
         setMobileMenuOpen(false)
-        const el = document.getElementById(id)
-        if (el) {
-            el.scrollIntoView({ behavior: 'smooth', block: 'start' })
-        } else {
-            navigate(`/#${id}`)
-        }
+        navigate(path)
     }
 
     return (
-        <header className={`${s.headerWrapper} ${scrolled ? s.scrolled : ''}`}>
-            <div className={s.header}>
-                {/* Brand Logo */}
-                <Link
-                    to="/"
-                    className={s.logoGroup}
-                    aria-label="TungTung — Trang chủ"
-                >
-                    <BrandLogo height={38} alt="TungTung" />
-                </Link>
+        <>
+            <header
+                className={`${s.headerWrapper} ${scrolled ? s.scrolled : ''}`}
+            >
+                <div className={s.header}>
+                    {/* Brand Logo */}
+                    <Link
+                        to="/"
+                        className={s.logoGroup}
+                        aria-label="TungTung — Trang chủ"
+                    >
+                        <BrandLogo height={38} alt="TungTung" />
+                    </Link>
 
-                {/* Desktop Nav Links */}
-                <nav className={s.navLinks} aria-label="Main Navigation">
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('features')}
-                        className={s.navLink}
-                    >
-                        Tại sao chọn TungTung
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('steps')}
-                        className={s.navLink}
-                    >
-                        Lộ trình 3 bước
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('courses')}
-                        className={s.navLink}
-                    >
-                        Khóa học
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('open-classes')}
-                        className={s.navLink}
-                    >
-                        Lịch khai giảng
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('faq')}
-                        className={s.navLink}
-                    >
-                        Hỏi đáp
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('consultation')}
-                        className={s.navLink}
-                    >
-                        Tư vấn
-                    </button>
-                </nav>
-
-                {/* Right Action Group */}
-                <div className={s.headerActions}>
-                    {/* Theme Toggle Button (Ref from /login AuthLayout) */}
-                    <Tooltip
-                        placement="bottom"
-                        content={
-                            isDark
-                                ? 'Chuyển sang giao diện Sáng'
-                                : 'Chuyển sang giao diện Tối'
-                        }
-                    >
+                    {/* Minimal Primary Navigation */}
+                    <nav className={s.navLinks} aria-label="Main Navigation">
                         <button
                             type="button"
-                            onClick={toggleTheme}
-                            className={s.themeToggleBtn}
-                            aria-label={
+                            onClick={() => handleGo('/')}
+                            className={`${s.navLink} ${isLandingPage ? s.navLinkActive : ''}`}
+                        >
+                            Giới thiệu
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleGo('/public/tests')}
+                            className={`${s.navLink} ${isTestsPage ? s.navLinkActive : ''}`}
+                        >
+                            Thi thử IELTS
+                        </button>
+                    </nav>
+
+                    {/* Right Action Group: Sáng/Tối, Profile, Đăng nhập */}
+                    <div className={s.headerActions}>
+                        <Tooltip
+                            placement="bottom"
+                            content={
                                 isDark
                                     ? 'Chuyển sang giao diện Sáng'
                                     : 'Chuyển sang giao diện Tối'
                             }
                         >
-                            <span className={s.themeIconWrapper}>
-                                {isDark ? <SunIcon /> : <MoonIcon />}
-                            </span>
-                            <span className={s.themeToggleText}>
-                                {isDark ? 'Sáng' : 'Tối'}
-                            </span>
-                        </button>
-                    </Tooltip>
+                            <button
+                                type="button"
+                                onClick={toggleTheme}
+                                className={s.themeToggleBtn}
+                                aria-label={
+                                    isDark
+                                        ? 'Chuyển sang giao diện Sáng'
+                                        : 'Chuyển sang giao diện Tối'
+                                }
+                            >
+                                <span className={s.themeIconWrapper}>
+                                    {isDark ? <SunIcon /> : <MoonIcon />}
+                                </span>
+                                <span className={s.themeToggleText}>
+                                    {isDark ? 'Sáng' : 'Tối'}
+                                </span>
+                            </button>
+                        </Tooltip>
 
-                    <button
-                        type="button"
-                        onClick={() => navigate('/public/tests')}
-                        className={s.headerTestBtn}
-                    >
-                        Thi thử IELTS
-                    </button>
-
-                    <button
-                        type="button"
-                        onClick={() => navigate('/public/profile')}
-                        className={s.headerProfileBtn}
-                    >
-                        <span>Hồ sơ khách</span>
-                        {chatRemaining !== null && (
-                            <span className={s.headerQuotaBadge}>
-                                {chatRemaining}/{chatLimit}
-                            </span>
-                        )}
-                    </button>
-
-                    <button
-                        type="button"
-                        className={s.headerRegisterBtn}
-                        onClick={() => navigate('/register')}
-                    >
-                        Đăng ký
-                    </button>
-
-                    <button
-                        type="button"
-                        className={s.headerLoginBtn}
-                        onClick={() => navigate('/login')}
-                    >
-                        Đăng nhập
-                    </button>
-
-                    {/* Mobile Hamburger Button */}
-                    <button
-                        type="button"
-                        className={s.mobileMenuBtn}
-                        onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-                        aria-label="Toggle Menu"
-                    >
-                        <svg
-                            width="20"
-                            height="20"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
+                        <button
+                            type="button"
+                            onClick={toggleGuestProfile}
+                            className={`${s.headerProfileBtn} ${isGuestProfileOpen ? s.headerProfileBtnActive : ''}`}
+                            aria-expanded={isGuestProfileOpen}
+                            aria-haspopup="dialog"
                         >
-                            {mobileMenuOpen ? (
-                                <>
-                                    <line x1="18" y1="6" x2="6" y2="18" />
-                                    <line x1="6" y1="6" x2="18" y2="18" />
-                                </>
-                            ) : (
-                                <>
-                                    <line x1="3" y1="12" x2="21" y2="12" />
-                                    <line x1="3" y1="6" x2="21" y2="6" />
-                                    <line x1="3" y1="18" x2="21" y2="18" />
-                                </>
-                            )}
-                        </svg>
-                    </button>
-                </div>
-            </div>
+                            <UserCircleIcon />
+                            <span>Profile</span>
+                        </button>
 
-            {/* Mobile Nav Dropdown */}
-            {mobileMenuOpen && (
-                <div className={s.mobileNavDropdown}>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('features')}
-                        className={s.mobileNavLink}
-                    >
-                        Tại sao chọn TungTung
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('steps')}
-                        className={s.mobileNavLink}
-                    >
-                        Lộ trình 3 bước
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('courses')}
-                        className={s.mobileNavLink}
-                    >
-                        Khóa học nổi bật
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('open-classes')}
-                        className={s.mobileNavLink}
-                    >
-                        Lịch khai giảng
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('faq')}
-                        className={s.mobileNavLink}
-                    >
-                        Câu hỏi thường gặp
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => scrollTo('consultation')}
-                        className={s.mobileNavLink}
-                    >
-                        Đăng ký tư vấn
-                    </button>
-                    <div className={s.mobileNavDivider} />
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMobileMenuOpen(false)
-                            navigate('/public/tests')
-                        }}
-                        className={s.mobileNavAction}
-                    >
-                        Thi thử IELTS trực tuyến
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMobileMenuOpen(false)
-                            navigate('/public/profile')
-                        }}
-                        className={s.mobileNavAction}
-                    >
-                        Hồ sơ khách
-                        {chatRemaining !== null
-                            ? ` (${chatRemaining}/${chatLimit})`
-                            : ''}
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMobileMenuOpen(false)
-                            navigate('/register')
-                        }}
-                        className={s.headerRegisterBtn}
-                        style={{ width: '100%' }}
-                    >
-                        Đăng ký
-                    </button>
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setMobileMenuOpen(false)
-                            navigate('/login')
-                        }}
-                        className={s.headerLoginBtn}
-                        style={{ width: '100%' }}
-                    >
-                        Đăng nhập
-                    </button>
+                        <button
+                            type="button"
+                            className={s.headerLoginBtn}
+                            onClick={() => handleGo('/login')}
+                        >
+                            Đăng nhập
+                        </button>
+
+                        {/* Mobile Hamburger Button */}
+                        <button
+                            type="button"
+                            className={s.mobileMenuBtn}
+                            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+                            aria-label="Toggle Menu"
+                        >
+                            <svg
+                                width="20"
+                                height="20"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
+                                {mobileMenuOpen ? (
+                                    <>
+                                        <line x1="18" y1="6" x2="6" y2="18" />
+                                        <line x1="6" y1="6" x2="18" y2="18" />
+                                    </>
+                                ) : (
+                                    <>
+                                        <line x1="3" y1="12" x2="21" y2="12" />
+                                        <line x1="3" y1="6" x2="21" y2="6" />
+                                        <line x1="3" y1="18" x2="21" y2="18" />
+                                    </>
+                                )}
+                            </svg>
+                        </button>
+                    </div>
                 </div>
-            )}
-        </header>
+
+                {/* Mobile Nav Dropdown */}
+                {mobileMenuOpen && (
+                    <div className={s.mobileNavDropdown}>
+                        <button
+                            type="button"
+                            onClick={() => handleGo('/')}
+                            className={s.mobileNavLink}
+                        >
+                            Giới thiệu
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => handleGo('/public/tests')}
+                            className={s.mobileNavLink}
+                        >
+                            Thi thử IELTS
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => {
+                                setMobileMenuOpen(false)
+                                openGuestProfile()
+                            }}
+                            className={s.mobileNavLink}
+                        >
+                            Profile
+                        </button>
+                        <div className={s.mobileNavDivider} />
+                        <button
+                            type="button"
+                            onClick={() => handleGo('/login')}
+                            className={s.headerLoginBtn}
+                            style={{ width: '100%' }}
+                        >
+                            Đăng nhập
+                        </button>
+                    </div>
+                )}
+            </header>
+
+            <GuestProfilePopover />
+        </>
     )
 }

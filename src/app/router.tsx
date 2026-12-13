@@ -230,8 +230,6 @@ import GuestTestTakerWrapper from '@/pages/public/GuestTestTakerWrapper'
 import GuestTestResultPage from '@/pages/public/GuestTestResultPage'
 import RootEntryRoute from '@/pages/public/RootEntryRoute'
 
-const GuestProfilePage = lazy(() => import('@/pages/public/GuestProfilePage'))
-
 export const router = createBrowserRouter([
     {
         element: (
@@ -283,7 +281,7 @@ export const router = createBrowserRouter([
             { path: '/public/tests', element: <GuestTestListPage /> },
             {
                 path: '/public/profile',
-                element: withSuspense(GuestProfilePage),
+                element: <Navigate to="/" replace />,
             },
             {
                 path: '/public/tests/:testId/take/:attemptId',

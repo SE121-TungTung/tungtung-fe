@@ -217,6 +217,14 @@ export function RegisterPage() {
                             >
                                 Tiếp tục
                             </Button>
+                            <div className={s.divider}>
+                                <span>hoặc</span>
+                            </div>
+                            <GoogleOAuthButton
+                                label="Tiếp tục với Google"
+                                redirectAfterLogin={safeRedirect}
+                                disabled={isProcessing}
+                            />
                             <div className={s.footerLinkRow}>
                                 <span>Đã có tài khoản?</span>
                                 <Link to={loginHref} className={s.footerLink}>
@@ -236,16 +244,6 @@ export function RegisterPage() {
                             <div className={s.fieldSpacer} />
                         </>
                     )}
-
-                    <GoogleOAuthButton
-                        label="Tiếp tục với Google"
-                        redirectAfterLogin={safeRedirect}
-                        disabled={isProcessing}
-                    />
-
-                    <div className={s.divider}>
-                        <span>hoặc đăng ký bằng Email</span>
-                    </div>
 
                     <InputField
                         label="Họ và tên"

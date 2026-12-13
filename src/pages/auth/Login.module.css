@@ -14,7 +14,7 @@
 
 .rememberCheck {
     font-size: var(--primitive-text-sm);
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--color-text-secondary);
 }
 
 .forgotLink {
@@ -66,7 +66,7 @@
     display: flex;
     align-items: center;
     gap: 12px;
-    margin: var(--primitive-space-4) 0;
+    margin: 0;
     color: var(--color-text-secondary);
     font-size: var(--primitive-text-xs, 12px);
     font-weight: var(--primitive-font-medium, 500);
@@ -89,7 +89,7 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    margin-top: var(--primitive-space-4);
+    margin-top: 2px;
     font-size: var(--primitive-text-sm, 14px);
     color: var(--color-text-secondary);
 }

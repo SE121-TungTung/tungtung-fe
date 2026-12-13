@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { PublicClass } from '@/lib/public'
 import BorderGlow from '@/components/effect/BorderGlow'
 import s from './OpenClassesSection.module.css'
@@ -9,6 +9,7 @@ export interface OpenClassesSectionProps {
     isDark?: boolean
     formatLevel: (level: string) => string
     onSelectClass: (cls: PublicClass) => void
+    externalLevelFilter?: { level: string; seq: number } | null
 }
 
 type ModeFilter = 'all' | 'online' | 'offline'
@@ -130,9 +131,17 @@ export function OpenClassesSection({
     isDark = false,
     formatLevel,
     onSelectClass,
+    externalLevelFilter = null,
 }: OpenClassesSectionProps) {
     const [modeFilter, setModeFilter] = useState<ModeFilter>('all')
     const [levelFilter, setLevelFilter] = useState<string>('all')
+
+    useEffect(() => {
+        if (externalLevelFilter?.level) {
+            setModeFilter('all')
+            setLevelFilter(externalLevelFilter.level)
+        }
+    }, [externalLevelFilter])
 
     const uniqueLevels = useMemo(() => {
         const seen = new Set<string>()

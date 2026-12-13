@@ -7,6 +7,7 @@ import { useSession } from '@/stores/session.store'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { homePathByRole } from '@/utils/role'
 import { useGuestSession } from '@/stores/guestSession.store'
+import { useUIStore } from '@/stores/ui.store'
 import { useState } from 'react'
 import InputField from '@/components/common/input/InputField'
 import Button from '@/components/common/button/Button'
@@ -28,6 +29,8 @@ export function LoginPage() {
     const navigate = useNavigate()
     const [searchParams] = useSearchParams()
     const { guestSessionId, clearGuestSessionId } = useGuestSession()
+    const theme = useUIStore((st) => st.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [apiError, setApiError] = useState<string | undefined>()
     const safeRedirect = sanitizeRelativeRedirect(searchParams.get('redirect'))
     const registerHref = safeRedirect
@@ -169,6 +172,14 @@ export function LoginPage() {
                         >
                             Đăng nhập
                         </Button>
+                        <div className={s.divider}>
+                            <span>hoặc</span>
+                        </div>
+                        <GoogleOAuthButton
+                            label="Tiếp tục với Google"
+                            redirectAfterLogin={safeRedirect}
+                            disabled={isSubmitting || mutation.isPending}
+                        />
                         <div className={s.registerRow}>
                             <span>Chưa có tài khoản?</span>
                             <Link to={registerHref} className={s.registerLink}>
@@ -178,22 +189,12 @@ export function LoginPage() {
                     </>
                 }
             >
-                <GoogleOAuthButton
-                    label="Tiếp tục với Google"
-                    redirectAfterLogin={safeRedirect}
-                    disabled={isSubmitting || mutation.isPending}
-                />
-
-                <div className={s.divider}>
-                    <span>hoặc đăng nhập bằng Email</span>
-                </div>
-
                 {/* Email Field */}
                 <InputField
                     label="Email"
                     type="email"
                     placeholder="Nhập email của bạn"
-                    mode="light"
+                    mode={uiMode}
                     aria-describedby={errors.email ? emailMsgId : undefined}
                     {...register('email', {
                         required: 'Email không hợp lệ',
@@ -217,7 +218,7 @@ export function LoginPage() {
                     type="password"
                     enablePasswordToggle={true}
                     placeholder="Nhập mật khẩu"
-                    mode="dark"
+                    mode={uiMode}
                     aria-describedby={errors.password ? passMsgId : undefined}
                     {...register('password')}
                 />

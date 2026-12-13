@@ -177,6 +177,7 @@ const skills: {
 export default function GuestTestListPage() {
     const { getGuestSessionId } = useGuestSession()
     const theme = useUIStore((state) => state.theme)
+    const openGuestProfile = useUIStore((state) => state.openGuestProfile)
     const uiMode = theme === 'dark' ? 'dark' : 'light'
     const navigate = useNavigate()
     const { alert } = useDialog()
@@ -635,7 +636,7 @@ export default function GuestTestListPage() {
                             <ButtonGhost
                                 mode={uiMode}
                                 size="sm"
-                                onClick={() => navigate('/public/profile')}
+                                onClick={openGuestProfile}
                             >
                                 Lịch sử bài thi &amp; Hạn mức
                             </ButtonGhost>
