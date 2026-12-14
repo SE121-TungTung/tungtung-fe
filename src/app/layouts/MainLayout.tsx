@@ -34,6 +34,9 @@ export const MainLayout = () => {
     const { data: systemStreak } = useSystemStreak(isLearner)
     const streakFrame = toAvatarFrameProp(systemStreak?.current_tier)
     const currentPath = location.pathname
+    const isMessagesRoute =
+        currentPath.startsWith('/messages') ||
+        currentPath.startsWith('/student/messages')
     const navItems = useMemo(
         () => getNavItems(userRole, currentPath, navigate),
         [userRole, currentPath, navigate]
@@ -94,18 +97,24 @@ export const MainLayout = () => {
             {/* 3. Floating Pomodoro (dành cho học viên, ẩn khi mở Chatbot) */}
             {isLearner && <FloatingPomodoro hidden={isChatOpen} />}
 
-            {/* 4. Global Chatbot */}
-            <button
-                className={s.floatingBtn}
-                onClick={() => setChatOpen(isChatOpen ? false : true)}
-                title="Chat với AI"
-            >
-                {/* Thay bằng icon Chat/Robot của bạn */}
-                <img src={RobotIcon} alt="Chatbot" />
-            </button>
+            {/* 4. Global Chatbot (ẩn trên trang /messages vì đã tích hợp trực tiếp) */}
+            {!isMessagesRoute && (
+                <>
+                    <button
+                        className={s.floatingBtn}
+                        onClick={() => setChatOpen(!isChatOpen)}
+                        title="Chat với AI"
+                        aria-label="Chat với AI"
+                    >
+                        <img src={RobotIcon} alt="Chatbot" />
+                    </button>
 
-            {/* Cửa sổ Chatbot */}
-            <Chatbot isOpen={isChatOpen} onClose={() => setChatOpen(false)} />
+                    <Chatbot
+                        isOpen={isChatOpen}
+                        onClose={() => setChatOpen(false)}
+                    />
+                </>
+            )}
 
             {/* Hỏi làm tiếp nếu có phiên thi đang làm dở */}
             <ActiveExamEntryPrompt />

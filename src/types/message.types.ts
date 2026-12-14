@@ -145,6 +145,8 @@ export interface Message {
     isPending?: boolean
 }
 
+export const AI_ASSISTANT_CONVERSATION_ID = '__tungtung_ai_assistant__'
+
 export interface Conversation {
     id: string
     name: string
@@ -166,6 +168,7 @@ export interface Conversation {
     isMuted?: boolean
     isAdmin?: boolean
     isCenterSupport?: boolean
+    isAiAssistant?: boolean
 }
 
 // ============================================

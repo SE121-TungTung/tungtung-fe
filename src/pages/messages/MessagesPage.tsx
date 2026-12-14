@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { messageApi } from '@/lib/message'
 import { ConversationList } from '@/components/feature/messages/ConversationList'
 import { ChatWindow } from '@/components/feature/messages/ChatWindow'
+import { AiAssistantChatWindow } from '@/components/feature/messages/AiAssistantChatWindow'
 import { ChatDetailsPanel } from '@/components/feature/messages/ChatDetailsPanel'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { NewChatModal } from '@/components/feature/messages/NewChatModal'
@@ -12,7 +13,17 @@ import {
     MessageEmptyIcon,
     PlusIcon,
 } from '@/components/feature/messages/MessageIcons'
-import type { Conversation } from '@/types/message.types'
+import {
+    AI_ASSISTANT_CONVERSATION_ID,
+    type Conversation,
+} from '@/types/message.types'
+import {
+    AI_CHAT_UPDATED_EVENT,
+    getChatbotStorageKey,
+    readStoredChatbotMessages,
+    type PortalChatMessage,
+} from '@/hooks/useChatbotSession'
+import { useUIStore } from '@/stores/ui.store'
 import {
     useLocation,
     useParams,
@@ -53,6 +64,45 @@ export default function MessagesPage() {
     const [isCreatingChat, setIsCreatingChat] = useState(false)
     const [isOpeningCenterSupport, setIsOpeningCenterSupport] = useState(false)
     const [isAdmin, setIsAdmin] = useState(false)
+    const [aiMessagesPreview, setAiMessagesPreview] = useState<
+        PortalChatMessage[]
+    >(() => readStoredChatbotMessages(currentUserId))
+
+    useEffect(() => {
+        setAiMessagesPreview(readStoredChatbotMessages(currentUserId))
+        const targetKey = getChatbotStorageKey(currentUserId)
+        const handleAiUpdate = (event: Event) => {
+            const detail = (event as CustomEvent<{ key?: string }>).detail
+            if (!detail?.key || detail.key === targetKey) {
+                setAiMessagesPreview(readStoredChatbotMessages(currentUserId))
+            }
+        }
+        window.addEventListener(AI_CHAT_UPDATED_EVENT, handleAiUpdate)
+        return () =>
+            window.removeEventListener(AI_CHAT_UPDATED_EVENT, handleAiUpdate)
+    }, [currentUserId])
+
+    const aiConversation = useMemo<Conversation>(() => {
+        const latest = aiMessagesPreview[aiMessagesPreview.length - 1]
+        const fallbackIso = new Date().toISOString()
+        return {
+            id: AI_ASSISTANT_CONVERSATION_ID,
+            name: 'Trợ lý ảo TungTung AI',
+            isGroup: false,
+            type: 'direct',
+            unreadCount: 0,
+            participants: [],
+            isAiAssistant: true,
+            lastMessage: latest
+                ? {
+                      id: latest.id,
+                      content: latest.text || 'Đang phản hồi...',
+                      createdAt: latest.createdAt || fallbackIso,
+                  }
+                : undefined,
+            updatedAt: latest?.createdAt || fallbackIso,
+        }
+    }, [aiMessagesPreview])
 
     const {
         data: conversations = [],
@@ -78,8 +128,14 @@ export default function MessagesPage() {
         () =>
             activeTab === 'center' && isAdminStaff
                 ? centerConversations
-                : conversations,
-        [activeTab, isAdminStaff, centerConversations, conversations]
+                : [aiConversation, ...conversations],
+        [
+            activeTab,
+            isAdminStaff,
+            centerConversations,
+            aiConversation,
+            conversations,
+        ]
     )
 
     const totalCenterUnread = useMemo(
@@ -102,7 +158,8 @@ export default function MessagesPage() {
         Boolean(activeConversationId) &&
         !isGuest &&
         !(isAdminStaff && activeTab === 'center') &&
-        !baseConversation?.isCenterSupport
+        !baseConversation?.isCenterSupport &&
+        !baseConversation?.isAiAssistant
 
     const { data: detailedConversation } = useQuery({
         queryKey: ['conversationDetails', activeConversationId],
@@ -193,7 +250,26 @@ export default function MessagesPage() {
     const { userId: routeUserId } = useParams<{ userId: string }>()
     const [searchParams] = useSearchParams()
     const centerLearnerId = searchParams.get('centerLearnerId')
+    const chatParam = searchParams.get('chat')
+    const pendingChatPrompt = useUIStore((st) => st.pendingChatPrompt)
     const navigate = useNavigate()
+
+    useEffect(() => {
+        if (chatParam === 'ai') {
+            setActiveTab('personal')
+            setActiveConversationId(AI_ASSISTANT_CONVERSATION_ID)
+            setIsDetailsOpen(false)
+            navigate('/messages', { replace: true })
+        }
+    }, [chatParam, navigate])
+
+    useEffect(() => {
+        if (pendingChatPrompt) {
+            setActiveTab('personal')
+            setActiveConversationId(AI_ASSISTANT_CONVERSATION_ID)
+            setIsDetailsOpen(false)
+        }
+    }, [pendingChatPrompt])
 
     useEffect(() => {
         if (!isAdminStaff || !centerLearnerId) return
@@ -344,7 +420,10 @@ export default function MessagesPage() {
 
     const asCenterMode = isAdminStaff && activeTab === 'center'
     const hideDetailsButton =
-        isGuest || asCenterMode || Boolean(activeConversation?.isCenterSupport)
+        isGuest ||
+        asCenterMode ||
+        Boolean(activeConversation?.isCenterSupport) ||
+        Boolean(activeConversation?.isAiAssistant)
 
     if (error) {
         return (
@@ -463,7 +542,14 @@ export default function MessagesPage() {
 
                     {/* 2. CHAT WINDOW */}
                     <section className={s.chatPanel}>
-                        {activeConversation ? (
+                        {activeConversation?.isAiAssistant ? (
+                            <AiAssistantChatWindow
+                                onCloseChat={() => {
+                                    setActiveConversationId(null)
+                                    setIsDetailsOpen(false)
+                                }}
+                            />
+                        ) : activeConversation ? (
                             <ChatWindow
                                 key={activeConversation.id}
                                 conversation={activeConversation}
@@ -501,18 +587,37 @@ export default function MessagesPage() {
                                 </p>
                                 <div className={s.emptyActions}>
                                     {isGuest ? (
-                                        <ButtonPrimary
-                                            size="sm"
-                                            leftIcon={
-                                                <MessageEmptyIcon size={15} />
-                                            }
-                                            onClick={handleOpenCenterSupport}
-                                            disabled={isOpeningCenterSupport}
-                                        >
-                                            {isOpeningCenterSupport
-                                                ? 'Đang mở...'
-                                                : 'Nhắn tin với Trung tâm'}
-                                        </ButtonPrimary>
+                                        <>
+                                            <ButtonPrimary
+                                                size="sm"
+                                                leftIcon={
+                                                    <MessageEmptyIcon
+                                                        size={15}
+                                                    />
+                                                }
+                                                onClick={
+                                                    handleOpenCenterSupport
+                                                }
+                                                disabled={
+                                                    isOpeningCenterSupport
+                                                }
+                                            >
+                                                {isOpeningCenterSupport
+                                                    ? 'Đang mở...'
+                                                    : 'Nhắn tin với Trung tâm'}
+                                            </ButtonPrimary>
+                                            <ButtonPrimary
+                                                size="sm"
+                                                variant="outline"
+                                                onClick={() =>
+                                                    handleSelectConversation(
+                                                        AI_ASSISTANT_CONVERSATION_ID
+                                                    )
+                                                }
+                                            >
+                                                Chat với TungTung AI
+                                            </ButtonPrimary>
+                                        </>
                                     ) : (
                                         <>
                                             {!asCenterMode && (
@@ -549,6 +654,19 @@ export default function MessagesPage() {
                                                     {isOpeningCenterSupport
                                                         ? 'Đang kết nối...'
                                                         : 'Nhắn tin Trung tâm'}
+                                                </ButtonPrimary>
+                                            )}
+                                            {!asCenterMode && (
+                                                <ButtonPrimary
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() =>
+                                                        handleSelectConversation(
+                                                            AI_ASSISTANT_CONVERSATION_ID
+                                                        )
+                                                    }
+                                                >
+                                                    Chat với TungTung AI
                                                 </ButtonPrimary>
                                             )}
                                         </>

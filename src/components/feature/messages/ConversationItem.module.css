@@ -199,6 +199,52 @@
     flex-shrink: 0;
 }
 
+.aiAvatarBadge {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--primitive-radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(
+        135deg,
+        var(--primitive-lapis-500, #175676) 0%,
+        var(--primitive-cyan-500, #4ba3c3) 100%
+    );
+    border: 1.5px solid rgba(75, 163, 195, 0.42);
+}
+
+.aiAvatarBadge img {
+    width: 22px;
+    height: 22px;
+    filter: brightness(0) invert(1);
+    display: block;
+}
+
+.aiTag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--primitive-radius-full);
+    font-size: 0.65rem;
+    font-weight: var(--primitive-font-semibold, 600);
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary) 12%,
+        transparent
+    );
+    color: var(--color-brand-primary);
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary) 24%, transparent);
+    flex-shrink: 0;
+}
+
+:global([data-theme='dark']) .aiTag {
+    background: rgba(75, 163, 195, 0.16);
+    color: var(--color-brand-accent);
+    border-color: rgba(75, 163, 195, 0.34);
+}
+
 .groupAvatarPlaceholder {
     width: 44px;
     height: 44px;
@@ -216,7 +262,53 @@
         color-mix(in oklab, var(--color-brand-primary) 26%, transparent);
 }
 
-:global([data-theme='dark']) .groupAvatarPlaceholder {
+:global([data-theme='dark']) .aiAvatarBadge {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--primitive-radius-full);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: linear-gradient(
+        135deg,
+        var(--primitive-lapis-500, #175676) 0%,
+        var(--primitive-cyan-500, #4ba3c3) 100%
+    );
+    border: 1.5px solid rgba(75, 163, 195, 0.42);
+}
+
+.aiAvatarBadge img {
+    width: 22px;
+    height: 22px;
+    filter: brightness(0) invert(1);
+    display: block;
+}
+
+.aiTag {
+    display: inline-flex;
+    align-items: center;
+    padding: 1px 6px;
+    border-radius: var(--primitive-radius-full);
+    font-size: 0.65rem;
+    font-weight: var(--primitive-font-semibold, 600);
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary) 12%,
+        transparent
+    );
+    color: var(--color-brand-primary);
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary) 24%, transparent);
+    flex-shrink: 0;
+}
+
+:global([data-theme='dark']) .aiTag {
+    background: rgba(75, 163, 195, 0.16);
+    color: var(--color-brand-accent);
+    border-color: rgba(75, 163, 195, 0.34);
+}
+
+.groupAvatarPlaceholder {
     background: rgba(75, 163, 195, 0.16);
     color: var(--color-brand-accent);
     border-color: rgba(132, 198, 231, 0.3);
