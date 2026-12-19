@@ -2,6 +2,7 @@ import React from 'react'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { StatusBadge } from '@/components/common/typography/StatusBadge'
 import { type CertificateEligibility } from '@/lib/certificates'
+import { API } from '@/lib/api'
 import s from '../ClassDetailModal.module.css'
 
 interface ClassCertificatesTabProps {
@@ -228,7 +229,7 @@ export const ClassCertificatesTab: React.FC<ClassCertificatesTabProps> = ({
                                                                         'http'
                                                                     )
                                                                         ? e.certificate_url
-                                                                        : `${import.meta.env.VITE_API_URL || 'http://localhost:8000'}${e.certificate_url}`
+                                                                        : `${API.replace(/\/$/, '')}${e.certificate_url}`
                                                                 window.open(
                                                                     fullUrl,
                                                                     '_blank'
