@@ -121,6 +121,51 @@
     line-height: 1.4;
 }
 
+.toggleRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.toggleCheckbox {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--color-brand-primary);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.charCounter {
+    font-size: 12px;
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-secondary);
+}
+
+.textareaInput {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    line-height: 1.5;
+    border: 1px solid var(--color-border-default);
+    border-radius: var(--radius-md);
+    background-color: var(--color-surface-page);
+    color: var(--color-text-primary);
+    resize: vertical;
+    outline: none;
+    transition: all 0.2s ease;
+    margin-top: 4px;
+}
+
+.textareaInput:focus {
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px
+        color-mix(in oklab, var(--color-focus-ring) 18%, transparent);
+}
+
 .actions {
     display: flex;
     justify-content: flex-end;

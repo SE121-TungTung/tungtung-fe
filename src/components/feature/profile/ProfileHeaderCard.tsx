@@ -2,6 +2,7 @@ import React from 'react'
 import s from './ProfileHeaderCard.module.css'
 import Card from '@/components/common/card/Card'
 import { UserAvatar } from '@/components/common/avatar'
+import type { User } from '@/types/auth'
 
 import EmailIcon from '@/assets/Mail.svg'
 import RoleIcon from '@/assets/User Circle.svg'
@@ -9,18 +10,20 @@ import JoinIcon from '@/assets/Calendar.svg'
 import PhoneIcon from '@/assets/Contact Phone Mail.svg'
 
 interface ProfileHeaderCardProps {
-    user: any
+    user: User
 }
 
 const formatRole = (role: string) => {
     const roles: Record<string, string> = {
-        student: 'Học sinh',
-        teacher: 'Giáo viên',
+        student: 'Học viên',
+        guest_student: 'Tài khoản miễn phí',
+        guest: 'Khách trải nghiệm',
+        teacher: 'Giảng viên',
         office_admin: 'Quản trị viên (Văn phòng)',
         center_admin: 'Quản trị viên (Trung tâm)',
         system_admin: 'Quản trị viên (Hệ thống)',
     }
-    return roles[role] || role
+    return roles[role] || 'Người dùng'
 }
 
 const formatDate = (dateString: string) => {

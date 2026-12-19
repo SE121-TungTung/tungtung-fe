@@ -106,21 +106,79 @@ export const confirmPasswordReset = (body: PasswordResetConfirmPayload) =>
         body: JSON.stringify(body),
     })
 
-export type DualHookPayload = {
-    guest_session_id: string
-    full_name: string
+export type RegisterOtpPayload = {
     email: string
-    phone?: string
-    password?: string
-    intent?: string
+    full_name: string
 }
 
-export const submitDualHook = async (body: DualHookPayload) => {
+export type RegisterOtpResponse = {
+    sent: boolean
+    sandbox_mode: boolean
+    mode: string
+    expires_in_seconds: number
+}
+
+export type RegisterPayload = {
+    full_name: string
+    email: string
+    password: string
+    phone?: string
+    otp_code?: string
+    guest_session_id?: string
+}
+
+function unwrapApiData<T>(res: { success: boolean; data: T } | T): T {
+    if (res && typeof res === 'object' && 'data' in res && 'success' in res) {
+        return (res as { success: boolean; data: T }).data
+    }
+    return res as T
+}
+
+export const requestRegisterOtp = async (
+    body: RegisterOtpPayload
+): Promise<RegisterOtpResponse> => {
     const res = await api<
-        { success: boolean; data: LoginResponse } | LoginResponse
-    >('/api/v1/auth/dual-hook', {
+        { success: boolean; data: RegisterOtpResponse } | RegisterOtpResponse
+    >('/api/v1/auth/register/request-otp', {
         method: 'POST',
         body: JSON.stringify(body),
     })
-    return ('data' in res && 'success' in res ? res.data : res) as LoginResponse
+    return unwrapApiData(res)
+}
+
+export const registerAccount = async (
+    body: RegisterPayload
+): Promise<LoginResponse> => {
+    const res = await api<
+        { success: boolean; data: LoginResponse } | LoginResponse
+    >('/api/v1/auth/register', {
+        method: 'POST',
+        body: JSON.stringify({
+            full_name: body.full_name,
+            email: body.email,
+            password: body.password,
+            ...(body.phone ? { phone: body.phone } : {}),
+            ...(body.otp_code ? { otp_code: body.otp_code } : {}),
+            ...(body.guest_session_id
+                ? { guest_session_id: body.guest_session_id }
+                : {}),
+        }),
+    })
+    return unwrapApiData(res)
+}
+
+export const exchangeSupabaseOAuth = async (
+    supabaseAccessToken: string,
+    guestSessionId?: string
+): Promise<LoginResponse> => {
+    const res = await api<
+        { success: boolean; data: LoginResponse } | LoginResponse
+    >('/api/v1/auth/oauth/supabase', {
+        method: 'POST',
+        body: JSON.stringify({
+            supabase_access_token: supabaseAccessToken,
+            ...(guestSessionId ? { guest_session_id: guestSessionId } : {}),
+        }),
+    })
+    return unwrapApiData(res)
 }

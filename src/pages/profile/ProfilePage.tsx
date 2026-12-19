@@ -119,10 +119,7 @@ export default function ProfilePage() {
                 {/* --- Nội dung Tab --- */}
                 <div className={s.tabContent}>
                     {activeTab === 'overview' && (
-                        <ProfileOverview
-                            user={userData}
-                            role={userRole as any}
-                        />
+                        <ProfileOverview user={userData} role={userRole} />
                     )}
                     {activeTab === 'edit' && (
                         <ProfileEditor

@@ -68,6 +68,9 @@ export const ConversationList: React.FC<ConversationListProps> = ({
 
     const sortedConversations = useMemo(() => {
         return [...filteredConversations].sort((a, b) => {
+            if (Boolean(a.isAiAssistant) !== Boolean(b.isAiAssistant)) {
+                return a.isAiAssistant ? -1 : 1
+            }
             const dateA = new Date(a.updatedAt).getTime()
             const dateB = new Date(b.updatedAt).getTime()
             return dateB - dateA

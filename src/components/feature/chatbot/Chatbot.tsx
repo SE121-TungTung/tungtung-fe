@@ -1,183 +1,41 @@
-import React, { useState, useRef, useEffect, memo } from 'react'
+import React, { useRef, useEffect, useState, useCallback, memo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import s from './Chatbot.module.css'
-import { API, getAccessToken } from '@/lib/api'
 import {
-    applyChatbotStreamPacket,
-    type AgentToolCallEvent,
-    type AgentUiActionEvent,
-    type ChatbotSourceCitation,
-    type ChatbotStreamPacket,
-    type RetrievalMode,
-} from '@/lib/chatbot'
-import { useSession } from '@/stores/session.store'
-import { useUIStore } from '@/stores/ui.store'
+    useChatbotSession,
+    type PortalChatMessage,
+} from '@/hooks/useChatbotSession'
+import { useResizableChatWindow } from '@/hooks/useResizableChatWindow'
+import { ChatbotBotMessageContent } from './ChatbotMessageItems'
+import UpgradeConsultationModal from '@/components/feature/guest/UpgradeConsultationModal'
 import CloseIcon from '@/assets/X Mark.svg'
 import SendIcon from '@/assets/Send Paper Plane.svg'
 import ResetIcon from '@/assets/Refresh History.svg'
-import BookOpenIcon from '@/assets/Book Open.svg'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import ExpandIcon from '@/assets/Expand Arrows.svg'
+import CollapseIcon from '@/assets/Collapse Arrows.svg'
 
 interface ChatbotProps {
     isOpen: boolean
     onClose: () => void
 }
 
-interface ChatMessage {
-    text: string
-    sender: 'user' | 'bot'
-    sources?: ChatbotSourceCitation[]
-    toolCalls?: AgentToolCallEvent[]
-    uiActions?: AgentUiActionEvent[]
-    fallbackNotice?: string
-    stoppedByUser?: boolean
-}
-
-const STORAGE_KEY = 'tungtung_chat_history_v2'
-const MAX_HISTORY_SEND = 6
-
-const STUDENT_QUICK_PROMPTS: ReadonlyArray<string> = [
-    'Lịch học tuần này của mình',
-    'Bài tập nào chưa nộp?',
-    'Mở trang Flashcard FSRS',
-]
-
-const GENERAL_QUICK_PROMPTS: ReadonlyArray<string> = [
-    'Lộ trình khóa IELTS Intensive',
-    'Chính sách bảo lưu & học phí',
-    'Chiến thuật IELTS Reading',
-]
-
-const CitationBadgeGroup = ({
-    sources,
-}: {
-    sources: ChatbotSourceCitation[]
-}) => {
-    const [expanded, setExpanded] = useState(false)
-    const [selectedIdx, setSelectedIdx] = useState<number | null>(null)
-
-    if (!sources || sources.length === 0) return null
-
-    return (
-        <div className={s.citationWrapper}>
-            <button
-                type="button"
-                className={`${s.citationBadgeBtn} ${expanded ? s.citationBadgeActive : ''}`}
-                onClick={() => {
-                    setExpanded((prev) => !prev)
-                    if (!expanded && selectedIdx === null) {
-                        setSelectedIdx(0)
-                    }
-                }}
-            >
-                <img
-                    src={BookOpenIcon}
-                    alt=""
-                    className={s.citationIcon}
-                    aria-hidden="true"
-                />
-                <span>Nguồn trích dẫn ({sources.length})</span>
-            </button>
-
-            {expanded && (
-                <div className={s.citationPanel}>
-                    <div className={s.citationTabs}>
-                        {sources.map((src, idx) => (
-                            <button
-                                key={`${src.doc_id}-${idx}`}
-                                type="button"
-                                className={`${s.citationTab} ${selectedIdx === idx ? s.citationTabActive : ''}`}
-                                onClick={() => setSelectedIdx(idx)}
-                            >
-                                [{idx + 1}] {src.title}
-                            </button>
-                        ))}
-                    </div>
-                    {selectedIdx !== null && sources[selectedIdx] && (
-                        <div className={s.citationDetail}>
-                            <div className={s.citationDetailHeader}>
-                                <span className={s.citationDocTitle}>
-                                    {sources[selectedIdx].title}
-                                </span>
-                                <span className={s.citationCategoryTag}>
-                                    {sources[selectedIdx].doc_category ===
-                                    'learning'
-                                        ? 'Học thuật IELTS'
-                                        : 'Quy chế & Học vụ'}
-                                </span>
-                            </div>
-                            <p className={s.citationSnippet}>
-                                &ldquo;{sources[selectedIdx].snippet}&rdquo;
-                            </p>
-                            <div className={s.citationMeta}>
-                                <span>
-                                    Tệp: {sources[selectedIdx].filename}
-                                </span>
-                            </div>
-                        </div>
-                    )}
-                </div>
-            )}
-        </div>
-    )
-}
-
-const AgentToolStatusList = ({
-    toolCalls,
-}: {
-    toolCalls?: AgentToolCallEvent[]
-}) => {
-    if (!toolCalls || toolCalls.length === 0) return null
-
-    return (
-        <div className={s.toolStatusList}>
-            {toolCalls.map((tc, idx) => {
-                const isRunning = tc.status === 'running'
-                return (
-                    <div
-                        key={`${tc.tool}-${idx}`}
-                        className={`${s.toolStatusPill} ${isRunning ? s.toolStatusRunning : s.toolStatusDone}`}
-                    >
-                        <span
-                            className={
-                                isRunning ? s.toolSpinnerDot : s.toolCheckDot
-                            }
-                            aria-hidden="true"
-                        />
-                        <span>{tc.label}</span>
-                    </div>
-                )
-            })}
-        </div>
-    )
-}
-
-const AgentNavigationBadges = ({
-    uiActions,
-    onNavigate,
-}: {
-    uiActions?: AgentUiActionEvent[]
-    onNavigate: (route: string) => void
-}) => {
-    if (!uiActions || uiActions.length === 0) return null
-
-    return (
-        <div className={s.uiActionList}>
-            {uiActions.map((act, idx) => (
-                <button
-                    key={`${act.route_key}-${idx}`}
-                    type="button"
-                    className={s.uiActionBtn}
-                    onClick={() => onNavigate(act.route)}
-                >
-                    <span>Đã chuyển đến: {act.label}</span>
-                    <span className={s.uiActionRouteTag}>{act.route}</span>
-                </button>
-            ))}
-        </div>
-    )
-}
+const OpenInMessagesIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h7" />
+        <path d="M16 3h5v5" />
+        <path d="M15 9l6-6" />
+    </svg>
+)
 
 const MessageList = memo(
     ({
@@ -185,7 +43,7 @@ const MessageList = memo(
         isPending,
         onNavigate,
     }: {
-        messages: ChatMessage[]
+        messages: PortalChatMessage[]
         isPending: boolean
         onNavigate: (route: string) => void
     }) => {
@@ -199,52 +57,17 @@ const MessageList = memo(
             <div className={s.messagesContainer}>
                 {messages.map((msg, index) => (
                     <div
-                        key={index}
+                        key={msg.id || index}
                         className={`${s.message} ${s[msg.sender]}`}
                     >
                         {msg.sender === 'bot' ? (
-                            <>
-                                {msg.toolCalls && msg.toolCalls.length > 0 && (
-                                    <AgentToolStatusList
-                                        toolCalls={msg.toolCalls}
-                                    />
-                                )}
-                                {msg.fallbackNotice && (
-                                    <div className={s.fallbackBanner}>
-                                        {msg.fallbackNotice}
-                                    </div>
-                                )}
-                                <div className={s.markdownContent}>
-                                    {msg.text ? (
-                                        <ReactMarkdown
-                                            remarkPlugins={[remarkGfm]}
-                                        >
-                                            {msg.text}
-                                        </ReactMarkdown>
-                                    ) : isPending &&
-                                      index === messages.length - 1 ? (
-                                        <div className={s.typingIndicator}>
-                                            <span className={s.typingDot} />
-                                            <span className={s.typingDot} />
-                                            <span className={s.typingDot} />
-                                        </div>
-                                    ) : null}
-                                </div>
-                                {msg.stoppedByUser && (
-                                    <div className={s.stoppedNote}>
-                                        Đã dừng giữa chừng
-                                    </div>
-                                )}
-                                {msg.uiActions && msg.uiActions.length > 0 && (
-                                    <AgentNavigationBadges
-                                        uiActions={msg.uiActions}
-                                        onNavigate={onNavigate}
-                                    />
-                                )}
-                                {msg.sources && msg.sources.length > 0 && (
-                                    <CitationBadgeGroup sources={msg.sources} />
-                                )}
-                            </>
+                            <ChatbotBotMessageContent
+                                msg={msg}
+                                isStreamingHere={
+                                    isPending && index === messages.length - 1
+                                }
+                                onNavigate={onNavigate}
+                            />
                         ) : (
                             msg.text
                         )}
@@ -258,355 +81,252 @@ const MessageList = memo(
 
 export default function Chatbot({ isOpen, onClose }: ChatbotProps) {
     const navigate = useNavigate()
-    const user = useSession((state) => state.user)
-    const pendingChatPrompt = useUIStore((state) => state.pendingChatPrompt)
-    const clearPendingChatPrompt = useUIStore(
-        (state) => state.clearPendingChatPrompt
-    )
-    const isStudentAgent = user?.role === 'student'
+    const [showUpgradeModal, setShowUpgradeModal] = useState(false)
+    const textareaRef = useRef<HTMLTextAreaElement>(null)
 
-    const [messages, setMessages] = useState<ChatMessage[]>(() => {
-        const saved = localStorage.getItem(STORAGE_KEY)
-        if (saved) {
-            try {
-                return JSON.parse(saved)
-            } catch {
-                // ignore malformed storage
-            }
-        }
-        return [
-            {
-                text: 'Xin chào! Tôi là Trợ lý ảo TungTung AI. Tôi có thể hỗ trợ bạn tra cứu lộ trình IELTS, quy chế đào tạo, xem lịch học, bài tập, thông báo hoặc chuyển nhanh đến trang bạn cần.',
-                sender: 'bot',
-            },
-        ]
-    })
+    const {
+        messages,
+        inputValue,
+        setInputValue,
+        isPending,
+        isStudentAgent,
+        isFreemiumUser,
+        quotaRemaining,
+        quotaLimit,
+        quotaExceeded,
+        quickPrompts,
+        showQuickPrompts,
+        submitQuestion,
+        stopGenerating,
+        clearChat,
+        navigateToRoute,
+    } = useChatbotSession({ consumePendingPrompt: isOpen })
 
-    const [inputValue, setInputValue] = useState('')
-    const [isPending, setIsPending] = useState(false)
-    const [retrievalMode] = useState<RetrievalMode>('hybrid_rerank')
-    const abortControllerRef = useRef<AbortController | null>(null)
+    const {
+        width,
+        height,
+        isExpanded,
+        isResizing,
+        toggleExpand,
+        handleResizePointerDown,
+    } = useResizableChatWindow()
 
-    useEffect(() => {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(messages))
-    }, [messages])
-
-    useEffect(() => {
-        return () => {
-            if (abortControllerRef.current) {
-                abortControllerRef.current.abort()
-            }
-        }
+    const adjustTextareaHeight = useCallback(() => {
+        const el = textareaRef.current
+        if (!el) return
+        el.style.height = 'auto'
+        el.style.height = `${Math.min(el.scrollHeight, 124)}px`
     }, [])
 
-    const submitQuestion = async (rawQuestion: string) => {
-        const userText = rawQuestion.trim()
-        if (!userText || isPending) return
+    useEffect(() => {
+        adjustTextareaHeight()
+    }, [inputValue, adjustTextareaHeight])
 
-        const newMessages: ChatMessage[] = [
-            ...messages,
-            { text: userText, sender: 'user' },
-        ]
-        setMessages(newMessages)
-        setInputValue('')
-        setIsPending(true)
-
-        // Add empty bot response placeholder for real-time token streaming
-        setMessages((prev) => [
-            ...prev,
-            {
-                text: '',
-                sender: 'bot',
-                sources: [],
-                toolCalls: [],
-                uiActions: [],
-            },
-        ])
-
-        const historyPayload = messages.slice(-MAX_HISTORY_SEND).map((msg) => ({
-            role: msg.sender === 'user' ? 'user' : 'model',
-            content: msg.text,
-        }))
-
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort()
+    const handleSendMessage = async (e?: React.FormEvent) => {
+        e?.preventDefault()
+        if (quotaExceeded) return
+        if (textareaRef.current) {
+            textareaRef.current.style.height = ''
         }
-        const abortController = new AbortController()
-        abortControllerRef.current = abortController
-
-        try {
-            const accessToken = getAccessToken()
-            const url = `${API.replace(/\/$/, '')}/api/v1/chatbot/ask/stream`
-
-            const response = await fetch(url, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    ...(accessToken
-                        ? { Authorization: `Bearer ${accessToken}` }
-                        : {}),
-                },
-                body: JSON.stringify({
-                    message: userText,
-                    history: historyPayload,
-                    retrieval_mode: retrievalMode,
-                    top_k: 4,
-                }),
-                signal: abortController.signal,
-            })
-
-            if (!response.ok) {
-                if (response.status === 403 || response.status === 429) {
-                    setMessages((prev) => {
-                        const next = [...prev]
-                        const lastMsg = next[next.length - 1]
-                        if (lastMsg && lastMsg.sender === 'bot') {
-                            lastMsg.text =
-                                '**Đã hết lượt sử dụng AI miễn phí hôm nay.**\n\nNâng cấp tài khoản hoặc đăng nhập để tiếp tục sử dụng không giới hạn nhé!'
-                        }
-                        return next
-                    })
-                    setIsPending(false)
-                    return
-                }
-                throw new Error('Lỗi kết nối máy chủ')
-            }
-
-            if (!response.body) {
-                throw new Error('Dữ liệu stream không khả dụng')
-            }
-
-            const reader = response.body.getReader()
-            const decoder = new TextDecoder('utf-8')
-            let buffer = ''
-
-            while (true) {
-                const { value, done } = await reader.read()
-                if (done) break
-
-                buffer += decoder.decode(value, { stream: true })
-                const lines = buffer.split('\n')
-                buffer = lines.pop() || ''
-
-                for (const line of lines) {
-                    const cleanLine = line.trim()
-                    if (cleanLine.startsWith('data: ')) {
-                        try {
-                            const parsed = JSON.parse(
-                                cleanLine.substring(6)
-                            ) as ChatbotStreamPacket
-
-                            if (
-                                parsed.ui_action?.action === 'navigate' &&
-                                parsed.ui_action.route
-                            ) {
-                                navigate(parsed.ui_action.route)
-                            }
-
-                            setMessages((prev) => {
-                                const next = [...prev]
-                                const lastMsg = next[next.length - 1]
-                                if (lastMsg && lastMsg.sender === 'bot') {
-                                    const updated = applyChatbotStreamPacket(
-                                        lastMsg,
-                                        parsed
-                                    )
-                                    next[next.length - 1] = {
-                                        ...lastMsg,
-                                        ...updated,
-                                    }
-                                }
-                                return next
-                            })
-                        } catch (err) {
-                            console.error(
-                                'Lỗi phân tích cú pháp stream chunk:',
-                                err
-                            )
-                        }
-                    }
-                }
-            }
-        } catch (error: unknown) {
-            if (error instanceof Error && error.name === 'AbortError') {
-                setMessages((prev) => {
-                    const next = [...prev]
-                    const lastMsg = next[next.length - 1]
-                    if (lastMsg && lastMsg.sender === 'bot') {
-                        const updatedToolCalls = (lastMsg.toolCalls || []).map(
-                            (tc) =>
-                                tc.status === 'running'
-                                    ? { ...tc, status: 'completed' as const }
-                                    : tc
-                        )
-                        next[next.length - 1] = {
-                            ...lastMsg,
-                            toolCalls: updatedToolCalls,
-                            stoppedByUser: true,
-                        }
-                    }
-                    return next
-                })
-                return
-            }
-            console.error('Lỗi khi streaming chatbot:', error)
-            setMessages((prev) => {
-                const next = [...prev]
-                const lastMsg = next[next.length - 1]
-                if (lastMsg && lastMsg.sender === 'bot') {
-                    lastMsg.text =
-                        lastMsg.text ||
-                        'Xin lỗi, tôi đang gặp sự cố kết nối. Vui lòng thử lại sau.'
-                }
-                return next
-            })
-        } finally {
-            setIsPending(false)
-            abortControllerRef.current = null
-        }
-    }
-
-    const handleSendMessage = async (e: React.FormEvent) => {
-        e.preventDefault()
         await submitQuestion(inputValue)
     }
 
-    useEffect(() => {
-        if (!isOpen || !pendingChatPrompt) return
-        const nextPrompt = pendingChatPrompt.trim()
-        clearPendingChatPrompt()
-        if (!nextPrompt) return
-        if (isPending) {
-            setInputValue(nextPrompt)
-            return
-        }
-        void submitQuestion(nextPrompt)
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [isOpen, pendingChatPrompt, clearPendingChatPrompt, isPending])
-
-    const handleStopGenerating = () => {
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort()
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+            e.preventDefault()
+            if (e.nativeEvent.isComposing || e.keyCode === 229) {
+                return
+            }
+            void handleSendMessage()
         }
     }
 
-    const handleClearChat = () => {
-        if (abortControllerRef.current) {
-            abortControllerRef.current.abort()
-        }
-        const defaultMsg: ChatMessage[] = [
-            {
-                text: 'Xin chào! Tôi là Trợ lý ảo TungTung AI. Tôi có thể hỗ trợ bạn tra cứu lộ trình IELTS, quy chế đào tạo, xem lịch học, bài tập, thông báo hoặc chuyển nhanh đến trang bạn cần.',
-                sender: 'bot',
-            },
-        ]
-        setMessages(defaultMsg)
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultMsg))
+    const handleOpenInMessages = () => {
+        onClose()
+        navigate('/messages?chat=ai')
     }
 
-    const quickPrompts = isStudentAgent
-        ? STUDENT_QUICK_PROMPTS
-        : GENERAL_QUICK_PROMPTS
-    const showQuickPrompts = messages.length <= 1 && !isPending
+    const windowSizeVars = {
+        '--chat-width': `${width}px`,
+        '--chat-height': `${height}px`,
+    } as React.CSSProperties
 
     return (
-        <div
-            className={`${s.overlay} ${isOpen ? s.open : ''}`}
-            onClick={onClose}
-        >
+        <>
             <div
-                className={`${s.chatWindow} ${isOpen ? s.open : ''}`}
-                onClick={(e) => e.stopPropagation()}
+                className={`${s.overlay} ${isOpen ? s.open : ''}`}
+                onClick={onClose}
             >
-                <header className={s.header}>
-                    <div className={s.headerTitleGroup}>
-                        <h4>TungTung AI</h4>
-                        <span className={s.ragModePill}>
-                            {isStudentAgent ? 'Student Agent' : 'Hybrid RAG'}
-                        </span>
-                    </div>
-                    <div className={s.headerActions}>
-                        <button
-                            type="button"
-                            onClick={handleClearChat}
-                            className={s.closeBtn}
-                            aria-label="Xóa lịch sử"
-                            title="Làm mới cuộc trò chuyện"
-                        >
-                            <img src={ResetIcon} alt="Reset" />
-                        </button>
-                        <button
-                            type="button"
-                            onClick={onClose}
-                            className={s.closeBtn}
-                            aria-label="Đóng chatbot"
-                        >
-                            <img src={CloseIcon} alt="Close" />
-                        </button>
-                    </div>
-                </header>
-
-                <MessageList
-                    messages={messages}
-                    isPending={isPending}
-                    onNavigate={(route) => navigate(route)}
-                />
-
-                {showQuickPrompts && (
-                    <div className={s.suggestionsBar}>
-                        <span className={s.suggestionsLabel}>Thử hỏi</span>
-                        <div className={s.suggestionsList}>
-                            {quickPrompts.map((prompt) => (
-                                <button
-                                    key={prompt}
-                                    type="button"
-                                    className={s.suggestionChip}
-                                    onClick={() => void submitQuestion(prompt)}
-                                >
-                                    {prompt}
-                                </button>
-                            ))}
-                        </div>
-                    </div>
-                )}
-
-                <form className={s.inputArea} onSubmit={handleSendMessage}>
-                    <input
-                        type="text"
-                        placeholder={
-                            isStudentAgent
-                                ? 'Hỏi bài tập, lịch học, mở trang hoặc tra cứu IELTS...'
-                                : 'Nhập câu hỏi về học vụ, lộ trình IELTS...'
-                        }
-                        value={inputValue}
-                        onChange={(e) => setInputValue(e.target.value)}
-                        autoFocus
+                <div
+                    className={`${s.chatWindow} ${isOpen ? s.open : ''} ${isResizing ? s.resizing : ''}`}
+                    style={windowSizeVars}
+                    onClick={(e) => e.stopPropagation()}
+                    role="dialog"
+                    aria-label="Trợ lý ảo TungTung AI"
+                >
+                    <div
+                        className={s.resizeHandle}
+                        onPointerDown={handleResizePointerDown}
+                        title="Kéo góc trên trái để thay đổi kích thước"
+                        aria-hidden="true"
                     />
-                    {isPending ? (
-                        <button
-                            type="button"
-                            className={s.stopBtn}
-                            onClick={handleStopGenerating}
-                            aria-label="Dừng trả lời"
-                            title="Dừng trả lời"
-                        >
-                            <span
-                                className={s.stopSquareIcon}
-                                aria-hidden="true"
-                            />
-                        </button>
-                    ) : (
-                        <button
-                            type="submit"
-                            className={s.sendBtn}
-                            aria-label="Gửi tin nhắn"
-                            disabled={!inputValue.trim()}
-                        >
-                            <img src={SendIcon} alt="Send" />
-                        </button>
+
+                    <header className={s.header}>
+                        <div className={s.headerTitleGroup}>
+                            <span className={s.headerTitle}>
+                                Trợ lý ảo TungTung AI
+                            </span>
+                            {isFreemiumUser &&
+                                quotaRemaining !== null &&
+                                quotaLimit !== null && (
+                                    <span className={s.quotaPill}>
+                                        Còn {quotaRemaining}/{quotaLimit} lượt
+                                    </span>
+                                )}
+                        </div>
+                        <div className={s.headerActions}>
+                            <button
+                                type="button"
+                                onClick={handleOpenInMessages}
+                                className={s.closeBtn}
+                                aria-label="Mở trong Tin nhắn"
+                                title="Mở trong trang Tin nhắn"
+                            >
+                                <OpenInMessagesIcon />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={toggleExpand}
+                                className={`${s.closeBtn} ${s.expandBtnDesktop}`}
+                                aria-label={
+                                    isExpanded
+                                        ? 'Thu gọn khung chat'
+                                        : 'Mở rộng khung chat'
+                                }
+                                title={
+                                    isExpanded
+                                        ? 'Thu gọn khung chat'
+                                        : 'Mở rộng khung chat'
+                                }
+                                aria-pressed={isExpanded}
+                            >
+                                <img
+                                    src={isExpanded ? CollapseIcon : ExpandIcon}
+                                    alt=""
+                                    aria-hidden="true"
+                                />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={clearChat}
+                                className={s.closeBtn}
+                                aria-label="Làm mới cuộc trò chuyện"
+                                title="Làm mới cuộc trò chuyện"
+                            >
+                                <img src={ResetIcon} alt="Reset" />
+                            </button>
+                            <button
+                                type="button"
+                                onClick={onClose}
+                                className={s.closeBtn}
+                                aria-label="Đóng chatbot"
+                                title="Đóng"
+                            >
+                                <img src={CloseIcon} alt="Close" />
+                            </button>
+                        </div>
+                    </header>
+
+                    <MessageList
+                        messages={messages}
+                        isPending={isPending}
+                        onNavigate={navigateToRoute}
+                    />
+
+                    {isFreemiumUser && quotaExceeded && (
+                        <div className={s.quotaCtaBar}>
+                            <span className={s.quotaCtaText}>
+                                Đã hết lượt miễn phí hôm nay.
+                            </span>
+                            <button
+                                type="button"
+                                className={s.quotaCtaBtn}
+                                onClick={() => setShowUpgradeModal(true)}
+                            >
+                                Liên hệ nâng cấp
+                            </button>
+                        </div>
                     )}
-                </form>
+
+                    {showQuickPrompts && (
+                        <div className={s.suggestionsBar}>
+                            <span className={s.suggestionsLabel}>Thử hỏi</span>
+                            <div className={s.suggestionsList}>
+                                {quickPrompts.map((prompt) => (
+                                    <button
+                                        key={prompt}
+                                        type="button"
+                                        className={s.suggestionChip}
+                                        onClick={() =>
+                                            void submitQuestion(prompt)
+                                        }
+                                    >
+                                        {prompt}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    <form className={s.inputArea} onSubmit={handleSendMessage}>
+                        <textarea
+                            ref={textareaRef}
+                            rows={1}
+                            className={s.textarea}
+                            placeholder={
+                                isStudentAgent
+                                    ? 'Hỏi bài tập, lịch học, mở trang hoặc tra cứu IELTS...'
+                                    : 'Nhập câu hỏi... (Enter gửi, Shift+Enter xuống dòng)'
+                            }
+                            value={inputValue}
+                            onChange={(e) => setInputValue(e.target.value)}
+                            onKeyDown={handleKeyDown}
+                            disabled={quotaExceeded}
+                            autoFocus
+                        />
+                        {isPending ? (
+                            <button
+                                type="button"
+                                className={s.stopBtn}
+                                onClick={stopGenerating}
+                                aria-label="Dừng trả lời"
+                                title="Dừng trả lời"
+                            >
+                                <span
+                                    className={s.stopSquareIcon}
+                                    aria-hidden="true"
+                                />
+                            </button>
+                        ) : (
+                            <button
+                                type="submit"
+                                className={s.sendBtn}
+                                aria-label="Gửi tin nhắn"
+                                title="Gửi tin nhắn"
+                                disabled={!inputValue.trim() || quotaExceeded}
+                            >
+                                <img src={SendIcon} alt="Send" />
+                            </button>
+                        )}
+                    </form>
+                </div>
             </div>
-        </div>
+
+            <UpgradeConsultationModal
+                isOpen={showUpgradeModal}
+                onClose={() => setShowUpgradeModal(false)}
+                sourceContext="CHATBOT_QUOTA_UPGRADE"
+            />
+        </>
     )
 }

@@ -18,6 +18,38 @@ import s from './PublicHomePage.module.css'
 import { Helmet } from 'react-helmet-async'
 import PublicHeader from './PublicHeader'
 import { BrandLogo } from '@/components/common/brand/BrandLogo'
+import { OpenClassesSection } from '@/components/feature/public/OpenClassesSection'
+import {
+    SectionDotNav,
+    type SectionNavItem,
+} from '@/components/feature/public/SectionDotNav'
+
+const LANDING_SECTIONS: ReadonlyArray<SectionNavItem> = [
+    { id: 'hero', label: 'Giới thiệu' },
+    { id: 'features', label: 'Tại sao chọn TungTung' },
+    { id: 'steps', label: 'Lộ trình 3 bước' },
+    { id: 'courses', label: 'Khóa học nổi bật' },
+    { id: 'open-classes', label: 'Lớp đang mở tuyển sinh' },
+    { id: 'faq', label: 'Câu hỏi thường gặp' },
+    { id: 'consultation', label: 'Đăng ký tư vấn' },
+]
+
+const CourseClockIcon = () => (
+    <svg
+        width="13"
+        height="13"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <circle cx="12" cy="12" r="10" />
+        <polyline points="12 6 12 12 16 14" />
+    </svg>
+)
 
 // Custom component for scroll reveal block
 const RevealBlock = ({
@@ -138,7 +170,12 @@ export default function PublicHomePage() {
     const isDark = theme === 'dark'
 
     const [courses, setCourses] = useState<PublicCourse[]>([])
-    const [, setClasses] = useState<PublicClass[]>([])
+    const [classes, setClasses] = useState<PublicClass[]>([])
+    const [classesLoading, setClassesLoading] = useState(true)
+    const [externalOpenClassesLevel, setExternalOpenClassesLevel] = useState<{
+        level: string
+        seq: number
+    } | null>(null)
     const [openFaq, setOpenFaq] = useState<number | null>(0)
     const [showBackToTop, setShowBackToTop] = useState(false)
 
@@ -189,10 +226,32 @@ export default function PublicHomePage() {
             } catch (error) {
                 console.error('Failed to load public data', error)
                 setCourses(DEFAULT_COURSES)
+            } finally {
+                setClassesLoading(false)
             }
         }
         fetchData()
     }, [])
+
+    const formatDateVi = (dateStr: string) => {
+        const parsed = new Date(dateStr)
+        if (Number.isNaN(parsed.getTime())) return dateStr
+        return parsed.toLocaleDateString('vi-VN', {
+            day: '2-digit',
+            month: '2-digit',
+            year: 'numeric',
+        })
+    }
+
+    const handleSelectOpenClass = (cls: PublicClass) => {
+        setFormData((prev) => ({
+            ...prev,
+            intent: `Quan tâm lớp ${cls.name} (${cls.course_name}, khai giảng ${formatDateVi(cls.start_date)})`,
+        }))
+        document
+            .getElementById('consultation')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
 
     const scrollToTop = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -257,11 +316,15 @@ export default function PublicHomePage() {
                 target_band: '',
                 intent: '',
             })
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to submit lead', error)
+            const errObj = error as {
+                response?: { data?: { message?: string } }
+                message?: string
+            }
             const msg =
-                error?.response?.data?.message ||
-                error?.message ||
+                errObj?.response?.data?.message ||
+                (error instanceof Error ? error.message : undefined) ||
                 'Có lỗi xảy ra, vui lòng thử lại sau.'
             await alert(msg)
         } finally {
@@ -271,6 +334,16 @@ export default function PublicHomePage() {
 
     const toggleFaq = (index: number) => {
         setOpenFaq(openFaq === index ? null : index)
+    }
+
+    const handleViewClassesForCourse = (level: string) => {
+        setExternalOpenClassesLevel((prev) => ({
+            level,
+            seq: (prev?.seq ?? 0) + 1,
+        }))
+        document
+            .getElementById('open-classes')
+            ?.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
 
     const displayedCourses = courses.length > 0 ? courses : DEFAULT_COURSES
@@ -321,6 +394,9 @@ export default function PublicHomePage() {
 
                 {/* Glassmorphic Fixed Header */}
                 <PublicHeader />
+
+                {/* Floating Right-Side Vertical Section Nav */}
+                <SectionDotNav sections={LANDING_SECTIONS} />
 
                 <main className={s.mainContent}>
                     {/* Hero Section */}
@@ -442,9 +518,6 @@ export default function PublicHomePage() {
                     {/* Benefits Section: Tại sao chọn TungTung */}
                     <RevealBlock className={s.section} id="features">
                         <div className={s.sectionHeader}>
-                            <span className={s.sectionEyebrow}>
-                                Ưu điểm vượt trội
-                            </span>
                             <h2 className={s.sectionHeading}>
                                 Tại sao chọn TungTung?
                             </h2>
@@ -474,23 +547,6 @@ export default function PublicHomePage() {
                                 glowIntensity={1.15}
                             >
                                 <div className={s.cardInner}>
-                                    <div
-                                        className={`${s.cardIcon} ${s.iconCyan}`}
-                                    >
-                                        <svg
-                                            width="24"
-                                            height="24"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <circle cx="12" cy="12" r="10" />
-                                            <polyline points="12 6 12 12 16 14" />
-                                        </svg>
-                                    </div>
                                     <h3 className={s.cardTitle}>
                                         Tiết kiệm 50% thời gian
                                     </h3>
@@ -500,6 +556,20 @@ export default function PublicHomePage() {
                                         đúng vào kỹ năng bạn còn thiếu.
                                     </p>
                                     <div className={s.cardFooterMeta}>
+                                        <svg
+                                            width="16"
+                                            height="16"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <circle cx="12" cy="12" r="10" />
+                                            <polyline points="12 6 12 12 16 14" />
+                                        </svg>
                                         <span>Lộ trình thông minh</span>
                                     </div>
                                 </div>
@@ -524,24 +594,6 @@ export default function PublicHomePage() {
                                 glowIntensity={1.15}
                             >
                                 <div className={s.cardInner}>
-                                    <div
-                                        className={`${s.cardIcon} ${s.iconLapis}`}
-                                    >
-                                        <svg
-                                            width="24"
-                                            height="24"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <circle cx="12" cy="12" r="10" />
-                                            <circle cx="12" cy="12" r="6" />
-                                            <circle cx="12" cy="12" r="2" />
-                                        </svg>
-                                    </div>
                                     <h3 className={s.cardTitle}>
                                         Hiểu sâu bản chất ngôn ngữ
                                     </h3>
@@ -552,6 +604,21 @@ export default function PublicHomePage() {
                                         thi.
                                     </p>
                                     <div className={s.cardFooterMeta}>
+                                        <svg
+                                            width="16"
+                                            height="16"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <circle cx="12" cy="12" r="10" />
+                                            <circle cx="12" cy="12" r="6" />
+                                            <circle cx="12" cy="12" r="2" />
+                                        </svg>
                                         <span>Chuẩn Cambridge</span>
                                     </div>
                                 </div>
@@ -576,27 +643,8 @@ export default function PublicHomePage() {
                                 glowIntensity={1.15}
                             >
                                 <div className={s.cardInner}>
-                                    <div
-                                        className={`${s.cardIcon} ${s.iconRose}`}
-                                    >
-                                        <svg
-                                            width="24"
-                                            height="24"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                        >
-                                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-                                            <circle cx="9" cy="7" r="4" />
-                                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
-                                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-                                        </svg>
-                                    </div>
                                     <h3 className={s.cardTitle}>
-                                        Đồng hành & Chăm sóc 1-1
+                                        Đồng hành &amp; Chăm sóc 1-1
                                     </h3>
                                     <p className={s.cardDesc}>
                                         Đội ngũ giảng viên 8.5+ cùng cố vấn học
@@ -604,6 +652,22 @@ export default function PublicHomePage() {
                                         thắc mắc và sửa bài chi tiết 24/7.
                                     </p>
                                     <div className={s.cardFooterMeta}>
+                                        <svg
+                                            width="16"
+                                            height="16"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                                            <circle cx="9" cy="7" r="4" />
+                                            <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                                            <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                                        </svg>
                                         <span>Hỗ trợ trọn đời</span>
                                     </div>
                                 </div>
@@ -614,9 +678,6 @@ export default function PublicHomePage() {
                     {/* 3 Steps Section */}
                     <RevealBlock className={s.section} id="steps">
                         <div className={s.sectionHeader}>
-                            <span className={s.sectionEyebrow}>
-                                Quy trình đơn giản
-                            </span>
                             <h2 className={s.sectionHeading}>
                                 3 bước bắt đầu dễ dàng
                             </h2>
@@ -752,9 +813,6 @@ export default function PublicHomePage() {
                     {/* Featured Courses Section */}
                     <RevealBlock className={s.section} id="courses">
                         <div className={s.sectionHeader}>
-                            <span className={s.sectionEyebrow}>
-                                Chương trình đào tạo
-                            </span>
                             <h2 className={s.sectionHeading}>
                                 Các khóa học nổi bật
                             </h2>
@@ -765,66 +823,116 @@ export default function PublicHomePage() {
                         </div>
 
                         <div className={s.grid3}>
-                            {displayedCourses.map((course) => (
-                                <BorderGlow
-                                    key={course.id}
-                                    className={s.cardGlowCard}
-                                    borderRadius={24}
-                                    edgeSensitivity={32}
-                                    glowColor={
-                                        isDark ? '200 85 65' : '345 80 60'
-                                    }
-                                    backgroundColor={
-                                        isDark
-                                            ? 'rgba(15, 23, 42, 0.72)'
-                                            : 'rgba(255, 255, 255, 0.72)'
-                                    }
-                                    colors={
-                                        isDark
-                                            ? ['#38bdf8', '#fb7185', '#818cf8']
-                                            : ['#d62839', '#ef325f', '#175676']
-                                    }
-                                    glowRadius={36}
-                                    glowIntensity={1.15}
-                                >
-                                    <div className={s.courseCardInner}>
-                                        <div className={s.courseCardHeader}>
-                                            <span
-                                                className={s.courseLevelBadge}
-                                            >
-                                                {formatLevel(course.level)}
-                                            </span>
-                                            <span className={s.courseDuration}>
-                                                ⏱ {course.duration_hours} giờ
-                                                học
-                                            </span>
+                            {displayedCourses.map((course) => {
+                                const matchingClass = classes.find(
+                                    (cls) =>
+                                        cls.course_id === course.id ||
+                                        cls.course_level?.toLowerCase() ===
+                                            course.level?.toLowerCase()
+                                )
+
+                                return (
+                                    <BorderGlow
+                                        key={course.id}
+                                        className={s.cardGlowCard}
+                                        borderRadius={24}
+                                        edgeSensitivity={32}
+                                        glowColor={
+                                            isDark ? '200 85 65' : '345 80 60'
+                                        }
+                                        backgroundColor={
+                                            isDark
+                                                ? 'rgba(15, 23, 42, 0.72)'
+                                                : 'rgba(255, 255, 255, 0.72)'
+                                        }
+                                        colors={
+                                            isDark
+                                                ? [
+                                                      '#38bdf8',
+                                                      '#fb7185',
+                                                      '#818cf8',
+                                                  ]
+                                                : [
+                                                      '#d62839',
+                                                      '#ef325f',
+                                                      '#175676',
+                                                  ]
+                                        }
+                                        glowRadius={36}
+                                        glowIntensity={1.15}
+                                    >
+                                        <div className={s.courseCardInner}>
+                                            <div className={s.courseCardHeader}>
+                                                <span
+                                                    className={
+                                                        s.courseLevelBadge
+                                                    }
+                                                >
+                                                    {formatLevel(course.level)}
+                                                </span>
+                                                <span
+                                                    className={s.courseDuration}
+                                                >
+                                                    <CourseClockIcon />
+                                                    <span>
+                                                        {course.duration_hours}{' '}
+                                                        giờ học
+                                                    </span>
+                                                </span>
+                                            </div>
+                                            <h3 className={s.courseTitle}>
+                                                {course.name}
+                                            </h3>
+                                            <p className={s.courseDesc}>
+                                                {course.description}
+                                            </p>
+                                            <div className={s.courseCardFooter}>
+                                                {matchingClass && (
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            s.courseSecondaryBtn
+                                                        }
+                                                        onClick={() =>
+                                                            handleViewClassesForCourse(
+                                                                matchingClass.course_level
+                                                            )
+                                                        }
+                                                    >
+                                                        Xem lớp khai giảng
+                                                    </button>
+                                                )}
+                                                <a
+                                                    href="#consultation"
+                                                    className={
+                                                        s.courseActionBtn
+                                                    }
+                                                >
+                                                    Đăng ký tư vấn
+                                                </a>
+                                            </div>
                                         </div>
-                                        <h3 className={s.courseTitle}>
-                                            {course.name}
-                                        </h3>
-                                        <p className={s.courseDesc}>
-                                            {course.description}
-                                        </p>
-                                        <div className={s.courseCardFooter}>
-                                            <a
-                                                href="#consultation"
-                                                className={s.courseActionBtn}
-                                            >
-                                                Đăng ký tư vấn
-                                            </a>
-                                        </div>
-                                    </div>
-                                </BorderGlow>
-                            ))}
+                                    </BorderGlow>
+                                )
+                            })}
                         </div>
+                    </RevealBlock>
+
+                    {/* Open Classes Section */}
+                    <RevealBlock className={s.section} id="open-classes">
+                        <OpenClassesSection
+                            classes={classes}
+                            isLoading={classesLoading}
+                            isDark={isDark}
+                            formatLevel={formatLevel}
+                            onSelectClass={handleSelectOpenClass}
+                            externalLevelFilter={externalOpenClassesLevel}
+                        />
                     </RevealBlock>
 
                     {/* Interactive FAQ Section */}
                     <RevealBlock className={s.section} id="faq">
                         <div className={s.sectionHeader}>
-                            <span className={s.sectionEyebrow}>
-                                Giải đáp thắc mắc
-                            </span>
                             <h2 className={s.sectionHeading}>
                                 Câu hỏi thường gặp
                             </h2>
@@ -855,9 +963,9 @@ export default function PublicHomePage() {
                                         }}
                                     >
                                         <div className={s.faqQuestionRow}>
-                                            <h4 className={s.faqQuestion}>
+                                            <h3 className={s.faqQuestion}>
                                                 {faq.q}
-                                            </h4>
+                                            </h3>
                                             <span className={s.faqToggleIcon}>
                                                 <ChevronDownIcon
                                                     open={isOpen}
@@ -982,6 +1090,24 @@ export default function PublicHomePage() {
                                                 setFormData({
                                                     ...formData,
                                                     target_band: e.target.value,
+                                                })
+                                            }
+                                        />
+                                    </div>
+
+                                    <div className={s.formGroup}>
+                                        <label className={s.label}>
+                                            Lớp học / Nhu cầu tư vấn
+                                        </label>
+                                        <input
+                                            className={s.input}
+                                            type="text"
+                                            placeholder="Ví dụ: Quan tâm lớp IELTS Foundation buổi tối"
+                                            value={formData.intent || ''}
+                                            onChange={(e) =>
+                                                setFormData({
+                                                    ...formData,
+                                                    intent: e.target.value,
                                                 })
                                             }
                                         />

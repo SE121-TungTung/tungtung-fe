@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
-import DualHookModal from '@/components/feature/exams/shared/DualHookModal'
 import { getAttemptStatusInfo, testApi } from '@/lib/test'
 import { useGuestSession } from '@/stores/guestSession.store'
 import { useUIStore } from '@/stores/ui.store'
@@ -48,7 +47,6 @@ export default function GuestTestResultPage() {
 
     const { getGuestSessionId } = useGuestSession()
     const [result, setResult] = useState<SubmitResult | null>(null)
-    const [showModal, setShowModal] = useState(false)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
 
@@ -543,10 +541,25 @@ export default function GuestTestResultPage() {
                                     <div className={s.freemiumActions}>
                                         <ButtonPrimary
                                             size="md"
-                                            onClick={() => setShowModal(true)}
+                                            onClick={() =>
+                                                navigate(
+                                                    `/register?redirect=${encodeURIComponent(`/student/tests/results/${attemptId}`)}&from=guest_test`
+                                                )
+                                            }
                                         >
                                             Mở khóa giải thích chi tiết
                                         </ButtonPrimary>
+                                        <ButtonGhost
+                                            mode={uiMode}
+                                            size="md"
+                                            onClick={() =>
+                                                navigate(
+                                                    `/login?redirect=${encodeURIComponent(`/student/tests/results/${attemptId}`)}`
+                                                )
+                                            }
+                                        >
+                                            Đã có tài khoản? Đăng nhập
+                                        </ButtonGhost>
                                         <ButtonGhost
                                             mode={uiMode}
                                             size="md"
@@ -561,12 +574,6 @@ export default function GuestTestResultPage() {
                             </section>
                         </main>
                     </div>
-
-                    <DualHookModal
-                        isOpen={showModal}
-                        onClose={() => setShowModal(false)}
-                        attemptId={attemptId!}
-                    />
                 </div>
             </div>
         </>

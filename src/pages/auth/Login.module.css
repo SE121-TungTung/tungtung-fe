@@ -14,7 +14,7 @@
 
 .rememberCheck {
     font-size: var(--primitive-text-sm);
-    color: rgba(255, 255, 255, 0.9);
+    color: var(--color-text-secondary);
 }
 
 .forgotLink {
@@ -60,4 +60,54 @@
 
 [data-theme='dark'] .forgotLink:hover {
     color: var(--primitive-cyan-600);
+}
+
+.divider {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 0;
+    color: var(--color-text-secondary);
+    font-size: var(--primitive-text-xs, 12px);
+    font-weight: var(--primitive-font-medium, 500);
+}
+
+.divider::before,
+.divider::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--glass-panel-border, rgba(15, 23, 42, 0.14));
+}
+
+:global([data-theme='dark']) .divider {
+    color: rgba(255, 255, 255, 0.65);
+}
+
+.registerRow {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    margin-top: 2px;
+    font-size: var(--primitive-text-sm, 14px);
+    color: var(--color-text-secondary);
+}
+
+.registerLink {
+    color: var(--color-brand-primary);
+    font-weight: var(--primitive-font-medium, 500);
+    text-decoration: none;
+}
+
+.registerLink:hover {
+    text-decoration: underline;
+}
+
+:global([data-theme='dark']) .registerRow {
+    color: rgba(255, 255, 255, 0.78);
+}
+
+:global([data-theme='dark']) .registerLink {
+    color: var(--primitive-cyan-500);
 }

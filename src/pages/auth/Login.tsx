@@ -7,6 +7,7 @@ import { useSession } from '@/stores/session.store'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { homePathByRole } from '@/utils/role'
 import { useGuestSession } from '@/stores/guestSession.store'
+import { useUIStore } from '@/stores/ui.store'
 import { useState } from 'react'
 import InputField from '@/components/common/input/InputField'
 import Button from '@/components/common/button/Button'
@@ -16,6 +17,8 @@ import FormCard from '@/components/common/form/FormCard'
 import AuthLayout from './AuthLayout'
 import s from './Login.module.css'
 import { getMe } from '@/lib/users'
+import { sanitizeRelativeRedirect } from '@/lib/supabase'
+import GoogleOAuthButton from '@/components/feature/auth/GoogleOAuthButton'
 
 const emailMsgId = 'email-msg'
 const passMsgId = 'pass-msg'
@@ -26,7 +29,13 @@ export function LoginPage() {
     const navigate = useNavigate()
     const [searchParams] = useSearchParams()
     const { guestSessionId, clearGuestSessionId } = useGuestSession()
+    const theme = useUIStore((st) => st.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [apiError, setApiError] = useState<string | undefined>()
+    const safeRedirect = sanitizeRelativeRedirect(searchParams.get('redirect'))
+    const registerHref = safeRedirect
+        ? `/register?redirect=${encodeURIComponent(safeRedirect)}`
+        : '/register'
 
     const {
         register,
@@ -71,39 +80,44 @@ export function LoginPage() {
                 }
 
                 // Navigate to safe redirect target or role dashboard
-                const rawRedirect = searchParams.get('redirect')
-                const safeRedirect =
-                    rawRedirect &&
-                    rawRedirect.startsWith('/') &&
-                    !rawRedirect.startsWith('//')
-                        ? rawRedirect
-                        : null
                 const redirectPath = safeRedirect || homePathByRole(me.role)
                 navigate(redirectPath, { replace: true })
-            } catch (e: any) {
+            } catch (e: unknown) {
                 console.error('Failed to fetch user info', e)
                 setApiError(
                     'Không thể tải thông tin người dùng. Vui lòng thử lại.'
                 )
             }
         },
-        onError: (error: any) => {
+        onError: (error: unknown) => {
             console.error('Login error:', error)
+
+            const errObj = error as {
+                status?: number
+                code?: string
+                message?: string
+            }
 
             // Parse error message
             let errorMessage = 'Đăng nhập thất bại'
 
-            if (error?.status === 401) {
+            if (errObj?.code === 'OAUTH_ONLY_ACCOUNT') {
+                errorMessage =
+                    errObj.message ||
+                    'Tài khoản này đăng nhập bằng Google. Vui lòng tiếp tục với Google hoặc dùng Quên mật khẩu để thiết lập mật khẩu.'
+            } else if (errObj?.status === 401) {
                 // Unauthorized - wrong credentials
                 errorMessage = 'Email hoặc mật khẩu không chính xác'
-            } else if (error?.status === 403) {
+            } else if (errObj?.status === 403) {
                 // Forbidden - account not active
                 errorMessage = 'Tài khoản chưa được kích hoạt hoặc đã bị khóa'
-            } else if (error?.message) {
+            } else if (errObj?.message) {
                 // Use backend error message if available
-                const msg = error.message.toLowerCase()
+                const msg = errObj.message.toLowerCase()
 
-                if (
+                if (msg.includes('google') || msg.includes('oauth')) {
+                    errorMessage = errObj.message
+                } else if (
                     msg.includes('email') ||
                     msg.includes('password') ||
                     msg.includes('incorrect')
@@ -115,7 +129,7 @@ export function LoginPage() {
                     errorMessage =
                         'Lỗi kết nối. Vui lòng kiểm tra internet và thử lại.'
                 } else {
-                    errorMessage = error.message
+                    errorMessage = errObj.message
                 }
             } else if (!navigator.onLine) {
                 errorMessage =
@@ -145,18 +159,34 @@ export function LoginPage() {
                 onSubmit={handleSubmit(onSubmit)}
                 actionsAlign="stretch"
                 actions={
-                    <Button
-                        type="submit"
-                        tone="brand"
-                        variant="gradient"
-                        size="lg"
-                        shape="rounded"
-                        glow
-                        loading={isSubmitting || mutation.isPending}
-                        disabled={isSubmitting || mutation.isPending}
-                    >
-                        Đăng nhập
-                    </Button>
+                    <>
+                        <Button
+                            type="submit"
+                            tone="brand"
+                            variant="gradient"
+                            size="lg"
+                            shape="rounded"
+                            glow
+                            loading={isSubmitting || mutation.isPending}
+                            disabled={isSubmitting || mutation.isPending}
+                        >
+                            Đăng nhập
+                        </Button>
+                        <div className={s.divider}>
+                            <span>hoặc</span>
+                        </div>
+                        <GoogleOAuthButton
+                            label="Tiếp tục với Google"
+                            redirectAfterLogin={safeRedirect}
+                            disabled={isSubmitting || mutation.isPending}
+                        />
+                        <div className={s.registerRow}>
+                            <span>Chưa có tài khoản?</span>
+                            <Link to={registerHref} className={s.registerLink}>
+                                Đăng ký miễn phí
+                            </Link>
+                        </div>
+                    </>
                 }
             >
                 {/* Email Field */}
@@ -164,7 +194,7 @@ export function LoginPage() {
                     label="Email"
                     type="email"
                     placeholder="Nhập email của bạn"
-                    mode="light"
+                    mode={uiMode}
                     aria-describedby={errors.email ? emailMsgId : undefined}
                     {...register('email', {
                         required: 'Email không hợp lệ',
@@ -188,7 +218,7 @@ export function LoginPage() {
                     type="password"
                     enablePasswordToggle={true}
                     placeholder="Nhập mật khẩu"
-                    mode="dark"
+                    mode={uiMode}
                     aria-describedby={errors.password ? passMsgId : undefined}
                     {...register('password')}
                 />

@@ -43,6 +43,7 @@ export interface BackendConversationResponse {
     last_message?: BackendLastMessage | null
     description?: string | null
     member_count?: number
+    is_center_support?: boolean
 }
 
 export interface BackendGroupDetailResponse {
@@ -76,6 +77,15 @@ export interface BackendMessageResponse {
         email?: string
         avatar_url?: string | null
     }
+    acted_by_user_id?: string | null
+    acted_by?: {
+        id: string
+        first_name?: string
+        last_name?: string
+        full_name?: string
+        email?: string
+        avatar_url?: string | null
+    } | null
 }
 
 export interface BackendChatHistoryMessage {
@@ -128,10 +138,14 @@ export interface Message {
     messageType?: string
     status?: MessageStatus
     sender?: Participant
+    actedByUserId?: string | null
+    actedBy?: Participant | null
     isRead?: boolean
     isStarred?: boolean
     isPending?: boolean
 }
+
+export const AI_ASSISTANT_CONVERSATION_ID = '__tungtung_ai_assistant__'
 
 export interface Conversation {
     id: string
@@ -153,6 +167,8 @@ export interface Conversation {
     memberCount?: number
     isMuted?: boolean
     isAdmin?: boolean
+    isCenterSupport?: boolean
+    isAiAssistant?: boolean
 }
 
 // ============================================
@@ -163,6 +179,7 @@ export interface SendMessagePayload {
     room_id?: string
     receiver_id?: string
     content: string
+    as_center?: boolean
 }
 
 export interface CreateGroupPayload {
@@ -287,7 +304,9 @@ export interface WSOutgoingSendMessage {
 }
 
 export type WSOutgoingMessage =
-    WSOutgoingPing | WSOutgoingTyping | WSOutgoingSendMessage
+    | WSOutgoingPing
+    | WSOutgoingTyping
+    | WSOutgoingSendMessage
 
 // ============================================
 // USER SEARCH TYPES

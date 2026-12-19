@@ -10,6 +10,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { messageApi } from '@/lib/message'
 import { useDialog } from '@/hooks/useDialog'
 import { BellOffIcon, MoreHorizontalIcon, UsersGroupIcon } from './MessageIcons'
+import { formatCitationSnippet } from '@/lib/chatbot'
+import RobotIcon from '@/assets/Robot.svg'
 
 interface ConversationItemProps {
     conversation: Conversation
@@ -60,16 +62,20 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
         }
     }, [conversation.lastMessage?.createdAt])
 
+    const isAiAssistant = Boolean(conversation.isAiAssistant)
+
     const messagePreview = useMemo(() => {
         if (!conversation.lastMessage?.content) {
             return 'Chưa có tin nhắn'
         }
-        const content = conversation.lastMessage.content
+        const rawContent = isAiAssistant
+            ? formatCitationSnippet(conversation.lastMessage.content)
+            : conversation.lastMessage.content
         const maxLength = 50
-        return content.length > maxLength
-            ? `${content.substring(0, maxLength)}...`
-            : content
-    }, [conversation.lastMessage?.content])
+        return rawContent.length > maxLength
+            ? `${rawContent.substring(0, maxLength)}...`
+            : rawContent
+    }, [conversation.lastMessage?.content, isAiAssistant])
 
     const muteMutation = useMutation({
         mutationFn: () =>
@@ -90,6 +96,7 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
     })
 
     const handleContextMenu = (e: React.MouseEvent) => {
+        if (isAiAssistant) return
         e.preventDefault()
         e.stopPropagation()
         setContextMenu({ x: e.clientX, y: e.clientY })
@@ -143,7 +150,18 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                 }}
             >
                 <div className={s.avatarWrapper}>
-                    {conversation.isGroup ? (
+                    {isAiAssistant ? (
+                        <>
+                            <div className={s.aiAvatarBadge} aria-hidden="true">
+                                <img src={RobotIcon} alt="" />
+                            </div>
+                            <span
+                                className={s.onlineBadge}
+                                title="Luôn sẵn sàng"
+                                aria-label="Luôn sẵn sàng"
+                            />
+                        </>
+                    ) : conversation.isGroup ? (
                         conversation.avatarUrl ? (
                             <UserAvatar
                                 userId={conversation.id}
@@ -196,6 +214,9 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                             <span className={s.name} title={displayName}>
                                 {displayName}
                             </span>
+                            {isAiAssistant && (
+                                <span className={s.aiTag}>AI</span>
+                            )}
                             {conversation.isMuted && (
                                 <span
                                     className={s.mutedIcon}
@@ -229,18 +250,20 @@ export const ConversationItem: React.FC<ConversationItemProps> = ({
                     </div>
                 </div>
 
-                <button
-                    type="button"
-                    className={s.moreButton}
-                    onClick={handleMoreClick}
-                    aria-label="Thêm tùy chọn"
-                    aria-expanded={Boolean(contextMenu)}
-                >
-                    <MoreHorizontalIcon size={16} />
-                </button>
+                {!isAiAssistant && (
+                    <button
+                        type="button"
+                        className={s.moreButton}
+                        onClick={handleMoreClick}
+                        aria-label="Thêm tùy chọn"
+                        aria-expanded={Boolean(contextMenu)}
+                    >
+                        <MoreHorizontalIcon size={16} />
+                    </button>
+                )}
             </div>
 
-            {contextMenu && (
+            {!isAiAssistant && contextMenu && (
                 <ConversationContextMenu
                     x={contextMenu.x}
                     y={contextMenu.y}

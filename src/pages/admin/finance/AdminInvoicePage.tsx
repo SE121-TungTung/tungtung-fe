@@ -65,12 +65,18 @@ function StatusBadge({
 }
 
 function ReceiptButton({ paymentId }: { paymentId: string }) {
-    const { refetch, isFetching } = usePaymentReceipt(paymentId)
+    const { refetch, isFetching } = usePaymentReceipt(paymentId, {
+        enabled: false,
+    })
 
     const handleDownload = async () => {
         const result = await refetch()
         if (result.data?.receipt_url) {
-            window.open(result.data.receipt_url, '_blank')
+            window.open(
+                result.data.receipt_url,
+                '_blank',
+                'noopener,noreferrer'
+            )
         }
     }
 

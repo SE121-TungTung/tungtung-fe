@@ -114,8 +114,10 @@ export interface PaymentCreate {
 }
 
 export interface ReceiptResponse {
+    payment_id?: string
     receipt_url: string
-    generated_at: string
+    expires_at?: string | null
+    generated_at?: string
 }
 
 // ============================================================================
@@ -219,6 +221,7 @@ export interface ExportJobResponse {
     report_type: 'revenue' | 'expenses' | 'profit' | 'debts'
     status: 'pending' | 'processing' | 'completed' | 'failed'
     file_url?: string
+    expires_at?: string | null
     error_message?: string | null
 }
 

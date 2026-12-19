@@ -15,6 +15,8 @@ interface MessageBubbleProps {
     showAvatar: boolean
     onEdit?: (messageId: string, newContent: string) => void
     onDelete?: (messageId: string) => void
+    actedByLabel?: string | null
+    allowActions?: boolean
 }
 
 const getMessageTime = (createdAt?: string): string => {
@@ -37,6 +39,8 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
     showSenderName,
     onEdit,
     onDelete,
+    actedByLabel,
+    allowActions = true,
 }) => {
     const [menuPosition, setMenuPosition] = useState<{
         x: number
@@ -123,7 +127,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                     )}
 
                     <div className={s.bubbleContainer}>
-                        {!isEditing && !isPending && (
+                        {allowActions && !isEditing && !isPending && (
                             <button
                                 ref={moreBtnRef}
                                 className={s.actionBtn}
@@ -217,6 +221,11 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                                             </span>
                                         )}
                                     </div>
+                                    {actedByLabel && (
+                                        <div className={s.actedByCaption}>
+                                            Trả lời bởi: {actedByLabel}
+                                        </div>
+                                    )}
                                 </>
                             )}
                         </div>
@@ -224,7 +233,7 @@ export const MessageBubble: React.FC<MessageBubbleProps> = ({
                 </div>
             </div>
 
-            {menuPosition && !isEditing && (
+            {allowActions && menuPosition && !isEditing && (
                 <MessageContextMenu
                     x={menuPosition.x}
                     y={menuPosition.y}

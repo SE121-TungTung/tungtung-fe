@@ -45,6 +45,8 @@ interface ChatWindowProps {
     onCloseChat: () => void
     onToggleDetails: () => void
     highlightedMessageId?: string | null
+    asCenterMode?: boolean
+    hideDetailsButton?: boolean
 }
 
 export const ChatWindow: React.FC<ChatWindowProps> = ({
@@ -54,6 +56,8 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
     onCloseChat,
     onToggleDetails,
     highlightedMessageId,
+    asCenterMode = false,
+    hideDetailsButton = false,
 }) => {
     const messagesEndRef = useRef<HTMLDivElement>(null)
     const messageRefs = useRef<Record<string, HTMLDivElement | null>>({})
@@ -88,6 +92,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 queryClient.invalidateQueries({
                     queryKey: ['conversations'],
                 })
+                if (asCenterMode) {
+                    queryClient.invalidateQueries({
+                        queryKey: ['centerInbox'],
+                    })
+                }
             }
         }
 
@@ -96,13 +105,14 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
         return () => {
             window.removeEventListener('ws-new-message', handleNewMessage)
         }
-    }, [conversation.id, queryClient])
+    }, [conversation.id, queryClient, asCenterMode])
 
     const sendMessageMutation = useMutation({
         mutationFn: (content: string) =>
             messageApi.sendMessage({
                 room_id: conversation.id,
                 content,
+                ...(asCenterMode ? { as_center: true } : {}),
             }),
 
         onMutate: async (content: string) => {
@@ -115,19 +125,25 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                 conversation.id,
             ])
 
+            const optimisticSenderId = asCenterMode
+                ? 'center-support-optimistic'
+                : currentUserId
+
             const optimisticMessage: Message = {
                 id: `temp-${Date.now()}`,
                 conversationId: conversation.id,
                 content,
-                senderId: currentUserId,
+                senderId: optimisticSenderId,
                 attachments: [],
                 createdAt: new Date().toISOString(),
                 updatedAt: new Date().toISOString(),
                 isEdited: false,
                 isPending: true,
                 sender: {
-                    id: currentUserId,
-                    fullName: 'Bạn',
+                    id: optimisticSenderId,
+                    fullName: asCenterMode
+                        ? 'Trung tâm Anh ngữ TungTung'
+                        : 'Bạn',
                     email: '',
                     avatarUrl: null,
                     firstName: '',
@@ -169,6 +185,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     queryKey: ['messages', conversation.id],
                 })
                 queryClient.invalidateQueries({ queryKey: ['conversations'] })
+                if (asCenterMode) {
+                    queryClient.invalidateQueries({
+                        queryKey: ['centerInbox'],
+                    })
+                }
                 queryClient.invalidateQueries({
                     queryKey: ['totalUnreadCount'],
                 })
@@ -340,13 +361,17 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
             'Người dùng'
           : conversation.name || 'Người dùng'
 
-    const displayStatus = conversation.isGroup
-        ? conversation.participants?.length
-            ? `${conversation.participants.length} thành viên`
-            : 'Đang tải...'
-        : otherParticipant?.isOnline
-          ? 'Đang hoạt động'
-          : 'Không hoạt động'
+    const displayStatus = asCenterMode
+        ? 'Đang trả lời với tư cách Trung tâm Anh ngữ TungTung'
+        : conversation.isGroup
+          ? conversation.participants?.length
+              ? `${conversation.participants.length} thành viên`
+              : 'Đang tải...'
+          : conversation.isCenterSupport
+            ? 'Kênh hỗ trợ chính thức'
+            : otherParticipant?.isOnline
+              ? 'Đang hoạt động'
+              : 'Không hoạt động'
 
     useEffect(() => {
         if (conversation.id && conversation.unreadCount > 0) {
@@ -356,6 +381,11 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     queryClient.invalidateQueries({
                         queryKey: ['conversations'],
                     })
+                    if (asCenterMode) {
+                        queryClient.invalidateQueries({
+                            queryKey: ['centerInbox'],
+                        })
+                    }
                     queryClient.invalidateQueries({
                         queryKey: ['totalUnreadCount'],
                     })
@@ -366,7 +396,7 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
 
             return () => clearTimeout(timer)
         }
-    }, [conversation.id, conversation.unreadCount, queryClient])
+    }, [conversation.id, conversation.unreadCount, queryClient, asCenterMode])
 
     return (
         <div className={s.window}>
@@ -433,23 +463,32 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                     </div>
 
                     <div className={s.headerInfo}>
-                        <h3 className={s.chatName}>{displayName}</h3>
+                        <div className={s.chatNameRow}>
+                            <h3 className={s.chatName}>{displayName}</h3>
+                            {asCenterMode && (
+                                <span className={s.centerBadge}>
+                                    Fanpage Trung tâm
+                                </span>
+                            )}
+                        </div>
                         <p className={s.chatStatus}>{displayStatus}</p>
                     </div>
                 </div>
 
-                <div className={s.headerActions}>
-                    <button
-                        type="button"
-                        onClick={onToggleDetails}
-                        className={s.headerIconBtn}
-                        data-active={isDetailsOpen}
-                        aria-label="Thông tin cuộc trò chuyện"
-                        aria-expanded={isDetailsOpen}
-                    >
-                        <InfoCircleIcon size={20} />
-                    </button>
-                </div>
+                {!hideDetailsButton && (
+                    <div className={s.headerActions}>
+                        <button
+                            type="button"
+                            onClick={onToggleDetails}
+                            className={s.headerIconBtn}
+                            data-active={isDetailsOpen}
+                            aria-label="Thông tin cuộc trò chuyện"
+                            aria-expanded={isDetailsOpen}
+                        >
+                            <InfoCircleIcon size={20} />
+                        </button>
+                    </div>
+                )}
             </header>
 
             <div className={s.messageList}>
@@ -487,7 +526,9 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                             )
                         }
 
-                        const isSent = msg.senderId === currentUserId
+                        const isSent = asCenterMode
+                            ? msg.senderId !== conversation.otherUserId
+                            : msg.senderId === currentUserId
                         let showSenderInfo = false
 
                         if (!isSent && conversation.isGroup) {
@@ -544,6 +585,18 @@ export const ChatWindow: React.FC<ChatWindowProps> = ({
                                         conversation.isGroup && showSenderInfo
                                     }
                                     showAvatar={!isSent && showSenderInfo}
+                                    actedByLabel={
+                                        asCenterMode &&
+                                        isSent &&
+                                        msg.actedBy?.fullName
+                                            ? msg.actedBy.fullName
+                                            : null
+                                    }
+                                    allowActions={
+                                        asCenterMode
+                                            ? msg.senderId === currentUserId
+                                            : true
+                                    }
                                     onEdit={(messageId, content) =>
                                         editMessageMutation.mutate({
                                             messageId,
