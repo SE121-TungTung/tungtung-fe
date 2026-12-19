@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createScheduleRun } from '@/lib/ga-schedule'
 import { listClasses } from '@/lib/classes'
@@ -12,16 +12,30 @@ function toDateInputValue(value: Date): string {
     return localDate.toISOString().slice(0, 10)
 }
 
+export interface AutoScheduleSavedParams {
+    startDate: string
+    endDate: string
+    classScope: 'all' | 'selected'
+    selectedClassIds: string[]
+    timeLimitSeconds: number
+}
+
 export interface AutoScheduleModalProps {
     isOpen: boolean
     onClose: () => void
-    onRunCreated: (runId: string) => void
+    onRunCreated: (runId: string, params?: AutoScheduleSavedParams) => void
+    initialParams?: AutoScheduleSavedParams | null
+    savedRunCount?: number
+    onOpenCompare?: () => void
 }
 
 export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
     isOpen,
     onClose,
     onRunCreated,
+    initialParams,
+    savedRunCount = 0,
+    onOpenCompare,
 }) => {
     const queryClient = useQueryClient()
     const { alert } = useDialog()
@@ -34,11 +48,21 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
         return toDateInputValue(date)
     })
     const [algorithmType, setAlgorithmType] = useState<
-        'CP_SAT' | 'HYBRID' | 'GA'
+        'CP_SAT' | 'HYBRID_SEQ' | 'HYBRID_SEL' | 'GA'
     >('CP_SAT')
+    const [timeLimitSeconds, setTimeLimitSeconds] = useState(60)
     const [classScope, setClassScope] = useState<'all' | 'selected'>('all')
     const [selectedClassIds, setSelectedClassIds] = useState<string[]>([])
     const [classSearch, setClassSearch] = useState('')
+
+    useEffect(() => {
+        if (!isOpen || !initialParams) return
+        setStartDate(initialParams.startDate)
+        setEndDate(initialParams.endDate)
+        setClassScope(initialParams.classScope)
+        setSelectedClassIds(initialParams.selectedClassIds)
+        setTimeLimitSeconds(initialParams.timeLimitSeconds)
+    }, [isOpen, initialParams])
 
     const {
         data: classesData,
@@ -73,6 +97,7 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                 start_date: startDate,
                 end_date: endDate,
                 algorithm_type: algorithmType,
+                time_limit_seconds: timeLimitSeconds,
                 class_ids:
                     classScope === 'selected' ? selectedClassIds : undefined,
                 population_size: 100,
@@ -81,7 +106,13 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
         onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['schedule-runs'] })
             onClose()
-            onRunCreated(res.run_id)
+            onRunCreated(res.run_id, {
+                startDate,
+                endDate,
+                classScope,
+                selectedClassIds,
+                timeLimitSeconds,
+            })
         },
         onError: (err: unknown) => {
             alert(
@@ -131,7 +162,7 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} className={s.runForm}>
                     <div className={`${s.content} ${s.runModalContent}`}>
                         {/* Algorithm selector */}
                         <section className={s.formSection}>
@@ -142,9 +173,11 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                                     <p>
                                         {algorithmType === 'CP_SAT'
                                             ? 'Tìm nghiệm thỏa các ràng buộc cứng rồi tối ưu điểm phạt mềm.'
-                                            : algorithmType === 'HYBRID'
-                                              ? 'Kết hợp GA và CP-SAT để tìm rồi cải thiện nghiệm.'
-                                              : 'Tìm phương án bằng chọn lọc, lai ghép và đột biến.'}
+                                            : algorithmType === 'HYBRID_SEQ'
+                                              ? 'GA tìm nghiệm khởi tạo rồi CP-SAT tối ưu hóa.'
+                                              : algorithmType === 'HYBRID_SEL'
+                                                ? 'GA kết hợp CP-SAT LNS Fix-and-Optimize cho nhóm tinh hoa.'
+                                                : 'Tìm phương án bằng chọn lọc, lai ghép và đột biến.'}
                                     </p>
                                 </div>
                             </div>
@@ -176,23 +209,50 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                                 </label>
 
                                 <label
-                                    className={`${s.algorithmOption} ${algorithmType === 'HYBRID' ? s.algorithmOptionSelected : ''}`}
+                                    className={`${s.algorithmOption} ${algorithmType === 'HYBRID_SEQ' ? s.algorithmOptionSelected : ''}`}
                                 >
                                     <input
                                         type="radio"
                                         name="algorithm"
-                                        value="HYBRID"
-                                        checked={algorithmType === 'HYBRID'}
+                                        value="HYBRID_SEQ"
+                                        checked={algorithmType === 'HYBRID_SEQ'}
                                         onChange={() =>
-                                            setAlgorithmType('HYBRID')
+                                            setAlgorithmType('HYBRID_SEQ')
                                         }
                                         className={s.algorithmRadio}
                                     />
                                     <div className={s.algorithmOptionText}>
-                                        <strong>Hybrid GA–CP-SAT</strong>
+                                        <strong>
+                                            Hybrid Sequential (HYBRID_SEQ)
+                                        </strong>
                                         <p>
-                                            Dùng GA tạo nghiệm ban đầu, sau đó
-                                            CP-SAT tiếp tục cải thiện nghiệm.
+                                            Dùng GA tạo nghiệm khả thi ban đầu,
+                                            sau đó CP-SAT tiếp tục tối ưu
+                                            nghiệm.
+                                        </p>
+                                    </div>
+                                </label>
+
+                                <label
+                                    className={`${s.algorithmOption} ${algorithmType === 'HYBRID_SEL' ? s.algorithmOptionSelected : ''}`}
+                                >
+                                    <input
+                                        type="radio"
+                                        name="algorithm"
+                                        value="HYBRID_SEL"
+                                        checked={algorithmType === 'HYBRID_SEL'}
+                                        onChange={() =>
+                                            setAlgorithmType('HYBRID_SEL')
+                                        }
+                                        className={s.algorithmRadio}
+                                    />
+                                    <div className={s.algorithmOptionText}>
+                                        <strong>
+                                            Hybrid Selective LNS (HYBRID_SEL)
+                                        </strong>
+                                        <p>
+                                            GA kết hợp CP-SAT Fix-and-Optimize
+                                            định kỳ trên tập cá thể tinh hoa.
                                         </p>
                                     </div>
                                 </label>
@@ -411,6 +471,33 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                                 </div>
                             )}
                         </section>
+
+                        <section className={s.formSection}>
+                            <div className={s.formSectionHeading}>
+                                <span className={s.stepNumber}>4</span>
+                                <div>
+                                    <h3>
+                                        Giới hạn thời gian giải:{' '}
+                                        {timeLimitSeconds} giây
+                                    </h3>
+                                    <p>
+                                        Điều chỉnh thời gian tối đa cho bộ giải
+                                        (10s - 300s).
+                                    </p>
+                                </div>
+                            </div>
+                            <input
+                                type="range"
+                                min={10}
+                                max={300}
+                                step={10}
+                                value={timeLimitSeconds}
+                                onChange={(e) =>
+                                    setTimeLimitSeconds(Number(e.target.value))
+                                }
+                                style={{ width: '100%' }}
+                            />
+                        </section>
                     </div>
 
                     <div className={s.footer}>
@@ -424,6 +511,18 @@ export const AutoScheduleModal: React.FC<AutoScheduleModalProps> = ({
                                     : `Sẽ chạy ${algorithmType === 'CP_SAT' ? 'CP-SAT' : algorithmType} rồi mở màn hình xem trước và duyệt.`}
                         </div>
                         <div className={s.buttonGroup}>
+                            {savedRunCount > 0 && onOpenCompare && (
+                                <button
+                                    type="button"
+                                    className={s.cancelBtn}
+                                    onClick={() => {
+                                        onClose()
+                                        onOpenCompare()
+                                    }}
+                                >
+                                    So sánh ({savedRunCount})
+                                </button>
+                            )}
                             <button
                                 type="button"
                                 className={s.cancelBtn}

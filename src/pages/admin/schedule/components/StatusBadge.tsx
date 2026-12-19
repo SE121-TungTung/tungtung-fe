@@ -29,6 +29,11 @@ const STATUS_MAP: Record<
         color: '#fff',
         label: 'Đã áp dụng',
     },
+    no_feasible: {
+        bg: 'var(--color-status-danger-bg)',
+        color: 'var(--color-status-danger)',
+        label: 'Không khả thi',
+    },
 }
 
 export default function StatusBadge({ status }: { status: GARunStatus }) {
