@@ -83,11 +83,15 @@ export const useProcessPayment = () => {
     })
 }
 
-export const usePaymentReceipt = (paymentId: string | undefined) =>
+export const usePaymentReceipt = (
+    paymentId: string | undefined,
+    options?: { enabled?: boolean }
+) =>
     useQuery({
         queryKey: ['payment-receipt', paymentId],
         queryFn: () => financeApi.getPaymentReceipt(paymentId!),
-        enabled: !!paymentId,
+        enabled: options?.enabled ?? !!paymentId,
+        staleTime: 0,
     })
 
 export const usePayments = (

@@ -27,11 +27,6 @@ export default defineConfig({
                 changeOrigin: true,
                 secure: false,
             },
-            '/receipts': {
-                target: process.env.VITE_API_URL || 'http://localhost:8787',
-                changeOrigin: true,
-                secure: false,
-            },
         },
     },
     build: {

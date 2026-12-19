@@ -542,14 +542,19 @@ export default function AdminFinanceReportPage() {
         if (jobStatus.status === 'completed') {
             setPollingJobId(undefined)
 
-            // Trigger download
+            if (!jobStatus.file_url) return
+
+            // Trigger download (supports absolute signed URLs and legacy relative URLs)
             const API_BASE = (
                 import.meta.env.VITE_API_URL ||
                 'https://tungtung-be-production.up.railway.app'
             ).replace(/\/$/, '')
 
-            const downloadUrl = `${API_BASE}${jobStatus.file_url}`
-            const ext = jobStatus.file_url?.split('.').pop() || 'csv'
+            const downloadUrl = /^https?:\/\//i.test(jobStatus.file_url)
+                ? jobStatus.file_url
+                : `${API_BASE}${jobStatus.file_url}`
+            const cleanPath = jobStatus.file_url.split('?')[0]
+            const ext = cleanPath.split('.').pop() || 'xlsx'
 
             const a = document.createElement('a')
             a.href = downloadUrl
