@@ -792,11 +792,15 @@ export interface ImportedTestDraft {
     warnings: string[]
 }
 
+export type GradingQueueSortBy =
+    'submitted_at' | 'score' | 'student_name' | 'test_title' | 'status'
+
 export interface GradingQueueItem {
     attempt_id: string
     test_id: string
     test_title: string
     class_id: string | null
+    class_name?: string | null
     student_id: string
     student_name: string
     student_email: string
@@ -805,6 +809,11 @@ export interface GradingQueueItem {
     started_at: string | null
     submitted_at: string | null
     graded_at: string | null
+}
+
+export interface GradingQueueFilterOptions {
+    classes: { id: string; name: string }[]
+    tests: { id: string; title: string; class_id?: string | null }[]
 }
 
 export interface GradingQueueResponse {
@@ -817,6 +826,7 @@ export interface GradingQueueResponse {
     total: number
     page: number
     limit: number
+    filter_options?: GradingQueueFilterOptions
 }
 
 export const testApi = {
@@ -1272,6 +1282,8 @@ export const testApi = {
         class_id?: string
         test_id?: string
         search?: string
+        sort_by?: GradingQueueSortBy
+        sort_order?: 'asc' | 'desc'
         page?: number
         limit?: number
     }): Promise<GradingQueueResponse> => {
@@ -1280,6 +1292,8 @@ export const testApi = {
         if (params?.class_id) qp.append('class_id', params.class_id)
         if (params?.test_id) qp.append('test_id', params.test_id)
         if (params?.search) qp.append('search', params.search)
+        if (params?.sort_by) qp.append('sort_by', params.sort_by)
+        if (params?.sort_order) qp.append('sort_order', params.sort_order)
         if (params?.page) qp.append('page', String(params.page))
         if (params?.limit) qp.append('limit', String(params.limit))
         const queryStr = qp.toString()

@@ -1,3 +1,8 @@
+/* ============================================================================
+   GRADING SUMMARY PANEL — GLASSMORPHISM (BRAND RED - BLUE TOKENS)
+   Supports Light / Dark / Monochrome themes
+   ============================================================================ */
+
 .sidebar {
     position: sticky;
     top: 24px;
@@ -9,47 +14,78 @@
 .summaryCard,
 .tipsCard {
     width: 100%;
+    border-radius: 20px !important;
+    padding: 20px 22px !important;
+    background: var(--glass-panel-bg) !important;
+    border: 1px solid var(--glass-panel-border) !important;
+    box-shadow: var(--glass-panel-shadow) !important;
+    backdrop-filter: var(--glass-blur) !important;
+    -webkit-backdrop-filter: var(--glass-blur) !important;
+}
+
+.panelHeading {
+    margin: 0 0 14px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid rgba(23, 86, 118, 0.08);
+    font-size: 13px;
+    font-weight: var(--primitive-font-semibold);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-text-secondary);
+}
+
+:global([data-theme='dark']) .panelHeading {
+    border-bottom-color: rgba(255, 255, 255, 0.08);
 }
 
 .summaryContent {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 18px;
 }
 
 .scoreSection {
     text-align: center;
+    padding: 14px 12px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
 }
 
 .scoreDisplay {
     display: flex;
     align-items: baseline;
     justify-content: center;
-    gap: 8px;
-    margin-bottom: 8px;
+    gap: 6px;
+    margin-bottom: 4px;
 }
 
 .currentScore {
-    font-size: 48px;
-    font-weight: 700;
-    color: #0066ff;
+    font-size: 40px;
+    font-weight: var(--primitive-font-bold);
+    color: var(--color-brand-primary);
+    line-height: 1.1;
+}
+
+:global([data-theme='dark']) .currentScore {
+    color: var(--primitive-cyan-500);
 }
 
 .separator {
-    font-size: 32px;
-    color: #999;
+    font-size: 24px;
+    color: var(--color-text-secondary);
 }
 
 .maxScore {
-    font-size: 28px;
-    font-weight: 600;
-    color: #666;
+    font-size: 22px;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-secondary);
 }
 
 .percentage {
-    font-size: 18px;
-    font-weight: 600;
-    color: #666;
+    font-size: 14px;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-secondary);
 }
 
 .progressSection {
@@ -58,53 +94,125 @@
     gap: 8px;
 }
 
-.progressLabel {
-    font-size: 14px;
-    font-weight: 600;
-    color: #555;
+.progressHeader {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: var(--color-text-secondary);
 }
 
 .progressBar {
     width: 100%;
-    height: 12px;
-    background: #e0e0e0;
-    border-radius: 6px;
+    height: 10px;
+    background: rgba(23, 86, 118, 0.12);
+    border-radius: 999px;
     overflow: hidden;
+}
+
+:global([data-theme='dark']) .progressBar {
+    background: rgba(255, 255, 255, 0.1);
 }
 
 .progressFill {
     height: 100%;
+    border-radius: 999px;
     transition: width 0.3s ease;
 }
 
-.progressText {
-    font-size: 13px;
-    color: #666;
-    text-align: center;
+.progressComplete {
+    background: linear-gradient(90deg, #175676 0%, #4ba3c3 100%);
 }
 
-.statusSection {
-    padding: 12px;
-    border-radius: 8px;
+.progressPending {
+    background: linear-gradient(90deg, #d62839 0%, #ba324f 100%);
+}
+
+.statusComplete,
+.statusPending {
+    padding: 10px 12px;
+    border-radius: 10px;
     text-align: center;
+    font-weight: var(--primitive-font-semibold);
+    font-size: 13px;
 }
 
 .statusComplete {
-    padding: 12px;
-    background: #d4edda;
-    color: #155724;
-    border-radius: 8px;
-    font-weight: 600;
-    font-size: 14px;
+    background: rgba(75, 163, 195, 0.18);
+    color: #175676;
 }
 
 .statusPending {
-    padding: 12px;
-    background: #fff3cd;
-    color: #856404;
+    background: rgba(214, 40, 57, 0.12);
+    color: var(--color-brand-secondary);
+}
+
+:global([data-theme='dark']) .statusComplete {
+    background: rgba(75, 163, 195, 0.22);
+    color: #7dd3fc;
+}
+
+:global([data-theme='dark']) .statusPending {
+    background: rgba(214, 40, 57, 0.22);
+    color: #fb7185;
+}
+
+/* Question Jump Pills */
+.jumpSection {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.jumpLabel {
+    font-size: 12.5px;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-secondary);
+}
+
+.jumpGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+    gap: 6px;
+}
+
+.jumpPill {
+    height: 34px;
     border-radius: 8px;
-    font-weight: 600;
-    font-size: 14px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    color: var(--color-text-secondary);
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: var(--primitive-font-semibold);
+    cursor: pointer;
+    transition:
+        transform 0.15s ease,
+        border-color 0.15s ease,
+        background-color 0.15s ease;
+}
+
+.jumpPill:hover {
+    transform: translateY(-1px);
+    border-color: var(--color-brand-primary);
+}
+
+.jumpPillDone {
+    background: rgba(23, 86, 118, 0.14);
+    border-color: rgba(23, 86, 118, 0.35);
+    color: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .jumpPillDone {
+    background: rgba(75, 163, 195, 0.22);
+    border-color: rgba(75, 163, 195, 0.4);
+    color: #7dd3fc;
+}
+
+.sidebarSubmitWrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-top: 6px;
 }
 
 .tipsList {
@@ -113,21 +221,34 @@
     margin: 0;
     display: flex;
     flex-direction: column;
-    gap: 12px;
+    gap: 10px;
 }
 
 .tipsList li {
-    padding-left: 20px;
+    padding-left: 16px;
     position: relative;
-    font-size: 14px;
+    font-size: 13.5px;
     line-height: 1.5;
-    color: #555;
+    color: var(--color-text-secondary);
 }
 
 .tipsList li::before {
-    content: '•';
+    content: '';
     position: absolute;
     left: 0;
-    color: #0066ff;
-    font-weight: bold;
+    top: 8px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .tipsList li::before {
+    background: var(--primitive-cyan-500);
+}
+
+@media (max-width: 1024px) {
+    .sidebar {
+        position: static;
+    }
 }

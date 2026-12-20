@@ -1,11 +1,24 @@
 import Card from '@/components/common/card/Card'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import s from './GradingSummaryPanel.module.css'
+
+export interface GradingSummaryQuestion {
+    questionId: string
+    number: number
+    reviewed: boolean
+}
 
 interface GradingSummaryPanelProps {
     currentTotal: number
     maxTotal: number
     questionsCount: number
     gradedCount: number
+    questions?: GradingSummaryQuestion[]
+    mode?: 'light' | 'dark'
+    readOnly?: boolean
+    submitting?: boolean
+    onJumpToQuestion?: (questionNumber: number) => void
+    onSubmit?: () => void
 }
 
 export default function GradingSummaryPanel({
@@ -13,68 +26,120 @@ export default function GradingSummaryPanel({
     maxTotal,
     questionsCount,
     gradedCount,
+    questions = [],
+    mode = 'light',
+    readOnly = false,
+    submitting = false,
+    onJumpToQuestion,
+    onSubmit,
 }: GradingSummaryPanelProps) {
-    const percentage =
-        maxTotal > 0 ? Math.round((currentTotal / maxTotal) * 100) : 0
-    const allGraded = gradedCount === questionsCount
+    const safeTotal = Number.isNaN(currentTotal) ? 0 : currentTotal
+    const safeMax = Number.isNaN(maxTotal) ? 0 : maxTotal
+    const percentage = safeMax > 0 ? Math.round((safeTotal / safeMax) * 100) : 0
+    const progressPct =
+        questionsCount > 0
+            ? Math.min(100, Math.round((gradedCount / questionsCount) * 100))
+            : 0
+    const allGraded = questionsCount > 0 && gradedCount >= questionsCount
 
     return (
         <div className={s.sidebar}>
-            <Card title="📊 Tổng kết" className={s.summaryCard}>
+            <Card variant="glass" mode={mode} className={s.summaryCard}>
+                <h2 className={s.panelHeading}>Tổng kết chấm điểm</h2>
                 <div className={s.summaryContent}>
-                    {/* Score */}
                     <div className={s.scoreSection}>
                         <div className={s.scoreDisplay}>
                             <span className={s.currentScore}>
-                                {currentTotal.toFixed(1)}
+                                {safeTotal.toFixed(1)}
                             </span>
                             <span className={s.separator}>/</span>
-                            <span className={s.maxScore}>{maxTotal}</span>
+                            <span className={s.maxScore}>{safeMax}</span>
                         </div>
                         <div className={s.percentage}>{percentage}%</div>
                     </div>
 
-                    {/* Progress Bar */}
                     <div className={s.progressSection}>
-                        <div className={s.progressLabel}>Tiến độ</div>
+                        <div className={s.progressHeader}>
+                            <span>Tiến độ rà soát</span>
+                            <strong>
+                                {gradedCount} / {questionsCount} câu
+                            </strong>
+                        </div>
                         <div className={s.progressBar}>
                             <div
-                                className={s.progressFill}
-                                style={{
-                                    width: `${(gradedCount / questionsCount) * 100}%`,
-                                    background: allGraded
-                                        ? 'linear-gradient(90deg, #4caf50 0%, #8bc34a 100%)'
-                                        : 'linear-gradient(90deg, #ffc107 0%, #ff9800 100%)',
-                                }}
+                                className={`${s.progressFill} ${
+                                    allGraded
+                                        ? s.progressComplete
+                                        : s.progressPending
+                                }`}
+                                style={{ width: `${progressPct}%` }}
                             />
-                        </div>
-                        <div className={s.progressText}>
-                            {gradedCount} / {questionsCount} câu
                         </div>
                     </div>
 
-                    {/* Status */}
-                    <div className={s.statusSection}>
-                        {allGraded ? (
-                            <div className={s.statusComplete}>
-                                ✓ Đã chấm xong
-                            </div>
-                        ) : (
-                            <div className={s.statusPending}>
-                                ⏳ Còn {questionsCount - gradedCount} câu
-                            </div>
-                        )}
+                    <div
+                        className={
+                            allGraded ? s.statusComplete : s.statusPending
+                        }
+                    >
+                        {questionsCount === 0
+                            ? 'Không có câu hỏi'
+                            : allGraded
+                              ? 'Đã rà soát đủ tất cả câu hỏi'
+                              : `Còn ${questionsCount - gradedCount} câu chưa xác nhận`}
                     </div>
+
+                    {questions.length > 0 && (
+                        <div className={s.jumpSection}>
+                            <span className={s.jumpLabel}>
+                                Chuyển nhanh đến câu hỏi
+                            </span>
+                            <div className={s.jumpGrid}>
+                                {questions.map((q) => (
+                                    <button
+                                        key={q.questionId}
+                                        type="button"
+                                        className={`${s.jumpPill} ${
+                                            q.reviewed ? s.jumpPillDone : ''
+                                        }`}
+                                        onClick={() =>
+                                            onJumpToQuestion?.(q.number)
+                                        }
+                                        title={`Câu ${q.number}${q.reviewed ? ' (Đã xác nhận)' : ' (Chưa chấm)'}`}
+                                    >
+                                        {q.number}
+                                    </button>
+                                ))}
+                            </div>
+                        </div>
+                    )}
+
+                    {!readOnly && onSubmit && (
+                        <div className={s.sidebarSubmitWrap}>
+                            <ButtonPrimary
+                                onClick={onSubmit}
+                                loading={submitting}
+                                variant="solid"
+                                fullWidth
+                            >
+                                Hoàn tất chấm điểm
+                            </ButtonPrimary>
+                        </div>
+                    )}
                 </div>
             </Card>
 
-            {/* Tips */}
-            <Card title="💡 Gợi ý" className={s.tipsCard}>
+            <Card variant="glass" mode={mode} className={s.tipsCard}>
+                <h2 className={s.panelHeading}>Hướng dẫn chấm</h2>
                 <ul className={s.tipsList}>
-                    <li>Xem gợi ý AI để tham khảo</li>
-                    <li>Band score từ 0-9 (bước nhảy 0.5)</li>
-                    <li>Nhận xét chi tiết giúp học sinh hiểu rõ hơn</li>
-                    <li>Nhấn "Hoàn tất" khi đã chấm xong tất cả</li>
+                    <li>Tham khảo điểm và rubric gợi ý từ AI trước khi chốt</li>
+                    <li>Band score nằm trong khoảng 0–9 (bước nhảy 0.5)</li>
+                    <li>
+                        Nhận xét chi tiết giúp học sinh hiểu lỗi và cải thiện
+                    </li>
+                    <li>
+                        Nhấn "Hoàn tất chấm điểm" để gửi kết quả cho học sinh
+                    </li>
                 </ul>
             </Card>
         </div>
