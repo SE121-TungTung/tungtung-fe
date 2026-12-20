@@ -189,6 +189,9 @@ const AdminInvoicePage = lazy(
 const AdminFinanceReportPage = lazy(
     () => import('@/pages/admin/finance/AdminFinanceReportPage')
 )
+const AdminAnalyticsPage = lazy(
+    () => import('@/pages/admin/analytics/AdminAnalyticsPage')
+)
 const AdminLeadsPage = lazy(() =>
     import('@/pages/admin/leads/AdminLeadsPage').then((m) => ({
         default: m.AdminLeadsPage,
@@ -986,6 +989,20 @@ export const router = createBrowserRouter([
                                 ]}
                             >
                                 <AdminInvoicePage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/analytics',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'system_admin',
+                                    'center_admin',
+                                    'office_admin',
+                                ]}
+                            >
+                                <AdminAnalyticsPage />
                             </ProtectedRoute>
                         ),
                     },

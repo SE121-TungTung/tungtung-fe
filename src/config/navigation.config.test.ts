@@ -100,6 +100,7 @@ describe('navigation.config teacher, ta, and admin roles', () => {
         )
         expect(officeItems.map((i) => i.id)).toEqual([
             'dashboard',
+            'center-analytics',
             'management',
             'messages',
         ])
@@ -129,6 +130,7 @@ describe('navigation.config teacher, ta, and admin roles', () => {
         )
         expect(centerItems.map((i) => i.id)).toEqual([
             'dashboard',
+            'center-analytics',
             'management',
             'system',
             'messages',

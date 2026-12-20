@@ -10,9 +10,12 @@ import {
     ResponsiveContainer,
 } from 'recharts'
 import {
+    downloadClassAnalyticsCsv,
     getClassAcademicInsights,
     type StudentAcademicSnapshot,
 } from '@/lib/analytics'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { useDialog } from '@/hooks/useDialog'
 import s from '../TeacherClassDetail.module.css'
 
 interface ClassReportsTabProps {
@@ -42,9 +45,28 @@ export const ClassReportsTab: React.FC<ClassReportsTabProps> = ({
     totalStudents,
     isLoading = false,
 }) => {
+    const { alert } = useDialog()
     const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
         null
     )
+    const [isExportingCsv, setIsExportingCsv] = useState(false)
+
+    const handleExportClassCsv = async () => {
+        if (!classId) return
+        setIsExportingCsv(true)
+        try {
+            await downloadClassAnalyticsCsv(classId)
+        } catch (err) {
+            alert(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể xuất báo cáo CSV.',
+                'Thất bại'
+            )
+        } finally {
+            setIsExportingCsv(false)
+        }
+    }
 
     const { data: insights } = useQuery({
         queryKey: ['class-academic-insights', classId],
@@ -698,16 +720,36 @@ export const ClassReportsTab: React.FC<ClassReportsTabProps> = ({
 
             {/* Full Table Report */}
             <div className={s.card}>
-                <h4
+                <div
                     style={{
-                        fontSize: '16px',
-                        fontWeight: '600',
-                        color: '#1e293b',
-                        margin: '0 0 16px 0',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                        marginBottom: '16px',
                     }}
                 >
-                    Thống kê chi tiết toàn bộ học viên lớp học
-                </h4>
+                    <h4
+                        style={{
+                            fontSize: '16px',
+                            fontWeight: '600',
+                            color: '#1e293b',
+                            margin: 0,
+                        }}
+                    >
+                        Thống kê chi tiết toàn bộ học viên lớp học
+                    </h4>
+                    {classId && (
+                        <ButtonPrimary
+                            size="sm"
+                            loading={isExportingCsv}
+                            onClick={() => void handleExportClassCsv()}
+                        >
+                            Xuất báo cáo CSV
+                        </ButtonPrimary>
+                    )}
+                </div>
                 <div className={s.tableContainer}>
                     <table className={s.studentTable}>
                         <thead>

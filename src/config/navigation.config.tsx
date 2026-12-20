@@ -150,6 +150,11 @@ const teacherNavItems: AppNavItem[] = [
         label: 'Giảng dạy',
         dropdownItems: [
             {
+                id: 'center-analytics',
+                label: 'Báo cáo Trung tâm',
+                href: '/admin/analytics',
+            },
+            {
                 id: 'classes',
                 label: 'Các lớp dạy',
                 href: '/teacher/classes',
@@ -226,6 +231,12 @@ const adminNavItems: AppNavItem[] = [
         label: 'Tổng quan',
         href: '/dashboard',
         allowedRoles: ['office_admin', 'center_admin', 'system_admin'],
+    },
+    {
+        id: 'center-analytics',
+        label: 'Báo cáo Trung tâm',
+        href: '/admin/analytics',
+        allowedRoles: ['office_admin', 'center_admin'],
     },
     {
         id: 'management',
@@ -431,6 +442,11 @@ const systemAdminNavItems: AppNavItem[] = [
         id: 'support-ops',
         label: 'Hỗ trợ kỹ thuật',
         dropdownItems: [
+            {
+                id: 'center-analytics',
+                label: 'Báo cáo Trung tâm',
+                href: '/admin/analytics',
+            },
             {
                 id: 'classes',
                 label: 'Quản lý lớp học',
