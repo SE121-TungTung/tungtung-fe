@@ -77,6 +77,7 @@ describe('navigation.config teacher, ta, and admin roles', () => {
             const examsItem = items.find((item) => item.id === 'exams')
             const examDropdownIds = examsItem?.dropdownItems?.map((d) => d.id)
             expect(examDropdownIds).toContain('flashcards')
+            expect(examDropdownIds).toContain('grading-queue')
 
             const menuItems = getUserMenuItems(role, navigate)
             expect(menuItems.map((m) => m.id)).toEqual([

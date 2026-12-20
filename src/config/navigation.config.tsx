@@ -176,6 +176,11 @@ const teacherNavItems: AppNavItem[] = [
                 href: '/teacher/tests',
             },
             {
+                id: 'grading-queue',
+                label: 'Hàng đợi chấm bài',
+                href: '/teacher/grading',
+            },
+            {
                 id: 'cat-calibration',
                 label: 'Hiệu chỉnh IRT (CAT)',
                 href: '/admin/adaptive-quiz/calibration',

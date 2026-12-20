@@ -234,7 +234,7 @@ export default function TeacherDashboard() {
                                         }
                                         mode="light"
                                         onClick={() =>
-                                            navigate('/teacher/tests')
+                                            navigate('/teacher/grading')
                                         }
                                     />
                                 )}

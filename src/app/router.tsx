@@ -129,6 +129,9 @@ const TeacherSchedulePage = lazy(
 const TeacherGradingPage = lazy(
     () => import('@/pages/teacher/grading/TeacherGradingPage')
 )
+const TeacherGradingQueuePage = lazy(
+    () => import('@/pages/teacher/grading/TeacherGradingQueuePage')
+)
 const GradeAttemptPage = lazy(
     () => import('@/pages/teacher/grading/GradeAttemptPage')
 )
@@ -668,6 +671,21 @@ export const router = createBrowserRouter([
                         element: (
                             <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <EditTestPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/teacher/grading',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'teacher',
+                                    'ta',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
+                                <TeacherGradingQueuePage />
                             </ProtectedRoute>
                         ),
                     },

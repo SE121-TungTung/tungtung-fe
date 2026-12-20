@@ -711,6 +711,7 @@ export default function TeacherClassDetailPage() {
 
                 {activeTab === 'reports' && (
                     <ClassReportsTab
+                        classId={classId}
                         attendanceStats={attendanceStats}
                         eligibilityList={eligibilityList || []}
                         studentStats={studentStats || []}

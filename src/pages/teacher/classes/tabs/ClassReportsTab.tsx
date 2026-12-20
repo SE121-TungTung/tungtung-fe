@@ -1,7 +1,22 @@
-import React from 'react'
+import React, { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import {
+    BarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip,
+    ResponsiveContainer,
+} from 'recharts'
+import {
+    getClassAcademicInsights,
+    type StudentAcademicSnapshot,
+} from '@/lib/analytics'
 import s from '../TeacherClassDetail.module.css'
 
 interface ClassReportsTabProps {
+    classId?: string
     attendanceStats: any
     eligibilityList: any[]
     studentStats: any[]
@@ -9,13 +24,49 @@ interface ClassReportsTabProps {
     isLoading?: boolean
 }
 
+const SKILL_LABELS: Record<string, string> = {
+    reading: 'Reading',
+    listening: 'Listening',
+    writing: 'Writing',
+    speaking: 'Speaking',
+    vocabulary: 'Vocabulary',
+    grammar: 'Grammar',
+    pronunciation: 'Pronunciation',
+}
+
 export const ClassReportsTab: React.FC<ClassReportsTabProps> = ({
+    classId,
     attendanceStats,
     eligibilityList,
     studentStats,
     totalStudents,
     isLoading = false,
 }) => {
+    const [selectedStudentId, setSelectedStudentId] = useState<string | null>(
+        null
+    )
+
+    const { data: insights } = useQuery({
+        queryKey: ['class-academic-insights', classId],
+        queryFn: () => getClassAcademicInsights(classId!),
+        enabled: !!classId,
+    })
+
+    const skillChartData = ['reading', 'listening', 'writing', 'speaking'].map(
+        (sk) => ({
+            skill: SKILL_LABELS[sk] ?? sk,
+            score: insights?.skill_averages?.[sk] ?? 0,
+        })
+    )
+
+    const mistakesChartData = (insights?.mistakes_by_skill ?? []).map((m) => ({
+        skill: SKILL_LABELS[m.skill] ?? m.skill,
+        unresolved: m.unresolved,
+        total: m.total,
+    }))
+
+    const selectedStudentSnapshot: StudentAcademicSnapshot | undefined =
+        insights?.students.find((st) => st.student_id === selectedStudentId)
     if (isLoading) {
         return (
             <div
@@ -674,7 +725,14 @@ export const ClassReportsTab: React.FC<ClassReportsTabProps> = ({
                         </thead>
                         <tbody>
                             {studentReports.map((student) => (
-                                <tr key={student.student_id}>
+                                <tr
+                                    key={student.student_id}
+                                    onClick={() =>
+                                        setSelectedStudentId(student.student_id)
+                                    }
+                                    style={{ cursor: 'pointer' }}
+                                    title="Nhấn để xem hồ sơ học lực chi tiết"
+                                >
                                     <td className={s.studentNameCol}>
                                         {student.student_name}
                                     </td>
@@ -877,6 +935,419 @@ export const ClassReportsTab: React.FC<ClassReportsTabProps> = ({
                     </table>
                 </div>
             </div>
+
+            {/* Skill & Mistake Insights (recharts) */}
+            {insights && (
+                <>
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns:
+                                'repeat(auto-fit, minmax(320px, 1fr))',
+                            gap: '24px',
+                        }}
+                    >
+                        <div className={s.card}>
+                            <h4
+                                style={{
+                                    fontSize: '16px',
+                                    fontWeight: 600,
+                                    color: 'var(--color-text-primary)',
+                                    margin: '0 0 16px',
+                                }}
+                            >
+                                Điểm trung bình 4 kỹ năng IELTS
+                            </h4>
+                            <div style={{ width: '100%', height: 220 }}>
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={skillChartData}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="skill" />
+                                        <YAxis domain={[0, 9]} />
+                                        <Tooltip />
+                                        <Bar
+                                            dataKey="score"
+                                            name="Band TB"
+                                            fill="#175676"
+                                            radius={[6, 6, 0, 0]}
+                                        />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+
+                        <div className={s.card}>
+                            <h4
+                                style={{
+                                    fontSize: '16px',
+                                    fontWeight: 600,
+                                    color: 'var(--color-text-primary)',
+                                    margin: '0 0 16px',
+                                }}
+                            >
+                                Lỗi sai học viên theo kỹ năng
+                            </h4>
+                            {mistakesChartData.length === 0 ? (
+                                <p
+                                    style={{
+                                        fontSize: 13,
+                                        color: 'var(--color-text-secondary)',
+                                    }}
+                                >
+                                    Chưa ghi nhận lỗi sai nào từ sổ tay lỗi sai
+                                    của học viên trong lớp.
+                                </p>
+                            ) : (
+                                <div style={{ width: '100%', height: 220 }}>
+                                    <ResponsiveContainer
+                                        width="100%"
+                                        height="100%"
+                                    >
+                                        <BarChart data={mistakesChartData}>
+                                            <CartesianGrid strokeDasharray="3 3" />
+                                            <XAxis dataKey="skill" />
+                                            <YAxis allowDecimals={false} />
+                                            <Tooltip />
+                                            <Bar
+                                                dataKey="unresolved"
+                                                name="Chưa khắc phục"
+                                                fill="#d62839"
+                                                radius={[6, 6, 0, 0]}
+                                            />
+                                            <Bar
+                                                dataKey="total"
+                                                name="Tổng lỗi"
+                                                fill="#4ba3c3"
+                                                radius={[6, 6, 0, 0]}
+                                            />
+                                        </BarChart>
+                                    </ResponsiveContainer>
+                                </div>
+                            )}
+                        </div>
+                    </div>
+
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns:
+                                'repeat(auto-fit, minmax(320px, 1fr))',
+                            gap: '24px',
+                        }}
+                    >
+                        <div className={s.card}>
+                            <h4
+                                style={{
+                                    fontSize: '16px',
+                                    fontWeight: 600,
+                                    color: 'var(--color-text-primary)',
+                                    margin: '0 0 12px',
+                                }}
+                            >
+                                Top câu hỏi học viên sai nhiều nhất
+                            </h4>
+                            {insights.top_mistakes.length === 0 ? (
+                                <p
+                                    style={{
+                                        fontSize: 13,
+                                        color: 'var(--color-text-secondary)',
+                                    }}
+                                >
+                                    Chưa có dữ liệu lỗi sai lặp lại.
+                                </p>
+                            ) : (
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: 10,
+                                    }}
+                                >
+                                    {insights.top_mistakes.map((item, idx) => (
+                                        <div
+                                            key={`${item.skill}-${idx}`}
+                                            style={{
+                                                padding: '10px 12px',
+                                                borderRadius: 10,
+                                                border: '1px solid var(--color-border-default)',
+                                                fontSize: 13,
+                                            }}
+                                        >
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    justifyContent:
+                                                        'space-between',
+                                                    gap: 8,
+                                                    marginBottom: 4,
+                                                    fontSize: 11,
+                                                    fontWeight: 600,
+                                                    color: '#175676',
+                                                }}
+                                            >
+                                                <span>
+                                                    {SKILL_LABELS[item.skill] ??
+                                                        item.skill}
+                                                </span>
+                                                <span
+                                                    style={{ color: '#d62839' }}
+                                                >
+                                                    {item.affected_students} HV
+                                                    sai ({item.occurrences} lần)
+                                                </span>
+                                            </div>
+                                            <div>{item.question_text}</div>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
+                        </div>
+
+                        <div className={s.card}>
+                            <h4
+                                style={{
+                                    fontSize: '16px',
+                                    fontWeight: 600,
+                                    color: 'var(--color-text-primary)',
+                                    margin: '0 0 12px',
+                                }}
+                            >
+                                Phát âm IPA của lớp
+                                {insights.pronunciation_summary
+                                    .average_score !== null
+                                    ? ` (TB: ${insights.pronunciation_summary.average_score})`
+                                    : ''}
+                            </h4>
+                            {insights.pronunciation_summary.weak_phonemes
+                                .length === 0 ? (
+                                <p
+                                    style={{
+                                        fontSize: 13,
+                                        color: 'var(--color-text-secondary)',
+                                    }}
+                                >
+                                    Chưa có dữ liệu luyện phát âm của lớp.
+                                </p>
+                            ) : (
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        flexWrap: 'wrap',
+                                        gap: 10,
+                                    }}
+                                >
+                                    {insights.pronunciation_summary.weak_phonemes.map(
+                                        (ph) => (
+                                            <div
+                                                key={ph.phoneme}
+                                                style={{
+                                                    padding: '10px 12px',
+                                                    borderRadius: 10,
+                                                    border: '1px solid var(--color-border-default)',
+                                                    minWidth: 110,
+                                                }}
+                                            >
+                                                <div
+                                                    style={{
+                                                        fontWeight: 700,
+                                                        fontSize: 15,
+                                                        color: '#d62839',
+                                                    }}
+                                                >
+                                                    /{ph.phoneme}/
+                                                </div>
+                                                <div
+                                                    style={{
+                                                        fontSize: 12,
+                                                        color: 'var(--color-text-secondary)',
+                                                    }}
+                                                >
+                                                    TB:{' '}
+                                                    {ph.avg_score !== null
+                                                        ? ph.avg_score
+                                                        : '—'}{' '}
+                                                    · {ph.affected_students} HV
+                                                </div>
+                                            </div>
+                                        )
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    </div>
+                </>
+            )}
+
+            {/* 360° Student Academic Modal */}
+            {selectedStudentSnapshot && (
+                <div
+                    onClick={() => setSelectedStudentId(null)}
+                    style={{
+                        position: 'fixed',
+                        inset: 0,
+                        background: 'rgba(15, 23, 42, 0.55)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        zIndex: 1200,
+                        padding: 16,
+                    }}
+                >
+                    <div
+                        onClick={(e) => e.stopPropagation()}
+                        style={{
+                            width: '100%',
+                            maxWidth: 520,
+                            borderRadius: 18,
+                            background: '#fff',
+                            padding: 24,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 16,
+                        }}
+                    >
+                        <div
+                            style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                            }}
+                        >
+                            <h3 style={{ margin: 0, fontSize: 18 }}>
+                                Hồ sơ học lực:{' '}
+                                {selectedStudentSnapshot.student_name}
+                            </h3>
+                            <button
+                                type="button"
+                                onClick={() => setSelectedStudentId(null)}
+                                style={{
+                                    border: 'none',
+                                    background: 'transparent',
+                                    cursor: 'pointer',
+                                    fontSize: 14,
+                                    fontWeight: 600,
+                                    color: '#64748b',
+                                }}
+                            >
+                                Đóng
+                            </button>
+                        </div>
+
+                        <div
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(2, 1fr)',
+                                gap: 10,
+                            }}
+                        >
+                            {[
+                                'reading',
+                                'listening',
+                                'writing',
+                                'speaking',
+                            ].map((sk) => (
+                                <div
+                                    key={sk}
+                                    style={{
+                                        padding: 12,
+                                        borderRadius: 10,
+                                        border: '1px solid #e2e8f0',
+                                    }}
+                                >
+                                    <div
+                                        style={{
+                                            fontSize: 12,
+                                            color: '#64748b',
+                                        }}
+                                    >
+                                        {SKILL_LABELS[sk]}
+                                    </div>
+                                    <div
+                                        style={{
+                                            fontSize: 20,
+                                            fontWeight: 700,
+                                            color: '#175676',
+                                        }}
+                                    >
+                                        {selectedStudentSnapshot.skill_scores[
+                                            sk
+                                        ] !== null &&
+                                        selectedStudentSnapshot.skill_scores[
+                                            sk
+                                        ] !== undefined
+                                            ? selectedStudentSnapshot
+                                                  .skill_scores[sk]
+                                            : '—'}
+                                    </div>
+                                </div>
+                            ))}
+                        </div>
+
+                        <div
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: 'repeat(3, 1fr)',
+                                gap: 10,
+                                fontSize: 13,
+                            }}
+                        >
+                            <div
+                                style={{
+                                    padding: 10,
+                                    borderRadius: 10,
+                                    background: '#f8fafc',
+                                }}
+                            >
+                                <div style={{ color: '#64748b', fontSize: 11 }}>
+                                    Bài thi đã nộp
+                                </div>
+                                <div style={{ fontWeight: 700 }}>
+                                    {selectedStudentSnapshot.tests_completed}
+                                </div>
+                            </div>
+                            <div
+                                style={{
+                                    padding: 10,
+                                    borderRadius: 10,
+                                    background: '#f8fafc',
+                                }}
+                            >
+                                <div style={{ color: '#64748b', fontSize: 11 }}>
+                                    Lỗi chưa khắc phục
+                                </div>
+                                <div
+                                    style={{
+                                        fontWeight: 700,
+                                        color: '#d62839',
+                                    }}
+                                >
+                                    {
+                                        selectedStudentSnapshot.unresolved_mistakes
+                                    }
+                                    /{selectedStudentSnapshot.total_mistakes}
+                                </div>
+                            </div>
+                            <div
+                                style={{
+                                    padding: 10,
+                                    borderRadius: 10,
+                                    background: '#f8fafc',
+                                }}
+                            >
+                                <div style={{ color: '#64748b', fontSize: 11 }}>
+                                    Phát âm TB
+                                </div>
+                                <div style={{ fontWeight: 700 }}>
+                                    {selectedStudentSnapshot.avg_pronunciation_score !==
+                                    null
+                                        ? selectedStudentSnapshot.avg_pronunciation_score
+                                        : '—'}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
         </div>
     )
 }
