@@ -150,11 +150,6 @@ const teacherNavItems: AppNavItem[] = [
         label: 'Giảng dạy',
         dropdownItems: [
             {
-                id: 'center-analytics',
-                label: 'Báo cáo Trung tâm',
-                href: '/admin/analytics',
-            },
-            {
                 id: 'classes',
                 label: 'Các lớp dạy',
                 href: '/teacher/classes',

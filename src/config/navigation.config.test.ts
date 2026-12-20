@@ -74,6 +74,11 @@ describe('navigation.config teacher, ta, and admin roles', () => {
                 'personal',
             ])
 
+            const teachingItem = items.find((item) => item.id === 'teaching')
+            const teachingDropdownIds =
+                teachingItem?.dropdownItems?.map((d) => d.id) ?? []
+            expect(teachingDropdownIds).not.toContain('center-analytics')
+
             const examsItem = items.find((item) => item.id === 'exams')
             const examDropdownIds = examsItem?.dropdownItems?.map((d) => d.id)
             expect(examDropdownIds).toContain('flashcards')
@@ -192,6 +197,7 @@ describe('navigation.config teacher, ta, and admin roles', () => {
             sysItems
                 .find((i) => i.id === 'support-ops')
                 ?.dropdownItems?.map((d) => d.id) ?? []
+        expect(supportIds).toContain('center-analytics')
         expect(supportIds).toContain('classes')
         expect(supportIds).toContain('kpi')
         expect(supportIds).toContain('invoices')

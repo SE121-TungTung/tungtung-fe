@@ -1,45 +1,119 @@
 import React, { useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
-import s from './TeacherDashboard.module.css'
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
+import s from './TeacherDashboard.module.css'
 
 import Card from '@/components/common/card/Card'
-import StatCard from '@/components/common/card/StatCard'
 import ScheduleTodayCard from '@/components/common/card/ScheduleToday'
+import { TextHorizontal } from '@/components/common/text/TextHorizontal'
+import TextType from '@/components/common/text/TextType'
+import Skeleton from '@/components/effect/Skeleton'
+import { useUIStore } from '@/stores/ui.store'
 
+// Assets (SVG only — no emojis)
 import ChartBarIcon from '@/assets/Chart Bar.svg'
+import UserIcon from '@/assets/User.svg'
 import ChatIcon from '@/assets/Chat Square Double Text.svg'
 import DocumentIcon from '@/assets/Attachment 2.svg'
 import BookOpenIcon from '@/assets/Book Open.svg'
 import SettingsIcon from '@/assets/User Settings.svg'
 
-import { TextHorizontal } from '@/components/common/text/TextHorizontal'
-import TextType from '@/components/common/text/TextType'
 import { getMe, getUserOverview } from '@/lib/users'
 import { scheduleApi } from '@/lib/schedule'
 import { getSubstitutionRequests } from '@/lib/substitutions'
 import type { TeacherOverviewStats } from '@/types/user.types'
 import type { Lesson } from '@/components/common/typography/LessonItem'
-import Skeleton from '@/components/effect/Skeleton'
+
+interface TeacherKpiCardProps {
+    label: string
+    value: number
+    footText: string
+    trendText: string
+    trendTone: 'primary' | 'secondary' | 'cyan'
+    icon: string
+    mode: 'light' | 'dark'
+    onClick: () => void
+    loading?: boolean
+}
+
+const TeacherKpiCard = ({
+    label,
+    value,
+    footText,
+    trendText,
+    trendTone,
+    icon,
+    mode,
+    onClick,
+    loading,
+}: TeacherKpiCardProps) => {
+    const trendClass =
+        trendTone === 'secondary'
+            ? s.trendSecondary
+            : trendTone === 'cyan'
+              ? s.trendCyan
+              : s.trendPrimary
+
+    const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault()
+            onClick()
+        }
+    }
+
+    return (
+        <div
+            role="button"
+            tabIndex={0}
+            onClick={onClick}
+            onKeyDown={handleKeyDown}
+            className={s.clickableCard}
+            style={{ borderRadius: 20 }}
+        >
+            <Card variant="glass" mode={mode} className={s.summaryCard}>
+                {loading ? (
+                    <Skeleton height={92} variant="rect" />
+                ) : (
+                    <div className={s.kpiCardInner}>
+                        <div className={s.kpiTopRow}>
+                            <span className={s.sectionLabel}>{label}</span>
+                            <img
+                                src={icon}
+                                alt=""
+                                className={s.kpiHeaderIcon}
+                            />
+                        </div>
+                        <div className={s.kpiValue}>{value}</div>
+                        <div className={s.kpiFootRow}>
+                            <span className={s.kpiFootText}>{footText}</span>
+                            <span className={`${s.kpiTrend} ${trendClass}`}>
+                                {trendText}
+                            </span>
+                        </div>
+                    </div>
+                )}
+            </Card>
+        </div>
+    )
+}
 
 export default function TeacherDashboard() {
     const navigate = useNavigate()
+    const theme = useUIStore((state) => state.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), [])
 
-    // 1. Lấy thông tin User
     const { data: userData, isLoading: userLoading } = useQuery({
         queryKey: ['me'],
         queryFn: () => getMe(),
     })
 
-    // 2. Lấy thông tin Overview thực tế từ API
     const { data: overviewData, isLoading: statsLoading } = useQuery({
         queryKey: ['user-overview'],
         queryFn: () => getUserOverview<TeacherOverviewStats>(),
     })
 
-    // 3. Lấy lịch dạy hôm nay thực tế từ API
     const { data: todayScheduleData, isLoading: todayScheduleLoading } =
         useQuery({
             queryKey: ['teacher-schedule-today', userData?.id, todayStr],
@@ -52,7 +126,6 @@ export default function TeacherDashboard() {
             enabled: !!userData?.id,
         })
 
-    // 4. Lấy danh sách yêu cầu dạy thay chờ xác nhận
     const { data: subRequests } = useQuery({
         queryKey: ['substitutions', 'list'],
         queryFn: getSubstitutionRequests,
@@ -82,211 +155,213 @@ export default function TeacherDashboard() {
         ).length
     }, [subRequests, userData?.id])
 
-    const greetingTexts = userData
-        ? [
-              `Xin chào thầy/cô ${userData.firstName} ${userData.lastName}!`,
-              `Chúc thầy/cô một ngày giảng dạy hiệu quả!`,
-          ]
-        : ['Xin chào!', 'Chúc bạn một ngày làm việc hiệu quả!']
-
     const fullName = userData
-        ? `${userData.firstName} ${userData.lastName}`
+        ? `${userData.firstName} ${userData.lastName}`.trim()
         : ''
 
-    // 3. Map dữ liệu từ API vào format của StatCard
-    const dynamicStats = [
-        {
-            id: 'active_classes',
-            title: 'Lớp phụ trách',
-            value: overviewData?.active_classes?.toString() || '0',
-            unit: '',
-            subtitle: 'Số lớp đang hoạt động bạn đang đứng lớp',
-            active: true,
-        },
-        {
-            id: 'total_students',
-            title: 'Tổng số học viên',
-            value: overviewData?.total_students?.toString() || '0',
-            unit: '',
-            subtitle: 'Tổng số học sinh trong các lớp bạn phụ trách',
-        },
-        {
-            id: 'sessions_today',
-            title: 'Buổi dạy hôm nay',
-            value: overviewData?.sessions_today?.toString() || '0',
-            unit: '',
-            subtitle: 'Lịch dạy dự kiến trong ngày hôm nay',
-        },
-        {
-            id: 'pending_grading',
-            title: 'Bài chờ chấm',
-            value: overviewData?.pending_grading_count?.toString() || '0',
-            unit: '',
-            subtitle: 'Số lượng bài thi học sinh đã nộp cần bạn chấm điểm',
-        },
-    ]
+    const greetingTexts = useMemo(() => {
+        if (!userData)
+            return ['Xin chào!', 'Chúc bạn một ngày giảng dạy hiệu quả!']
+        return [
+            `Xin chào thầy/cô ${fullName}!`,
+            'Chúc thầy/cô một ngày giảng dạy hiệu quả!',
+        ]
+    }, [userData, fullName])
+
+    const pendingGradingCount = overviewData?.pending_grading_count ?? 0
 
     return (
         <div className={s.dashboard}>
-            <h1 className={s.welcomeMessage}>
-                {userLoading ? (
-                    <Skeleton
-                        width="60%"
-                        height="3rem"
-                        style={{ margin: '0 auto' }}
-                    />
-                ) : (
-                    !userLoading &&
-                    userData && (
-                        <TextType
-                            text={greetingTexts}
-                            typingSpeed={60}
-                            pauseDuration={4000}
-                            renderText={(text) => (
-                                <>
-                                    {text
-                                        .split(fullName)
-                                        .map((part, i, arr) => (
-                                            <React.Fragment key={i}>
-                                                {part}
-                                                {i < arr.length - 1 && (
-                                                    <span
-                                                        className={
-                                                            s.gradientText
-                                                        }
-                                                    >
-                                                        {fullName}
-                                                    </span>
-                                                )}
-                                            </React.Fragment>
-                                        ))}
-                                </>
-                            )}
-                        />
-                    )
-                )}
-            </h1>
+            <div className={s.ambientBackdrop} aria-hidden="true">
+                <span className={`${s.ambientOrb} ${s.orbPrimary}`} />
+                <span className={`${s.ambientOrb} ${s.orbSecondary}`} />
+                <span className={`${s.ambientOrb} ${s.orbCyan}`} />
+            </div>
 
             <main className={s.mainContent}>
-                <Card
-                    title="Tổng quan giảng dạy"
-                    subtitle="Số liệu thực tế từ hệ thống quản lý"
-                    direction="horizontal"
+                <h1 className={s.welcomeMessage}>
+                    {userLoading ? (
+                        <Skeleton
+                            width="55%"
+                            height="3rem"
+                            style={{ margin: '0 auto' }}
+                        />
+                    ) : (
+                        userData && (
+                            <TextType
+                                text={greetingTexts}
+                                typingSpeed={60}
+                                pauseDuration={4000}
+                                renderText={(text) => (
+                                    <>
+                                        {fullName
+                                            ? text
+                                                  .split(fullName)
+                                                  .map((part, i, arr) => (
+                                                      <React.Fragment key={i}>
+                                                          {part}
+                                                          {i <
+                                                              arr.length -
+                                                                  1 && (
+                                                              <span
+                                                                  className={
+                                                                      s.gradientText
+                                                                  }
+                                                              >
+                                                                  {fullName}
+                                                              </span>
+                                                          )}
+                                                      </React.Fragment>
+                                                  ))
+                                            : text}
+                                    </>
+                                )}
+                            />
+                        )
+                    )}
+                </h1>
+
+                <section
+                    className={s.topSummaryRow}
+                    aria-label="Tổng quan giảng dạy"
                 >
-                    <div className={s.statsGrid}>
-                        {statsLoading ? (
-                            <Skeleton height={140} variant="rect" count={4} />
-                        ) : (
-                            dynamicStats.map((stat) => (
-                                <StatCard
-                                    key={stat.id}
-                                    title={stat.title}
-                                    value={stat.value}
-                                    unit={stat.unit}
-                                    subtitle={stat.subtitle}
-                                    active={stat.active}
-                                    icon={
-                                        <img
-                                            src={ChartBarIcon}
-                                            alt="stat icon"
-                                        />
-                                    }
-                                />
-                            ))
-                        )}
-                    </div>
-                </Card>
-
-                <div className={s.mainRow}>
-                    <ScheduleTodayCard
-                        title="Lịch dạy hôm nay"
-                        sessions={todayLessons}
-                        isLoading={todayScheduleLoading}
-                        onCheckIn={() => navigate('/teacher/classes')}
+                    <TeacherKpiCard
+                        label="LỚP PHỤ TRÁCH"
+                        value={overviewData?.active_classes ?? 0}
+                        footText="Lớp đang giảng dạy"
+                        trendText="Xem lớp"
+                        trendTone="primary"
+                        icon={BookOpenIcon}
+                        mode={cardMode}
+                        loading={statsLoading}
+                        onClick={() => navigate('/teacher/classes')}
                     />
+                    <TeacherKpiCard
+                        label="TỔNG HỌC VIÊN"
+                        value={overviewData?.total_students ?? 0}
+                        footText="Trong các lớp phụ trách"
+                        trendText="Báo cáo"
+                        trendTone="cyan"
+                        icon={UserIcon}
+                        mode={cardMode}
+                        loading={statsLoading}
+                        onClick={() => navigate('/teacher/classes')}
+                    />
+                    <TeacherKpiCard
+                        label="BUỔI DẠY HÔM NAY"
+                        value={
+                            overviewData?.sessions_today ?? todayLessons.length
+                        }
+                        footText="Yêu cầu dạy thay"
+                        trendText={`${pendingSubCount} chờ`}
+                        trendTone={pendingSubCount > 0 ? 'secondary' : 'cyan'}
+                        icon={ChartBarIcon}
+                        mode={cardMode}
+                        loading={statsLoading && todayScheduleLoading}
+                        onClick={() => navigate('/teacher/schedule')}
+                    />
+                    <TeacherKpiCard
+                        label="BÀI CHỜ CHẤM"
+                        value={pendingGradingCount}
+                        footText="Hàng đợi chấm bài"
+                        trendText={
+                            pendingGradingCount > 0 ? 'Cần chấm' : 'Đã xong'
+                        }
+                        trendTone={
+                            pendingGradingCount > 0 ? 'secondary' : 'primary'
+                        }
+                        icon={DocumentIcon}
+                        mode={cardMode}
+                        loading={statsLoading}
+                        onClick={() => navigate('/teacher/grading')}
+                    />
+                </section>
 
-                    <Card
-                        title="Thao tác nhanh"
-                        subtitle="Truy cập trực tiếp các công việc giảng dạy chính"
-                    >
-                        <div className={s.suggestionBody}>
-                            <div className={s.suggestionTip}>
+                <div className={s.dashboardLayout}>
+                    <div className={s.leftColumn}>
+                        <ScheduleTodayCard
+                            title="Lịch dạy hôm nay"
+                            sessions={todayLessons}
+                            mode={cardMode}
+                            isLoading={todayScheduleLoading}
+                            onCheckIn={() => navigate('/teacher/classes')}
+                        />
+                    </div>
+
+                    <aside className={s.rightColumn}>
+                        <Card
+                            variant="glass"
+                            mode={cardMode}
+                            className={s.glassSection}
+                        >
+                            <div className={s.sectionHeader}>
+                                <div className={s.sectionTitleGroup}>
+                                    <h2 className={s.sectionHeading}>
+                                        Thao tác nhanh
+                                    </h2>
+                                    <p className={s.sectionSubtitle}>
+                                        Truy cập trực tiếp công việc giảng dạy
+                                    </p>
+                                </div>
+                            </div>
+
+                            <div className={s.shortcutList}>
                                 {statsLoading ? (
-                                    <div style={{ width: '100%' }}>
-                                        <Skeleton
-                                            height={20}
-                                            width="40%"
-                                            style={{ marginBottom: '10px' }}
-                                        />
-                                        <Skeleton height={60} variant="rect" />
-                                    </div>
+                                    <Skeleton height={64} variant="rect" />
                                 ) : (
                                     <TextHorizontal
-                                        icon={
-                                            <img src={ChatIcon} alt="grading" />
-                                        }
+                                        icon={<img src={ChatIcon} alt="" />}
                                         iconStyle="flat"
                                         title="Quản lý đề thi & chấm bài"
                                         description={
-                                            overviewData?.pending_grading_count
-                                                ? `Bạn đang có ${overviewData.pending_grading_count} bài nộp chờ chấm điểm.`
+                                            pendingGradingCount > 0
+                                                ? `Bạn đang có ${pendingGradingCount} bài nộp chờ chấm điểm.`
                                                 : 'Xem đề thi đã xuất bản hoặc tạo đề thi mới.'
                                         }
-                                        mode="light"
+                                        mode={cardMode}
                                         onClick={() =>
                                             navigate('/teacher/grading')
                                         }
                                     />
                                 )}
+
+                                <TextHorizontal
+                                    icon={<img src={BookOpenIcon} alt="" />}
+                                    iconStyle="flat"
+                                    title="Quản lý lớp & điểm danh"
+                                    description="Mở bảng tin lớp, điểm danh QR và xem báo cáo học lực."
+                                    mode={cardMode}
+                                    onClick={() => navigate('/teacher/classes')}
+                                />
+
+                                <TextHorizontal
+                                    icon={<img src={SettingsIcon} alt="" />}
+                                    iconStyle="flat"
+                                    title="Lịch dạy & đăng ký lịch bận"
+                                    description={
+                                        pendingSubCount > 0
+                                            ? `Có ${pendingSubCount} yêu cầu dạy thế đang chờ bạn xác nhận.`
+                                            : 'Xem thời khóa biểu tuần, dạy thế và khai báo lịch bận.'
+                                    }
+                                    mode={cardMode}
+                                    onClick={() =>
+                                        navigate('/teacher/schedule')
+                                    }
+                                />
+
+                                <TextHorizontal
+                                    icon={<img src={DocumentIcon} alt="" />}
+                                    iconStyle="flat"
+                                    title="Quản lý Flashcards"
+                                    description="Tạo, chỉnh sửa và kiểm duyệt bộ thẻ từ vựng hệ thống."
+                                    mode={cardMode}
+                                    onClick={() =>
+                                        navigate('/student/flashcards')
+                                    }
+                                />
                             </div>
-
-                            <TextHorizontal
-                                icon={
-                                    <img
-                                        src={BookOpenIcon}
-                                        alt="classes icon"
-                                    />
-                                }
-                                iconStyle="flat"
-                                title="Quản lý lớp & điểm danh"
-                                description="Mở bảng tin lớp, điểm danh QR và xem báo cáo học tập."
-                                mode="light"
-                                onClick={() => navigate('/teacher/classes')}
-                            />
-
-                            <TextHorizontal
-                                icon={
-                                    <img
-                                        src={SettingsIcon}
-                                        alt="schedule icon"
-                                    />
-                                }
-                                iconStyle="flat"
-                                title="Lịch dạy & đăng ký lịch bận"
-                                description={
-                                    pendingSubCount > 0
-                                        ? `Có ${pendingSubCount} yêu cầu dạy thế đang chờ bạn xác nhận.`
-                                        : 'Xem thời khóa biểu tuần, dạy thế và khai báo lịch bận.'
-                                }
-                                mode="light"
-                                onClick={() => navigate('/teacher/schedule')}
-                            />
-
-                            <TextHorizontal
-                                icon={
-                                    <img
-                                        src={DocumentIcon}
-                                        alt="flashcards icon"
-                                    />
-                                }
-                                iconStyle="flat"
-                                title="Quản lý Flashcards"
-                                description="Tạo, chỉnh sửa và kiểm duyệt bộ thẻ từ vựng hệ thống."
-                                mode="light"
-                                onClick={() => navigate('/student/flashcards')}
-                            />
-                        </div>
-                    </Card>
+                        </Card>
+                    </aside>
                 </div>
             </main>
         </div>
