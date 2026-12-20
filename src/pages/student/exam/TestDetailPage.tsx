@@ -19,6 +19,7 @@ import type {
 import { TestStatus, QuestionType } from '@/types/test.types'
 import Skeleton from '@/components/effect/Skeleton'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { ShareToClassModal } from '@/components/feature/classes/ShareToClassModal'
 import { useDialog } from '@/hooks/useDialog'
 
 export default function TestDetailPage() {
@@ -38,6 +39,7 @@ export default function TestDetailPage() {
     const totalCount = attempts.length
 
     const [isPublishing, setIsPublishing] = useState(false)
+    const [isShareModalOpen, setIsShareModalOpen] = useState(false)
     const handlePublish = async () => {
         if (
             !confirm(
@@ -226,6 +228,13 @@ export default function TestDetailPage() {
                             ← Quay lại
                         </ButtonGhost>
                         <div className={s.actions}>
+                            <ButtonPrimary
+                                variant="outline"
+                                onClick={() => setIsShareModalOpen(true)}
+                            >
+                                Chia sẻ lên lớp
+                            </ButtonPrimary>
+
                             <ButtonPrimary
                                 onClick={() =>
                                     navigate(`/teacher/tests/${testId}/edit`)
@@ -829,6 +838,19 @@ export default function TestDetailPage() {
                     </div>
                 </Card>
             </main>
+
+            <ShareToClassModal
+                isOpen={isShareModalOpen}
+                onClose={() => setIsShareModalOpen(false)}
+                resourceType="test"
+                resourceId={test.id}
+                resourceTitle={test.title}
+                resourceMeta={{
+                    title: test.title,
+                    time_limit_minutes: test.timeLimitMinutes,
+                    test_type: test.testType,
+                }}
+            />
         </div>
     )
 }

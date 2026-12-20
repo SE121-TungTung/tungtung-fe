@@ -259,15 +259,39 @@ export const MATERIAL_CATEGORY_COLORS: Record<MaterialCategory, string> = {
     other: '#6b7280', // Gray — Khác
 }
 
+export type SharedResourceType = 'flashcard_deck' | 'test' | 'pronunciation'
+
+export interface StudentCompletionItem {
+    student_id: string
+    student_name: string
+    completed: boolean
+    score?: number | null
+    completed_at?: string | null
+}
+
+export interface PostCompletionResponse {
+    post_id: string
+    shared_resource_type: SharedResourceType
+    total_students: number
+    completed_count: number
+    completion_rate: number
+    students: StudentCompletionItem[]
+}
+
 export interface ClassPost {
     id: string
     class_id: string
     author_id: string
     title: string
     content?: string
-    post_type: 'announcement' | 'material'
+    post_type: 'announcement' | 'material' | 'practice_share'
     /** Phân loại tài liệu — chỉ có khi post_type = 'material' */
     material_category?: MaterialCategory
+    /** Loại bài luyện tập — chỉ có khi post_type = 'practice_share' */
+    shared_resource_type?: SharedResourceType | null
+    shared_resource_id?: string | null
+    shared_resource_meta?: Record<string, unknown> | null
+    due_date?: string | null
     attachments: ClassPostAttachment[]
     /** Bài đang được ghim (tối đa 3 bài / lớp) */
     is_pinned: boolean
@@ -606,6 +630,17 @@ export async function getPostViewers(
 ): Promise<ViewersSummaryResponse> {
     return await api<ViewersSummaryResponse>(
         `/api/v1/classes/${classId}/posts/${postId}/views`
+    )
+}
+
+/** Lấy tiến độ hoàn thành bài luyện tập chia sẻ của học viên trong lớp. */
+export async function getPostCompletion(
+    classId: string,
+    postId: string
+): Promise<PostCompletionResponse> {
+    return await api<PostCompletionResponse>(
+        `/api/v1/classes/${classId}/posts/${postId}/completion`,
+        { method: 'GET' }
     )
 }
 

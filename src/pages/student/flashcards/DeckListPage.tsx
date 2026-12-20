@@ -26,6 +26,7 @@ import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
 import { CreateDeckModal } from '@/components/flashcard/CreateDeckModal'
 import { ManageDeckModal } from '@/components/flashcard/ManageDeckModal'
 import { HideDeckModal } from '@/components/flashcard/HideDeckModal'
+import { ShareToClassModal } from '@/components/feature/classes/ShareToClassModal'
 import { Tooltip } from '@/components/core/Tooltip'
 import { useSession } from '@/stores/session.store'
 import styles from './DeckListPage.module.css'
@@ -44,6 +45,7 @@ export default function DeckListPage() {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
     const [managingDeck, setManagingDeck] = useState<FlashcardDeck | null>(null)
     const [hidingDeck, setHidingDeck] = useState<FlashcardDeck | null>(null)
+    const [sharingDeck, setSharingDeck] = useState<FlashcardDeck | null>(null)
 
     const { data, isLoading } = useQuery({
         queryKey: ['flashcard-decks', page],
@@ -300,6 +302,26 @@ export default function DeckListPage() {
                                             </Tooltip>
                                         )}
 
+                                        {isModerator && (
+                                            <Tooltip
+                                                content="Chia sẻ lên lớp học"
+                                                placement="top"
+                                            >
+                                                <button
+                                                    type="button"
+                                                    className={
+                                                        styles.toolIconBtn
+                                                    }
+                                                    onClick={() =>
+                                                        setSharingDeck(deck)
+                                                    }
+                                                    aria-label={`Chia sẻ ${deck.title}`}
+                                                >
+                                                    <ArrowRightIcon size={15} />
+                                                </button>
+                                            </Tooltip>
+                                        )}
+
                                         {isModerator &&
                                             deck.createdBy !== currentUserId &&
                                             deck.isPublic && (
@@ -515,6 +537,24 @@ export default function DeckListPage() {
                         hideMutation.mutate({ deckId: hidingDeck.id, reason })
                     }
                 }}
+            />
+
+            <ShareToClassModal
+                isOpen={!!sharingDeck}
+                onClose={() => setSharingDeck(null)}
+                resourceType="flashcard_deck"
+                resourceId={sharingDeck?.id}
+                resourceTitle={sharingDeck?.title ?? ''}
+                resourceMeta={
+                    sharingDeck
+                        ? {
+                              title: sharingDeck.title,
+                              card_count: sharingDeck.cardCount,
+                              level: sharingDeck.level,
+                              topic_tag: sharingDeck.topicTag,
+                          }
+                        : undefined
+                }
             />
         </div>
     )
