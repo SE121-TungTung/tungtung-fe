@@ -1,27 +1,32 @@
-import React from 'react'
+import React, { useMemo } from 'react'
+import { useNavigate } from 'react-router-dom'
 import s from './TeacherDashboard.module.css'
 import { useQuery } from '@tanstack/react-query'
+import { format } from 'date-fns'
 
 import Card from '@/components/common/card/Card'
 import StatCard from '@/components/common/card/StatCard'
 import ScheduleTodayCard from '@/components/common/card/ScheduleToday'
-import TemplateCard from '@/components/common/card/TemplateCard'
 
 import ChartBarIcon from '@/assets/Chart Bar.svg'
 import ChatIcon from '@/assets/Chat Square Double Text.svg'
 import DocumentIcon from '@/assets/Attachment 2.svg'
-import ArrowRightIcon from '@/assets/Arrow Right.svg'
-import BannerImg from '@/assets/banner-placeholder.png'
+import BookOpenIcon from '@/assets/Book Open.svg'
+import SettingsIcon from '@/assets/User Settings.svg'
 
 import { TextHorizontal } from '@/components/common/text/TextHorizontal'
 import TextType from '@/components/common/text/TextType'
 import { getMe, getUserOverview } from '@/lib/users'
+import { scheduleApi } from '@/lib/schedule'
+import { getSubstitutionRequests } from '@/lib/substitutions'
 import type { TeacherOverviewStats } from '@/types/user.types'
+import type { Lesson } from '@/components/common/typography/LessonItem'
 import Skeleton from '@/components/effect/Skeleton'
-import { useDialog } from '@/hooks/useDialog'
 
 export default function TeacherDashboard() {
-    const { alert } = useDialog()
+    const navigate = useNavigate()
+    const todayStr = useMemo(() => format(new Date(), 'yyyy-MM-dd'), [])
+
     // 1. Lấy thông tin User
     const { data: userData, isLoading: userLoading } = useQuery({
         queryKey: ['me'],
@@ -33,6 +38,49 @@ export default function TeacherDashboard() {
         queryKey: ['user-overview'],
         queryFn: () => getUserOverview<TeacherOverviewStats>(),
     })
+
+    // 3. Lấy lịch dạy hôm nay thực tế từ API
+    const { data: todayScheduleData, isLoading: todayScheduleLoading } =
+        useQuery({
+            queryKey: ['teacher-schedule-today', userData?.id, todayStr],
+            queryFn: () =>
+                scheduleApi.getWeekly({
+                    start_date: todayStr,
+                    end_date: todayStr,
+                    user_id: userData!.id,
+                }),
+            enabled: !!userData?.id,
+        })
+
+    // 4. Lấy danh sách yêu cầu dạy thay chờ xác nhận
+    const { data: subRequests } = useQuery({
+        queryKey: ['substitutions', 'list'],
+        queryFn: getSubstitutionRequests,
+        enabled: !!userData?.id,
+    })
+
+    const todayLessons = useMemo<Lesson[]>(() => {
+        const list = todayScheduleData?.schedule ?? []
+        return list.map((session) => ({
+            id: session.session_id,
+            sessionDate: session.session_date,
+            startTime: session.start_time.slice(0, 5),
+            endTime: session.end_time.slice(0, 5),
+            className: session.class_name,
+            roomName: session.room_name,
+            teacherName: session.teacher_name,
+            status: 'scheduled',
+        }))
+    }, [todayScheduleData])
+
+    const pendingSubCount = useMemo(() => {
+        if (!subRequests || !userData?.id) return 0
+        return subRequests.filter(
+            (req) =>
+                req.target_substitute_id === userData.id &&
+                (req.status === 'PENDING' || req.status === 'ACCEPTED')
+        ).length
+    }, [subRequests, userData?.id])
 
     const greetingTexts = userData
         ? [
@@ -150,16 +198,16 @@ export default function TeacherDashboard() {
                 </Card>
 
                 <div className={s.mainRow}>
-                    {/* Giữ nguyên các phần khác hoặc tích hợp API lịch dạy nếu cần */}
                     <ScheduleTodayCard
                         title="Lịch dạy hôm nay"
-                        sessions={[]} // Ở đây nên fetch thêm API list sessions thực tế
-                        onCheckIn={() => alert('Đã xác nhận giảng dạy!')}
+                        sessions={todayLessons}
+                        isLoading={todayScheduleLoading}
+                        onCheckIn={() => navigate('/teacher/classes')}
                     />
 
                     <Card
-                        title="Trợ lý giảng dạy AI"
-                        subtitle="Hỗ trợ soạn giáo án và đánh giá học viên"
+                        title="Thao tác nhanh"
+                        subtitle="Truy cập trực tiếp các công việc giảng dạy chính"
                     >
                         <div className={s.suggestionBody}>
                             <div className={s.suggestionTip}>
@@ -175,42 +223,67 @@ export default function TeacherDashboard() {
                                 ) : (
                                     <TextHorizontal
                                         icon={
-                                            <img src={ChatIcon} alt="ai tip" />
+                                            <img src={ChatIcon} alt="grading" />
                                         }
                                         iconStyle="flat"
-                                        title="Gợi ý chấm bài"
+                                        title="Quản lý đề thi & chấm bài"
                                         description={
                                             overviewData?.pending_grading_count
-                                                ? `Bạn đang có ${overviewData.pending_grading_count} bài cần chấm. Hãy sử dụng AI để hỗ trợ!`
-                                                : 'Hiện không có bài nộp mới cần chấm điểm.'
+                                                ? `Bạn đang có ${overviewData.pending_grading_count} bài nộp chờ chấm điểm.`
+                                                : 'Xem đề thi đã xuất bản hoặc tạo đề thi mới.'
                                         }
                                         mode="light"
+                                        onClick={() =>
+                                            navigate('/teacher/tests')
+                                        }
                                     />
                                 )}
                             </div>
 
-                            <TemplateCard
-                                image={BannerImg}
-                                tag={
-                                    <>
-                                        <img
-                                            src={DocumentIcon}
-                                            width={14}
-                                            alt="doc icon"
-                                        />
-                                        <span>Lesson Plan</span>
-                                    </>
-                                }
-                                title="Soạn giáo án tự động"
-                                excerpt="Sử dụng AI để tạo khung giáo án chi tiết cho buổi học sắp tới dựa trên tiến độ lớp."
-                                ctaText="Tạo ngay"
-                                ctaIcon={
+                            <TextHorizontal
+                                icon={
                                     <img
-                                        src={ArrowRightIcon}
-                                        width={14}
-                                        alt="arrow icon"
+                                        src={BookOpenIcon}
+                                        alt="classes icon"
                                     />
                                 }
+                                iconStyle="flat"
+                                title="Quản lý lớp & điểm danh"
+                                description="Mở bảng tin lớp, điểm danh QR và xem báo cáo học tập."
+                                mode="light"
+                                onClick={() => navigate('/teacher/classes')}
+                            />
+
+                            <TextHorizontal
+                                icon={
+                                    <img
+                                        src={SettingsIcon}
+                                        alt="schedule icon"
+                                    />
+                                }
+                                iconStyle="flat"
+                                title="Lịch dạy & đăng ký lịch bận"
+                                description={
+                                    pendingSubCount > 0
+                                        ? `Có ${pendingSubCount} yêu cầu dạy thế đang chờ bạn xác nhận.`
+                                        : 'Xem thời khóa biểu tuần, dạy thế và khai báo lịch bận.'
+                                }
+                                mode="light"
+                                onClick={() => navigate('/teacher/schedule')}
+                            />
+
+                            <TextHorizontal
+                                icon={
+                                    <img
+                                        src={DocumentIcon}
+                                        alt="flashcards icon"
+                                    />
+                                }
+                                iconStyle="flat"
+                                title="Quản lý Flashcards"
+                                description="Tạo, chỉnh sửa và kiểm duyệt bộ thẻ từ vựng hệ thống."
+                                mode="light"
+                                onClick={() => navigate('/student/flashcards')}
                             />
                         </div>
                     </Card>

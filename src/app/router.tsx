@@ -359,7 +359,14 @@ export const router = createBrowserRouter([
                         path: '/student/flashcards',
                         element: (
                             <ProtectedRoute
-                                allowedRoles={['student', 'guest_student']}
+                                allowedRoles={[
+                                    'student',
+                                    'guest_student',
+                                    'teacher',
+                                    'ta',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
                             >
                                 <DeckListPage />
                             </ProtectedRoute>
@@ -409,7 +416,14 @@ export const router = createBrowserRouter([
                         path: '/student/flashcards/:deckId',
                         element: (
                             <ProtectedRoute
-                                allowedRoles={['student', 'guest_student']}
+                                allowedRoles={[
+                                    'student',
+                                    'guest_student',
+                                    'teacher',
+                                    'ta',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
                             >
                                 <DeckDetailHubPage />
                             </ProtectedRoute>
@@ -600,7 +614,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/classes',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherClassPage />
                             </ProtectedRoute>
                         ),
@@ -608,7 +622,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/classes/:classId',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherClassDetailPage />
                             </ProtectedRoute>
                         ),
@@ -616,7 +630,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/schedule',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherSchedulePage />
                             </ProtectedRoute>
                         ),
@@ -624,7 +638,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <ExamPracticePage />
                             </ProtectedRoute>
                         ),
@@ -632,7 +646,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests/create',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <CreateTestPage />
                             </ProtectedRoute>
                         ),
@@ -640,7 +654,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests/:testId/view',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TestDetailPage />
                             </ProtectedRoute>
                         ),
@@ -648,7 +662,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests/:testId/edit',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <EditTestPage />
                             </ProtectedRoute>
                         ),
@@ -656,7 +670,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/grading/:testId',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherGradingPage />
                             </ProtectedRoute>
                         ),
@@ -664,7 +678,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/grading/:testId/attempts/:attemptId',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <GradeAttemptPage />
                             </ProtectedRoute>
                         ),
@@ -672,7 +686,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/kpi',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherKpiDashboard />
                             </ProtectedRoute>
                         ),
@@ -680,7 +694,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/salary',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherSalaryHistoryPage />
                             </ProtectedRoute>
                         ),
@@ -688,7 +702,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/salary/:salaryId',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherSalaryDetailPage />
                             </ProtectedRoute>
                         ),
@@ -1018,6 +1032,7 @@ export const router = createBrowserRouter([
                                     'center_admin',
                                     'office_admin',
                                     'teacher',
+                                    'ta',
                                 ]}
                             >
                                 <CalibrationDashboardPage />

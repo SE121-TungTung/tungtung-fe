@@ -180,6 +180,11 @@ const teacherNavItems: AppNavItem[] = [
                 label: 'Hiệu chỉnh IRT (CAT)',
                 href: '/admin/adaptive-quiz/calibration',
             },
+            {
+                id: 'flashcards',
+                label: 'Quản lý Flashcards',
+                href: '/student/flashcards',
+            },
         ],
     },
     {
@@ -228,6 +233,12 @@ const adminNavItems: AppNavItem[] = [
                 href: '/admin/users',
             },
             {
+                id: 'leads',
+                label: 'Khách hàng tiềm năng',
+                href: '/admin/leads',
+                allowedRoles: ['office_admin', 'center_admin', 'system_admin'],
+            },
+            {
                 id: 'rooms',
                 label: 'Quản lý phòng học',
                 href: '/admin/rooms',
@@ -258,6 +269,12 @@ const adminNavItems: AppNavItem[] = [
                 href: '/admin/adaptive-quiz/calibration',
             },
             {
+                id: 'flashcards',
+                label: 'Quản lý Flashcards',
+                href: '/student/flashcards',
+                allowedRoles: ['center_admin', 'system_admin'],
+            },
+            {
                 id: 'kpi-payroll',
                 label: 'KPI & Lương',
                 subItems: [
@@ -270,6 +287,7 @@ const adminNavItems: AppNavItem[] = [
                         id: 'kpi-templates',
                         label: 'Template KPI',
                         href: '/admin/kpi/templates',
+                        allowedRoles: ['center_admin', 'system_admin'],
                     },
                     {
                         id: 'kpi-support-calc',
@@ -301,6 +319,7 @@ const adminNavItems: AppNavItem[] = [
                         id: 'finance-reports',
                         label: 'Báo cáo Tài chính',
                         href: '/admin/finance/reports',
+                        allowedRoles: ['center_admin', 'system_admin'],
                     },
                     {
                         id: 'wallet-admin',
@@ -314,7 +333,7 @@ const adminNavItems: AppNavItem[] = [
     {
         id: 'system',
         label: 'Hệ thống',
-        allowedRoles: ['office_admin', 'center_admin', 'system_admin'],
+        allowedRoles: ['center_admin', 'system_admin'],
         dropdownItems: [
             {
                 id: 'system-settings',
@@ -395,6 +414,7 @@ export const getNavItems = (
             navs = guestStudentNavItems
             break
         case 'teacher':
+        case 'ta':
             navs = teacherNavItems
             break
         case 'office_admin':
@@ -462,6 +482,7 @@ export const getUserMenuItems = (
         case 'guest_student':
         case 'guest':
         case 'teacher':
+        case 'ta':
         case 'office_admin':
         case 'center_admin':
         case 'system_admin':

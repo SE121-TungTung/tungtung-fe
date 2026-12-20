@@ -58,3 +58,95 @@ describe('navigation.config guest_student & guest', () => {
         }
     })
 })
+
+describe('navigation.config teacher, ta, and admin roles', () => {
+    it('returns teaching nav items including flashcards for teacher and ta', () => {
+        const navigate = vi.fn() as unknown as NavigateFunction
+
+        for (const role of ['teacher', 'ta'] as const) {
+            const items = getNavItems(role, '/teacher/classes', navigate)
+            const ids = items.map((item) => item.id)
+            expect(ids).toEqual([
+                'dashboard',
+                'teaching',
+                'exams',
+                'messages',
+                'personal',
+            ])
+
+            const examsItem = items.find((item) => item.id === 'exams')
+            const examDropdownIds = examsItem?.dropdownItems?.map((d) => d.id)
+            expect(examDropdownIds).toContain('flashcards')
+
+            const menuItems = getUserMenuItems(role, navigate)
+            expect(menuItems.map((m) => m.id)).toEqual([
+                'theme-switcher',
+                'profile',
+                'settings',
+                'help',
+                'logout',
+            ])
+        }
+    })
+
+    it('filters admin nav items accurately for office_admin vs center_admin', () => {
+        const navigate = vi.fn() as unknown as NavigateFunction
+
+        const officeItems = getNavItems(
+            'office_admin',
+            '/admin/leads',
+            navigate
+        )
+        expect(officeItems.map((i) => i.id)).toEqual([
+            'dashboard',
+            'management',
+            'messages',
+        ])
+        const officeMgmt = officeItems.find((i) => i.id === 'management')
+        const officeMgmtIds = officeMgmt?.dropdownItems?.map((d) => d.id) ?? []
+        expect(officeMgmtIds).toContain('leads')
+        expect(officeMgmtIds).not.toContain('flashcards')
+
+        const officeKpi = officeMgmt?.dropdownItems?.find(
+            (d) => d.id === 'kpi-payroll'
+        )
+        expect(officeKpi?.subItems?.map((s) => s.id)).not.toContain(
+            'kpi-templates'
+        )
+
+        const officeFinance = officeMgmt?.dropdownItems?.find(
+            (d) => d.id === 'finance'
+        )
+        expect(officeFinance?.subItems?.map((s) => s.id)).not.toContain(
+            'finance-reports'
+        )
+
+        const centerItems = getNavItems(
+            'center_admin',
+            '/admin/system',
+            navigate
+        )
+        expect(centerItems.map((i) => i.id)).toEqual([
+            'dashboard',
+            'management',
+            'system',
+            'messages',
+        ])
+        const centerMgmt = centerItems.find((i) => i.id === 'management')
+        const centerMgmtIds = centerMgmt?.dropdownItems?.map((d) => d.id) ?? []
+        expect(centerMgmtIds).toContain('leads')
+        expect(centerMgmtIds).toContain('flashcards')
+
+        const centerKpi = centerMgmt?.dropdownItems?.find(
+            (d) => d.id === 'kpi-payroll'
+        )
+        expect(centerKpi?.subItems?.map((s) => s.id)).toContain('kpi-templates')
+
+        const centerFinance = centerMgmt?.dropdownItems?.find(
+            (d) => d.id === 'finance'
+        )
+        expect(centerFinance?.subItems?.map((s) => s.id)).toContain(
+            'finance-reports'
+        )
+    })
+})

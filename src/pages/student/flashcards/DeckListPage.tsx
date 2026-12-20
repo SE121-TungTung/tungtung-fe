@@ -53,11 +53,13 @@ export default function DeckListPage() {
     const { data: customDecksData } = useQuery({
         queryKey: ['custom-decks'],
         queryFn: getCustomDecks,
+        enabled: !isModerator,
     })
 
     const { data: stats } = useQuery({
         queryKey: ['flashcards-stats'],
         queryFn: getStats,
+        enabled: !isModerator,
     })
 
     const createMutation = useMutation({
@@ -138,45 +140,49 @@ export default function DeckListPage() {
                             <PlusIcon size={16} />
                             <span>Tạo bộ thẻ mới</span>
                         </button>
-                        <button
-                            type="button"
-                            className={styles.secondaryBtn}
-                            onClick={() =>
-                                navigate('/student/flashcards/stats')
-                            }
-                        >
-                            <BarChartIcon size={16} />
-                            <span>Thống kê tiến độ</span>
-                        </button>
+                        {!isModerator && (
+                            <button
+                                type="button"
+                                className={styles.secondaryBtn}
+                                onClick={() =>
+                                    navigate('/student/flashcards/stats')
+                                }
+                            >
+                                <BarChartIcon size={16} />
+                                <span>Thống kê tiến độ</span>
+                            </button>
+                        )}
                     </>
                 }
             />
 
             {/* ── Compact Glass KPI Row (No Icon-Box Overuse) ─────────────── */}
-            <div className={styles.kpiRow}>
-                <div className={styles.kpiItem}>
-                    <span className={styles.kpiLabel}>Bộ thẻ hiện có</span>
-                    <span className={styles.kpiValue}>
-                        {decks.length + customDecks.length}
-                    </span>
+            {!isModerator && (
+                <div className={styles.kpiRow}>
+                    <div className={styles.kpiItem}>
+                        <span className={styles.kpiLabel}>Bộ thẻ hiện có</span>
+                        <span className={styles.kpiValue}>
+                            {decks.length + customDecks.length}
+                        </span>
+                    </div>
+                    <div className={styles.kpiDivider} aria-hidden="true" />
+                    <div className={styles.kpiItem}>
+                        <span className={styles.kpiLabel}>Cần ôn hôm nay</span>
+                        <span
+                            className={`${styles.kpiValue} ${styles.kpiValueAccent}`}
+                        >
+                            {stats?.dueToday ?? totalDue}
+                        </span>
+                    </div>
+                    <div className={styles.kpiDivider} aria-hidden="true" />
+                    <div className={styles.kpiItem}>
+                        <span className={styles.kpiLabel}>Đã ghi nhớ sâu</span>
+                        <span className={styles.kpiValue}>
+                            {stats?.totalMastered ?? 0}
+                        </span>
+                    </div>
                 </div>
-                <div className={styles.kpiDivider} aria-hidden="true" />
-                <div className={styles.kpiItem}>
-                    <span className={styles.kpiLabel}>Cần ôn hôm nay</span>
-                    <span
-                        className={`${styles.kpiValue} ${styles.kpiValueAccent}`}
-                    >
-                        {stats?.dueToday ?? totalDue}
-                    </span>
-                </div>
-                <div className={styles.kpiDivider} aria-hidden="true" />
-                <div className={styles.kpiItem}>
-                    <span className={styles.kpiLabel}>Đã ghi nhớ sâu</span>
-                    <span className={styles.kpiValue}>
-                        {stats?.totalMastered ?? 0}
-                    </span>
-                </div>
-            </div>
+            )}
 
             {/* ── Search + Filter Pills ────────────────────────────────────── */}
             <div className={styles.filterToolbar}>
@@ -273,7 +279,8 @@ export default function DeckListPage() {
                                         className={styles.cardTools}
                                         onClick={(e) => e.stopPropagation()}
                                     >
-                                        {deck.createdBy === currentUserId && (
+                                        {(deck.createdBy === currentUserId ||
+                                            isModerator) && (
                                             <Tooltip
                                                 content="Quản lý từ vựng"
                                                 placement="top"

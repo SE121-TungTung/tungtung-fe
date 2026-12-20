@@ -5,7 +5,6 @@ import { useQuery } from '@tanstack/react-query'
 
 import Card from '@/components/common/card/Card'
 import StatCard from '@/components/common/card/StatCard'
-import TemplateCard from '@/components/common/card/TemplateCard'
 import { TextHorizontal } from '@/components/common/text/TextHorizontal'
 import TextType from '@/components/common/text/TextType'
 
@@ -15,7 +14,6 @@ import SettingsIcon from '@/assets/User Settings.svg'
 import UserIcon from '@/assets/User.svg'
 import WalletIcon from '@/assets/Shop Money.svg'
 import DangerIcon from '@/assets/Information.svg'
-import ArrowRightIcon from '@/assets/Arrow Right.svg'
 
 // Libs & Types
 import { getMe, getUserOverview } from '@/lib/users'
@@ -282,12 +280,12 @@ export default function AdminDashboard() {
                         title={
                             userRole === 'system_admin'
                                 ? 'Phân bổ tài khoản'
-                                : 'Thông báo mới'
+                                : 'Truy cập vận hành nhanh'
                         }
                         subtitle={
                             userRole === 'system_admin'
                                 ? 'Tỉ lệ các loại người dùng'
-                                : 'Tin tức hệ thống'
+                                : 'Tuyển sinh, lớp học và xếp lịch'
                         }
                     >
                         <div className={s.suggestionBody}>
@@ -327,28 +325,33 @@ export default function AdminDashboard() {
                                     }
                                 />
                             ) : (
-                                <TemplateCard
-                                    tag={
-                                        <>
-                                            <img
-                                                src={DangerIcon}
-                                                width={14}
-                                                alt=""
-                                            />{' '}
-                                            <span>Cập nhật</span>
-                                        </>
-                                    }
-                                    title="Quy trình xếp lớp mới"
-                                    excerpt="Hệ thống AI vừa cập nhật thuật toán, giúp tối ưu hóa phòng học tốt hơn 20%."
-                                    ctaText="Xem ngay"
-                                    ctaIcon={
-                                        <img
-                                            src={ArrowRightIcon}
-                                            width={14}
-                                            alt=""
-                                        />
-                                    }
-                                />
+                                <div className={s.shortcutList}>
+                                    <TextHorizontal
+                                        icon={<img src={UserIcon} alt="" />}
+                                        title="Khách hàng tiềm năng"
+                                        description="Xem và xử lý các yêu cầu tư vấn khóa học mới"
+                                        mode="light"
+                                        onClick={() => navigate('/admin/leads')}
+                                    />
+                                    <TextHorizontal
+                                        icon={<img src={ChartBarIcon} alt="" />}
+                                        title="Quản lý lớp học"
+                                        description="Theo dõi sĩ số, ghi danh và cấp chứng chỉ"
+                                        mode="light"
+                                        onClick={() =>
+                                            navigate('/admin/classes')
+                                        }
+                                    />
+                                    <TextHorizontal
+                                        icon={<img src={SettingsIcon} alt="" />}
+                                        title="Lịch học & xếp lịch tự động"
+                                        description="Điều phối phòng học, duyệt dạy thay và chạy GA"
+                                        mode="light"
+                                        onClick={() =>
+                                            navigate('/admin/schedule')
+                                        }
+                                    />
+                                </div>
                             )}
                         </div>
                     </Card>
