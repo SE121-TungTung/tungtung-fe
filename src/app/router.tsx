@@ -176,6 +176,10 @@ const StreakConfigPage = lazy(
 const ChatbotUploadPage = lazy(
     () => import('@/pages/admin/system/ChatbotUploadPage')
 )
+const SystemHealthPage = lazy(
+    () => import('@/pages/admin/system/SystemHealthPage')
+)
+const RbacMatrixPage = lazy(() => import('@/pages/admin/system/RbacMatrixPage'))
 const AdminInvoicePage = lazy(
     () => import('@/pages/admin/finance/AdminInvoicePage')
 )
@@ -872,6 +876,22 @@ export const router = createBrowserRouter([
                                 allowedRoles={['system_admin', 'center_admin']}
                             >
                                 <ChatbotUploadPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/system/health',
+                        element: (
+                            <ProtectedRoute allowedRoles={['system_admin']}>
+                                <SystemHealthPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/system/roles',
+                        element: (
+                            <ProtectedRoute allowedRoles={['system_admin']}>
+                                <RbacMatrixPage />
                             </ProtectedRoute>
                         ),
                     },

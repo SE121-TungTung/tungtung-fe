@@ -17,6 +17,7 @@ import DangerIcon from '@/assets/Information.svg'
 
 // Libs & Types
 import { getMe, getUserOverview } from '@/lib/users'
+import { getPendingApprovals, getSystemHealth } from '@/lib/systemHealth'
 import type { Role } from '@/types/auth'
 import type {
     AdminOverviewStats,
@@ -101,6 +102,23 @@ export default function AdminDashboard() {
         queryFn: () => getUserOverview<any>(),
     })
 
+    const { data: healthData } = useQuery({
+        queryKey: ['system-health'],
+        queryFn: getSystemHealth,
+        enabled: userRole === 'system_admin',
+    })
+
+    const { data: approvalsData, isLoading: approvalsLoading } = useQuery({
+        queryKey: ['pending-approvals'],
+        queryFn: getPendingApprovals,
+        enabled: userRole === 'center_admin' || userRole === 'office_admin',
+    })
+
+    const healthyServicesCount =
+        healthData?.services.filter((svc) => svc.status === 'healthy').length ??
+        0
+    const totalServicesCount = healthData?.services.length ?? 0
+
     const greetingTexts = useMemo(() => {
         if (!userData) return ['Xin chào Quản trị viên!']
         const name = `${userData.firstName} ${userData.lastName}`
@@ -148,6 +166,20 @@ export default function AdminDashboard() {
                         value={data?.total_active_classes?.toString() || '0'}
                         subtitle="Lớp đang hoạt động"
                         icon={<img src={ChartBarIcon} alt="" />}
+                    />
+                    <StatCard
+                        title="Hệ thống & AI"
+                        value={
+                            healthData
+                                ? `${healthyServicesCount}/${totalServicesCount}`
+                                : '—'
+                        }
+                        subtitle={
+                            healthData?.overall_status === 'degraded'
+                                ? 'Có dịch vụ cần kiểm tra'
+                                : 'Dịch vụ ổn định'
+                        }
+                        icon={<img src={DangerIcon} alt="" />}
                     />
                 </div>
             )
@@ -223,16 +255,30 @@ export default function AdminDashboard() {
                 return (
                     <div className={s.shortcutList}>
                         <TextHorizontal
+                            icon={<img src={ChartBarIcon} alt="" />}
+                            title="Sức khỏe Hệ thống & AI"
+                            description="Giám sát PostgreSQL, Redis và các microservices AI"
+                            mode="light"
+                            onClick={() => navigate('/admin/system/health')}
+                        />
+                        <TextHorizontal
+                            icon={<img src={UserIcon} alt="" />}
+                            title="Ma trận Phân quyền (RBAC)"
+                            description="Quản lý 8 vai trò và phạm vi truy cập từng phân hệ"
+                            mode="light"
+                            onClick={() => navigate('/admin/system/roles')}
+                        />
+                        <TextHorizontal
                             icon={<img src={SettingsIcon} alt="" />}
                             title="Cấu hình hệ thống"
-                            description="Điều chỉnh tham số và phân quyền"
+                            description="Điều chỉnh tham số toàn cục và thông báo broadcast"
                             mode="light"
                             onClick={() => navigate('/admin/system')}
                         />
                         <TextHorizontal
                             icon={<img src={DangerIcon} alt="" />}
-                            title="Audit Logs"
-                            description="Kiểm tra nhật ký truy cập hệ thống"
+                            title="Nhật ký kiểm toán (Audit Logs)"
+                            description="Kiểm tra lịch sử truy cập và thay đổi dữ liệu"
                             mode="light"
                             onClick={() => navigate('/admin/audit-logs')}
                         />
@@ -280,16 +326,20 @@ export default function AdminDashboard() {
                         title={
                             userRole === 'system_admin'
                                 ? 'Phân bổ tài khoản'
-                                : 'Truy cập vận hành nhanh'
+                                : 'Trung tâm Phê duyệt & Xử lý nhanh'
                         }
                         subtitle={
                             userRole === 'system_admin'
                                 ? 'Tỉ lệ các loại người dùng'
-                                : 'Tuyển sinh, lớp học và xếp lịch'
+                                : approvalsData
+                                  ? `${approvalsData.total} đầu việc đang chờ xử lý`
+                                  : 'Leads, dạy thay, KPI, hoàn tiền và ví'
                         }
                     >
                         <div className={s.suggestionBody}>
-                            {statsLoading ? (
+                            {statsLoading ||
+                            (userRole !== 'system_admin' &&
+                                approvalsLoading) ? (
                                 <div style={{ width: '100%' }}>
                                     <Skeleton
                                         height={20}
@@ -328,27 +378,36 @@ export default function AdminDashboard() {
                                 <div className={s.shortcutList}>
                                     <TextHorizontal
                                         icon={<img src={UserIcon} alt="" />}
-                                        title="Khách hàng tiềm năng"
-                                        description="Xem và xử lý các yêu cầu tư vấn khóa học mới"
+                                        title={`Khách hàng tiềm năng (${approvalsData?.pending_leads ?? 0})`}
+                                        description="Yêu cầu tư vấn khóa học mới cần liên hệ"
                                         mode="light"
                                         onClick={() => navigate('/admin/leads')}
                                     />
                                     <TextHorizontal
-                                        icon={<img src={ChartBarIcon} alt="" />}
-                                        title="Quản lý lớp học"
-                                        description="Theo dõi sĩ số, ghi danh và cấp chứng chỉ"
-                                        mode="light"
-                                        onClick={() =>
-                                            navigate('/admin/classes')
-                                        }
-                                    />
-                                    <TextHorizontal
                                         icon={<img src={SettingsIcon} alt="" />}
-                                        title="Lịch học & xếp lịch tự động"
-                                        description="Điều phối phòng học, duyệt dạy thay và chạy GA"
+                                        title={`Yêu cầu dạy thay (${approvalsData?.pending_substitutions ?? 0})`}
+                                        description="Đơn dạy thay chờ duyệt hoặc phân công GV"
                                         mode="light"
                                         onClick={() =>
                                             navigate('/admin/schedule')
+                                        }
+                                    />
+                                    <TextHorizontal
+                                        icon={<img src={ChartBarIcon} alt="" />}
+                                        title={`Khiếu nại KPI (${approvalsData?.pending_kpi_disputes ?? 0})`}
+                                        description="Đơn giải trình điểm KPI từ giảng viên"
+                                        mode="light"
+                                        onClick={() =>
+                                            navigate('/admin/kpi/disputes')
+                                        }
+                                    />
+                                    <TextHorizontal
+                                        icon={<img src={WalletIcon} alt="" />}
+                                        title={`Hoàn tiền (${approvalsData?.pending_refunds ?? 0}) & Ví (${approvalsData?.pending_wallet_transactions ?? 0})`}
+                                        description="Đơn hoàn học phí và giao dịch ví chờ duyệt"
+                                        mode="light"
+                                        onClick={() =>
+                                            navigate('/admin/finance/invoices')
                                         }
                                     />
                                 </div>

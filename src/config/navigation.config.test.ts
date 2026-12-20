@@ -148,5 +148,49 @@ describe('navigation.config teacher, ta, and admin roles', () => {
         expect(centerFinance?.subItems?.map((s) => s.id)).toContain(
             'finance-reports'
         )
+
+        const centerSystem = centerItems.find((i) => i.id === 'system')
+        expect(centerSystem?.dropdownItems?.map((d) => d.id)).not.toContain(
+            'audit-logs'
+        )
+    })
+
+    it('separates system_admin navigation from center_admin operational menus', () => {
+        const navigate = vi.fn() as unknown as NavigateFunction
+
+        const sysItems = getNavItems(
+            'system_admin',
+            '/admin/system/health',
+            navigate
+        )
+        expect(sysItems.map((i) => i.id)).toEqual([
+            'dashboard',
+            'access',
+            'system-ai',
+            'audit',
+            'support-ops',
+        ])
+
+        const accessIds =
+            sysItems
+                .find((i) => i.id === 'access')
+                ?.dropdownItems?.map((d) => d.id) ?? []
+        expect(accessIds).toEqual(['users', 'rbac-matrix'])
+
+        const systemAiIds =
+            sysItems
+                .find((i) => i.id === 'system-ai')
+                ?.dropdownItems?.map((d) => d.id) ?? []
+        expect(systemAiIds).toContain('system-health')
+        expect(systemAiIds).toContain('system-settings')
+        expect(systemAiIds).toContain('chatbot-documents')
+
+        const supportIds =
+            sysItems
+                .find((i) => i.id === 'support-ops')
+                ?.dropdownItems?.map((d) => d.id) ?? []
+        expect(supportIds).toContain('classes')
+        expect(supportIds).toContain('kpi')
+        expect(supportIds).toContain('invoices')
     })
 })

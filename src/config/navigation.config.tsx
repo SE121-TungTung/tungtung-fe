@@ -333,31 +333,25 @@ const adminNavItems: AppNavItem[] = [
     {
         id: 'system',
         label: 'Hệ thống',
-        allowedRoles: ['center_admin', 'system_admin'],
+        allowedRoles: ['center_admin'],
         dropdownItems: [
             {
                 id: 'system-settings',
                 label: 'Cấu hình',
                 href: '/admin/system',
-                allowedRoles: ['system_admin', 'center_admin'],
+                allowedRoles: ['center_admin'],
             },
             {
                 id: 'streak-settings',
                 label: 'Quản lý Chuỗi học tập',
                 href: '/admin/system/streak',
-                allowedRoles: ['system_admin', 'center_admin'],
+                allowedRoles: ['center_admin'],
             },
             {
                 id: 'chatbot-documents',
                 label: 'Tài liệu Chatbot',
                 href: '/admin/system/chatbot-documents',
-                allowedRoles: ['system_admin', 'center_admin'],
-            },
-            {
-                id: 'audit-logs',
-                label: 'Nhật ký hệ thống',
-                href: '/admin/audit-logs',
-                allowedRoles: ['system_admin', 'center_admin'],
+                allowedRoles: ['center_admin'],
             },
         ],
     },
@@ -365,8 +359,109 @@ const adminNavItems: AppNavItem[] = [
         id: 'messages',
         label: 'Tin nhắn',
         href: '/messages',
-        allowedRoles: ['office_admin', 'center_admin', 'system_admin'],
+        allowedRoles: ['office_admin', 'center_admin'],
         rightIcon: <UnreadBadge />,
+    },
+]
+
+const systemAdminNavItems: AppNavItem[] = [
+    {
+        id: 'dashboard',
+        label: 'Tổng quan Hệ thống',
+        href: '/dashboard',
+    },
+    {
+        id: 'access',
+        label: 'Tài khoản & Phân quyền',
+        dropdownItems: [
+            {
+                id: 'users',
+                label: 'Quản lý người dùng',
+                href: '/admin/users',
+            },
+            {
+                id: 'rbac-matrix',
+                label: 'Ma trận phân quyền',
+                href: '/admin/system/roles',
+            },
+        ],
+    },
+    {
+        id: 'system-ai',
+        label: 'Hệ thống & AI',
+        dropdownItems: [
+            {
+                id: 'system-health',
+                label: 'Sức khỏe Hệ thống & AI',
+                href: '/admin/system/health',
+            },
+            {
+                id: 'system-settings',
+                label: 'Cấu hình hệ thống',
+                href: '/admin/system',
+            },
+            {
+                id: 'streak-settings',
+                label: 'Quản lý Chuỗi học tập',
+                href: '/admin/system/streak',
+            },
+            {
+                id: 'chatbot-documents',
+                label: 'Tài liệu Chatbot',
+                href: '/admin/system/chatbot-documents',
+            },
+            {
+                id: 'cat-calibration',
+                label: 'Hiệu chỉnh IRT (CAT)',
+                href: '/admin/adaptive-quiz/calibration',
+            },
+        ],
+    },
+    {
+        id: 'audit',
+        label: 'Nhật ký hệ thống',
+        href: '/admin/audit-logs',
+    },
+    {
+        id: 'support-ops',
+        label: 'Hỗ trợ kỹ thuật',
+        dropdownItems: [
+            {
+                id: 'classes',
+                label: 'Quản lý lớp học',
+                href: '/admin/classes',
+            },
+            {
+                id: 'schedules',
+                label: 'Quản lý lịch học',
+                href: '/admin/schedule',
+            },
+            {
+                id: 'kpi',
+                label: 'Quản lý KPI',
+                href: '/admin/kpi',
+            },
+            {
+                id: 'salary',
+                label: 'Quản lý Lương',
+                href: '/admin/payroll',
+            },
+            {
+                id: 'invoices',
+                label: 'Quản lý Tài chính',
+                href: '/admin/finance/invoices',
+            },
+            {
+                id: 'flashcards',
+                label: 'Quản lý Flashcards',
+                href: '/student/flashcards',
+            },
+            {
+                id: 'messages',
+                label: 'Tin nhắn',
+                href: '/messages',
+            },
+        ],
     },
 ]
 
@@ -419,11 +514,13 @@ export const getNavItems = (
             break
         case 'office_admin':
         case 'center_admin':
-        case 'system_admin':
             navs = adminNavItems.filter(
                 (route) =>
                     !route.allowedRoles || route.allowedRoles.includes(role)
             )
+            break
+        case 'system_admin':
+            navs = systemAdminNavItems
             break
         default:
             navs = []
