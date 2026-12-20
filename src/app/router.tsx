@@ -129,6 +129,9 @@ const TeacherSchedulePage = lazy(
 const TeacherGradingPage = lazy(
     () => import('@/pages/teacher/grading/TeacherGradingPage')
 )
+const TeacherGradingQueuePage = lazy(
+    () => import('@/pages/teacher/grading/TeacherGradingQueuePage')
+)
 const GradeAttemptPage = lazy(
     () => import('@/pages/teacher/grading/GradeAttemptPage')
 )
@@ -176,11 +179,18 @@ const StreakConfigPage = lazy(
 const ChatbotUploadPage = lazy(
     () => import('@/pages/admin/system/ChatbotUploadPage')
 )
+const SystemHealthPage = lazy(
+    () => import('@/pages/admin/system/SystemHealthPage')
+)
+const RbacMatrixPage = lazy(() => import('@/pages/admin/system/RbacMatrixPage'))
 const AdminInvoicePage = lazy(
     () => import('@/pages/admin/finance/AdminInvoicePage')
 )
 const AdminFinanceReportPage = lazy(
     () => import('@/pages/admin/finance/AdminFinanceReportPage')
+)
+const AdminAnalyticsPage = lazy(
+    () => import('@/pages/admin/analytics/AdminAnalyticsPage')
 )
 const AdminLeadsPage = lazy(() =>
     import('@/pages/admin/leads/AdminLeadsPage').then((m) => ({
@@ -359,7 +369,14 @@ export const router = createBrowserRouter([
                         path: '/student/flashcards',
                         element: (
                             <ProtectedRoute
-                                allowedRoles={['student', 'guest_student']}
+                                allowedRoles={[
+                                    'student',
+                                    'guest_student',
+                                    'teacher',
+                                    'ta',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
                             >
                                 <DeckListPage />
                             </ProtectedRoute>
@@ -409,7 +426,14 @@ export const router = createBrowserRouter([
                         path: '/student/flashcards/:deckId',
                         element: (
                             <ProtectedRoute
-                                allowedRoles={['student', 'guest_student']}
+                                allowedRoles={[
+                                    'student',
+                                    'guest_student',
+                                    'teacher',
+                                    'ta',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
                             >
                                 <DeckDetailHubPage />
                             </ProtectedRoute>
@@ -500,7 +524,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/roadmap',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <RoadmapPage />
                             </ProtectedRoute>
                         ),
@@ -600,7 +626,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/classes',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherClassPage />
                             </ProtectedRoute>
                         ),
@@ -608,7 +634,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/classes/:classId',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherClassDetailPage />
                             </ProtectedRoute>
                         ),
@@ -616,7 +642,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/schedule',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherSchedulePage />
                             </ProtectedRoute>
                         ),
@@ -624,7 +650,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <ExamPracticePage />
                             </ProtectedRoute>
                         ),
@@ -632,7 +658,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests/create',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <CreateTestPage />
                             </ProtectedRoute>
                         ),
@@ -640,7 +666,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests/:testId/view',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TestDetailPage />
                             </ProtectedRoute>
                         ),
@@ -648,15 +674,30 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests/:testId/edit',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <EditTestPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/teacher/grading',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'teacher',
+                                    'ta',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
+                                <TeacherGradingQueuePage />
                             </ProtectedRoute>
                         ),
                     },
                     {
                         path: '/teacher/grading/:testId',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherGradingPage />
                             </ProtectedRoute>
                         ),
@@ -664,7 +705,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/grading/:testId/attempts/:attemptId',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <GradeAttemptPage />
                             </ProtectedRoute>
                         ),
@@ -672,7 +713,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/kpi',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherKpiDashboard />
                             </ProtectedRoute>
                         ),
@@ -680,7 +721,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/salary',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherSalaryHistoryPage />
                             </ProtectedRoute>
                         ),
@@ -688,7 +729,7 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/salary/:salaryId',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher']}>
+                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
                                 <TeacherSalaryDetailPage />
                             </ProtectedRoute>
                         ),
@@ -862,6 +903,22 @@ export const router = createBrowserRouter([
                         ),
                     },
                     {
+                        path: '/admin/system/health',
+                        element: (
+                            <ProtectedRoute allowedRoles={['system_admin']}>
+                                <SystemHealthPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/system/roles',
+                        element: (
+                            <ProtectedRoute allowedRoles={['system_admin']}>
+                                <RbacMatrixPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
                         path: '/admin/kpi',
                         element: (
                             <ProtectedRoute
@@ -934,6 +991,20 @@ export const router = createBrowserRouter([
                                 ]}
                             >
                                 <AdminInvoicePage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/analytics',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'system_admin',
+                                    'center_admin',
+                                    'office_admin',
+                                ]}
+                            >
+                                <AdminAnalyticsPage />
                             </ProtectedRoute>
                         ),
                     },
@@ -1018,6 +1089,7 @@ export const router = createBrowserRouter([
                                     'center_admin',
                                     'office_admin',
                                     'teacher',
+                                    'ta',
                                 ]}
                             >
                                 <CalibrationDashboardPage />

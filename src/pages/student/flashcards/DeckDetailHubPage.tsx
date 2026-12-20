@@ -41,6 +41,10 @@ export default function DeckDetailHubPage({
     const navigate = useNavigate()
     const queryClient = useQueryClient()
     const currentUserId = useSession((s) => s.user?.id)
+    const userRole = useSession((s) => s.user?.role as string | undefined)
+    const isModerator =
+        !!userRole &&
+        ['teacher', 'ta', 'center_admin', 'system_admin'].includes(userRole)
 
     const [searchQuery, setSearchQuery] = useState('')
     const [onlyStarred, setOnlyStarred] = useState(false)
@@ -137,7 +141,9 @@ export default function DeckDetailHubPage({
         : systemDeck?.description
     const dueCount = !isCustom ? (systemDeck?.dueTodayCount ?? 0) : 0
     const canManage =
-        !isCustom && !!systemDeck && systemDeck.createdBy === currentUserId
+        !isCustom &&
+        !!systemDeck &&
+        (systemDeck.createdBy === currentUserId || isModerator)
 
     const topicLabel =
         !isCustom && systemDeck?.topicTag
@@ -222,7 +228,7 @@ export default function DeckDetailHubPage({
                 }
                 topRight={
                     <div className={styles.topActions}>
-                        {!isCustom && (
+                        {!isCustom && !isModerator && (
                             <button
                                 type="button"
                                 className={styles.ghostBtn}

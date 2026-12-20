@@ -14,12 +14,13 @@ import { usePostViewTracker } from '@/hooks/usePostViewTracker'
 import { ReactionBar } from '@/pages/teacher/classes/components/ReactionBar'
 import { CommentSection } from '@/pages/teacher/classes/components/CommentSection'
 import { downloadFileWithOriginalName } from '@/lib/download'
+import { SharedResourcePostCard } from '@/components/feature/classes/SharedResourcePostCard'
 
 interface ClassNewsTabProps {
     classId?: string
 }
 
-type PostFilter = 'all' | 'announcement' | 'material'
+type PostFilter = 'all' | 'announcement' | 'material' | 'practice_share'
 const POSTS_PER_PAGE = 8
 
 // ─── Inline SVG Icons (NO emojis) ──────────────────────────────────────────
@@ -297,6 +298,10 @@ function PinnedPostDetailModal({
                                 <>
                                     <BookOpenIcon size={12} /> Tài liệu
                                 </>
+                            ) : post.post_type === 'practice_share' ? (
+                                <>
+                                    <BookOpenIcon size={12} /> Bài luyện tập
+                                </>
                             ) : (
                                 <>
                                     <BellIcon size={12} /> Thông báo
@@ -317,6 +322,15 @@ function PinnedPostDetailModal({
                     <h3 className={s.postTitle}>{post.title}</h3>
                     {post.content && (
                         <p className={s.postContent}>{post.content}</p>
+                    )}
+
+                    {/* Shared Practice Resource */}
+                    {post.post_type === 'practice_share' && classId && (
+                        <SharedResourcePostCard
+                            post={post}
+                            classId={classId}
+                            canTrackCompletion={false}
+                        />
                     )}
 
                     {/* Attachments */}
@@ -449,6 +463,10 @@ function StudentPostCard({ post, classId, isStudent }: StudentPostCardProps) {
                             <>
                                 <BookOpenIcon size={12} /> Tài liệu
                             </>
+                        ) : post.post_type === 'practice_share' ? (
+                            <>
+                                <BookOpenIcon size={12} /> Bài luyện tập
+                            </>
                         ) : (
                             <>
                                 <BellIcon size={12} /> Thông báo
@@ -466,6 +484,15 @@ function StudentPostCard({ post, classId, isStudent }: StudentPostCardProps) {
             {/* Title & Content */}
             <h4 className={s.postTitle}>{post.title}</h4>
             {post.content && <p className={s.postContent}>{post.content}</p>}
+
+            {/* Shared Practice Resource */}
+            {post.post_type === 'practice_share' && classId && (
+                <SharedResourcePostCard
+                    post={post}
+                    classId={classId}
+                    canTrackCompletion={false}
+                />
+            )}
 
             {/* Attachments */}
             {post.attachments.length > 0 && (
@@ -626,6 +653,16 @@ export default function ClassNewsTab({ classId }: ClassNewsTabProps) {
                     >
                         <BookOpenIcon size={13} />
                         Tài liệu
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={filter === 'practice_share'}
+                        className={`${s.filterTab} ${filter === 'practice_share' ? s.filterTabActive : ''}`}
+                        onClick={() => setFilter('practice_share')}
+                    >
+                        <BookOpenIcon size={13} />
+                        Bài luyện tập
                     </button>
                 </div>
             </div>

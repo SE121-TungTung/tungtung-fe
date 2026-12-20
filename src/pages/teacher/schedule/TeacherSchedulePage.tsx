@@ -1,5 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import TabMenu, { type TabItem } from '@/components/common/menu/TabMenu'
+import TeacherUnavailabilityTab from '@/pages/admin/schedule/tabs/TeacherUnavailabilityTab'
 import { scheduleApi } from '@/lib/schedule'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
@@ -23,10 +25,16 @@ import TimeGridView from '@/components/feature/schedule/views/TimeGridView'
 import ScheduleListView from '@/components/feature/schedule/views/ScheduleListView'
 import s from './TeacherSchedulePage.module.css'
 
+const SCHEDULE_TABS: TabItem[] = [
+    { label: 'Lịch dạy & Dạy thế', value: 'schedule' },
+    { label: 'Đăng ký lịch bận', value: 'unavailability' },
+]
+
 export default function TeacherSchedulePage() {
     const { alert } = useDialog()
     const queryClient = useQueryClient()
     const user = useSession((s) => s.user)
+    const [activeTab, setActiveTab] = useState('schedule')
     const [currentDate, setCurrentDate] = useState(new Date())
     const [viewMode, setViewMode] = useState<ViewMode>('time-grid')
     const [selectedSessionForSub, setSelectedSessionForSub] =
@@ -239,279 +247,324 @@ export default function TeacherSchedulePage() {
                             margin: 0,
                         }}
                     >
-                        Xem thời khóa biểu giảng dạy cá nhân và xác nhận dạy thế
+                        Xem thời khóa biểu giảng dạy cá nhân, xác nhận dạy thế
+                        và đăng ký lịch bận
                     </p>
                 </div>
 
-                {/* Incoming Substitution Requests (UC06.3) */}
-                {incomingRequests.length > 0 && (
-                    <div
-                        style={{
-                            width: '100%',
-                            background:
-                                'linear-gradient(135deg, #e0e7ff 0%, #e8efff 100%)',
-                            borderRadius: '20px',
-                            padding: '24px',
-                            border: '1px solid #c7d2fe',
-                            boxShadow:
-                                '0 10px 15px -3px rgba(99, 102, 241, 0.05)',
-                        }}
-                    >
-                        <h2
-                            style={{
-                                fontSize: '18px',
-                                fontWeight: '700',
-                                color: '#312e81',
-                                margin: '0 0 16px 0',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                            }}
-                        >
-                            <span>🔔</span> Yêu cầu nhận dạy thế đang chờ xác
-                            nhận ({incomingRequests.length})
-                        </h2>
-
-                        <div
-                            style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '16px',
-                            }}
-                        >
-                            {incomingRequests.map((req) => {
-                                const reqDate = req.class_session?.session_date
-                                    ? new Date(
-                                          req.class_session.session_date
-                                      ).toLocaleDateString('vi-VN')
-                                    : ''
-                                return (
-                                    <div
-                                        key={req.id}
-                                        style={{
-                                            background: '#fff',
-                                            borderRadius: '16px',
-                                            padding: '20px',
-                                            border: '1px solid #e2e8f0',
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                            flexWrap: 'wrap',
-                                            gap: '16px',
-                                        }}
-                                    >
-                                        <div style={{ textAlign: 'left' }}>
-                                            <div
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '8px',
-                                                    marginBottom: '8px',
-                                                }}
-                                            >
-                                                <span
-                                                    style={{
-                                                        fontSize: '12px',
-                                                        fontWeight: '700',
-                                                        padding: '2px 8px',
-                                                        borderRadius: '12px',
-                                                        backgroundColor:
-                                                            '#fee2e2',
-                                                        color: '#991b1b',
-                                                    }}
-                                                >
-                                                    Yêu cầu từ{' '}
-                                                    {req.requesting_teacher_name ||
-                                                        'Đồng nghiệp'}
-                                                </span>
-                                            </div>
-                                            <h4
-                                                style={{
-                                                    fontSize: '16px',
-                                                    fontWeight: '600',
-                                                    color: '#1e293b',
-                                                    margin: '0 0 6px 0',
-                                                }}
-                                            >
-                                                Lớp:{' '}
-                                                {req.class_session
-                                                    ?.class_name ||
-                                                    'Đang cập nhật'}
-                                            </h4>
-                                            <div
-                                                style={{
-                                                    fontSize: '13px',
-                                                    color: '#64748b',
-                                                    display: 'flex',
-                                                    gap: '12px',
-                                                    flexWrap: 'wrap',
-                                                }}
-                                            >
-                                                <span>📅 {reqDate}</span>
-                                                <span>
-                                                    ⏰{' '}
-                                                    {req.class_session?.start_time?.slice(
-                                                        0,
-                                                        5
-                                                    )}{' '}
-                                                    -{' '}
-                                                    {req.class_session?.end_time?.slice(
-                                                        0,
-                                                        5
-                                                    )}
-                                                </span>
-                                            </div>
-                                            {req.reason && (
-                                                <div
-                                                    style={{
-                                                        marginTop: '8px',
-                                                        fontSize: '13px',
-                                                        color: '#475569',
-                                                        fontStyle: 'italic',
-                                                        background: '#f8fafc',
-                                                        padding: '8px 12px',
-                                                        borderRadius: '8px',
-                                                    }}
-                                                >
-                                                    <strong>Lý do:</strong>{' '}
-                                                    {req.reason}
-                                                </div>
-                                            )}
-                                        </div>
-
-                                        <div
-                                            style={{
-                                                display: 'flex',
-                                                gap: '8px',
-                                            }}
-                                        >
-                                            <button
-                                                disabled={
-                                                    declineMutation.isPending ||
-                                                    acceptMutation.isPending
-                                                }
-                                                onClick={() =>
-                                                    declineMutation.mutate(
-                                                        req.id
-                                                    )
-                                                }
-                                                style={{
-                                                    padding: '10px 16px',
-                                                    borderRadius: '8px',
-                                                    border: '1px solid #cbd5e1',
-                                                    backgroundColor: '#fff',
-                                                    color: '#475569',
-                                                    fontSize: '13px',
-                                                    fontWeight: '600',
-                                                    cursor: 'pointer',
-                                                }}
-                                            >
-                                                Từ chối
-                                            </button>
-                                            <button
-                                                disabled={
-                                                    declineMutation.isPending ||
-                                                    acceptMutation.isPending
-                                                }
-                                                onClick={() =>
-                                                    acceptMutation.mutate(
-                                                        req.id
-                                                    )
-                                                }
-                                                style={{
-                                                    padding: '10px 16px',
-                                                    borderRadius: '8px',
-                                                    border: 'none',
-                                                    backgroundColor: '#4f46e5',
-                                                    color: '#fff',
-                                                    fontSize: '13px',
-                                                    fontWeight: '600',
-                                                    cursor: 'pointer',
-                                                }}
-                                            >
-                                                Xác nhận dạy thế
-                                            </button>
-                                        </div>
-                                    </div>
-                                )
-                            })}
-                        </div>
-                    </div>
-                )}
-
-                {/* Control bar */}
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        width: '100%',
-                        backgroundColor: '#fff',
-                        padding: '16px 20px',
-                        borderRadius: '16px',
-                        border: '1px solid #e2e8f0',
-                        flexWrap: 'wrap',
-                        gap: '16px',
-                    }}
-                >
-                    <div
-                        style={{
-                            display: 'flex',
-                            gap: '8px',
-                            alignItems: 'center',
-                        }}
-                    >
-                        <ButtonPrimary
-                            size="sm"
-                            variant="outline"
-                            onClick={handlePrevWeek}
-                            disabled={isScheduleLoading}
-                        >
-                            ←
-                        </ButtonPrimary>
-                        <div
-                            className={s.dateDisplay}
-                            style={{ minWidth: '180px', fontWeight: '700' }}
-                        >
-                            {format(startWeek, 'dd/MM')} -{' '}
-                            {format(endWeek, 'dd/MM/yyyy')}
-                        </div>
-                        <ButtonPrimary
-                            size="sm"
-                            variant="outline"
-                            onClick={handleNextWeek}
-                            disabled={isScheduleLoading}
-                        >
-                            →
-                        </ButtonPrimary>
-                        <ButtonPrimary
-                            size="sm"
-                            variant="subtle"
-                            onClick={handleToday}
-                            disabled={isScheduleLoading}
-                        >
-                            Hôm nay
-                        </ButtonPrimary>
-                    </div>
-
-                    <ViewModeSelector
-                        currentMode={viewMode}
-                        onModeChange={(m) => setViewMode(m)}
+                {/* Tab Menu */}
+                <div style={{ width: '100%' }}>
+                    <TabMenu
+                        items={SCHEDULE_TABS}
+                        value={activeTab}
+                        onChange={setActiveTab}
+                        variant="flat"
                     />
                 </div>
 
-                {/* Main Schedule Visual Panel */}
-                <div
-                    style={{
-                        width: '100%',
-                        background: '#fff',
-                        padding: '24px',
-                        borderRadius: '16px',
-                        border: '1px solid #e2e8f0',
-                    }}
-                >
-                    {renderScheduleView()}
-                </div>
+                {activeTab === 'unavailability' ? (
+                    <TeacherUnavailabilityTab selfMode />
+                ) : (
+                    <>
+                        {/* Incoming Substitution Requests (UC06.3) */}
+                        {incomingRequests.length > 0 && (
+                            <div
+                                style={{
+                                    width: '100%',
+                                    background:
+                                        'linear-gradient(135deg, #e0e7ff 0%, #e8efff 100%)',
+                                    borderRadius: '20px',
+                                    padding: '24px',
+                                    border: '1px solid #c7d2fe',
+                                    boxShadow:
+                                        '0 10px 15px -3px rgba(99, 102, 241, 0.05)',
+                                }}
+                            >
+                                <h2
+                                    style={{
+                                        fontSize: '18px',
+                                        fontWeight: '700',
+                                        color: '#312e81',
+                                        margin: '0 0 16px 0',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
+                                    }}
+                                >
+                                    <span>🔔</span> Yêu cầu nhận dạy thế đang
+                                    chờ xác nhận ({incomingRequests.length})
+                                </h2>
+
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '16px',
+                                    }}
+                                >
+                                    {incomingRequests.map((req) => {
+                                        const reqDate = req.class_session
+                                            ?.session_date
+                                            ? new Date(
+                                                  req.class_session.session_date
+                                              ).toLocaleDateString('vi-VN')
+                                            : ''
+                                        return (
+                                            <div
+                                                key={req.id}
+                                                style={{
+                                                    background: '#fff',
+                                                    borderRadius: '16px',
+                                                    padding: '20px',
+                                                    border: '1px solid #e2e8f0',
+                                                    display: 'flex',
+                                                    justifyContent:
+                                                        'space-between',
+                                                    alignItems: 'center',
+                                                    flexWrap: 'wrap',
+                                                    gap: '16px',
+                                                }}
+                                            >
+                                                <div
+                                                    style={{
+                                                        textAlign: 'left',
+                                                    }}
+                                                >
+                                                    <div
+                                                        style={{
+                                                            display: 'flex',
+                                                            alignItems:
+                                                                'center',
+                                                            gap: '8px',
+                                                            marginBottom: '8px',
+                                                        }}
+                                                    >
+                                                        <span
+                                                            style={{
+                                                                fontSize:
+                                                                    '12px',
+                                                                fontWeight:
+                                                                    '700',
+                                                                padding:
+                                                                    '2px 8px',
+                                                                borderRadius:
+                                                                    '12px',
+                                                                backgroundColor:
+                                                                    '#fee2e2',
+                                                                color: '#991b1b',
+                                                            }}
+                                                        >
+                                                            Yêu cầu từ{' '}
+                                                            {req.requesting_teacher_name ||
+                                                                'Đồng nghiệp'}
+                                                        </span>
+                                                    </div>
+                                                    <h4
+                                                        style={{
+                                                            fontSize: '16px',
+                                                            fontWeight: '600',
+                                                            color: '#1e293b',
+                                                            margin: '0 0 6px 0',
+                                                        }}
+                                                    >
+                                                        Lớp:{' '}
+                                                        {req.class_session
+                                                            ?.class_name ||
+                                                            'Đang cập nhật'}
+                                                    </h4>
+                                                    <div
+                                                        style={{
+                                                            fontSize: '13px',
+                                                            color: '#64748b',
+                                                            display: 'flex',
+                                                            gap: '12px',
+                                                            flexWrap: 'wrap',
+                                                        }}
+                                                    >
+                                                        <span>
+                                                            📅 {reqDate}
+                                                        </span>
+                                                        <span>
+                                                            ⏰{' '}
+                                                            {req.class_session?.start_time?.slice(
+                                                                0,
+                                                                5
+                                                            )}{' '}
+                                                            -{' '}
+                                                            {req.class_session?.end_time?.slice(
+                                                                0,
+                                                                5
+                                                            )}
+                                                        </span>
+                                                    </div>
+                                                    {req.reason && (
+                                                        <div
+                                                            style={{
+                                                                marginTop:
+                                                                    '8px',
+                                                                fontSize:
+                                                                    '13px',
+                                                                color: '#475569',
+                                                                fontStyle:
+                                                                    'italic',
+                                                                background:
+                                                                    '#f8fafc',
+                                                                padding:
+                                                                    '8px 12px',
+                                                                borderRadius:
+                                                                    '8px',
+                                                            }}
+                                                        >
+                                                            <strong>
+                                                                Lý do:
+                                                            </strong>{' '}
+                                                            {req.reason}
+                                                        </div>
+                                                    )}
+                                                </div>
+
+                                                <div
+                                                    style={{
+                                                        display: 'flex',
+                                                        gap: '8px',
+                                                    }}
+                                                >
+                                                    <button
+                                                        disabled={
+                                                            declineMutation.isPending ||
+                                                            acceptMutation.isPending
+                                                        }
+                                                        onClick={() =>
+                                                            declineMutation.mutate(
+                                                                req.id
+                                                            )
+                                                        }
+                                                        style={{
+                                                            padding:
+                                                                '10px 16px',
+                                                            borderRadius: '8px',
+                                                            border: '1px solid #cbd5e1',
+                                                            backgroundColor:
+                                                                '#fff',
+                                                            color: '#475569',
+                                                            fontSize: '13px',
+                                                            fontWeight: '600',
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        Từ chối
+                                                    </button>
+                                                    <button
+                                                        disabled={
+                                                            declineMutation.isPending ||
+                                                            acceptMutation.isPending
+                                                        }
+                                                        onClick={() =>
+                                                            acceptMutation.mutate(
+                                                                req.id
+                                                            )
+                                                        }
+                                                        style={{
+                                                            padding:
+                                                                '10px 16px',
+                                                            borderRadius: '8px',
+                                                            border: 'none',
+                                                            backgroundColor:
+                                                                '#4f46e5',
+                                                            color: '#fff',
+                                                            fontSize: '13px',
+                                                            fontWeight: '600',
+                                                            cursor: 'pointer',
+                                                        }}
+                                                    >
+                                                        Xác nhận dạy thế
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )
+                                    })}
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Control bar */}
+                        <div
+                            style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                width: '100%',
+                                backgroundColor: '#fff',
+                                padding: '16px 20px',
+                                borderRadius: '16px',
+                                border: '1px solid #e2e8f0',
+                                flexWrap: 'wrap',
+                                gap: '16px',
+                            }}
+                        >
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    gap: '8px',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                <ButtonPrimary
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handlePrevWeek}
+                                    disabled={isScheduleLoading}
+                                >
+                                    ←
+                                </ButtonPrimary>
+                                <div
+                                    className={s.dateDisplay}
+                                    style={{
+                                        minWidth: '180px',
+                                        fontWeight: '700',
+                                    }}
+                                >
+                                    {format(startWeek, 'dd/MM')} -{' '}
+                                    {format(endWeek, 'dd/MM/yyyy')}
+                                </div>
+                                <ButtonPrimary
+                                    size="sm"
+                                    variant="outline"
+                                    onClick={handleNextWeek}
+                                    disabled={isScheduleLoading}
+                                >
+                                    →
+                                </ButtonPrimary>
+                                <ButtonPrimary
+                                    size="sm"
+                                    variant="subtle"
+                                    onClick={handleToday}
+                                    disabled={isScheduleLoading}
+                                >
+                                    Hôm nay
+                                </ButtonPrimary>
+                            </div>
+
+                            <ViewModeSelector
+                                currentMode={viewMode}
+                                onModeChange={(m) => setViewMode(m)}
+                            />
+                        </div>
+
+                        {/* Main Schedule Visual Panel */}
+                        <div
+                            style={{
+                                width: '100%',
+                                background: '#fff',
+                                padding: '24px',
+                                borderRadius: '16px',
+                                border: '1px solid #e2e8f0',
+                            }}
+                        >
+                            {renderScheduleView()}
+                        </div>
+                    </>
+                )}
             </div>
 
             {/* Substitution Request Modal Overlay */}

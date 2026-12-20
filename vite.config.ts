@@ -15,6 +15,10 @@ export default defineConfig({
     ],
     resolve: {
         alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+        dedupe: ['react', 'react-dom', 'react-router', 'react-router-dom'],
+    },
+    optimizeDeps: {
+        include: ['react', 'react-dom', 'react-router-dom', 'recharts'],
     },
     server: {
         port: 3000,

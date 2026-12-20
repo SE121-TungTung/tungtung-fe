@@ -1,11 +1,20 @@
 import React, { useState, useRef, useCallback } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { ClassPost, MaterialCategory } from '@/lib/classes'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import type {
+    ClassPost,
+    MaterialCategory,
+    SharedResourceType,
+} from '@/lib/classes'
 import {
     MATERIAL_CATEGORY_LABELS,
+    createClassPost,
     lockPostComments,
     recordPostFileDownload,
 } from '@/lib/classes'
+import { getDeckList } from '@/lib/flashcard'
+import { testApi } from '@/lib/test'
+import { SharedResourcePostCard } from '@/components/feature/classes/SharedResourcePostCard'
+import { useDialog } from '@/hooks/useDialog'
 import { downloadFileWithOriginalName } from '@/lib/download'
 import { queryKeys } from '@/lib/queryKeys'
 import { ReactionBar } from '../components/ReactionBar'
@@ -41,7 +50,7 @@ const materialCategories = Object.entries(MATERIAL_CATEGORY_LABELS) as [
     string,
 ][]
 
-type PostFilter = 'all' | 'announcement' | 'material'
+type PostFilter = 'all' | 'announcement' | 'material' | 'practice_share'
 
 // ─── SVG Icons ────────────────────────────────────────────────────────────────
 
@@ -513,6 +522,15 @@ function PinnedPostDetailModal({
                         </p>
                     )}
 
+                    {/* Shared Practice Resource */}
+                    {post.post_type === 'practice_share' && (
+                        <SharedResourcePostCard
+                            post={post}
+                            classId={classId}
+                            canTrackCompletion
+                        />
+                    )}
+
                     {/* Attachments */}
                     {post.attachments.length > 0 && (
                         <div
@@ -685,6 +703,7 @@ function PinnedPostDetailModal({
 interface PostCreateModalProps {
     isOpen: boolean
     onClose: () => void
+    classId: string
     postType: 'announcement' | 'material'
     setPostType: (type: 'announcement' | 'material') => void
     postTitle: string
@@ -702,6 +721,7 @@ interface PostCreateModalProps {
 function PostCreateModal({
     isOpen,
     onClose,
+    classId,
     postType,
     setPostType,
     postTitle,
@@ -716,6 +736,29 @@ function PostCreateModal({
     handleCreatePost,
 }: PostCreateModalProps) {
     const fileInputRef = useRef<HTMLInputElement>(null)
+    const queryClient = useQueryClient()
+    const { alert: showAlert } = useDialog()
+    const [isPracticeShare, setIsPracticeShare] = useState(false)
+    const [sharedType, setSharedType] =
+        useState<SharedResourceType>('flashcard_deck')
+    const [sharedResourceId, setSharedResourceId] = useState('')
+    const [pronText, setPronText] = useState('')
+    const [pronType, setPronType] = useState<'word' | 'sentence'>('sentence')
+    const [pronIpa, setPronIpa] = useState('')
+    const [dueDate, setDueDate] = useState('')
+    const [isSharing, setIsSharing] = useState(false)
+
+    const { data: decksData } = useQuery({
+        queryKey: ['share-picker-decks'],
+        queryFn: () => getDeckList({ page: 1, limit: 50 }),
+        enabled: isOpen && isPracticeShare && sharedType === 'flashcard_deck',
+    })
+
+    const { data: testsData } = useQuery({
+        queryKey: ['share-picker-tests'],
+        queryFn: () => testApi.listTests(),
+        enabled: isOpen && isPracticeShare && sharedType === 'test',
+    })
 
     const hasBlockedFile = selectedFiles.some((f) => {
         const ext = '.' + (f.name.split('.').pop() || '').toLowerCase()
@@ -752,6 +795,77 @@ function PostCreateModal({
     }
 
     const handleSubmit = async (e: React.FormEvent) => {
+        if (isPracticeShare) {
+            e.preventDefault()
+            if (!postTitle.trim()) {
+                showAlert('Vui lòng nhập tiêu đề bài đăng.', 'Thông báo')
+                return
+            }
+            if (sharedType !== 'pronunciation' && !sharedResourceId) {
+                showAlert('Vui lòng chọn tài nguyên cần chia sẻ.', 'Thông báo')
+                return
+            }
+            if (sharedType === 'pronunciation' && !pronText.trim()) {
+                showAlert(
+                    'Vui lòng nhập từ hoặc câu cần luyện phát âm.',
+                    'Thông báo'
+                )
+                return
+            }
+
+            setIsSharing(true)
+            try {
+                const formData = new FormData()
+                formData.append('title', postTitle.trim())
+                if (postContent.trim()) {
+                    formData.append('content', postContent.trim())
+                }
+                formData.append('post_type', 'practice_share')
+                formData.append('shared_resource_type', sharedType)
+                if (sharedType !== 'pronunciation') {
+                    formData.append('shared_resource_id', sharedResourceId)
+                } else {
+                    formData.append(
+                        'shared_resource_meta',
+                        JSON.stringify({
+                            target_text: pronText.trim(),
+                            target_type: pronType,
+                            ipa_hint: pronIpa.trim() || undefined,
+                        })
+                    )
+                }
+                if (dueDate) {
+                    formData.append('due_date', new Date(dueDate).toISOString())
+                }
+                await createClassPost(classId, formData)
+                queryClient.invalidateQueries({
+                    queryKey: queryKeys.classes.posts(classId),
+                })
+                setPostTitle('')
+                setPostContent('')
+                setSharedResourceId('')
+                setPronText('')
+                setPronIpa('')
+                setDueDate('')
+                setIsPracticeShare(false)
+                showAlert(
+                    'Chia sẻ bài luyện tập lên bảng tin thành công!',
+                    'Thành công'
+                )
+                onClose()
+            } catch (err) {
+                showAlert(
+                    err instanceof Error
+                        ? err.message
+                        : 'Không thể chia sẻ bài luyện tập.',
+                    'Thất bại'
+                )
+            } finally {
+                setIsSharing(false)
+            }
+            return
+        }
+
         if (hasBlockedFile) {
             e.preventDefault()
             alert(
@@ -786,9 +900,11 @@ function PostCreateModal({
                 {/* Modal Header */}
                 <div className={fs.modalHeader}>
                     <h3 id="post-modal-title" className={fs.modalTitle}>
-                        {postType === 'material'
-                            ? 'Đăng tài liệu mới'
-                            : 'Tạo thông báo mới'}
+                        {isPracticeShare
+                            ? 'Chia sẻ bài luyện tập'
+                            : postType === 'material'
+                              ? 'Đăng tài liệu mới'
+                              : 'Tạo thông báo mới'}
                     </h3>
                     <button
                         type="button"
@@ -818,8 +934,9 @@ function PostCreateModal({
                     <div className={fs.formRow}>
                         <button
                             type="button"
-                            className={`${fs.typeChip} ${postType === 'announcement' ? fs.typeChipActive : ''}`}
+                            className={`${fs.typeChip} ${!isPracticeShare && postType === 'announcement' ? fs.typeChipActive : ''}`}
                             onClick={() => {
+                                setIsPracticeShare(false)
                                 setPostType('announcement')
                                 setMaterialCategory('')
                             }}
@@ -828,15 +945,185 @@ function PostCreateModal({
                         </button>
                         <button
                             type="button"
-                            className={`${fs.typeChip} ${postType === 'material' ? fs.typeChipMaterialActive : ''}`}
-                            onClick={() => setPostType('material')}
+                            className={`${fs.typeChip} ${!isPracticeShare && postType === 'material' ? fs.typeChipMaterialActive : ''}`}
+                            onClick={() => {
+                                setIsPracticeShare(false)
+                                setPostType('material')
+                            }}
                         >
                             Tài liệu học tập
                         </button>
+                        <button
+                            type="button"
+                            className={`${fs.typeChip} ${isPracticeShare ? fs.typeChipActive : ''}`}
+                            onClick={() => setIsPracticeShare(true)}
+                        >
+                            Chia sẻ bài luyện tập
+                        </button>
                     </div>
 
+                    {/* Chọn tài nguyên luyện tập */}
+                    {isPracticeShare && (
+                        <>
+                            <div className={fs.formGroup}>
+                                <label className={fs.label}>
+                                    Loại bài luyện tập *
+                                </label>
+                                <select
+                                    className={fs.select}
+                                    value={sharedType}
+                                    onChange={(e) => {
+                                        setSharedType(
+                                            e.target.value as SharedResourceType
+                                        )
+                                        setSharedResourceId('')
+                                    }}
+                                >
+                                    <option value="flashcard_deck">
+                                        Bộ thẻ Flashcard
+                                    </option>
+                                    <option value="test">Đề thi IELTS</option>
+                                    <option value="pronunciation">
+                                        Luyện phát âm AI
+                                    </option>
+                                </select>
+                            </div>
+
+                            {sharedType === 'flashcard_deck' && (
+                                <div className={fs.formGroup}>
+                                    <label className={fs.label}>
+                                        Chọn bộ thẻ *
+                                    </label>
+                                    <select
+                                        className={fs.select}
+                                        value={sharedResourceId}
+                                        onChange={(e) => {
+                                            setSharedResourceId(e.target.value)
+                                            const found = (
+                                                decksData?.decks ?? []
+                                            ).find(
+                                                (d) => d.id === e.target.value
+                                            )
+                                            if (found && !postTitle.trim()) {
+                                                setPostTitle(
+                                                    `Ôn tập Flashcards: ${found.title}`
+                                                )
+                                            }
+                                        }}
+                                    >
+                                        <option value="">
+                                            — Chọn bộ thẻ Flashcard —
+                                        </option>
+                                        {(decksData?.decks ?? []).map((d) => (
+                                            <option key={d.id} value={d.id}>
+                                                {d.title} ({d.cardCount} thẻ)
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
+                            {sharedType === 'test' && (
+                                <div className={fs.formGroup}>
+                                    <label className={fs.label}>
+                                        Chọn đề thi *
+                                    </label>
+                                    <select
+                                        className={fs.select}
+                                        value={sharedResourceId}
+                                        onChange={(e) => {
+                                            setSharedResourceId(e.target.value)
+                                            const list = Array.isArray(
+                                                testsData
+                                            )
+                                                ? testsData
+                                                : []
+                                            const found = list.find(
+                                                (t) => t.id === e.target.value
+                                            )
+                                            if (found && !postTitle.trim()) {
+                                                setPostTitle(
+                                                    `Bài luyện thi: ${found.title}`
+                                                )
+                                            }
+                                        }}
+                                    >
+                                        <option value="">
+                                            — Chọn đề thi —
+                                        </option>
+                                        {(Array.isArray(testsData)
+                                            ? testsData
+                                            : []
+                                        ).map((t) => (
+                                            <option key={t.id} value={t.id}>
+                                                {t.title}
+                                            </option>
+                                        ))}
+                                    </select>
+                                </div>
+                            )}
+
+                            {sharedType === 'pronunciation' && (
+                                <>
+                                    <div className={fs.formGroup}>
+                                        <label className={fs.label}>
+                                            Từ / câu cần luyện phát âm *
+                                        </label>
+                                        <input
+                                            className={fs.select}
+                                            value={pronText}
+                                            onChange={(e) =>
+                                                setPronText(e.target.value)
+                                            }
+                                            placeholder="VD: Sustainable development is essential for future generations."
+                                        />
+                                    </div>
+                                    <div className={fs.formRow}>
+                                        <select
+                                            className={fs.select}
+                                            value={pronType}
+                                            onChange={(e) =>
+                                                setPronType(
+                                                    e.target.value as
+                                                        'word' | 'sentence'
+                                                )
+                                            }
+                                        >
+                                            <option value="sentence">
+                                                Luyện câu
+                                            </option>
+                                            <option value="word">
+                                                Luyện từ đơn
+                                            </option>
+                                        </select>
+                                        <input
+                                            className={fs.select}
+                                            value={pronIpa}
+                                            onChange={(e) =>
+                                                setPronIpa(e.target.value)
+                                            }
+                                            placeholder="Gợi ý âm IPA (tùy chọn)"
+                                        />
+                                    </div>
+                                </>
+                            )}
+
+                            <div className={fs.formGroup}>
+                                <label className={fs.label}>
+                                    Hạn hoàn thành (tùy chọn)
+                                </label>
+                                <input
+                                    type="datetime-local"
+                                    className={fs.select}
+                                    value={dueDate}
+                                    onChange={(e) => setDueDate(e.target.value)}
+                                />
+                            </div>
+                        </>
+                    )}
+
                     {/* Phân loại tài liệu */}
-                    {postType === 'material' && (
+                    {!isPracticeShare && postType === 'material' && (
                         <div className={fs.formGroup}>
                             <label
                                 htmlFor="modal-material-category"
@@ -1009,12 +1296,17 @@ function PostCreateModal({
                             type="submit"
                             disabled={
                                 isCreatingPost ||
-                                hasBlockedFile ||
-                                hasOversizedFile
+                                isSharing ||
+                                (!isPracticeShare &&
+                                    (hasBlockedFile || hasOversizedFile))
                             }
                             className={fs.submitBtn}
                         >
-                            {isCreatingPost ? 'Đang đăng...' : 'Đăng bài viết'}
+                            {isCreatingPost || isSharing
+                                ? 'Đang đăng...'
+                                : isPracticeShare
+                                  ? 'Chia sẻ lên lớp'
+                                  : 'Đăng bài viết'}
                         </button>
                     </div>
                 </form>
@@ -1096,7 +1388,12 @@ export const ClassPostsFeedTab: React.FC<ClassPostsFeedTabProps> = ({
                     {/* Filter tabs */}
                     <div className={fs.filterTabs} role="tablist">
                         {(
-                            ['all', 'announcement', 'material'] as PostFilter[]
+                            [
+                                'all',
+                                'announcement',
+                                'material',
+                                'practice_share',
+                            ] as PostFilter[]
                         ).map((tab) => (
                             <button
                                 key={tab}
@@ -1109,7 +1406,9 @@ export const ClassPostsFeedTab: React.FC<ClassPostsFeedTabProps> = ({
                                     ? 'Tất cả'
                                     : tab === 'announcement'
                                       ? 'Thông báo'
-                                      : 'Tài liệu'}
+                                      : tab === 'material'
+                                        ? 'Tài liệu'
+                                        : 'Bài luyện tập'}
                             </button>
                         ))}
                     </div>
@@ -1145,8 +1444,14 @@ export const ClassPostsFeedTab: React.FC<ClassPostsFeedTabProps> = ({
             ) : filteredPosts.length === 0 ? (
                 <div className={s.emptyText}>
                     {filter === 'all'
-                        ? 'Lớp học chưa có thông báo hoặc tài liệu nào.'
-                        : `Không có bài ${filter === 'announcement' ? 'thông báo' : 'tài liệu'} nào.`}
+                        ? 'Lớp học chưa có thông báo, tài liệu hoặc bài luyện tập nào.'
+                        : `Không có bài ${
+                              filter === 'announcement'
+                                  ? 'thông báo'
+                                  : filter === 'material'
+                                    ? 'tài liệu'
+                                    : 'luyện tập'
+                          } nào.`}
                 </div>
             ) : (
                 <div className={fs.feedList}>
@@ -1254,6 +1559,7 @@ export const ClassPostsFeedTab: React.FC<ClassPostsFeedTabProps> = ({
             <PostCreateModal
                 isOpen={isCreateModalOpen}
                 onClose={closeCreateModal}
+                classId={classId}
                 postType={postType}
                 setPostType={setPostType}
                 postTitle={postTitle}
@@ -1465,6 +1771,15 @@ function PostCard({
 
             {/* Content */}
             {post.content && <p className={fs.postContent}>{post.content}</p>}
+
+            {/* Shared Practice Resource */}
+            {post.post_type === 'practice_share' && (
+                <SharedResourcePostCard
+                    post={post}
+                    classId={classId}
+                    canTrackCompletion
+                />
+            )}
 
             {/* Attachments */}
             {post.attachments.length > 0 && (

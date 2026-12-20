@@ -1,0 +1,182 @@
+.page {
+    width: 100%;
+    max-width: 1120px;
+    margin: 0 auto;
+    padding: 24px 16px 48px;
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    font-family: var(--primitive-font-sans);
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.title {
+    margin: 0;
+    font-size: clamp(1.5rem, 2.5vw, 2rem);
+    font-weight: 700;
+    color: var(--color-text-primary);
+    letter-spacing: -0.02em;
+}
+
+.subtitle {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--color-text-secondary);
+}
+
+.statsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 14px;
+}
+
+.statCard {
+    padding: 18px 20px;
+    border-radius: var(--radius-xl, 18px);
+    border: 1px solid var(--color-border-default);
+    background: var(--color-surface-card);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.statLabel {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.statValue {
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--color-text-primary);
+}
+
+.statPending {
+    color: var(--color-brand-secondary);
+}
+
+.statGraded {
+    color: var(--color-brand-primary);
+}
+
+.toolbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.filterTabs {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.filterBtn {
+    padding: 7px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--color-border-default);
+    background: var(--color-surface-page);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.filterBtnActive {
+    background: var(--color-brand-primary);
+    border-color: var(--color-brand-primary);
+    color: #fff;
+}
+
+.searchInput {
+    min-width: 240px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-default);
+    background: var(--color-surface-page);
+    color: var(--color-text-primary);
+    font-size: 13px;
+}
+
+.tableWrap {
+    width: 100%;
+    overflow-x: auto;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+    min-width: 720px;
+}
+
+.table th,
+.table td {
+    padding: 12px;
+    border-bottom: 1px solid var(--color-border-default);
+    text-align: left;
+    vertical-align: middle;
+}
+
+.table th {
+    font-weight: 600;
+    color: var(--color-text-secondary);
+    background: var(--color-surface-page);
+}
+
+.studentName {
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.studentEmail {
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.statusBadge {
+    display: inline-block;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.badgePending {
+    background: rgba(214, 40, 57, 0.12);
+    color: var(--color-brand-secondary);
+}
+
+.badgeGraded {
+    background: rgba(75, 163, 195, 0.16);
+    color: var(--color-brand-primary);
+}
+
+.emptyState {
+    padding: 40px 16px;
+    text-align: center;
+    color: var(--color-text-secondary);
+    font-size: 14px;
+}
+
+.paginationRow {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    margin-top: 12px;
+    font-size: 13px;
+    color: var(--color-text-secondary);
+}

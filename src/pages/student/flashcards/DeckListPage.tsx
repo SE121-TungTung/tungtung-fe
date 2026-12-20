@@ -26,6 +26,7 @@ import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
 import { CreateDeckModal } from '@/components/flashcard/CreateDeckModal'
 import { ManageDeckModal } from '@/components/flashcard/ManageDeckModal'
 import { HideDeckModal } from '@/components/flashcard/HideDeckModal'
+import { ShareToClassModal } from '@/components/feature/classes/ShareToClassModal'
 import { Tooltip } from '@/components/core/Tooltip'
 import { useSession } from '@/stores/session.store'
 import styles from './DeckListPage.module.css'
@@ -44,6 +45,7 @@ export default function DeckListPage() {
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
     const [managingDeck, setManagingDeck] = useState<FlashcardDeck | null>(null)
     const [hidingDeck, setHidingDeck] = useState<FlashcardDeck | null>(null)
+    const [sharingDeck, setSharingDeck] = useState<FlashcardDeck | null>(null)
 
     const { data, isLoading } = useQuery({
         queryKey: ['flashcard-decks', page],
@@ -53,11 +55,13 @@ export default function DeckListPage() {
     const { data: customDecksData } = useQuery({
         queryKey: ['custom-decks'],
         queryFn: getCustomDecks,
+        enabled: !isModerator,
     })
 
     const { data: stats } = useQuery({
         queryKey: ['flashcards-stats'],
         queryFn: getStats,
+        enabled: !isModerator,
     })
 
     const createMutation = useMutation({
@@ -138,45 +142,49 @@ export default function DeckListPage() {
                             <PlusIcon size={16} />
                             <span>Tạo bộ thẻ mới</span>
                         </button>
-                        <button
-                            type="button"
-                            className={styles.secondaryBtn}
-                            onClick={() =>
-                                navigate('/student/flashcards/stats')
-                            }
-                        >
-                            <BarChartIcon size={16} />
-                            <span>Thống kê tiến độ</span>
-                        </button>
+                        {!isModerator && (
+                            <button
+                                type="button"
+                                className={styles.secondaryBtn}
+                                onClick={() =>
+                                    navigate('/student/flashcards/stats')
+                                }
+                            >
+                                <BarChartIcon size={16} />
+                                <span>Thống kê tiến độ</span>
+                            </button>
+                        )}
                     </>
                 }
             />
 
             {/* ── Compact Glass KPI Row (No Icon-Box Overuse) ─────────────── */}
-            <div className={styles.kpiRow}>
-                <div className={styles.kpiItem}>
-                    <span className={styles.kpiLabel}>Bộ thẻ hiện có</span>
-                    <span className={styles.kpiValue}>
-                        {decks.length + customDecks.length}
-                    </span>
+            {!isModerator && (
+                <div className={styles.kpiRow}>
+                    <div className={styles.kpiItem}>
+                        <span className={styles.kpiLabel}>Bộ thẻ hiện có</span>
+                        <span className={styles.kpiValue}>
+                            {decks.length + customDecks.length}
+                        </span>
+                    </div>
+                    <div className={styles.kpiDivider} aria-hidden="true" />
+                    <div className={styles.kpiItem}>
+                        <span className={styles.kpiLabel}>Cần ôn hôm nay</span>
+                        <span
+                            className={`${styles.kpiValue} ${styles.kpiValueAccent}`}
+                        >
+                            {stats?.dueToday ?? totalDue}
+                        </span>
+                    </div>
+                    <div className={styles.kpiDivider} aria-hidden="true" />
+                    <div className={styles.kpiItem}>
+                        <span className={styles.kpiLabel}>Đã ghi nhớ sâu</span>
+                        <span className={styles.kpiValue}>
+                            {stats?.totalMastered ?? 0}
+                        </span>
+                    </div>
                 </div>
-                <div className={styles.kpiDivider} aria-hidden="true" />
-                <div className={styles.kpiItem}>
-                    <span className={styles.kpiLabel}>Cần ôn hôm nay</span>
-                    <span
-                        className={`${styles.kpiValue} ${styles.kpiValueAccent}`}
-                    >
-                        {stats?.dueToday ?? totalDue}
-                    </span>
-                </div>
-                <div className={styles.kpiDivider} aria-hidden="true" />
-                <div className={styles.kpiItem}>
-                    <span className={styles.kpiLabel}>Đã ghi nhớ sâu</span>
-                    <span className={styles.kpiValue}>
-                        {stats?.totalMastered ?? 0}
-                    </span>
-                </div>
-            </div>
+            )}
 
             {/* ── Search + Filter Pills ────────────────────────────────────── */}
             <div className={styles.filterToolbar}>
@@ -273,7 +281,8 @@ export default function DeckListPage() {
                                         className={styles.cardTools}
                                         onClick={(e) => e.stopPropagation()}
                                     >
-                                        {deck.createdBy === currentUserId && (
+                                        {(deck.createdBy === currentUserId ||
+                                            isModerator) && (
                                             <Tooltip
                                                 content="Quản lý từ vựng"
                                                 placement="top"
@@ -289,6 +298,26 @@ export default function DeckListPage() {
                                                     aria-label={`Quản lý ${deck.title}`}
                                                 >
                                                     <SettingsIcon size={15} />
+                                                </button>
+                                            </Tooltip>
+                                        )}
+
+                                        {isModerator && (
+                                            <Tooltip
+                                                content="Chia sẻ lên lớp học"
+                                                placement="top"
+                                            >
+                                                <button
+                                                    type="button"
+                                                    className={
+                                                        styles.toolIconBtn
+                                                    }
+                                                    onClick={() =>
+                                                        setSharingDeck(deck)
+                                                    }
+                                                    aria-label={`Chia sẻ ${deck.title}`}
+                                                >
+                                                    <ArrowRightIcon size={15} />
                                                 </button>
                                             </Tooltip>
                                         )}
@@ -508,6 +537,24 @@ export default function DeckListPage() {
                         hideMutation.mutate({ deckId: hidingDeck.id, reason })
                     }
                 }}
+            />
+
+            <ShareToClassModal
+                isOpen={!!sharingDeck}
+                onClose={() => setSharingDeck(null)}
+                resourceType="flashcard_deck"
+                resourceId={sharingDeck?.id}
+                resourceTitle={sharingDeck?.title ?? ''}
+                resourceMeta={
+                    sharingDeck
+                        ? {
+                              title: sharingDeck.title,
+                              card_count: sharingDeck.cardCount,
+                              level: sharingDeck.level,
+                              topic_tag: sharingDeck.topicTag,
+                          }
+                        : undefined
+                }
             />
         </div>
     )

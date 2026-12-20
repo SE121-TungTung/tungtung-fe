@@ -741,6 +741,84 @@ function mapTestSummary(dto: BackendTestSummary): TestSummary {
 // API METHODS
 // ============================================
 
+export interface ImportedQuestionDraft {
+    question_number: number
+    question_type: string
+    question_text: string
+    options?: Array<{ key: string; text: string }> | null
+    correct_answer?: string
+    points?: number
+    difficulty_level?: string
+    order_index?: number
+    metadata_json?: { explanation?: string } | null
+}
+
+export interface ImportedQuestionGroupDraft {
+    name: string
+    instructions?: string
+    question_type: string
+    order_index?: number
+    questions: ImportedQuestionDraft[]
+}
+
+export interface ImportedPartDraft {
+    name: string
+    instructions?: string
+    order_index?: number
+    passage?: { title?: string; content?: string } | null
+    question_groups: ImportedQuestionGroupDraft[]
+}
+
+export interface ImportedSectionDraft {
+    name: string
+    skill_area: string
+    order_index?: number
+    time_limit_minutes?: number | null
+    instructions?: string
+    parts: ImportedPartDraft[]
+}
+
+export interface ImportedTestDraft {
+    title: string
+    description?: string
+    instructions?: string
+    time_limit_minutes?: number
+    sections: ImportedSectionDraft[]
+    summary: {
+        sections_count: number
+        questions_count: number
+        missing_answers_count: number
+    }
+    warnings: string[]
+}
+
+export interface GradingQueueItem {
+    attempt_id: string
+    test_id: string
+    test_title: string
+    class_id: string | null
+    student_id: string
+    student_name: string
+    student_email: string
+    status: string
+    score: number | null
+    started_at: string | null
+    submitted_at: string | null
+    graded_at: string | null
+}
+
+export interface GradingQueueResponse {
+    summary: {
+        total: number
+        pending_count: number
+        graded_count: number
+    }
+    items: GradingQueueItem[]
+    total: number
+    page: number
+    limit: number
+}
+
 export const testApi = {
     // ========================================
     // TEST MANAGEMENT (Teacher/Admin)
@@ -1167,6 +1245,47 @@ export const testApi = {
                 method: 'POST',
                 body: JSON.stringify(payload),
             }
+        )
+    },
+
+    importTestFromFile: async (
+        file: File,
+        options?: { skillHint?: string; autoExplanations?: boolean }
+    ): Promise<ImportedTestDraft> => {
+        const formData = new FormData()
+        formData.append('file', file)
+        if (options?.skillHint) {
+            formData.append('skill_hint', options.skillHint)
+        }
+        formData.append(
+            'auto_explanations',
+            String(options?.autoExplanations ?? true)
+        )
+        return api<ImportedTestDraft>(`${BASE_URL}/ai/import-from-file`, {
+            method: 'POST',
+            body: formData,
+        })
+    },
+
+    getGradingQueue: async (params?: {
+        status?: 'all' | 'submitted' | 'graded'
+        class_id?: string
+        test_id?: string
+        search?: string
+        page?: number
+        limit?: number
+    }): Promise<GradingQueueResponse> => {
+        const qp = new URLSearchParams()
+        if (params?.status) qp.append('status', params.status)
+        if (params?.class_id) qp.append('class_id', params.class_id)
+        if (params?.test_id) qp.append('test_id', params.test_id)
+        if (params?.search) qp.append('search', params.search)
+        if (params?.page) qp.append('page', String(params.page))
+        if (params?.limit) qp.append('limit', String(params.limit))
+        const queryStr = qp.toString()
+        return api<GradingQueueResponse>(
+            `${BASE_URL}/grading-queue${queryStr ? `?${queryStr}` : ''}`,
+            { method: 'GET' }
         )
     },
 

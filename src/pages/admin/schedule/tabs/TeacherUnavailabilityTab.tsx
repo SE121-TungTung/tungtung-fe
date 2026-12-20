@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useDialog } from '@/hooks/useDialog'
+import { useSession } from '@/stores/session.store'
 import { listUsers } from '@/lib/users'
 import {
     useTeacherUnavailability,
@@ -31,15 +32,25 @@ const thStyle: React.CSSProperties = {
 
 const tdStyle: React.CSSProperties = { padding: '10px 12px' }
 
-export default function TeacherUnavailabilityTab() {
+interface TeacherUnavailabilityTabProps {
+    selfMode?: boolean
+}
+
+export default function TeacherUnavailabilityTab({
+    selfMode = false,
+}: TeacherUnavailabilityTabProps) {
     const { alert } = useDialog()
+    const currentUser = useSession((state) => state.user)
 
     const [filterTeacherId, setFilterTeacherId] = useState<string>('')
     const [showForm, setShowForm] = useState(false)
 
-    const { data: unavailData, isLoading } = useTeacherUnavailability(
-        filterTeacherId || undefined
-    )
+    const effectiveTeacherId = selfMode
+        ? currentUser?.id
+        : filterTeacherId || undefined
+
+    const { data: unavailData, isLoading } =
+        useTeacherUnavailability(effectiveTeacherId)
     const createMutation = useCreateTeacherUnavailability()
     const deleteMutation = useDeleteTeacherUnavailability()
 
@@ -47,10 +58,11 @@ export default function TeacherUnavailabilityTab() {
         queryKey: ['users', 'teachers', 'unavail-list'],
         queryFn: () => listUsers({ role: 'teacher', limit: 100 }),
         staleTime: 5 * 60_000,
+        enabled: !selfMode,
     })
 
     const [newRecord, setNewRecord] = useState({
-        teacher_id: '',
+        teacher_id: selfMode ? (currentUser?.id ?? '') : '',
         is_recurring: false,
         unavailable_date: '',
         day_of_week: null as number | null,
@@ -60,7 +72,10 @@ export default function TeacherUnavailabilityTab() {
     })
 
     const handleCreate = () => {
-        if (!newRecord.teacher_id) return alert('Chọn giáo viên')
+        const targetTeacherId = selfMode
+            ? (currentUser?.id ?? '')
+            : newRecord.teacher_id
+        if (!targetTeacherId) return alert('Chọn giáo viên')
         if (!newRecord.is_recurring && !newRecord.unavailable_date)
             return alert('Chọn ngày bận')
         if (newRecord.is_recurring && newRecord.day_of_week == null)
@@ -68,7 +83,7 @@ export default function TeacherUnavailabilityTab() {
 
         createMutation.mutate(
             {
-                teacher_id: newRecord.teacher_id,
+                teacher_id: targetTeacherId,
                 unavailable_date: newRecord.is_recurring
                     ? undefined
                     : newRecord.unavailable_date,
@@ -83,7 +98,7 @@ export default function TeacherUnavailabilityTab() {
                 onSuccess: () => {
                     setShowForm(false)
                     setNewRecord({
-                        teacher_id: '',
+                        teacher_id: selfMode ? (currentUser?.id ?? '') : '',
                         is_recurring: false,
                         unavailable_date: '',
                         day_of_week: null,
@@ -120,30 +135,48 @@ export default function TeacherUnavailabilityTab() {
                     alignItems: 'center',
                 }}
             >
-                <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-                    <label style={{ fontSize: 13, fontWeight: 600 }}>
-                        Lọc GV:
-                    </label>
-                    <select
-                        value={filterTeacherId}
-                        onChange={(e) => setFilterTeacherId(e.target.value)}
+                {!selfMode ? (
+                    <div
                         style={{
-                            padding: '6px 12px',
-                            borderRadius: 'var(--primitive-radius-sm)',
-                            border: '1px solid var(--color-border-soft)',
-                            fontSize: 13,
-                            background: 'var(--color-surface-card)',
-                            color: 'var(--color-text-primary)',
+                            display: 'flex',
+                            gap: 12,
+                            alignItems: 'center',
                         }}
                     >
-                        <option value="">Tất cả</option>
-                        {teachersData?.users?.map((t: any) => (
-                            <option key={t.id} value={t.id}>
-                                {t.firstName} {t.lastName}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+                        <label style={{ fontSize: 13, fontWeight: 600 }}>
+                            Lọc GV:
+                        </label>
+                        <select
+                            value={filterTeacherId}
+                            onChange={(e) => setFilterTeacherId(e.target.value)}
+                            style={{
+                                padding: '6px 12px',
+                                borderRadius: 'var(--primitive-radius-sm)',
+                                border: '1px solid var(--color-border-soft)',
+                                fontSize: 13,
+                                background: 'var(--color-surface-card)',
+                                color: 'var(--color-text-primary)',
+                            }}
+                        >
+                            <option value="">Tất cả</option>
+                            {teachersData?.users?.map((t: any) => (
+                                <option key={t.id} value={t.id}>
+                                    {t.firstName} {t.lastName}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+                ) : (
+                    <div
+                        style={{
+                            fontSize: 13,
+                            color: 'var(--color-text-muted)',
+                        }}
+                    >
+                        Đăng ký các khung giờ bận để hệ thống tránh xếp lịch
+                        trùng.
+                    </div>
+                )}
 
                 <ButtonPrimary size="sm" onClick={() => setShowForm(!showForm)}>
                     {showForm ? 'Đóng' : '+ Thêm lịch bận'}
@@ -160,44 +193,47 @@ export default function TeacherUnavailabilityTab() {
                             gap: 16,
                         }}
                     >
-                        {/* Teacher select */}
-                        <div>
-                            <label
-                                style={{
-                                    fontSize: 13,
-                                    fontWeight: 600,
-                                    display: 'block',
-                                    marginBottom: 6,
-                                }}
-                            >
-                                Giáo viên *
-                            </label>
-                            <select
-                                value={newRecord.teacher_id}
-                                onChange={(e) =>
-                                    setNewRecord({
-                                        ...newRecord,
-                                        teacher_id: e.target.value,
-                                    })
-                                }
-                                style={{
-                                    width: '100%',
-                                    padding: '8px 12px',
-                                    borderRadius: 'var(--primitive-radius-sm)',
-                                    border: '1px solid var(--color-border-soft)',
-                                    fontSize: 13,
-                                    background: 'var(--color-surface-card)',
-                                    color: 'var(--color-text-primary)',
-                                }}
-                            >
-                                <option value="">-- Chọn --</option>
-                                {teachersData?.users?.map((t: any) => (
-                                    <option key={t.id} value={t.id}>
-                                        {t.firstName} {t.lastName}
-                                    </option>
-                                ))}
-                            </select>
-                        </div>
+                        {/* Teacher select (hidden in selfMode) */}
+                        {!selfMode && (
+                            <div>
+                                <label
+                                    style={{
+                                        fontSize: 13,
+                                        fontWeight: 600,
+                                        display: 'block',
+                                        marginBottom: 6,
+                                    }}
+                                >
+                                    Giáo viên *
+                                </label>
+                                <select
+                                    value={newRecord.teacher_id}
+                                    onChange={(e) =>
+                                        setNewRecord({
+                                            ...newRecord,
+                                            teacher_id: e.target.value,
+                                        })
+                                    }
+                                    style={{
+                                        width: '100%',
+                                        padding: '8px 12px',
+                                        borderRadius:
+                                            'var(--primitive-radius-sm)',
+                                        border: '1px solid var(--color-border-soft)',
+                                        fontSize: 13,
+                                        background: 'var(--color-surface-card)',
+                                        color: 'var(--color-text-primary)',
+                                    }}
+                                >
+                                    <option value="">-- Chọn --</option>
+                                    {teachersData?.users?.map((t: any) => (
+                                        <option key={t.id} value={t.id}>
+                                            {t.firstName} {t.lastName}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        )}
 
                         {/* Recurring toggle */}
                         <div
@@ -452,7 +488,9 @@ export default function TeacherUnavailabilityTab() {
                                         textAlign: 'left',
                                     }}
                                 >
-                                    <th style={thStyle}>Giáo viên</th>
+                                    {!selfMode && (
+                                        <th style={thStyle}>Giáo viên</th>
+                                    )}
                                     <th style={thStyle}>Loại</th>
                                     <th style={thStyle}>Ngày / Thứ</th>
                                     <th style={thStyle}>Tiết</th>
@@ -477,9 +515,11 @@ export default function TeacherUnavailabilityTab() {
                                                     '1px solid var(--color-border-soft)',
                                             }}
                                         >
-                                            <td style={tdStyle}>
-                                                {teacherName}
-                                            </td>
+                                            {!selfMode && (
+                                                <td style={tdStyle}>
+                                                    {teacherName}
+                                                </td>
+                                            )}
                                             <td style={tdStyle}>
                                                 <span
                                                     style={{
