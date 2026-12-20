@@ -524,7 +524,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/roadmap',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <RoadmapPage />
                             </ProtectedRoute>
                         ),
