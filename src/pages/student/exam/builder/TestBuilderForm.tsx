@@ -17,10 +17,12 @@ import type { ValidationIssue } from './validateTestForm'
 import {
     IconAlertCircle,
     IconClose,
+    IconEye,
     IconPlus,
     IconRotateCcw,
     IconSave,
     IconSend,
+    IconUpload,
 } from './BuilderIcons'
 import TestBasicInfoCard from './TestBasicInfoCard'
 import TestSectionCard from './TestSectionCard'
@@ -39,6 +41,8 @@ export interface TestBuilderFormProps {
     onSubmitDraft?: () => void
     onSubmitSave?: () => void
     onResetAll?: () => void
+    onOpenImportModal?: () => void
+    onOpenPreview?: () => void
     onCancel: () => void
     validationIssues?: ValidationIssue[]
     onClearValidationIssues?: () => void
@@ -61,6 +65,8 @@ export default function TestBuilderForm({
     onSubmitDraft,
     onSubmitSave,
     onResetAll,
+    onOpenImportModal,
+    onOpenPreview,
     onCancel,
     validationIssues = [],
     onClearValidationIssues,
@@ -297,6 +303,26 @@ export default function TestBuilderForm({
                     </div>
 
                     <div className={s.topBarActions}>
+                        {onOpenImportModal && (
+                            <ButtonGhost
+                                size="sm"
+                                leftIcon={<IconUpload size={14} />}
+                                disabled={isBusy}
+                                onClick={onOpenImportModal}
+                            >
+                                Nhập từ file (AI)
+                            </ButtonGhost>
+                        )}
+                        {onOpenPreview && (
+                            <ButtonGhost
+                                size="sm"
+                                leftIcon={<IconEye size={14} />}
+                                disabled={isBusy}
+                                onClick={onOpenPreview}
+                            >
+                                Xem trước
+                            </ButtonGhost>
+                        )}
                         {onResetAll && (
                             <ButtonGhost
                                 size="sm"

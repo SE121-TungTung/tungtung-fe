@@ -1,4 +1,4 @@
-import { api } from '@/lib/api'
+import { API, api, getAccessToken } from '@/lib/api'
 import {
     // Backend types
     type BackendTestResponse,
@@ -778,18 +778,53 @@ export interface ImportedSectionDraft {
     parts: ImportedPartDraft[]
 }
 
+export interface ImportedImageAsset {
+    id: string
+    name: string
+    label: string
+    mime_type: string
+    width: number
+    height: number
+    source: 'docx_embedded' | 'pdf_embedded' | 'image_crop' | 'uploaded_image'
+    page_number?: number | null
+    data_url: string
+}
+
 export interface ImportedTestDraft {
     title: string
     description?: string
     instructions?: string
     time_limit_minutes?: number
     sections: ImportedSectionDraft[]
+    extracted_images?: ImportedImageAsset[]
     summary: {
         sections_count: number
         questions_count: number
         missing_answers_count: number
+        images_count?: number
     }
     warnings: string[]
+}
+
+export interface AiAnswerSuggestion {
+    question_id: string
+    correct_answer: string
+    confidence: number
+    evidence_quote: string
+    reasoning: string
+}
+
+export interface SuggestAnswersPayload {
+    passage_title?: string | null
+    passage_content?: string | null
+    group_instructions?: string | null
+    group_options?: { key: string; text: string }[] | null
+    questions: {
+        question_id: string
+        question_type: string
+        question_text: string
+        options?: { key: string; text: string; is_correct?: boolean }[] | null
+    }[]
 }
 
 export type GradingQueueSortBy =
@@ -1261,7 +1296,12 @@ export const testApi = {
 
     importTestFromFile: async (
         file: File,
-        options?: { skillHint?: string; autoExplanations?: boolean }
+        options?: {
+            skillHint?: string
+            autoExplanations?: boolean
+            onUploadProgress?: (percent: number) => void
+            signal?: AbortSignal
+        }
     ): Promise<ImportedTestDraft> => {
         const formData = new FormData()
         formData.append('file', file)
@@ -1272,10 +1312,87 @@ export const testApi = {
             'auto_explanations',
             String(options?.autoExplanations ?? true)
         )
-        return api<ImportedTestDraft>(`${BASE_URL}/ai/import-from-file`, {
-            method: 'POST',
-            body: formData,
+
+        if (!options?.onUploadProgress && !options?.signal) {
+            return api<ImportedTestDraft>(`${BASE_URL}/ai/import-from-file`, {
+                method: 'POST',
+                body: formData,
+            })
+        }
+
+        return new Promise<ImportedTestDraft>((resolve, reject) => {
+            const xhr = new XMLHttpRequest()
+            xhr.open('POST', `${API}${BASE_URL}/ai/import-from-file`, true)
+            const token = getAccessToken()
+            if (token) {
+                xhr.setRequestHeader('Authorization', `Bearer ${token}`)
+            }
+
+            if (options?.signal) {
+                if (options.signal.aborted) {
+                    reject(new Error('Đã hủy phân tích file.'))
+                    return
+                }
+                const onAbort = () => xhr.abort()
+                options.signal.addEventListener('abort', onAbort, {
+                    once: true,
+                })
+                xhr.addEventListener('loadend', () => {
+                    options.signal?.removeEventListener('abort', onAbort)
+                })
+            }
+
+            xhr.upload.onprogress = (evt) => {
+                if (evt.lengthComputable && options?.onUploadProgress) {
+                    const pct = Math.min(
+                        100,
+                        Math.round((evt.loaded / evt.total) * 100)
+                    )
+                    options.onUploadProgress(pct)
+                }
+            }
+
+            xhr.onerror = () =>
+                reject(new Error('Lỗi kết nối mạng khi tải file lên máy chủ.'))
+            xhr.onabort = () => reject(new Error('Đã hủy phân tích file.'))
+            xhr.onload = () => {
+                try {
+                    const json = JSON.parse(xhr.responseText || '{}')
+                    if (xhr.status >= 200 && xhr.status < 300) {
+                        const data = json.data ?? json
+                        resolve(data as ImportedTestDraft)
+                    } else {
+                        const msg =
+                            json?.error?.message ||
+                            json?.message ||
+                            json?.detail ||
+                            `Tải file thất bại (${xhr.status})`
+                        reject(new Error(String(msg)))
+                    }
+                } catch {
+                    reject(
+                        new Error(
+                            `Không thể đọc phản hồi từ máy chủ (${xhr.status}).`
+                        )
+                    )
+                }
+            }
+
+            xhr.send(formData)
         })
+    },
+
+    suggestAnswers: async (
+        payload: SuggestAnswersPayload
+    ): Promise<AiAnswerSuggestion[]> => {
+        const res = await api<{ suggestions: AiAnswerSuggestion[] }>(
+            `${BASE_URL}/ai/suggest-answers`,
+            {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            }
+        )
+        return res.suggestions ?? []
     },
 
     getGradingQueue: async (params?: {

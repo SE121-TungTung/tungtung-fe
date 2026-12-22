@@ -2,7 +2,7 @@ import { useState } from 'react'
 import InputField from '@/components/common/input/InputField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
-import { testApi } from '@/lib/test'
+import { testApi, type AiAnswerSuggestion } from '@/lib/test'
 import {
     QuestionType,
     SkillArea,
@@ -42,6 +42,8 @@ interface TestQuestionCardProps {
     allowMultiple?: boolean
     diagramWordBank?: boolean
     usedAnswers?: string[]
+    suggestedAnswer?: AiAnswerSuggestion | null
+    onDismissSuggestion?: () => void
 }
 
 function buildEmptyStructured(
@@ -76,6 +78,8 @@ export default function TestQuestionCard({
     allowMultiple = false,
     diagramWordBank = false,
     usedAnswers = [],
+    suggestedAnswer = null,
+    onDismissSuggestion,
 }: TestQuestionCardProps) {
     const existingStructured =
         question.extra_metadata?.structured_explanation ?? null
@@ -91,11 +95,81 @@ export default function TestQuestionCard({
     const [showRawCueText, setShowRawCueText] = useState(false)
     const [generatingAi, setGeneratingAi] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
+    const [localSuggestion, setLocalSuggestion] =
+        useState<AiAnswerSuggestion | null>(null)
+    const [suggestingAnswer, setSuggestingAnswer] = useState(false)
 
+    const activeSuggestion = localSuggestion ?? suggestedAnswer
     const isSpeakingPart2 =
         question.question_type === QuestionType.SPEAKING_PART_2
+    const isSubjective =
+        question.question_type === QuestionType.WRITING_TASK_1 ||
+        question.question_type === QuestionType.WRITING_TASK_2 ||
+        question.question_type === QuestionType.SPEAKING_PART_1 ||
+        question.question_type === QuestionType.SPEAKING_PART_2 ||
+        question.question_type === QuestionType.SPEAKING_PART_3
     const isSentenceCompletion =
         question.question_type === QuestionType.SENTENCE_COMPLETION
+
+    const handleSuggestSingleAnswer = async () => {
+        if (suggestingAnswer) return
+        setSuggestingAnswer(true)
+        setAiError(null)
+        try {
+            const list = await testApi.suggestAnswers({
+                passage_title: passageTitle || null,
+                passage_content: passageContent || null,
+                group_options: groupOptions.length > 0 ? groupOptions : null,
+                questions: [
+                    {
+                        question_id: question.id || String(qIndex),
+                        question_type: question.question_type,
+                        question_text: question.question_text || '',
+                        options: question.options ?? null,
+                    },
+                ],
+            })
+            if (list[0]?.correct_answer) {
+                setLocalSuggestion(list[0])
+            } else {
+                setAiError('AI chưa suy luận được đáp án rõ ràng cho câu này.')
+            }
+        } catch (err) {
+            setAiError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể gợi ý đáp án AI.'
+            )
+        } finally {
+            setSuggestingAnswer(false)
+        }
+    }
+
+    const handleApplySuggestedAnswer = () => {
+        if (!activeSuggestion?.correct_answer) return
+        let nextOpts = question.options
+        if (
+            question.question_type === QuestionType.MULTIPLE_CHOICE &&
+            Array.isArray(question.options)
+        ) {
+            const chosen = new Set(
+                activeSuggestion.correct_answer
+                    .split(/[,\s/]+/)
+                    .map((x) => x.trim().toUpperCase())
+                    .filter(Boolean)
+            )
+            nextOpts = question.options.map((o) => ({
+                ...o,
+                is_correct: chosen.has(o.key.toUpperCase()),
+            }))
+        }
+        actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
+            correct_answer: activeSuggestion.correct_answer,
+            options: nextOpts,
+        })
+        setLocalSuggestion(null)
+        onDismissSuggestion?.()
+    }
 
     const updateQuestion = (patch: Partial<QuestionCreatePayload>) => {
         actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, patch)
@@ -340,6 +414,77 @@ export default function TestQuestionCard({
                 diagramWordBank={diagramWordBank}
                 usedAnswers={usedAnswers}
             />
+
+            {!isSubjective && (
+                <div style={{ marginBottom: 8 }}>
+                    <ButtonGhost
+                        size="xs"
+                        leftIcon={<IconSparkles size={13} />}
+                        loading={suggestingAnswer}
+                        loadingText="Đang suy luận..."
+                        onClick={() => void handleSuggestSingleAnswer()}
+                    >
+                        AI gợi ý đáp án
+                    </ButtonGhost>
+
+                    {activeSuggestion && (
+                        <div className={ed.aiSuggestBox}>
+                            <div className={ed.aiSuggestTop}>
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    <span className={ed.aiSuggestBadge}>
+                                        AI{' '}
+                                        {Math.round(
+                                            activeSuggestion.confidence * 100
+                                        )}
+                                        %
+                                    </span>
+                                    <span>
+                                        Đề xuất:{' '}
+                                        <span className={ed.aiSuggestAnswer}>
+                                            {activeSuggestion.correct_answer}
+                                        </span>
+                                    </span>
+                                </div>
+                                <div className={ed.toolRow}>
+                                    <button
+                                        type="button"
+                                        className={ed.chipActionBtn}
+                                        onClick={handleApplySuggestedAnswer}
+                                    >
+                                        Áp dụng
+                                    </button>
+                                    <button
+                                        type="button"
+                                        className={ed.chipActionBtn}
+                                        onClick={() => {
+                                            setLocalSuggestion(null)
+                                            onDismissSuggestion?.()
+                                        }}
+                                    >
+                                        Bỏ qua
+                                    </button>
+                                </div>
+                            </div>
+                            {activeSuggestion.reasoning && (
+                                <div>{activeSuggestion.reasoning}</div>
+                            )}
+                            {activeSuggestion.evidence_quote && (
+                                <p className={ed.aiSuggestQuote}>
+                                    Dẫn chứng: &ldquo;
+                                    {activeSuggestion.evidence_quote}&rdquo;
+                                </p>
+                            )}
+                        </div>
+                    )}
+                </div>
+            )}
 
             {isSpeakingPart2 && (
                 <div style={{ marginBottom: 8 }}>

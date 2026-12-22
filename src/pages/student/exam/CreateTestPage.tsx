@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react'
+import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { testApi, type ImportedSectionDraft } from '@/lib/test'
 import {
@@ -11,15 +11,15 @@ import {
 } from '@/types/test.types'
 import { useCreateTest } from '@/hooks/useCreateTest'
 import { useDialog } from '@/hooks/useDialog'
-import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import type { TestBasicInfo } from './builder/types'
-import { IconClose, IconSparkles, IconUpload } from './builder/BuilderIcons'
+import ImportFromFileModal, {
+    type ImportApplyPayload,
+} from './builder/ImportFromFileModal'
 import TestBuilderForm from './builder/TestBuilderForm'
 import {
     collectTestValidationIssues,
     type ValidationIssue,
 } from './builder/validateTestForm'
-import s from './CreateTestPage.module.css'
 
 const generateTempId = () =>
     `ai-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
@@ -41,6 +41,14 @@ const INITIAL_BASIC_INFO: TestBasicInfo = {
     aiGradingEnabled: false,
     startTime: '',
     endTime: '',
+}
+
+async function dataUrlToFile(dataUrl: string, fileName: string, mime: string) {
+    const res = await fetch(dataUrl)
+    const blob = await res.blob()
+    return new File([blob], fileName, {
+        type: mime || blob.type || 'image/png',
+    })
 }
 
 function mapImportedSections(
@@ -75,7 +83,11 @@ function mapImportedSections(
                           content_type: contentType,
                           text_content: part.passage.content || '',
                       }
-                    : null,
+                    : {
+                          title: `Part ${pIdx + 1}`,
+                          content_type: contentType,
+                          text_content: '',
+                      },
                 question_groups: (part.question_groups ?? []).map(
                     (grp, gIdx) => {
                         const groupType = VALID_Q_TYPES.has(grp.question_type)
@@ -122,21 +134,13 @@ function mapImportedSections(
 export default function CreateTestPage() {
     const navigate = useNavigate()
     const { alert, confirm } = useDialog()
-    const fileInputRef = useRef<HTMLInputElement>(null)
     const [submittingStatus, setSubmittingStatus] = useState<
         'idle' | 'draft' | 'published'
     >('idle')
     const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>(
         []
     )
-    const [importFile, setImportFile] = useState<File | null>(null)
-    const [skillHint, setSkillHint] = useState('')
-    const [isImporting, setIsImporting] = useState(false)
-    const [importSummary, setImportSummary] = useState<{
-        sections: number
-        questions: number
-        warnings: string[]
-    } | null>(null)
+    const [importModalOpen, setImportModalOpen] = useState(false)
 
     const [basicInfo, setBasicInfo] =
         useState<TestBasicInfo>(INITIAL_BASIC_INFO)
@@ -154,6 +158,7 @@ export default function CreateTestPage() {
         sections,
         setSections,
         uploadedFiles,
+        setUploadedFiles,
         getFileKey,
         handleAddSection,
         handleRemoveSection,
@@ -293,28 +298,49 @@ export default function CreateTestPage() {
         handleResetAll()
         setBasicInfo(INITIAL_BASIC_INFO)
         setValidationIssues([])
-        setImportFile(null)
-        setImportSummary(null)
-        if (fileInputRef.current) {
-            fileInputRef.current.value = ''
-        }
     }
 
-    const handleImportFromFile = async () => {
-        if (!importFile) {
-            alert('Vui lòng chọn file đề thi trước khi phân tích.', 'Thông báo')
-            return
+    const handleApplyImport = async ({
+        draft,
+        mode,
+        imageAssignments,
+    }: ImportApplyPayload) => {
+        const mapped = mapImportedSections(draft.sections ?? [])
+        const newFiles: Record<string, File> = {}
+
+        const extractedImages = draft.extracted_images ?? []
+        for (const img of extractedImages) {
+            const target = imageAssignments[img.id]
+            if (!target) continue
+            const [sStr, pStr] = target.split(':')
+            const sIdx = Number(sStr)
+            const pIdx = Number(pStr)
+            const targetPart = mapped[sIdx]?.parts[pIdx]
+            if (!targetPart?.id) continue
+            try {
+                const fileObj = await dataUrlToFile(
+                    img.data_url,
+                    img.name,
+                    img.mime_type
+                )
+                const key = getFileKey(targetPart.id, 'image')
+                newFiles[key] = fileObj
+                targetPart.passage = {
+                    ...(targetPart.passage ?? {
+                        title: targetPart.name,
+                        content_type: 'reading_passage',
+                        text_content: '',
+                    }),
+                    image_url: `file:${key}`,
+                }
+            } catch {
+                // Skip invalid data URL gracefully
+            }
         }
-        setIsImporting(true)
-        setImportSummary(null)
-        try {
-            const draft = await testApi.importTestFromFile(importFile, {
-                skillHint: skillHint || undefined,
-                autoExplanations: true,
-            })
-            const mapped = mapImportedSections(draft.sections ?? [])
+
+        if (mode === 'replace') {
             setSections(mapped)
-            setValidationIssues([])
+            setUploadedFiles(newFiles)
             setBasicInfo((prev) => ({
                 ...prev,
                 title: draft.title || prev.title,
@@ -323,141 +349,44 @@ export default function CreateTestPage() {
                 timeLimitMinutes:
                     draft.time_limit_minutes ?? prev.timeLimitMinutes,
             }))
-            setImportSummary({
-                sections: draft.summary.sections_count,
-                questions: draft.summary.questions_count,
-                warnings: draft.warnings ?? [],
-            })
-            alert(
-                `AI Agent đã trích xuất ${draft.summary.sections_count} phần thi và ${draft.summary.questions_count} câu hỏi. Vui lòng rà soát trước khi lưu.`,
-                'Thành công'
+        } else {
+            setSections((prev) =>
+                [...prev, ...mapped].map((sec, idx) => ({
+                    ...sec,
+                    order_number: idx + 1,
+                }))
             )
-        } catch (err) {
-            alert(
-                err instanceof Error
-                    ? err.message
-                    : 'Không thể trích xuất đề thi từ file.',
-                'Thất bại'
-            )
-        } finally {
-            setIsImporting(false)
+            setUploadedFiles((prev) => ({ ...prev, ...newFiles }))
         }
+
+        setValidationIssues([])
     }
 
-    const importBanner = (
-        <section className={s.importCard} aria-label="Nhập đề từ file bằng AI">
-            <div className={s.importHeader}>
-                <div>
-                    <div className={s.importTitleRow}>
-                        <IconSparkles size={16} />
-                        <h2 className={s.importTitle}>
-                            Tạo đề nhanh từ File bằng AI Agent
-                        </h2>
-                    </div>
-                    <p className={s.importSubtitle}>
-                        Hỗ trợ PDF, DOCX, TXT, MD hoặc ảnh chụp đề thi (tối đa
-                        15MB). Kết quả được đổ thẳng vào biểu mẫu bên dưới để rà
-                        soát.
-                    </p>
-                </div>
-            </div>
-
-            <div className={s.importControls}>
-                <label className={s.filePickerLabel}>
-                    <IconUpload size={15} />
-                    <span className={s.filePickerText}>
-                        {importFile
-                            ? importFile.name
-                            : 'Chọn file đề thi (PDF/DOCX/Ảnh)...'}
-                    </span>
-                    <input
-                        ref={fileInputRef}
-                        type="file"
-                        className={s.hiddenFileInput}
-                        accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"
-                        onChange={(e) =>
-                            setImportFile(e.target.files?.[0] ?? null)
-                        }
-                    />
-                </label>
-
-                {importFile && (
-                    <button
-                        type="button"
-                        className={s.deleteBtn}
-                        onClick={() => {
-                            setImportFile(null)
-                            if (fileInputRef.current) {
-                                fileInputRef.current.value = ''
-                            }
-                        }}
-                        title="Bỏ chọn file"
-                        aria-label="Bỏ chọn file"
-                    >
-                        <IconClose size={15} />
-                    </button>
-                )}
-
-                <select
-                    className={s.importSelect}
-                    aria-label="Gợi ý kỹ năng"
-                    value={skillHint}
-                    onChange={(e) => setSkillHint(e.target.value)}
-                >
-                    <option value="">Tự động nhận diện kỹ năng</option>
-                    <option value="reading">Reading</option>
-                    <option value="listening">Listening</option>
-                    <option value="writing">Writing</option>
-                    <option value="speaking">Speaking</option>
-                </select>
-
-                <ButtonPrimary
-                    size="sm"
-                    loading={isImporting}
-                    loadingText="Đang phân tích..."
-                    disabled={!importFile}
-                    leftIcon={<IconSparkles size={14} />}
-                    onClick={() => void handleImportFromFile()}
-                >
-                    Phân tích &amp; Tạo bản nháp
-                </ButtonPrimary>
-            </div>
-
-            {importSummary && (
-                <div className={s.importSummaryBox}>
-                    <strong>
-                        Đã nhập {importSummary.sections} phần thi,{' '}
-                        {importSummary.questions} câu hỏi.
-                    </strong>
-                    {importSummary.warnings.length > 0 && (
-                        <ul className={s.importWarningList}>
-                            {importSummary.warnings.map((w, idx) => (
-                                <li key={idx}>{w}</li>
-                            ))}
-                        </ul>
-                    )}
-                </div>
-            )}
-        </section>
-    )
-
     return (
-        <TestBuilderForm
-            mode="create"
-            pageTitle="Tạo bài thi mới"
-            basicInfo={basicInfo}
-            onBasicInfoChange={handleBasicInfoChange}
-            sections={sections}
-            uploadedFiles={uploadedFiles}
-            actions={actions}
-            submittingStatus={submittingStatus}
-            onSubmitPublish={() => void handleSubmit(TestStatus.PUBLISHED)}
-            onSubmitDraft={() => void handleSubmit(TestStatus.DRAFT)}
-            onResetAll={() => void handleResetForm()}
-            onCancel={() => navigate(-1)}
-            validationIssues={validationIssues}
-            onClearValidationIssues={() => setValidationIssues([])}
-            topSlot={importBanner}
-        />
+        <>
+            <TestBuilderForm
+                mode="create"
+                pageTitle="Tạo bài thi mới"
+                basicInfo={basicInfo}
+                onBasicInfoChange={handleBasicInfoChange}
+                sections={sections}
+                uploadedFiles={uploadedFiles}
+                actions={actions}
+                submittingStatus={submittingStatus}
+                onSubmitPublish={() => void handleSubmit(TestStatus.PUBLISHED)}
+                onSubmitDraft={() => void handleSubmit(TestStatus.DRAFT)}
+                onResetAll={() => void handleResetForm()}
+                onOpenImportModal={() => setImportModalOpen(true)}
+                onCancel={() => navigate(-1)}
+                validationIssues={validationIssues}
+                onClearValidationIssues={() => setValidationIssues([])}
+            />
+
+            <ImportFromFileModal
+                isOpen={importModalOpen}
+                onClose={() => setImportModalOpen(false)}
+                onApply={(payload) => void handleApplyImport(payload)}
+            />
+        </>
     )
 }

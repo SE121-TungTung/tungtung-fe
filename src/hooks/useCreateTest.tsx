@@ -696,6 +696,7 @@ export const useCreateTest = () => {
         sections,
         setSections,
         uploadedFiles,
+        setUploadedFiles,
         getFileKey,
         handleAddSection,
         handleRemoveSection,

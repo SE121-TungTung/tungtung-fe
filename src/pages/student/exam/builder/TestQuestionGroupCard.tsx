@@ -4,7 +4,7 @@ import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import { useDialog } from '@/hooks/useDialog'
-import { testApi } from '@/lib/test'
+import { testApi, type AiAnswerSuggestion } from '@/lib/test'
 import {
     DifficultyLevel,
     QuestionType,
@@ -84,8 +84,18 @@ export default function TestQuestionGroupCard({
     const [bulkOpen, setBulkOpen] = useState(false)
     const [bulkText, setBulkText] = useState('')
     const [showCompletionCards, setShowCompletionCards] = useState(false)
+    const [suggestingAnswers, setSuggestingAnswers] = useState(false)
+    const [answerSuggestions, setAnswerSuggestions] = useState<
+        Record<string, AiAnswerSuggestion>
+    >({})
 
-    const isBatchRunning = batchProgress !== null
+    const isBatchRunning = batchProgress !== null || suggestingAnswers
+    const isSubjectiveGroup =
+        group.question_type === QuestionType.WRITING_TASK_1 ||
+        group.question_type === QuestionType.WRITING_TASK_2 ||
+        group.question_type === QuestionType.SPEAKING_PART_1 ||
+        group.question_type === QuestionType.SPEAKING_PART_2 ||
+        group.question_type === QuestionType.SPEAKING_PART_3
     const groupId = `section-${sIndex}-part-${pIndex}-group-${gIndex}`
     const qType = group.question_type
 
@@ -141,6 +151,99 @@ export default function TestQuestionGroupCard({
         })
         setBulkText('')
         setBulkOpen(false)
+    }
+
+    const handleSuggestGroupAnswers = async () => {
+        if (suggestingAnswers || group.questions.length === 0) return
+        setSuggestingAnswers(true)
+        setBatchNotice(null)
+        try {
+            const suggestions = await testApi.suggestAnswers({
+                passage_title: passageTitle || null,
+                passage_content: passageContent || null,
+                group_instructions: group.instructions || null,
+                group_options: groupOptions.length > 0 ? groupOptions : null,
+                questions: group.questions.map((q, idx) => ({
+                    question_id: q.id || String(idx),
+                    question_type: q.question_type || group.question_type,
+                    question_text: q.question_text || '',
+                    options: q.options ?? null,
+                })),
+            })
+            const map: Record<string, AiAnswerSuggestion> = {}
+            suggestions.forEach((sg) => {
+                if (sg.correct_answer) map[sg.question_id] = sg
+            })
+            setAnswerSuggestions(map)
+            const highConfCount = suggestions.filter(
+                (sg) => sg.confidence >= 0.8 && sg.correct_answer
+            ).length
+            setBatchNotice(
+                `AI đã gợi ý ${Object.keys(map).length}/${group.questions.length} đáp án (${highConfCount} câu độ tin cậy ≥ 80%). Hãy rà soát trước khi áp dụng.`
+            )
+        } catch (err) {
+            setBatchNotice(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tạo gợi ý đáp án bằng AI lúc này.'
+            )
+        } finally {
+            setSuggestingAnswers(false)
+        }
+    }
+
+    const handleApplyHighConfidenceAnswers = async () => {
+        const eligible = group.questions.filter((q, idx) => {
+            const sg = answerSuggestions[q.id || String(idx)]
+            return sg && sg.confidence >= 0.8 && sg.correct_answer
+        })
+        if (eligible.length === 0) return
+
+        const willOverwrite = eligible.some((q) =>
+            Boolean(q.correct_answer?.trim())
+        )
+        if (willOverwrite) {
+            const ok = await confirm(
+                'Một số câu hỏi đã có đáp án. Bạn có muốn ghi đè bằng gợi ý AI (độ tin cậy ≥ 80%)?'
+            )
+            if (!ok) return
+        }
+
+        const nextQuestions = group.questions.map((q, idx) => {
+            const qKey = q.id || String(idx)
+            const sg = answerSuggestions[qKey]
+            if (!sg || sg.confidence < 0.8 || !sg.correct_answer) return q
+
+            let nextOpts = q.options
+            if (
+                q.question_type === QuestionType.MULTIPLE_CHOICE &&
+                Array.isArray(q.options)
+            ) {
+                const chosen = new Set(
+                    sg.correct_answer
+                        .split(/[,\s/]+/)
+                        .map((x) => x.trim().toUpperCase())
+                        .filter(Boolean)
+                )
+                nextOpts = q.options.map((o) => ({
+                    ...o,
+                    is_correct: chosen.has(o.key.toUpperCase()),
+                }))
+            }
+            return {
+                ...q,
+                correct_answer: sg.correct_answer,
+                options: nextOpts,
+            }
+        })
+
+        actions.updateQuestionGroup(sIndex, pIndex, gIndex, {
+            questions: nextQuestions,
+        })
+        setAnswerSuggestions({})
+        setBatchNotice(
+            `Đã áp dụng ${eligible.length} đáp án AI có độ tin cậy ≥ 80%.`
+        )
     }
 
     const handleBatchGenerate = async () => {
@@ -218,6 +321,22 @@ export default function TestQuestionGroupCard({
             hasError={hasError}
             actions={
                 <div className={s.groupHeaderActions}>
+                    {group.questions.length > 0 && !isSubjectiveGroup && (
+                        <button
+                            type="button"
+                            onClick={() => void handleSuggestGroupAnswers()}
+                            disabled={isBatchRunning}
+                            className={s.batchAiBtn}
+                            title="AI suy luận đáp án đúng từ bài đọc/ngữ cảnh cho cả nhóm"
+                        >
+                            <IconSparkles size={13} />
+                            <span>
+                                {suggestingAnswers
+                                    ? 'Đang suy luận...'
+                                    : 'AI gợi ý đáp án'}
+                            </span>
+                        </button>
+                    )}
                     {group.questions.length > 0 && (
                         <button
                             type="button"
@@ -377,6 +496,46 @@ export default function TestQuestionGroupCard({
                 <div className={s.batchNoticeBanner}>{batchNotice}</div>
             )}
 
+            {Object.values(answerSuggestions).some(
+                (sg) => sg.confidence >= 0.8 && sg.correct_answer
+            ) && (
+                <div className={ed.aiSuggestBox}>
+                    <div className={ed.aiSuggestTop}>
+                        <span>
+                            Có{' '}
+                            <strong>
+                                {
+                                    Object.values(answerSuggestions).filter(
+                                        (sg) =>
+                                            sg.confidence >= 0.8 &&
+                                            sg.correct_answer
+                                    ).length
+                                }
+                            </strong>{' '}
+                            gợi ý đáp án AI đạt độ tin cậy ≥ 80%.
+                        </span>
+                        <div className={ed.toolRow}>
+                            <button
+                                type="button"
+                                className={ed.chipActionBtn}
+                                onClick={() =>
+                                    void handleApplyHighConfidenceAnswers()
+                                }
+                            >
+                                Áp dụng tất cả ≥ 80%
+                            </button>
+                            <button
+                                type="button"
+                                className={ed.chipActionBtn}
+                                onClick={() => setAnswerSuggestions({})}
+                            >
+                                Bỏ qua tất cả
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
+
             {/* Specialized Group Editors */}
             {isCompletionTemplate && (
                 <CompletionTemplateEditor
@@ -484,6 +643,16 @@ export default function TestQuestionGroupCard({
                             Boolean(group.metadata?.diagram_word_bank)
                         }
                         usedAnswers={usedAnswers}
+                        suggestedAnswer={
+                            answerSuggestions[q.id || String(qIndex)] ?? null
+                        }
+                        onDismissSuggestion={() =>
+                            setAnswerSuggestions((prev) => {
+                                const next = { ...prev }
+                                delete next[q.id || String(qIndex)]
+                                return next
+                            })
+                        }
                     />
                 ))}
 
