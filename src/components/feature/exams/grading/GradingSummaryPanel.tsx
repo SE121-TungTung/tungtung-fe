@@ -1,5 +1,6 @@
 import Card from '@/components/common/card/Card'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
 import s from './GradingSummaryPanel.module.css'
 
 export interface GradingSummaryQuestion {
@@ -14,10 +15,14 @@ interface GradingSummaryPanelProps {
     questionsCount: number
     gradedCount: number
     questions?: GradingSummaryQuestion[]
+    activeQuestionNumber?: number
+    hasAiSuggestions?: boolean
+    draftSavedAt?: string | null
     mode?: 'light' | 'dark'
     readOnly?: boolean
     submitting?: boolean
     onJumpToQuestion?: (questionNumber: number) => void
+    onApplyAllAi?: () => void
     onSubmit?: () => void
 }
 
@@ -27,10 +32,14 @@ export default function GradingSummaryPanel({
     questionsCount,
     gradedCount,
     questions = [],
+    activeQuestionNumber,
+    hasAiSuggestions = false,
+    draftSavedAt = null,
     mode = 'light',
     readOnly = false,
     submitting = false,
     onJumpToQuestion,
+    onApplyAllAi,
     onSubmit,
 }: GradingSummaryPanelProps) {
     const safeTotal = Number.isNaN(currentTotal) ? 0 : currentTotal
@@ -102,6 +111,15 @@ export default function GradingSummaryPanel({
                                         className={`${s.jumpPill} ${
                                             q.reviewed ? s.jumpPillDone : ''
                                         }`}
+                                        style={
+                                            activeQuestionNumber === q.number
+                                                ? {
+                                                      outline:
+                                                          '2px solid var(--color-brand-primary)',
+                                                      outlineOffset: 1,
+                                                  }
+                                                : undefined
+                                        }
                                         onClick={() =>
                                             onJumpToQuestion?.(q.number)
                                         }
@@ -114,11 +132,34 @@ export default function GradingSummaryPanel({
                         </div>
                     )}
 
+                    {!readOnly && hasAiSuggestions && onApplyAllAi && (
+                        <ButtonGhost
+                            size="sm"
+                            onClick={onApplyAllAi}
+                            disabled={submitting}
+                        >
+                            Áp dụng gợi ý AI toàn bài
+                        </ButtonGhost>
+                    )}
+
+                    {draftSavedAt && !readOnly && (
+                        <div
+                            style={{
+                                fontSize: 12,
+                                color: 'var(--color-text-secondary)',
+                                textAlign: 'center',
+                            }}
+                        >
+                            Đã lưu nháp cục bộ lúc {draftSavedAt}
+                        </div>
+                    )}
+
                     {!readOnly && onSubmit && (
                         <div className={s.sidebarSubmitWrap}>
                             <ButtonPrimary
                                 onClick={onSubmit}
                                 loading={submitting}
+                                loadingText="Đang gửi điểm..."
                                 variant="solid"
                                 fullWidth
                             >
@@ -130,16 +171,12 @@ export default function GradingSummaryPanel({
             </Card>
 
             <Card variant="glass" mode={mode} className={s.tipsCard}>
-                <h2 className={s.panelHeading}>Hướng dẫn chấm</h2>
+                <h2 className={s.panelHeading}>Hướng dẫn &amp; Phím tắt</h2>
                 <ul className={s.tipsList}>
+                    <li>Nhấn J / K để chuyển nhanh giữa các câu hỏi</li>
                     <li>Tham khảo điểm và rubric gợi ý từ AI trước khi chốt</li>
                     <li>Band score nằm trong khoảng 0–9 (bước nhảy 0.5)</li>
-                    <li>
-                        Nhận xét chi tiết giúp học sinh hiểu lỗi và cải thiện
-                    </li>
-                    <li>
-                        Nhấn "Hoàn tất chấm điểm" để gửi kết quả cho học sinh
-                    </li>
+                    <li>Điểm nháp được tự động lưu trên trình duyệt</li>
                 </ul>
             </Card>
         </div>

@@ -44,6 +44,9 @@ export default function GradeAttemptPage() {
     const [gradeData, setGradeData] = useState<GradeData>({})
     const [reviewedIds, setReviewedIds] = useState<Record<string, boolean>>({})
     const [overallFeedback, setOverallFeedback] = useState('')
+    const [activeQuestionNum, setActiveQuestionNum] = useState<number>(1)
+    const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null)
+    const draftKey = attemptId ? `grading_draft_${attemptId}` : ''
 
     const loadAttempt = useCallback(async () => {
         if (!attemptId) return
@@ -81,13 +84,43 @@ export default function GradeAttemptPage() {
             setGradeData(initialGrades)
             setReviewedIds(initialReviewed)
             setOverallFeedback(data.teacher_feedback || '')
+
+            // Restore local unsaved draft if attempt is still awaiting grading
+            if (!isAlreadyGraded && draftKey) {
+                try {
+                    const rawDraft = localStorage.getItem(draftKey)
+                    if (rawDraft) {
+                        const parsed = JSON.parse(rawDraft)
+                        if (parsed?.gradeData) {
+                            setGradeData((prev) => ({
+                                ...prev,
+                                ...parsed.gradeData,
+                            }))
+                        }
+                        if (parsed?.reviewedIds) {
+                            setReviewedIds((prev) => ({
+                                ...prev,
+                                ...parsed.reviewedIds,
+                            }))
+                        }
+                        if (typeof parsed?.overallFeedback === 'string') {
+                            setOverallFeedback(parsed.overallFeedback)
+                        }
+                        if (typeof parsed?.savedAt === 'string') {
+                            setDraftSavedAt(parsed.savedAt)
+                        }
+                    }
+                } catch {
+                    // Ignore malformed draft
+                }
+            }
         } catch (err: any) {
             await alert(err.message || 'Không thể tải bài làm')
             navigate('/teacher/grading')
         } finally {
             setLoading(false)
         }
-    }, [attemptId, alert, navigate])
+    }, [attemptId, alert, navigate, draftKey])
 
     useEffect(() => {
         void loadAttempt()
@@ -110,11 +143,114 @@ export default function GradeAttemptPage() {
         }))
     }
 
-    const handleJumpToQuestion = (questionNumber: number) => {
+    const handleJumpToQuestion = useCallback((questionNumber: number) => {
+        setActiveQuestionNum(questionNumber)
         const el = document.getElementById(`grading-q-${questionNumber}`)
         if (el) {
             el.scrollIntoView({ behavior: 'smooth', block: 'start' })
         }
+    }, [])
+
+    // Auto-save grading draft to localStorage
+    useEffect(() => {
+        if (
+            !draftKey ||
+            loading ||
+            !attempt ||
+            attempt.status === AttemptStatus.GRADED
+        ) {
+            return
+        }
+        const timer = window.setTimeout(() => {
+            const nowStr = new Date().toLocaleTimeString('vi-VN', {
+                hour: '2-digit',
+                minute: '2-digit',
+            })
+            try {
+                localStorage.setItem(
+                    draftKey,
+                    JSON.stringify({
+                        gradeData,
+                        reviewedIds,
+                        overallFeedback,
+                        savedAt: nowStr,
+                    })
+                )
+                setDraftSavedAt(nowStr)
+            } catch {
+                // Ignore storage quota errors
+            }
+        }, 600)
+        return () => window.clearTimeout(timer)
+    }, [draftKey, loading, attempt, gradeData, reviewedIds, overallFeedback])
+
+    // Keyboard shortcuts J / K to move between questions
+    useEffect(() => {
+        const count = Array.isArray(attempt?.details)
+            ? attempt.details.length
+            : 0
+        if (count === 0) return
+        const onKeyDown = (e: KeyboardEvent) => {
+            const target = e.target as HTMLElement | null
+            const tag = target?.tagName?.toLowerCase()
+            if (
+                tag === 'input' ||
+                tag === 'textarea' ||
+                tag === 'select' ||
+                target?.isContentEditable
+            ) {
+                return
+            }
+            if (e.key.toLowerCase() === 'j') {
+                e.preventDefault()
+                handleJumpToQuestion(Math.min(count, activeQuestionNum + 1))
+            } else if (e.key.toLowerCase() === 'k') {
+                e.preventDefault()
+                handleJumpToQuestion(Math.max(1, activeQuestionNum - 1))
+            }
+        }
+        window.addEventListener('keydown', onKeyDown)
+        return () => window.removeEventListener('keydown', onKeyDown)
+    }, [attempt?.details, activeQuestionNum, handleJumpToQuestion])
+
+    const handleApplyAllAiScores = async () => {
+        const list = Array.isArray(attempt?.details) ? attempt.details : []
+        const aiItems = list.filter(
+            (d: any) =>
+                d.ai_points_earned !== null && d.ai_points_earned !== undefined
+        )
+        if (aiItems.length === 0) return
+
+        const ok = await confirm(
+            `Áp dụng điểm gợi ý từ AI cho ${aiItems.length} câu hỏi? Bạn vẫn có thể chỉnh lại trước khi chốt điểm.`
+        )
+        if (!ok) return
+
+        setGradeData((prev) => {
+            const next = { ...prev }
+            aiItems.forEach((d: any) => {
+                next[d.question_id] = {
+                    ...next[d.question_id],
+                    teacher_points_earned: toSafeNum(d.ai_points_earned),
+                    teacher_band_score:
+                        d.ai_band_score !== null &&
+                        d.ai_band_score !== undefined
+                            ? toSafeNum(d.ai_band_score)
+                            : next[d.question_id]?.teacher_band_score,
+                    teacher_rubric_scores:
+                        d.ai_rubric_scores ||
+                        next[d.question_id]?.teacher_rubric_scores,
+                }
+            })
+            return next
+        })
+        setReviewedIds((prev) => {
+            const next = { ...prev }
+            aiItems.forEach((d: any) => {
+                next[d.question_id] = true
+            })
+            return next
+        })
     }
 
     const handleSubmitGrading = async () => {
@@ -145,6 +281,13 @@ export default function GradeAttemptPage() {
             }
 
             await testApi.gradeAttempt(attemptId!, payload)
+            if (draftKey) {
+                try {
+                    localStorage.removeItem(draftKey)
+                } catch {
+                    // ignore
+                }
+            }
             await alert('Đã chấm điểm thành công!')
             navigate('/teacher/grading')
         } catch (err: any) {
@@ -353,10 +496,18 @@ export default function GradeAttemptPage() {
                     questionsCount={details.length}
                     gradedCount={reviewedCount}
                     questions={summaryQuestions}
+                    activeQuestionNumber={activeQuestionNum}
+                    hasAiSuggestions={details.some(
+                        (d: any) =>
+                            d.ai_points_earned !== null &&
+                            d.ai_points_earned !== undefined
+                    )}
+                    draftSavedAt={draftSavedAt}
                     mode={cardMode}
                     readOnly={isReadOnly}
                     submitting={submitting}
                     onJumpToQuestion={handleJumpToQuestion}
+                    onApplyAllAi={() => void handleApplyAllAiScores()}
                     onSubmit={handleSubmitGrading}
                 />
             </div>

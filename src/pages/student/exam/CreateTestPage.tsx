@@ -15,6 +15,7 @@ import type { TestBasicInfo } from './builder/types'
 import ImportFromFileModal, {
     type ImportApplyPayload,
 } from './builder/ImportFromFileModal'
+import TestPreviewModal from './builder/TestPreviewModal'
 import TestBuilderForm from './builder/TestBuilderForm'
 import {
     collectTestValidationIssues,
@@ -141,6 +142,7 @@ export default function CreateTestPage() {
         []
     )
     const [importModalOpen, setImportModalOpen] = useState(false)
+    const [previewOpen, setPreviewOpen] = useState(false)
 
     const [basicInfo, setBasicInfo] =
         useState<TestBasicInfo>(INITIAL_BASIC_INFO)
@@ -377,6 +379,7 @@ export default function CreateTestPage() {
                 onSubmitDraft={() => void handleSubmit(TestStatus.DRAFT)}
                 onResetAll={() => void handleResetForm()}
                 onOpenImportModal={() => setImportModalOpen(true)}
+                onOpenPreview={() => setPreviewOpen(true)}
                 onCancel={() => navigate(-1)}
                 validationIssues={validationIssues}
                 onClearValidationIssues={() => setValidationIssues([])}
@@ -386,6 +389,14 @@ export default function CreateTestPage() {
                 isOpen={importModalOpen}
                 onClose={() => setImportModalOpen(false)}
                 onApply={(payload) => void handleApplyImport(payload)}
+            />
+
+            <TestPreviewModal
+                isOpen={previewOpen}
+                title={basicInfo.title}
+                sections={sections}
+                uploadedFiles={uploadedFiles}
+                onClose={() => setPreviewOpen(false)}
             />
         </>
     )

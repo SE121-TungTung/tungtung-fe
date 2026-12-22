@@ -275,7 +275,60 @@ export default function GradingQuestionCard({
                 {/* AI Grading (if available) */}
                 {hasAIGrade && (
                     <div className={s.aiSection}>
-                        <h4 className={s.sectionTitle}>Gợi ý từ AI</h4>
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                flexWrap: 'wrap',
+                                gap: 8,
+                                marginBottom: 10,
+                            }}
+                        >
+                            <h4
+                                className={s.sectionTitle}
+                                style={{ margin: 0 }}
+                            >
+                                Gợi ý từ AI
+                            </h4>
+                            {!readOnly && (
+                                <button
+                                    type="button"
+                                    className={s.feedbackToggle}
+                                    style={{
+                                        width: 'auto',
+                                        margin: 0,
+                                        padding: '5px 12px',
+                                        fontSize: 12.5,
+                                        fontWeight: 600,
+                                    }}
+                                    onClick={() =>
+                                        onUpdate({
+                                            ...(aiPoints !== null
+                                                ? {
+                                                      teacher_points_earned:
+                                                          aiPoints,
+                                                  }
+                                                : {}),
+                                            ...(aiBand !== null
+                                                ? {
+                                                      teacher_band_score:
+                                                          aiBand,
+                                                  }
+                                                : {}),
+                                            ...(detail.ai_rubric_scores
+                                                ? {
+                                                      teacher_rubric_scores:
+                                                          detail.ai_rubric_scores,
+                                                  }
+                                                : {}),
+                                        })
+                                    }
+                                >
+                                    Áp dụng điểm AI
+                                </button>
+                            )}
+                        </div>
                         <div className={s.aiGrid}>
                             {aiPoints !== null && (
                                 <div className={s.aiItem}>

@@ -5,6 +5,7 @@ import { TestStatus, type TestCreatePayload } from '@/types/test.types'
 import { useEditTest } from '@/hooks/useEditTest'
 import { useDialog } from '@/hooks/useDialog'
 import type { TestBasicInfo } from './builder/types'
+import TestPreviewModal from './builder/TestPreviewModal'
 import TestBuilderForm from './builder/TestBuilderForm'
 import {
     collectTestValidationIssues,
@@ -81,6 +82,7 @@ export default function EditTestPage() {
     const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>(
         []
     )
+    const [previewOpen, setPreviewOpen] = useState(false)
 
     const [basicInfo, setBasicInfo] = useState<TestBasicInfo>({
         title: '',
@@ -244,23 +246,34 @@ export default function EditTestPage() {
     }
 
     return (
-        <TestBuilderForm
-            mode="edit"
-            pageTitle="Chỉnh sửa bài thi"
-            basicInfo={basicInfo}
-            onBasicInfoChange={handleBasicInfoChange}
-            sections={sections}
-            uploadedFiles={uploadedFiles}
-            actions={actions}
-            submittingStatus={submittingStatus}
-            onSubmitSave={() => void handleUpdate()}
-            onSubmitPublish={() => void handlePublish()}
-            onCancel={() => navigate(`/teacher/tests/${testId}/view`)}
-            validationIssues={validationIssues}
-            onClearValidationIssues={() => setValidationIssues([])}
-            isDraft={isDraft}
-            loading={loadingTest}
-            loadError={loadError}
-        />
+        <>
+            <TestBuilderForm
+                mode="edit"
+                pageTitle="Chỉnh sửa bài thi"
+                basicInfo={basicInfo}
+                onBasicInfoChange={handleBasicInfoChange}
+                sections={sections}
+                uploadedFiles={uploadedFiles}
+                actions={actions}
+                submittingStatus={submittingStatus}
+                onSubmitSave={() => void handleUpdate()}
+                onSubmitPublish={() => void handlePublish()}
+                onOpenPreview={() => setPreviewOpen(true)}
+                onCancel={() => navigate(`/teacher/tests/${testId}/view`)}
+                validationIssues={validationIssues}
+                onClearValidationIssues={() => setValidationIssues([])}
+                isDraft={isDraft}
+                loading={loadingTest}
+                loadError={loadError}
+            />
+
+            <TestPreviewModal
+                isOpen={previewOpen}
+                title={basicInfo.title}
+                sections={sections}
+                uploadedFiles={uploadedFiles}
+                onClose={() => setPreviewOpen(false)}
+            />
+        </>
     )
 }
