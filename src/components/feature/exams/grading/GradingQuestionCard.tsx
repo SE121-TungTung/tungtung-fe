@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { QuestionType } from '@/types/test.types'
 import ReactMarkdown from 'react-markdown'
 import Card from '@/components/common/card/Card'
 import InputField from '@/components/common/input/InputField'
@@ -181,7 +182,7 @@ export default function GradingQuestionCard({
                             Câu {questionNumber}
                         </span>
                         <span className={s.questionType}>
-                            {getQuestionTypeLabel(qType)}
+                            {getQuestionTypeLabel(qType as QuestionType)}
                         </span>
                         {!readOnly && (
                             <span

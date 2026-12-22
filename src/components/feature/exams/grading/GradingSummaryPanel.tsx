@@ -161,7 +161,7 @@ export default function GradingSummaryPanel({
                                 loading={submitting}
                                 loadingText="Đang gửi điểm..."
                                 variant="solid"
-                                fullWidth
+                                block
                             >
                                 Hoàn tất chấm điểm
                             </ButtonPrimary>

@@ -634,7 +634,7 @@ export default function TestQuestionGroupCard({
                         skillArea={skillArea}
                         passageTitle={passageTitle}
                         passageContent={passageContent}
-                        selectedPassageSnippet={selectedSnippet}
+                        selectedPassageSnippet={selectedPassageSnippet}
                         mode={mode}
                         groupOptions={groupOptions}
                         allowMultiple={Boolean(group.metadata?.allow_multiple)}

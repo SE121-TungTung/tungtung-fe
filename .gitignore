@@ -27,3 +27,8 @@ dist-ssr
 .agents/
 skills-lock.json
 .vercel
+
+# Playwright
+playwright-report/
+test-results/
+blob-report/
