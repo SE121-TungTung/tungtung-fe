@@ -6,7 +6,10 @@ import { useEditTest } from '@/hooks/useEditTest'
 import { useDialog } from '@/hooks/useDialog'
 import type { TestBasicInfo } from './builder/types'
 import TestBuilderForm from './builder/TestBuilderForm'
-import { validateTestForm } from './builder/validateTestForm'
+import {
+    collectTestValidationIssues,
+    type ValidationIssue,
+} from './builder/validateTestForm'
 
 export default function EditTestPage() {
     const { testId } = useParams<{ testId: string }>()
@@ -22,17 +25,25 @@ export default function EditTestPage() {
         getFileKey,
         handleAddSection,
         handleRemoveSection,
+        handleDuplicateSection,
+        handleMoveSection,
         handleAddPart,
         handleRemovePart,
+        handleDuplicatePart,
+        handleMovePart,
         updatePartPassage,
         handleAddQuestionGroup,
         handleRemoveQuestionGroup,
+        handleDuplicateQuestionGroup,
+        handleMoveQuestionGroup,
         updateQuestionGroup,
         handleAddQuestion,
         updateQuestion,
         handleFileUpload,
         handleRemoveFile,
         handleRemoveQuestion,
+        handleDuplicateQuestion,
+        handleMoveQuestion,
         updateSection,
         updatePart,
     } = useEditTest(testId || '')
@@ -41,17 +52,25 @@ export default function EditTestPage() {
         getFileKey,
         handleAddSection,
         handleRemoveSection,
+        handleDuplicateSection,
+        handleMoveSection,
         handleAddPart,
         handleRemovePart,
+        handleDuplicatePart,
+        handleMovePart,
         updatePartPassage,
         handleAddQuestionGroup,
         handleRemoveQuestionGroup,
+        handleDuplicateQuestionGroup,
+        handleMoveQuestionGroup,
         updateQuestionGroup,
         handleAddQuestion,
         updateQuestion,
         handleFileUpload,
         handleRemoveFile,
         handleRemoveQuestion,
+        handleDuplicateQuestion,
+        handleMoveQuestion,
         updateSection,
         updatePart,
     }
@@ -59,6 +78,9 @@ export default function EditTestPage() {
     const [submittingStatus, setSubmittingStatus] = useState<
         'idle' | 'saving' | 'publishing'
     >('idle')
+    const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>(
+        []
+    )
 
     const [basicInfo, setBasicInfo] = useState<TestBasicInfo>({
         title: '',
@@ -102,10 +124,28 @@ export default function EditTestPage() {
 
     const handleBasicInfoChange = (data: Partial<TestBasicInfo>) => {
         setBasicInfo((prev) => ({ ...prev, ...data }))
+        if (validationIssues.length > 0 && data.title?.trim()) {
+            setValidationIssues((prev) =>
+                prev.filter((i) => i.id !== 'basic-title')
+            )
+        }
     }
 
+    const isDraft = originalTest?.status === TestStatus.DRAFT
+
     const handleUpdate = async () => {
-        if (!validateTestForm(basicInfo, sections, alert)) return
+        const validationMode = isDraft ? 'draft' : 'publish'
+        const issues = collectTestValidationIssues(
+            basicInfo,
+            sections,
+            validationMode
+        )
+        if (issues.length > 0) {
+            setValidationIssues(issues)
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+            return
+        }
+        setValidationIssues([])
 
         setSubmittingStatus('saving')
         try {
@@ -167,7 +207,22 @@ export default function EditTestPage() {
     }
 
     const handlePublish = async () => {
-        if (!confirm('Bạn có chắc muốn xuất bản bài thi này?')) {
+        const issues = collectTestValidationIssues(
+            basicInfo,
+            sections,
+            'publish'
+        )
+        if (issues.length > 0) {
+            setValidationIssues(issues)
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+            return
+        }
+        setValidationIssues([])
+
+        const confirmed = await confirm(
+            'Bạn có chắc muốn xuất bản bài thi này?'
+        )
+        if (!confirmed) {
             return
         }
 
@@ -198,10 +253,12 @@ export default function EditTestPage() {
             uploadedFiles={uploadedFiles}
             actions={actions}
             submittingStatus={submittingStatus}
-            onSubmitSave={handleUpdate}
-            onSubmitPublish={handlePublish}
+            onSubmitSave={() => void handleUpdate()}
+            onSubmitPublish={() => void handlePublish()}
             onCancel={() => navigate(`/teacher/tests/${testId}/view`)}
-            isDraft={originalTest?.status === TestStatus.DRAFT}
+            validationIssues={validationIssues}
+            onClearValidationIssues={() => setValidationIssues([])}
+            isDraft={isDraft}
             loading={loadingTest}
             loadError={loadError}
         />

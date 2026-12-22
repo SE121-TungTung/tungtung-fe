@@ -83,6 +83,7 @@ export const useEditTest = (testId: string) => {
                             question_type: group.questionType,
                             instructions: group.instructions,
                             image_url: group.imageUrl,
+                            metadata: group.metadata ?? undefined,
                             questions: group.questions.map((q) => ({
                                 id: q.id,
                                 title: q.title || '',
@@ -176,6 +177,51 @@ export const useEditTest = (testId: string) => {
         )
     }
 
+    const swapItems = <T,>(arr: T[], idx: number, dir: 'up' | 'down'): T[] => {
+        const target = dir === 'up' ? idx - 1 : idx + 1
+        if (target < 0 || target >= arr.length) return arr
+        const next = [...arr]
+        ;[next[idx], next[target]] = [next[target], next[idx]]
+        return next
+    }
+
+    const handleDuplicateSection = (sIdx: number) => {
+        setSections((prev) => {
+            const source = prev[sIdx]
+            if (!source) return prev
+            const cloned: TestSectionCreatePayload = {
+                ...source,
+                id: generateId(),
+                name: `${source.name} (Bản sao)`,
+                parts: source.parts.map((part) => ({
+                    ...part,
+                    id: generateId(),
+                    passage: part.passage ? { ...part.passage } : undefined,
+                    question_groups: part.question_groups.map((grp) => ({
+                        ...grp,
+                        id: generateId(),
+                        questions: grp.questions.map((q) => ({
+                            ...q,
+                            id: generateId(),
+                        })),
+                    })),
+                })),
+            }
+            const next = [...prev]
+            next.splice(sIdx + 1, 0, cloned)
+            return next.map((s, i) => ({ ...s, order_number: i + 1 }))
+        })
+    }
+
+    const handleMoveSection = (sIdx: number, direction: 'up' | 'down') => {
+        setSections((prev) =>
+            swapItems(prev, sIdx, direction).map((s, i) => ({
+                ...s,
+                order_number: i + 1,
+            }))
+        )
+    }
+
     // ============================================
     // PART HANDLERS
     // ============================================
@@ -219,6 +265,57 @@ export const useEditTest = (testId: string) => {
                     .filter((_, pi) => pi !== pIdx)
                     .map((p, i) => ({ ...p, order_number: i + 1 }))
                 return { ...section, parts: newParts }
+            })
+        )
+    }
+
+    const handleDuplicatePart = (sIdx: number, pIdx: number) => {
+        setSections((prev) =>
+            prev.map((section, si) => {
+                if (si !== sIdx) return section
+                const source = section.parts[pIdx]
+                if (!source) return section
+                const cloned: TestSectionPartCreatePayload = {
+                    ...source,
+                    id: generateId(),
+                    name: `${source.name} (Bản sao)`,
+                    passage: source.passage ? { ...source.passage } : undefined,
+                    question_groups: source.question_groups.map((grp) => ({
+                        ...grp,
+                        id: generateId(),
+                        questions: grp.questions.map((q) => ({
+                            ...q,
+                            id: generateId(),
+                        })),
+                    })),
+                }
+                const nextParts = [...section.parts]
+                nextParts.splice(pIdx + 1, 0, cloned)
+                return {
+                    ...section,
+                    parts: nextParts.map((p, i) => ({
+                        ...p,
+                        order_number: i + 1,
+                    })),
+                }
+            })
+        )
+    }
+
+    const handleMovePart = (
+        sIdx: number,
+        pIdx: number,
+        direction: 'up' | 'down'
+    ) => {
+        setSections((prev) =>
+            prev.map((section, si) => {
+                if (si !== sIdx) return section
+                return {
+                    ...section,
+                    parts: swapItems(section.parts, pIdx, direction).map(
+                        (p, i) => ({ ...p, order_number: i + 1 })
+                    ),
+                }
             })
         )
     }
@@ -317,6 +414,71 @@ export const useEditTest = (testId: string) => {
         )
     }
 
+    const handleDuplicateQuestionGroup = (
+        sIdx: number,
+        pIdx: number,
+        gIdx: number
+    ) => {
+        setSections((prev) =>
+            prev.map((section, si) => {
+                if (si !== sIdx) return section
+                return {
+                    ...section,
+                    parts: section.parts.map((part, pi) => {
+                        if (pi !== pIdx) return part
+                        const source = part.question_groups[gIdx]
+                        if (!source) return part
+                        const cloned: QuestionGroupCreatePayload = {
+                            ...source,
+                            id: generateId(),
+                            name: `${source.name} (Bản sao)`,
+                            questions: source.questions.map((q) => ({
+                                ...q,
+                                id: generateId(),
+                            })),
+                        }
+                        const nextGroups = [...part.question_groups]
+                        nextGroups.splice(gIdx + 1, 0, cloned)
+                        return {
+                            ...part,
+                            question_groups: nextGroups.map((g, i) => ({
+                                ...g,
+                                order_number: i + 1,
+                            })),
+                        }
+                    }),
+                }
+            })
+        )
+    }
+
+    const handleMoveQuestionGroup = (
+        sIdx: number,
+        pIdx: number,
+        gIdx: number,
+        direction: 'up' | 'down'
+    ) => {
+        setSections((prev) =>
+            prev.map((section, si) => {
+                if (si !== sIdx) return section
+                return {
+                    ...section,
+                    parts: section.parts.map((part, pi) => {
+                        if (pi !== pIdx) return part
+                        return {
+                            ...part,
+                            question_groups: swapItems(
+                                part.question_groups,
+                                gIdx,
+                                direction
+                            ).map((g, i) => ({ ...g, order_number: i + 1 })),
+                        }
+                    }),
+                }
+            })
+        )
+    }
+
     const updateQuestionGroup = (
         sIdx: number,
         pIdx: number,
@@ -407,6 +569,77 @@ export const useEditTest = (testId: string) => {
                                         ...group,
                                         questions: group.questions.filter(
                                             (_, qi) => qi !== qIdx
+                                        ),
+                                    }
+                                }
+                            ),
+                        }
+                    }),
+                }
+            })
+        )
+    }
+
+    const handleDuplicateQuestion = (
+        sIdx: number,
+        pIdx: number,
+        gIdx: number,
+        qIdx: number
+    ) => {
+        setSections((prev) =>
+            prev.map((section, si) => {
+                if (si !== sIdx) return section
+                return {
+                    ...section,
+                    parts: section.parts.map((part, pi) => {
+                        if (pi !== pIdx) return part
+                        return {
+                            ...part,
+                            question_groups: part.question_groups.map(
+                                (group, gi) => {
+                                    if (gi !== gIdx) return group
+                                    const source = group.questions[qIdx]
+                                    if (!source) return group
+                                    const nextQs = [...group.questions]
+                                    nextQs.splice(qIdx + 1, 0, {
+                                        ...source,
+                                        id: generateId(),
+                                    })
+                                    return { ...group, questions: nextQs }
+                                }
+                            ),
+                        }
+                    }),
+                }
+            })
+        )
+    }
+
+    const handleMoveQuestion = (
+        sIdx: number,
+        pIdx: number,
+        gIdx: number,
+        qIdx: number,
+        direction: 'up' | 'down'
+    ) => {
+        setSections((prev) =>
+            prev.map((section, si) => {
+                if (si !== sIdx) return section
+                return {
+                    ...section,
+                    parts: section.parts.map((part, pi) => {
+                        if (pi !== pIdx) return part
+                        return {
+                            ...part,
+                            question_groups: part.question_groups.map(
+                                (group, gi) => {
+                                    if (gi !== gIdx) return group
+                                    return {
+                                        ...group,
+                                        questions: swapItems(
+                                            group.questions,
+                                            qIdx,
+                                            direction
                                         ),
                                     }
                                 }
@@ -535,17 +768,25 @@ export const useEditTest = (testId: string) => {
         getFileKey,
         handleAddSection,
         handleRemoveSection,
+        handleDuplicateSection,
+        handleMoveSection,
         handleAddPart,
         handleRemovePart,
+        handleDuplicatePart,
+        handleMovePart,
         updatePartPassage,
         handleAddQuestionGroup,
         handleRemoveQuestionGroup,
+        handleDuplicateQuestionGroup,
+        handleMoveQuestionGroup,
         updateQuestionGroup,
         handleAddQuestion,
         updateQuestion,
         handleFileUpload,
         handleRemoveFile,
         handleRemoveQuestion,
+        handleDuplicateQuestion,
+        handleMoveQuestion,
         updateSection,
         updatePart,
         cleanupOrphanFiles,

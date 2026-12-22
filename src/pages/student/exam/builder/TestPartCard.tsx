@@ -1,8 +1,9 @@
-import { useState, type SyntheticEvent } from 'react'
+import { useEffect, useState, type SyntheticEvent } from 'react'
 import CollapsibleCard from '@/components/common/card/CollapsibleCard'
 import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
+import { useDialog } from '@/hooks/useDialog'
 import {
     SkillArea,
     DifficultyLevel,
@@ -13,38 +14,99 @@ import {
     type SelectedPassageSnippet,
     type TestBuilderActions,
 } from './types'
+import {
+    IconArrowDown,
+    IconArrowUp,
+    IconClose,
+    IconDuplicate,
+    IconFileAudio,
+    IconImage,
+    IconPlus,
+    IconTrash,
+} from './BuilderIcons'
 import TestQuestionGroupCard from './TestQuestionGroupCard'
 import s from '../CreateTestPage.module.css'
 
 interface TestPartCardProps {
     sIndex: number
     pIndex: number
+    totalParts: number
     part: TestSectionPartCreatePayload
     skillArea: SkillArea
     uploadedFiles: Record<string, File>
     actions: TestBuilderActions
-    defaultOpen?: boolean
+    mode?: 'light' | 'dark'
+    isOpen: boolean
+    onToggle: () => void
+    openMap: Record<string, boolean>
+    onToggleKey: (key: string) => void
+    errorTargetIds?: Set<string>
 }
 
 export default function TestPartCard({
     sIndex,
     pIndex,
+    totalParts,
     part,
     skillArea,
     uploadedFiles,
     actions,
-    defaultOpen = false,
+    mode = 'light',
+    isOpen,
+    onToggle,
+    openMap,
+    onToggleKey,
+    errorTargetIds,
 }: TestPartCardProps) {
+    const { confirm } = useDialog()
     const [selectedSnippet, setSelectedSnippet] =
         useState<SelectedPassageSnippet | null>(null)
+    const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null)
+    const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
 
+    const partId = `section-${sIndex}-part-${pIndex}`
     const audioKey = actions.getFileKey(part.id ?? '', 'audio')
     const imageKey = actions.getFileKey(part.id ?? '', 'image')
     const audioFile = uploadedFiles[audioKey]
     const imageFile = uploadedFiles[imageKey]
 
+    useEffect(() => {
+        if (!audioFile) {
+            setAudioPreviewUrl(null)
+            return
+        }
+        const url = URL.createObjectURL(audioFile)
+        setAudioPreviewUrl(url)
+        return () => {
+            URL.revokeObjectURL(url)
+        }
+    }, [audioFile])
+
+    useEffect(() => {
+        if (!imageFile) {
+            setImagePreviewUrl(null)
+            return
+        }
+        const url = URL.createObjectURL(imageFile)
+        setImagePreviewUrl(url)
+        return () => {
+            URL.revokeObjectURL(url)
+        }
+    }, [imageFile])
+
     const passageContent = part.passage?.text_content || ''
     const passageTitle = part.passage?.title || part.name
+    const questionCount = part.question_groups.reduce(
+        (sum, g) => sum + g.questions.length,
+        0
+    )
+
+    const hasError = Boolean(
+        errorTargetIds &&
+        Array.from(errorTargetIds).some(
+            (id) => id === partId || id.startsWith(`${partId}-`)
+        )
+    )
 
     const handlePassageSelection = (
         e: SyntheticEvent<HTMLInputElement | HTMLTextAreaElement>
@@ -66,25 +128,90 @@ export default function TestPartCard({
         }
     }
 
+    const handleDelete = async () => {
+        const ok = await confirm(
+            `Bạn có chắc muốn xóa "${part.name || `Part ${pIndex + 1}`}" cùng toàn bộ nhóm câu hỏi bên trong?`
+        )
+        if (ok) actions.handleRemovePart(sIndex, pIndex)
+    }
+
     return (
         <CollapsibleCard
+            id={partId}
             level="part"
-            title={`Part ${pIndex + 1}: ${part.name}`}
-            defaultOpen={defaultOpen}
+            title={`Part ${pIndex + 1}: ${part.name || 'Chưa đặt tên'}`}
+            badge={<span className={s.countBadge}>{questionCount} câu</span>}
+            isOpen={isOpen}
+            onToggle={onToggle}
+            hasError={hasError}
             actions={
-                <button
-                    onClick={() => actions.handleRemovePart(sIndex, pIndex)}
-                    className={s.deleteBtn}
-                    title="Xóa part"
-                >
-                    ✕
-                </button>
+                <div className={s.cardActionGroup}>
+                    {actions.handleMovePart && (
+                        <>
+                            <button
+                                type="button"
+                                className={s.iconActionBtn}
+                                disabled={pIndex === 0}
+                                onClick={() =>
+                                    actions.handleMovePart?.(
+                                        sIndex,
+                                        pIndex,
+                                        'up'
+                                    )
+                                }
+                                title="Di chuyển lên"
+                                aria-label="Di chuyển part lên"
+                            >
+                                <IconArrowUp size={14} />
+                            </button>
+                            <button
+                                type="button"
+                                className={s.iconActionBtn}
+                                disabled={pIndex === totalParts - 1}
+                                onClick={() =>
+                                    actions.handleMovePart?.(
+                                        sIndex,
+                                        pIndex,
+                                        'down'
+                                    )
+                                }
+                                title="Di chuyển xuống"
+                                aria-label="Di chuyển part xuống"
+                            >
+                                <IconArrowDown size={14} />
+                            </button>
+                        </>
+                    )}
+                    {actions.handleDuplicatePart && (
+                        <button
+                            type="button"
+                            className={s.iconActionBtn}
+                            onClick={() =>
+                                actions.handleDuplicatePart?.(sIndex, pIndex)
+                            }
+                            title="Nhân bản part"
+                            aria-label="Nhân bản part"
+                        >
+                            <IconDuplicate size={14} />
+                        </button>
+                    )}
+                    <button
+                        type="button"
+                        onClick={() => void handleDelete()}
+                        className={s.deleteBtn}
+                        title="Xóa part"
+                        aria-label="Xóa part"
+                    >
+                        <IconTrash size={14} />
+                    </button>
+                </div>
             }
         >
-            <div id={`section-${sIndex}-part-${pIndex}`} className={s.formGrid}>
+            <div className={s.formGrid}>
                 <InputField
                     label="Tên part"
                     type="text"
+                    mode={mode}
                     value={part.name}
                     onChange={(e) =>
                         actions.updatePart(sIndex, pIndex, {
@@ -94,8 +221,9 @@ export default function TestPartCard({
                 />
 
                 <InputField
-                    label="Tiêu đề"
+                    label="Tiêu đề bài đọc / đoạn nghe"
                     type="text"
+                    mode={mode}
                     value={part.passage?.title || ''}
                     onChange={(e) =>
                         actions.updatePartPassage(sIndex, pIndex, {
@@ -106,19 +234,21 @@ export default function TestPartCard({
                 />
 
                 <InputField
-                    label="Topic"
+                    label="Chủ đề"
                     type="text"
+                    mode={mode}
                     value={part.passage?.topic || ''}
                     onChange={(e) =>
                         actions.updatePartPassage(sIndex, pIndex, {
                             topic: e.target.value,
                         })
                     }
-                    placeholder="VD: Environment, Technology"
+                    placeholder="VD: Môi trường, Công nghệ"
                 />
 
                 <SelectField
                     label="Mức độ khó"
+                    mode={mode}
                     value={
                         part.passage?.difficulty_level || DifficultyLevel.MEDIUM
                     }
@@ -128,21 +258,24 @@ export default function TestPartCard({
                         })
                     }
                     options={Object.values(DifficultyLevel).map((level) => ({
-                        label: level.charAt(0).toUpperCase() + level.slice(1),
+                        label:
+                            level.charAt(0).toUpperCase() +
+                            level.slice(1).replace(/_/g, ' '),
                         value: level,
                     }))}
                 />
 
                 <InputField
-                    className={`${s.fullWidth}`}
+                    className={s.fullWidth}
+                    mode={mode}
                     label={
                         skillArea === SkillArea.LISTENING
-                            ? 'Audio Script (Listening)'
+                            ? 'Bản chép lời (Audio Script)'
                             : skillArea === SkillArea.SPEAKING
-                              ? 'Cue Card Content'
+                              ? 'Nội dung gợi ý nói (Cue Card)'
                               : skillArea === SkillArea.WRITING
-                                ? 'Writing Prompt'
-                                : 'Đoạn văn Reading'
+                                ? 'Đề bài viết (Writing Prompt)'
+                                : 'Đoạn văn đọc (Reading Passage)'
                     }
                     enableMarkdown={true}
                     required={true}
@@ -157,7 +290,7 @@ export default function TestPartCard({
                     onMouseUp={handlePassageSelection}
                     onKeyUp={handlePassageSelection}
                     multiline={true}
-                    style={{ minHeight: '150px' }}
+                    rows={6}
                     placeholder={
                         skillArea === SkillArea.LISTENING
                             ? 'Nhập nội dung audio script...'
@@ -195,165 +328,155 @@ export default function TestPartCard({
 
                 {/* Audio Upload for Listening */}
                 {skillArea === SkillArea.LISTENING && (
-                    <div className={`${s.formField}`}>
-                        <InputField
-                            label="Audio File (Listening) *"
-                            type="file"
-                            accept="audio/*"
-                            fullWidth
-                            rightIcon={
-                                audioFile && (
-                                    <button
-                                        onClick={() =>
-                                            actions.handleRemoveFile(
-                                                sIndex,
-                                                pIndex,
-                                                'audio'
-                                            )
-                                        }
-                                        style={{
-                                            cursor: 'pointer',
-                                            border: 'none',
-                                            background: 'none',
-                                            color: '#ff4d4f',
-                                            fontWeight: 'bold',
-                                        }}
-                                        title="Gỡ bỏ file"
-                                    >
-                                        ✕
-                                    </button>
-                                )
-                            }
-                            onChange={(e) => {
-                                const file =
-                                    (e.target as HTMLInputElement).files?.[0] ||
-                                    null
-                                actions.handleFileUpload(
-                                    sIndex,
-                                    pIndex,
-                                    'audio',
-                                    file
-                                )
-                            }}
-                            hint={audioFile?.name}
-                        />
-
-                        {audioFile && (
-                            <div
-                                style={{
-                                    marginTop: '8px',
-                                    padding: '10px',
-                                    background: 'rgba(0,0,0,0.05)',
-                                    borderRadius: '8px',
-                                }}
-                            >
-                                <p
-                                    style={{
-                                        fontSize: '12px',
-                                        marginBottom: '4px',
-                                        color: 'var(--text-primary-light)',
+                    <div className={`${s.formField} ${s.fullWidth}`}>
+                        <div className={s.importControls}>
+                            <label className={s.filePickerLabel}>
+                                <IconFileAudio size={15} />
+                                <span className={s.filePickerText}>
+                                    {audioFile
+                                        ? audioFile.name
+                                        : 'Chọn file âm thanh (MP3/WAV)'}
+                                </span>
+                                <input
+                                    type="file"
+                                    accept="audio/*"
+                                    className={s.hiddenFileInput}
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0] || null
+                                        actions.handleFileUpload(
+                                            sIndex,
+                                            pIndex,
+                                            'audio',
+                                            file
+                                        )
                                     }}
+                                />
+                            </label>
+
+                            {audioFile && (
+                                <button
+                                    type="button"
+                                    className={s.deleteBtn}
+                                    onClick={() =>
+                                        actions.handleRemoveFile(
+                                            sIndex,
+                                            pIndex,
+                                            'audio'
+                                        )
+                                    }
+                                    title="Gỡ file âm thanh"
+                                    aria-label="Gỡ file âm thanh"
                                 >
-                                    Xem trước âm thanh:
+                                    <IconClose size={15} />
+                                </button>
+                            )}
+                        </div>
+
+                        {audioPreviewUrl && (
+                            <div className={s.mediaPreviewBox}>
+                                <p className={s.mediaPreviewLabel}>
+                                    Xem trước âm thanh: {audioFile?.name}
                                 </p>
                                 <audio
                                     controls
-                                    src={URL.createObjectURL(audioFile)}
-                                    style={{ width: '100%', height: '32px' }}
+                                    src={audioPreviewUrl}
+                                    style={{ width: '100%', height: 34 }}
                                 />
                             </div>
                         )}
 
-                        <div style={{ marginTop: '12px' }}>
-                            <InputField
-                                label="Hoặc nhập URL:"
-                                type="text"
-                                uiSize="sm"
-                                placeholder="https://example.com/audio.mp3"
-                                value={part.passage?.audio_url || ''}
-                                disabled={!!audioFile}
-                                onChange={(e) =>
-                                    actions.updatePartPassage(sIndex, pIndex, {
-                                        audio_url: e.target.value,
-                                    })
-                                }
-                            />
-                        </div>
+                        <InputField
+                            label="Hoặc dán URL âm thanh (bắt buộc khi xuất bản)"
+                            type="text"
+                            uiSize="sm"
+                            mode={mode}
+                            placeholder="https://example.com/audio.mp3"
+                            value={part.passage?.audio_url || ''}
+                            disabled={Boolean(audioFile)}
+                            onChange={(e) =>
+                                actions.updatePartPassage(sIndex, pIndex, {
+                                    audio_url: e.target.value,
+                                })
+                            }
+                        />
                     </div>
                 )}
 
                 {/* Image Upload for other skill areas */}
                 {skillArea !== SkillArea.LISTENING && (
-                    <div className={s.formField}>
-                        <InputField
-                            label="Hình ảnh (Diagram/Chart - tùy chọn)"
-                            type="file"
-                            accept="image/*"
-                            fullWidth
-                            rightIcon={
-                                imageFile && (
-                                    <button
-                                        onClick={() =>
-                                            actions.handleRemoveFile(
-                                                sIndex,
-                                                pIndex,
-                                                'image'
-                                            )
-                                        }
-                                        style={{
-                                            cursor: 'pointer',
-                                            border: 'none',
-                                            background: 'none',
-                                            color: '#ff4d4f',
-                                        }}
-                                        title="Gỡ bỏ file"
-                                    >
-                                        ✕
-                                    </button>
-                                )
-                            }
-                            onChange={(e) => {
-                                const file =
-                                    (e.target as HTMLInputElement).files?.[0] ||
-                                    null
-                                actions.handleFileUpload(
-                                    sIndex,
-                                    pIndex,
-                                    'image',
-                                    file
-                                )
-                            }}
-                        />
-
-                        {imageFile && (
-                            <div
-                                style={{
-                                    marginTop: '10px',
-                                    position: 'relative',
-                                    width: 'fit-content',
-                                }}
-                            >
-                                <img
-                                    src={URL.createObjectURL(imageFile)}
-                                    alt="Preview"
-                                    style={{
-                                        maxWidth: '100%',
-                                        maxHeight: '150px',
-                                        borderRadius: '8px',
-                                        border: '1px solid #ddd',
+                    <div className={`${s.formField} ${s.fullWidth}`}>
+                        <div className={s.importControls}>
+                            <label className={s.filePickerLabel}>
+                                <IconImage size={15} />
+                                <span className={s.filePickerText}>
+                                    {imageFile
+                                        ? imageFile.name
+                                        : 'Tải ảnh minh họa (Biểu đồ / Sơ đồ)'}
+                                </span>
+                                <input
+                                    type="file"
+                                    accept="image/*"
+                                    className={s.hiddenFileInput}
+                                    onChange={(e) => {
+                                        const file = e.target.files?.[0] || null
+                                        actions.handleFileUpload(
+                                            sIndex,
+                                            pIndex,
+                                            'image',
+                                            file
+                                        )
                                     }}
                                 />
-                                <p style={{ fontSize: '11px', color: '#666' }}>
-                                    {imageFile.name}
-                                </p>
+                            </label>
+
+                            {imageFile && (
+                                <button
+                                    type="button"
+                                    className={s.deleteBtn}
+                                    onClick={() =>
+                                        actions.handleRemoveFile(
+                                            sIndex,
+                                            pIndex,
+                                            'image'
+                                        )
+                                    }
+                                    title="Gỡ hình ảnh"
+                                    aria-label="Gỡ hình ảnh"
+                                >
+                                    <IconClose size={15} />
+                                </button>
+                            )}
+                        </div>
+
+                        {(imagePreviewUrl ||
+                            (part.passage?.image_url &&
+                                !part.passage.image_url.startsWith(
+                                    'file:'
+                                ))) && (
+                            <div className={s.mediaPreviewBox}>
+                                <img
+                                    src={
+                                        imagePreviewUrl ||
+                                        part.passage?.image_url ||
+                                        ''
+                                    }
+                                    alt="Xem trước hình ảnh part"
+                                    className={s.mediaPreviewImage}
+                                />
+                                {imageFile && (
+                                    <p className={s.mediaPreviewLabel}>
+                                        {imageFile.name}
+                                    </p>
+                                )}
                             </div>
                         )}
                     </div>
                 )}
 
                 <InputField
-                    label="Hướng dẫn part"
+                    label="Hướng dẫn part (tùy chọn)"
                     enableMarkdown={true}
+                    mode={mode}
                     value={part.instructions || ''}
                     multiline={true}
                     onChange={(e) =>
@@ -361,33 +484,45 @@ export default function TestPartCard({
                             instructions: e.target.value,
                         })
                     }
-                    className={`${s.fullWidth}`}
+                    className={s.fullWidth}
                 />
             </div>
 
             {/* Question groups */}
-            {part.question_groups.map((group, gIndex) => (
-                <TestQuestionGroupCard
-                    key={gIndex}
-                    sIndex={sIndex}
-                    pIndex={pIndex}
-                    gIndex={gIndex}
-                    group={group}
-                    actions={actions}
-                    skillArea={skillArea}
-                    passageTitle={passageTitle}
-                    passageContent={passageContent}
-                    selectedPassageSnippet={selectedSnippet}
-                    defaultOpen={gIndex === 0}
-                />
-            ))}
+            {part.question_groups.map((group, gIndex) => {
+                const groupKey = `s-${sIndex}-p-${pIndex}-g-${gIndex}`
+                return (
+                    <TestQuestionGroupCard
+                        key={group.id ?? gIndex}
+                        sIndex={sIndex}
+                        pIndex={pIndex}
+                        gIndex={gIndex}
+                        totalGroups={part.question_groups.length}
+                        group={group}
+                        actions={actions}
+                        skillArea={skillArea}
+                        passageTitle={passageTitle}
+                        passageContent={passageContent}
+                        selectedPassageSnippet={selectedSnippet}
+                        mode={mode}
+                        isOpen={Boolean(openMap[groupKey])}
+                        onToggle={() => onToggleKey(groupKey)}
+                        hasError={Boolean(
+                            errorTargetIds?.has(
+                                `section-${sIndex}-part-${pIndex}-group-${gIndex}`
+                            )
+                        )}
+                    />
+                )
+            })}
 
             <ButtonGhost
                 size="sm"
+                className={s.addBlockBtn}
+                leftIcon={<IconPlus size={14} />}
                 onClick={() => actions.handleAddQuestionGroup(sIndex, pIndex)}
-                style={{ marginTop: '12px' }}
             >
-                + Thêm Question Group
+                Thêm nhóm câu hỏi
             </ButtonGhost>
         </CollapsibleCard>
     )

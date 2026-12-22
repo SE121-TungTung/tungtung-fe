@@ -29,8 +29,7 @@ export type ButtonShape =
     | 'pill' // Fully rounded (9999px)
     | 'square' // No radius
 
-export interface ButtonProps
-    extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends React.ButtonHTMLAttributes<HTMLButtonElement> {
     /** Visual style variant */
     variant?: ButtonVariant
 
@@ -58,6 +57,9 @@ export interface ButtonProps
     /** Loading state with spinner */
     loading?: boolean
 
+    /** Optional label displayed while loading (replaces children) */
+    loadingText?: React.ReactNode
+
     /** Left icon element */
     leftIcon?: React.ReactNode
 
@@ -83,6 +85,7 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
             selected = false,
             glow = false,
             loading = false,
+            loadingText,
             leftIcon,
             rightIcon,
             elevated = false,
@@ -129,26 +132,30 @@ export const Button = React.forwardRef<HTMLButtonElement, ButtonProps>(
                     <span className={s.glow} aria-hidden="true" />
                 )}
 
-                {leftIcon && (
-                    <span className={s.icon} aria-hidden="true">
-                        {leftIcon}
-                    </span>
-                )}
-
-                {children && <span className={s.label}>{children}</span>}
-
-                {rightIcon && (
-                    <span className={s.icon} aria-hidden="true">
-                        {rightIcon}
-                    </span>
-                )}
-
-                {loading && (
+                {loading ? (
                     <span
                         className={s.spinner}
                         aria-label="Loading"
                         role="status"
                     />
+                ) : (
+                    leftIcon && (
+                        <span className={s.icon} aria-hidden="true">
+                            {leftIcon}
+                        </span>
+                    )
+                )}
+
+                {(loading && loadingText) || children ? (
+                    <span className={s.label}>
+                        {loading && loadingText ? loadingText : children}
+                    </span>
+                ) : null}
+
+                {!loading && rightIcon && (
+                    <span className={s.icon} aria-hidden="true">
+                        {rightIcon}
+                    </span>
                 )}
             </button>
         )

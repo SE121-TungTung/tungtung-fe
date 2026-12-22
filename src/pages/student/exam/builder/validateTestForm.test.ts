@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest'
-import { validateTestForm } from './validateTestForm'
+import {
+    validateTestForm,
+    collectTestValidationIssues,
+} from './validateTestForm'
 import {
     SkillArea,
     QuestionType,
@@ -205,5 +208,58 @@ describe('validateTestForm', () => {
         expect(snippet).not.toBeNull()
         expect(snippet?.quote).toBe(quote)
         expect(snippet?.location).toBe('Đoạn 2')
+    })
+
+    it('allows draft save when Listening part has no audio URL or empty passage', () => {
+        const alertFn = vi.fn()
+        const listeningSection = createValidSection(SkillArea.LISTENING)
+        listeningSection.parts[0].passage = {
+            title: 'Listening Draft',
+            content_type: 'listening_audio',
+            text_content: '',
+            audio_url: '',
+        }
+        listeningSection.parts[0].question_groups = []
+
+        const result = validateTestForm(
+            validBasicInfo,
+            [listeningSection],
+            alertFn,
+            'draft'
+        )
+
+        expect(result).toBe(true)
+        expect(alertFn).not.toHaveBeenCalled()
+    })
+
+    it('still requires title in draft mode', () => {
+        const issues = collectTestValidationIssues(
+            { ...validBasicInfo, title: '  ' },
+            [createValidSection()],
+            'draft'
+        )
+
+        expect(issues).toHaveLength(1)
+        expect(issues[0].targetId).toBe('basic-info')
+    })
+
+    it('collects multiple publish issues with navigation targetIds', () => {
+        const listeningSection = createValidSection(SkillArea.LISTENING)
+        listeningSection.parts[0].passage!.text_content = ''
+        listeningSection.parts[0].passage!.audio_url = ''
+        listeningSection.parts[0].question_groups[0].questions[0].question_text =
+            ''
+
+        const issues = collectTestValidationIssues(
+            validBasicInfo,
+            [listeningSection],
+            'publish'
+        )
+
+        expect(issues.length).toBeGreaterThanOrEqual(3)
+        expect(issues.some((i) => i.targetId === 'section-0-part-0')).toBe(true)
+        expect(
+            issues.some((i) => i.targetId === 'section-0-part-0-group-0')
+        ).toBe(true)
     })
 })

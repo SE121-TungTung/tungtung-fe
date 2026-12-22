@@ -55,12 +55,20 @@ export interface TestBuilderActions {
     getFileKey: (partId: string, type: 'audio' | 'image') => string
     handleAddSection: () => void
     handleRemoveSection: (sIndex: number) => void
+    handleDuplicateSection?: (sIndex: number) => void
+    handleMoveSection?: (sIndex: number, direction: 'up' | 'down') => void
     updateSection: (
         sIndex: number,
         data: Partial<TestSectionCreatePayload>
     ) => void
     handleAddPart: (sIndex: number) => void
     handleRemovePart: (sIndex: number, pIndex: number) => void
+    handleDuplicatePart?: (sIndex: number, pIndex: number) => void
+    handleMovePart?: (
+        sIndex: number,
+        pIndex: number,
+        direction: 'up' | 'down'
+    ) => void
     updatePart: (
         sIndex: number,
         pIndex: number,
@@ -88,6 +96,17 @@ export interface TestBuilderActions {
         pIndex: number,
         gIndex: number
     ) => void
+    handleDuplicateQuestionGroup?: (
+        sIndex: number,
+        pIndex: number,
+        gIndex: number
+    ) => void
+    handleMoveQuestionGroup?: (
+        sIndex: number,
+        pIndex: number,
+        gIndex: number,
+        direction: 'up' | 'down'
+    ) => void
     updateQuestionGroup: (
         sIndex: number,
         pIndex: number,
@@ -100,6 +119,19 @@ export interface TestBuilderActions {
         pIndex: number,
         gIndex: number,
         qIndex: number
+    ) => void
+    handleDuplicateQuestion?: (
+        sIndex: number,
+        pIndex: number,
+        gIndex: number,
+        qIndex: number
+    ) => void
+    handleMoveQuestion?: (
+        sIndex: number,
+        pIndex: number,
+        gIndex: number,
+        qIndex: number,
+        direction: 'up' | 'down'
     ) => void
     updateQuestion: (
         sIndex: number,

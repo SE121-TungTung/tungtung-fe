@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import InputField from '@/components/common/input/InputField'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import { testApi } from '@/lib/test'
 import {
     SkillArea,
@@ -7,6 +9,15 @@ import {
     type QuestionCreatePayload,
 } from '@/types/test.types'
 import type { SelectedPassageSnippet, TestBuilderActions } from './types'
+import {
+    IconArrowDown,
+    IconArrowUp,
+    IconClose,
+    IconDuplicate,
+    IconPin,
+    IconSparkles,
+    IconTrash,
+} from './BuilderIcons'
 import s from '../CreateTestPage.module.css'
 
 interface TestQuestionCardProps {
@@ -14,12 +25,14 @@ interface TestQuestionCardProps {
     pIndex: number
     gIndex: number
     qIndex: number
+    totalQuestions: number
     question: QuestionCreatePayload
     actions: TestBuilderActions
     skillArea?: SkillArea
     passageTitle?: string
     passageContent?: string
     selectedPassageSnippet?: SelectedPassageSnippet | null
+    mode?: 'light' | 'dark'
 }
 
 function buildEmptyStructured(
@@ -42,12 +55,14 @@ export default function TestQuestionCard({
     pIndex,
     gIndex,
     qIndex,
+    totalQuestions,
     question,
     actions,
     skillArea = SkillArea.READING,
     passageTitle = '',
     passageContent = '',
     selectedPassageSnippet = null,
+    mode = 'light',
 }: TestQuestionCardProps) {
     const existingStructured =
         question.extra_metadata?.structured_explanation ?? null
@@ -168,6 +183,64 @@ export default function TestQuestionCard({
                             ? 'Đã có giải thích'
                             : 'Chưa có giải thích'}
                     </span>
+                    {actions.handleMoveQuestion && (
+                        <>
+                            <button
+                                type="button"
+                                className={s.iconActionBtn}
+                                disabled={qIndex === 0}
+                                onClick={() =>
+                                    actions.handleMoveQuestion?.(
+                                        sIndex,
+                                        pIndex,
+                                        gIndex,
+                                        qIndex,
+                                        'up'
+                                    )
+                                }
+                                title="Di chuyển lên"
+                                aria-label="Di chuyển câu hỏi lên"
+                            >
+                                <IconArrowUp size={13} />
+                            </button>
+                            <button
+                                type="button"
+                                className={s.iconActionBtn}
+                                disabled={qIndex === totalQuestions - 1}
+                                onClick={() =>
+                                    actions.handleMoveQuestion?.(
+                                        sIndex,
+                                        pIndex,
+                                        gIndex,
+                                        qIndex,
+                                        'down'
+                                    )
+                                }
+                                title="Di chuyển xuống"
+                                aria-label="Di chuyển câu hỏi xuống"
+                            >
+                                <IconArrowDown size={13} />
+                            </button>
+                        </>
+                    )}
+                    {actions.handleDuplicateQuestion && (
+                        <button
+                            type="button"
+                            className={s.iconActionBtn}
+                            onClick={() =>
+                                actions.handleDuplicateQuestion?.(
+                                    sIndex,
+                                    pIndex,
+                                    gIndex,
+                                    qIndex
+                                )
+                            }
+                            title="Nhân bản câu hỏi"
+                            aria-label="Nhân bản câu hỏi"
+                        >
+                            <IconDuplicate size={13} />
+                        </button>
+                    )}
                     <button
                         type="button"
                         onClick={() =>
@@ -180,8 +253,9 @@ export default function TestQuestionCard({
                         }
                         className={s.deleteBtn}
                         title="Xóa câu hỏi"
+                        aria-label="Xóa câu hỏi"
                     >
-                        ✕
+                        <IconTrash size={14} />
                     </button>
                 </div>
             </div>
@@ -190,7 +264,8 @@ export default function TestQuestionCard({
                 <InputField
                     label="Điểm"
                     type="number"
-                    value={question.points || 1}
+                    mode={mode}
+                    value={question.points ?? 1}
                     onChange={(e) =>
                         actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
                             points: parseFloat(e.target.value) || 0,
@@ -203,6 +278,7 @@ export default function TestQuestionCard({
                 <InputField
                     label="Đáp án đúng"
                     type="text"
+                    mode={mode}
                     value={question.correct_answer || ''}
                     onChange={(e) =>
                         actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
@@ -215,7 +291,8 @@ export default function TestQuestionCard({
                 <InputField
                     label="Nội dung câu hỏi"
                     enableMarkdown={true}
-                    className={`${s.fullWidth}`}
+                    mode={mode}
+                    className={s.fullWidth}
                     required={true}
                     multiline={true}
                     value={question.question_text}
@@ -244,30 +321,29 @@ export default function TestQuestionCard({
                     </button>
 
                     <div className={s.explanationAuthorBtns}>
-                        <button
-                            type="button"
-                            onClick={handleApplyPinnedSnippet}
+                        <ButtonGhost
+                            size="xs"
+                            leftIcon={<IconPin size={13} />}
                             disabled={!selectedPassageSnippet}
-                            className={s.usePinnedBtn}
+                            onClick={handleApplyPinnedSnippet}
                             title={
                                 selectedPassageSnippet
                                     ? `Gắn "${selectedPassageSnippet.quote.slice(0, 60)}"`
                                     : 'Hãy bôi đen đoạn liên quan trong bài đọc phía trên trước'
                             }
                         >
-                            Lấy đoạn bôi đen từ bài đọc
-                        </button>
+                            Lấy đoạn bôi đen
+                        </ButtonGhost>
 
-                        <button
-                            type="button"
+                        <ButtonPrimary
+                            size="xs"
+                            loading={generatingAi}
+                            loadingText="Đang tạo AI..."
+                            leftIcon={<IconSparkles size={13} />}
                             onClick={() => void handleGenerateAiExplanation()}
-                            disabled={generatingAi}
-                            className={s.genAiExplainBtn}
                         >
-                            {generatingAi
-                                ? 'Đang tạo AI...'
-                                : 'Tạo giải thích bằng AI'}
-                        </button>
+                            Tạo giải thích AI
+                        </ButtonPrimary>
                     </div>
                 </div>
 
@@ -278,6 +354,7 @@ export default function TestQuestionCard({
                         <InputField
                             label="Vị trí dẫn chứng (VD: Đoạn 2)"
                             type="text"
+                            mode={mode}
                             value={existingStructured?.evidence_location || ''}
                             onChange={(e) =>
                                 updateStructured({
@@ -290,6 +367,7 @@ export default function TestQuestionCard({
                         <InputField
                             label="Mẹo làm bài (tùy chọn)"
                             type="text"
+                            mode={mode}
                             value={existingStructured?.exam_tip || ''}
                             onChange={(e) =>
                                 updateStructured({
@@ -300,10 +378,11 @@ export default function TestQuestionCard({
                         />
 
                         <InputField
-                            label="Đoạn văn bản dẫn chứng liên quan (trích nguyên văn từ bài đọc / transcript)"
+                            label="Đoạn văn bản dẫn chứng liên quan"
                             className={s.fullWidth}
                             multiline={true}
                             rows={2}
+                            mode={mode}
                             value={existingStructured?.evidence_quote || ''}
                             onChange={(e) =>
                                 updateStructured({
@@ -317,6 +396,7 @@ export default function TestQuestionCard({
                             label="Dịch nghĩa đoạn dẫn chứng (tùy chọn)"
                             className={s.fullWidth}
                             type="text"
+                            mode={mode}
                             value={
                                 existingStructured?.evidence_translation || ''
                             }
@@ -330,11 +410,12 @@ export default function TestQuestionCard({
                         />
 
                         <InputField
-                            label="Lời giải chi tiết (hiển thị ngay khi học viên xem kết quả)"
+                            label="Lời giải chi tiết"
                             className={s.fullWidth}
                             enableMarkdown={true}
                             multiline={true}
                             rows={3}
+                            mode={mode}
                             value={
                                 question.explanation ||
                                 existingStructured?.why_correct ||
@@ -352,6 +433,7 @@ export default function TestQuestionCard({
                             className={s.fullWidth}
                             multiline={true}
                             rows={2}
+                            mode={mode}
                             value={existingStructured?.why_wrong || ''}
                             onChange={(e) =>
                                 updateStructured({
@@ -396,7 +478,7 @@ export default function TestQuestionCard({
                                                         }
                                                         aria-label="Xóa cặp paraphrase"
                                                     >
-                                                        ✕
+                                                        <IconClose size={12} />
                                                     </button>
                                                 </div>
                                             )

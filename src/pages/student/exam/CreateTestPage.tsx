@@ -13,8 +13,13 @@ import { useCreateTest } from '@/hooks/useCreateTest'
 import { useDialog } from '@/hooks/useDialog'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import type { TestBasicInfo } from './builder/types'
+import { IconClose, IconSparkles, IconUpload } from './builder/BuilderIcons'
 import TestBuilderForm from './builder/TestBuilderForm'
-import { validateTestForm } from './builder/validateTestForm'
+import {
+    collectTestValidationIssues,
+    type ValidationIssue,
+} from './builder/validateTestForm'
+import s from './CreateTestPage.module.css'
 
 const generateTempId = () =>
     `ai-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
@@ -22,6 +27,21 @@ const generateTempId = () =>
 const VALID_SKILLS = new Set<string>(Object.values(SkillArea))
 const VALID_Q_TYPES = new Set<string>(Object.values(QuestionType))
 const VALID_DIFFS = new Set<string>(Object.values(DifficultyLevel))
+
+const INITIAL_BASIC_INFO: TestBasicInfo = {
+    title: '',
+    description: '',
+    instructions: '',
+    testType: null,
+    timeLimitMinutes: 60,
+    passingScore: 60,
+    maxAttempts: 1,
+    randomizeQuestions: false,
+    showResultsImmediately: true,
+    aiGradingEnabled: false,
+    startTime: '',
+    endTime: '',
+}
 
 function mapImportedSections(
     imported: ImportedSectionDraft[]
@@ -101,11 +121,14 @@ function mapImportedSections(
 
 export default function CreateTestPage() {
     const navigate = useNavigate()
-    const { alert } = useDialog()
+    const { alert, confirm } = useDialog()
     const fileInputRef = useRef<HTMLInputElement>(null)
     const [submittingStatus, setSubmittingStatus] = useState<
         'idle' | 'draft' | 'published'
     >('idle')
+    const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>(
+        []
+    )
     const [importFile, setImportFile] = useState<File | null>(null)
     const [skillHint, setSkillHint] = useState('')
     const [isImporting, setIsImporting] = useState(false)
@@ -115,23 +138,16 @@ export default function CreateTestPage() {
         warnings: string[]
     } | null>(null)
 
-    const [basicInfo, setBasicInfo] = useState<TestBasicInfo>({
-        title: '',
-        description: '',
-        instructions: '',
-        testType: null,
-        timeLimitMinutes: 60,
-        passingScore: 60,
-        maxAttempts: 1,
-        randomizeQuestions: false,
-        showResultsImmediately: true,
-        aiGradingEnabled: false,
-        startTime: '',
-        endTime: '',
-    })
+    const [basicInfo, setBasicInfo] =
+        useState<TestBasicInfo>(INITIAL_BASIC_INFO)
 
     const handleBasicInfoChange = (data: Partial<TestBasicInfo>) => {
         setBasicInfo((prev) => ({ ...prev, ...data }))
+        if (validationIssues.length > 0 && data.title?.trim()) {
+            setValidationIssues((prev) =>
+                prev.filter((i) => i.id !== 'basic-title')
+            )
+        }
     }
 
     const {
@@ -141,48 +157,76 @@ export default function CreateTestPage() {
         getFileKey,
         handleAddSection,
         handleRemoveSection,
+        handleDuplicateSection,
+        handleMoveSection,
         handleAddPart,
         handleRemovePart,
+        handleDuplicatePart,
+        handleMovePart,
         updatePartPassage,
         handleAddQuestionGroup,
         handleRemoveQuestionGroup,
+        handleDuplicateQuestionGroup,
+        handleMoveQuestionGroup,
         updateQuestionGroup,
         handleAddQuestion,
         updateQuestion,
         handleFileUpload,
         handleRemoveFile,
         handleRemoveQuestion,
+        handleDuplicateQuestion,
+        handleMoveQuestion,
         updateSection,
         updatePart,
+        handleResetAll,
     } = useCreateTest()
 
     const actions = {
         getFileKey,
         handleAddSection,
         handleRemoveSection,
+        handleDuplicateSection,
+        handleMoveSection,
         handleAddPart,
         handleRemovePart,
+        handleDuplicatePart,
+        handleMovePart,
         updatePartPassage,
         handleAddQuestionGroup,
         handleRemoveQuestionGroup,
+        handleDuplicateQuestionGroup,
+        handleMoveQuestionGroup,
         updateQuestionGroup,
         handleAddQuestion,
         updateQuestion,
         handleFileUpload,
         handleRemoveFile,
         handleRemoveQuestion,
+        handleDuplicateQuestion,
+        handleMoveQuestion,
         updateSection,
         updatePart,
     }
 
     const handleSubmit = async (status: TestStatus) => {
-        if (!validateTestForm(basicInfo, sections, alert)) return
+        const validationMode = status === TestStatus.DRAFT ? 'draft' : 'publish'
+        const issues = collectTestValidationIssues(
+            basicInfo,
+            sections,
+            validationMode
+        )
+        if (issues.length > 0) {
+            setValidationIssues(issues)
+            window.scrollTo({ top: 0, behavior: 'smooth' })
+            return
+        }
+        setValidationIssues([])
 
         setSubmittingStatus(status === TestStatus.DRAFT ? 'draft' : 'published')
         try {
             const activeKeys = new Set<string>()
-            sections.forEach((s) =>
-                s.parts.forEach((p) => {
+            sections.forEach((sec) =>
+                sec.parts.forEach((p) => {
                     if (p.passage?.audio_url?.startsWith('file:'))
                         activeKeys.add(p.passage.audio_url.replace('file:', ''))
                     if (p.passage?.image_url?.startsWith('file:'))
@@ -215,7 +259,11 @@ export default function CreateTestPage() {
             }
 
             const result = await testApi.createTest(payload, finalFiles)
-            alert('Tạo bài thi thành công!')
+            alert(
+                status === TestStatus.DRAFT
+                    ? 'Đã lưu bản nháp bài thi!'
+                    : 'Tạo và xuất bản bài thi thành công!'
+            )
             navigate(`/teacher/tests/${result.id}/view`)
         } catch (error: any) {
             console.error('Failed to create test:', error)
@@ -237,6 +285,21 @@ export default function CreateTestPage() {
         }
     }
 
+    const handleResetForm = async () => {
+        const ok = await confirm(
+            'Bạn có chắc muốn xóa toàn bộ nội dung đang soạn và đưa biểu mẫu về trạng thái trống?'
+        )
+        if (!ok) return
+        handleResetAll()
+        setBasicInfo(INITIAL_BASIC_INFO)
+        setValidationIssues([])
+        setImportFile(null)
+        setImportSummary(null)
+        if (fileInputRef.current) {
+            fileInputRef.current.value = ''
+        }
+    }
+
     const handleImportFromFile = async () => {
         if (!importFile) {
             alert('Vui lòng chọn file đề thi trước khi phân tích.', 'Thông báo')
@@ -251,6 +314,7 @@ export default function CreateTestPage() {
             })
             const mapped = mapImportedSections(draft.sections ?? [])
             setSections(mapped)
+            setValidationIssues([])
             setBasicInfo((prev) => ({
                 ...prev,
                 title: draft.title || prev.title,
@@ -280,139 +344,120 @@ export default function CreateTestPage() {
         }
     }
 
-    return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-            <div
-                style={{
-                    maxWidth: 1120,
-                    width: '100%',
-                    margin: '16px auto 0',
-                    padding: '18px 20px',
-                    borderRadius: 16,
-                    border: '1px solid var(--color-border-default)',
-                    background: 'var(--color-surface-card)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 12,
-                    fontFamily: 'var(--primitive-font-sans)',
-                }}
-            >
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: 12,
-                    }}
-                >
-                    <div>
-                        <div
-                            style={{
-                                fontSize: 15,
-                                fontWeight: 600,
-                                color: 'var(--color-text-primary)',
-                            }}
-                        >
+    const importBanner = (
+        <section className={s.importCard} aria-label="Nhập đề từ file bằng AI">
+            <div className={s.importHeader}>
+                <div>
+                    <div className={s.importTitleRow}>
+                        <IconSparkles size={16} />
+                        <h2 className={s.importTitle}>
                             Tạo đề nhanh từ File bằng AI Agent
-                        </div>
-                        <div
-                            style={{
-                                fontSize: 13,
-                                color: 'var(--color-text-secondary)',
-                                marginTop: 2,
-                            }}
-                        >
-                            Hỗ trợ PDF, DOCX, TXT, MD hoặc ảnh chụp đề thi (tối
-                            đa 15MB). Kết quả được đổ thẳng vào biểu mẫu bên
-                            dưới để rà soát.
-                        </div>
+                        </h2>
                     </div>
+                    <p className={s.importSubtitle}>
+                        Hỗ trợ PDF, DOCX, TXT, MD hoặc ảnh chụp đề thi (tối đa
+                        15MB). Kết quả được đổ thẳng vào biểu mẫu bên dưới để rà
+                        soát.
+                    </p>
                 </div>
+            </div>
 
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: 10,
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                    }}
-                >
+            <div className={s.importControls}>
+                <label className={s.filePickerLabel}>
+                    <IconUpload size={15} />
+                    <span className={s.filePickerText}>
+                        {importFile
+                            ? importFile.name
+                            : 'Chọn file đề thi (PDF/DOCX/Ảnh)...'}
+                    </span>
                     <input
                         ref={fileInputRef}
                         type="file"
+                        className={s.hiddenFileInput}
                         accept=".pdf,.docx,.txt,.md,.png,.jpg,.jpeg,.webp"
                         onChange={(e) =>
                             setImportFile(e.target.files?.[0] ?? null)
                         }
-                        style={{ fontSize: 13 }}
                     />
-                    <select
-                        value={skillHint}
-                        onChange={(e) => setSkillHint(e.target.value)}
-                        style={{
-                            padding: '7px 12px',
-                            borderRadius: 8,
-                            border: '1px solid var(--color-border-default)',
-                            background: 'var(--color-surface-page)',
-                            color: 'var(--color-text-primary)',
-                            fontSize: 13,
-                        }}
-                    >
-                        <option value="">Tự động nhận diện kỹ năng</option>
-                        <option value="reading">Reading</option>
-                        <option value="listening">Listening</option>
-                        <option value="writing">Writing</option>
-                        <option value="speaking">Speaking</option>
-                    </select>
-                    <ButtonPrimary
-                        size="sm"
-                        loading={isImporting}
-                        disabled={!importFile}
-                        onClick={() => void handleImportFromFile()}
-                    >
-                        Phân tích &amp; Tạo bản nháp
-                    </ButtonPrimary>
-                </div>
+                </label>
 
-                {importSummary && (
-                    <div
-                        style={{
-                            padding: '10px 14px',
-                            borderRadius: 10,
-                            background: 'rgba(75, 163, 195, 0.1)',
-                            fontSize: 13,
-                            color: 'var(--color-text-primary)',
+                {importFile && (
+                    <button
+                        type="button"
+                        className={s.deleteBtn}
+                        onClick={() => {
+                            setImportFile(null)
+                            if (fileInputRef.current) {
+                                fileInputRef.current.value = ''
+                            }
                         }}
+                        title="Bỏ chọn file"
+                        aria-label="Bỏ chọn file"
                     >
-                        <strong>
-                            Đã nhập {importSummary.sections} phần thi,{' '}
-                            {importSummary.questions} câu hỏi.
-                        </strong>
-                        {importSummary.warnings.length > 0 && (
-                            <ul style={{ margin: '6px 0 0', paddingLeft: 18 }}>
-                                {importSummary.warnings.map((w, idx) => (
-                                    <li key={idx}>{w}</li>
-                                ))}
-                            </ul>
-                        )}
-                    </div>
+                        <IconClose size={15} />
+                    </button>
                 )}
+
+                <select
+                    className={s.importSelect}
+                    aria-label="Gợi ý kỹ năng"
+                    value={skillHint}
+                    onChange={(e) => setSkillHint(e.target.value)}
+                >
+                    <option value="">Tự động nhận diện kỹ năng</option>
+                    <option value="reading">Reading</option>
+                    <option value="listening">Listening</option>
+                    <option value="writing">Writing</option>
+                    <option value="speaking">Speaking</option>
+                </select>
+
+                <ButtonPrimary
+                    size="sm"
+                    loading={isImporting}
+                    loadingText="Đang phân tích..."
+                    disabled={!importFile}
+                    leftIcon={<IconSparkles size={14} />}
+                    onClick={() => void handleImportFromFile()}
+                >
+                    Phân tích &amp; Tạo bản nháp
+                </ButtonPrimary>
             </div>
 
-            <TestBuilderForm
-                mode="create"
-                pageTitle="Tạo bài thi mới"
-                basicInfo={basicInfo}
-                onBasicInfoChange={handleBasicInfoChange}
-                sections={sections}
-                uploadedFiles={uploadedFiles}
-                actions={actions}
-                submittingStatus={submittingStatus}
-                onSubmitPublish={() => handleSubmit(TestStatus.PUBLISHED)}
-                onSubmitDraft={() => handleSubmit(TestStatus.DRAFT)}
-                onCancel={() => navigate(-1)}
-            />
-        </div>
+            {importSummary && (
+                <div className={s.importSummaryBox}>
+                    <strong>
+                        Đã nhập {importSummary.sections} phần thi,{' '}
+                        {importSummary.questions} câu hỏi.
+                    </strong>
+                    {importSummary.warnings.length > 0 && (
+                        <ul className={s.importWarningList}>
+                            {importSummary.warnings.map((w, idx) => (
+                                <li key={idx}>{w}</li>
+                            ))}
+                        </ul>
+                    )}
+                </div>
+            )}
+        </section>
+    )
+
+    return (
+        <TestBuilderForm
+            mode="create"
+            pageTitle="Tạo bài thi mới"
+            basicInfo={basicInfo}
+            onBasicInfoChange={handleBasicInfoChange}
+            sections={sections}
+            uploadedFiles={uploadedFiles}
+            actions={actions}
+            submittingStatus={submittingStatus}
+            onSubmitPublish={() => void handleSubmit(TestStatus.PUBLISHED)}
+            onSubmitDraft={() => void handleSubmit(TestStatus.DRAFT)}
+            onResetAll={() => void handleResetForm()}
+            onCancel={() => navigate(-1)}
+            validationIssues={validationIssues}
+            onClearValidationIssues={() => setValidationIssues([])}
+            topSlot={importBanner}
+        />
     )
 }
