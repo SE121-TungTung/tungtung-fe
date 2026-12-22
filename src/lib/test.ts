@@ -805,6 +805,7 @@ export interface GradingQueueItem {
     student_name: string
     student_email: string
     status: string
+    grading_mode?: 'pending' | 'manual' | 'auto'
     score: number | null
     started_at: string | null
     submitted_at: string | null
@@ -1282,6 +1283,7 @@ export const testApi = {
         class_id?: string
         test_id?: string
         search?: string
+        include_auto_graded?: boolean
         sort_by?: GradingQueueSortBy
         sort_order?: 'asc' | 'desc'
         page?: number
@@ -1292,6 +1294,9 @@ export const testApi = {
         if (params?.class_id) qp.append('class_id', params.class_id)
         if (params?.test_id) qp.append('test_id', params.test_id)
         if (params?.search) qp.append('search', params.search)
+        if (params?.include_auto_graded) {
+            qp.append('include_auto_graded', 'true')
+        }
         if (params?.sort_by) qp.append('sort_by', params.sort_by)
         if (params?.sort_order) qp.append('sort_order', params.sort_order)
         if (params?.page) qp.append('page', String(params.page))

@@ -295,6 +295,37 @@
     border-color: var(--color-brand-secondary);
 }
 
+.toggleLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 12px;
+    border-radius: 10px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    color: var(--color-text-secondary);
+    font-size: 13px;
+    cursor: pointer;
+    user-select: none;
+    transition:
+        color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.toggleLabel:hover {
+    color: var(--color-text-primary);
+    border-color: var(--color-border-medium);
+}
+
+.checkbox {
+    width: 15px;
+    height: 15px;
+    accent-color: var(--color-brand-primary);
+    cursor: pointer;
+    margin: 0;
+}
+
 /* Table */
 .tableWrap {
     width: 100%;
@@ -426,6 +457,12 @@
     color: #175676;
 }
 
+.badgeAuto {
+    background: rgba(100, 116, 139, 0.14);
+    color: var(--color-text-secondary);
+    border: 1px solid var(--glass-panel-border);
+}
+
 :global([data-theme='dark']) .badgePending {
     background: rgba(214, 40, 57, 0.22);
     color: #fb7185;
@@ -434,6 +471,11 @@
 :global([data-theme='dark']) .badgeGraded {
     background: rgba(75, 163, 195, 0.22);
     color: #7dd3fc;
+}
+
+:global([data-theme='dark']) .badgeAuto {
+    background: rgba(148, 163, 184, 0.16);
+    color: #cbd5e1;
 }
 
 .scoreCell {

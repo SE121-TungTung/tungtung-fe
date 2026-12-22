@@ -91,6 +91,7 @@ export default function TeacherGradingQueuePage() {
     const [classFilter, setClassFilter] = useState('')
     const [testFilter, setTestFilter] = useState('')
     const [search, setSearch] = useState('')
+    const [includeAutoGraded, setIncludeAutoGraded] = useState(false)
     const [sortBy, setSortBy] = useState<GradingQueueSortBy>('submitted_at')
     const [sortOrder, setSortOrder] = useState<SortOrder>('asc')
     const [page, setPage] = useState(1)
@@ -103,6 +104,7 @@ export default function TeacherGradingQueuePage() {
             classFilter,
             testFilter,
             search,
+            includeAutoGraded,
             sortBy,
             sortOrder,
             page,
@@ -114,6 +116,7 @@ export default function TeacherGradingQueuePage() {
                 class_id: classFilter || undefined,
                 test_id: testFilter || undefined,
                 search: search.trim() || undefined,
+                include_auto_graded: includeAutoGraded || undefined,
                 sort_by: sortBy,
                 sort_order: sortOrder,
                 page,
@@ -146,6 +149,7 @@ export default function TeacherGradingQueuePage() {
         classFilter ||
         testFilter ||
         search.trim() ||
+        includeAutoGraded ||
         sortBy !== 'submitted_at' ||
         sortOrder !== 'asc'
     )
@@ -154,6 +158,7 @@ export default function TeacherGradingQueuePage() {
         setClassFilter('')
         setTestFilter('')
         setSearch('')
+        setIncludeAutoGraded(false)
         setSortBy('submitted_at')
         setSortOrder('asc')
         setPage(1)
@@ -201,8 +206,10 @@ export default function TeacherGradingQueuePage() {
                     <div>
                         <h1 className={s.title}>Hàng đợi chấm bài tập trung</h1>
                         <p className={s.subtitle}>
-                            Tổng hợp tất cả bài thi đã nộp thuộc lớp phụ trách
-                            và đề thi của bạn.
+                            Hiển thị bài kiểm tra / bài tập giao cho lớp có
+                            Writing hoặc Speaking cần giáo viên chấm. Đề tự
+                            luyện ngoài thư viện được AI và hệ thống tự động
+                            chốt điểm.
                         </p>
                     </div>
                     <ButtonGhost onClick={() => navigate('/teacher/tests')}>
@@ -405,6 +412,21 @@ export default function TeacherGradingQueuePage() {
                                 )}
                             </select>
 
+                            <label className={s.toggleLabel}>
+                                <input
+                                    type="checkbox"
+                                    className={s.checkbox}
+                                    checked={includeAutoGraded}
+                                    onChange={(e) => {
+                                        setIncludeAutoGraded(e.target.checked)
+                                        setPage(1)
+                                    }}
+                                />
+                                <span>
+                                    Hiện cả bài tự động chấm (Reading/Listening)
+                                </span>
+                            </label>
+
                             {hasActiveFilters && (
                                 <button
                                     type="button"
@@ -570,17 +592,36 @@ export default function TeacherGradingQueuePage() {
                                                     </td>
                                                     <td>{submittedText}</td>
                                                     <td>
-                                                        <span
-                                                            className={`${s.statusBadge} ${
-                                                                isPending
+                                                        {(() => {
+                                                            const mode =
+                                                                item.grading_mode ??
+                                                                (isPending
+                                                                    ? 'pending'
+                                                                    : 'manual')
+                                                            const badgeClass =
+                                                                mode ===
+                                                                'pending'
                                                                     ? s.badgePending
-                                                                    : s.badgeGraded
-                                                            }`}
-                                                        >
-                                                            {isPending
-                                                                ? 'Chờ chấm'
-                                                                : 'Đã chấm'}
-                                                        </span>
+                                                                    : mode ===
+                                                                        'auto'
+                                                                      ? s.badgeAuto
+                                                                      : s.badgeGraded
+                                                            const label =
+                                                                mode ===
+                                                                'pending'
+                                                                    ? 'Chờ chấm'
+                                                                    : mode ===
+                                                                        'auto'
+                                                                      ? 'Tự động chấm'
+                                                                      : 'GV đã chấm'
+                                                            return (
+                                                                <span
+                                                                    className={`${s.statusBadge} ${badgeClass}`}
+                                                                >
+                                                                    {label}
+                                                                </span>
+                                                            )
+                                                        })()}
                                                     </td>
                                                     <td className={s.scoreCell}>
                                                         {item.score !== null &&
