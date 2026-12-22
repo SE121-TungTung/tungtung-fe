@@ -6,6 +6,7 @@ import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import { useDialog } from '@/hooks/useDialog'
 import { testApi } from '@/lib/test'
 import {
+    DifficultyLevel,
     QuestionType,
     SkillArea,
     type QuestionGroupCreatePayload,
@@ -23,7 +24,11 @@ import {
     IconSparkles,
     IconTrash,
 } from './BuilderIcons'
+import type { KeyTextOption } from './builderSerializers'
+import CompletionTemplateEditor from './editors/CompletionTemplateEditor'
+import GroupOptionsBankEditor from './editors/GroupOptionsBankEditor'
 import TestQuestionCard from './TestQuestionCard'
+import ed from './editors/BuilderEditors.module.css'
 import s from '../CreateTestPage.module.css'
 
 interface TestQuestionGroupCardProps {
@@ -36,12 +41,25 @@ interface TestQuestionGroupCardProps {
     skillArea?: SkillArea
     passageTitle?: string
     passageContent?: string
+    partImageUrl?: string | null
     selectedPassageSnippet?: SelectedPassageSnippet | null
     mode?: 'light' | 'dark'
     isOpen: boolean
     onToggle: () => void
     hasError?: boolean
 }
+
+const BULK_PASTE_TYPES = new Set<QuestionType>([
+    QuestionType.TRUE_FALSE_NOT_GIVEN,
+    QuestionType.YES_NO_NOT_GIVEN,
+    QuestionType.MATCHING_HEADINGS,
+    QuestionType.MATCHING_INFORMATION,
+    QuestionType.MATCHING_FEATURES,
+    QuestionType.SENTENCE_COMPLETION,
+    QuestionType.SHORT_ANSWER,
+    QuestionType.SPEAKING_PART_1,
+    QuestionType.SPEAKING_PART_3,
+])
 
 export default function TestQuestionGroupCard({
     sIndex,
@@ -53,6 +71,7 @@ export default function TestQuestionGroupCard({
     skillArea = SkillArea.READING,
     passageTitle = '',
     passageContent = '',
+    partImageUrl = null,
     selectedPassageSnippet = null,
     mode = 'light',
     isOpen,
@@ -62,9 +81,67 @@ export default function TestQuestionGroupCard({
     const { confirm } = useDialog()
     const [batchProgress, setBatchProgress] = useState<string | null>(null)
     const [batchNotice, setBatchNotice] = useState<string | null>(null)
+    const [bulkOpen, setBulkOpen] = useState(false)
+    const [bulkText, setBulkText] = useState('')
+    const [showCompletionCards, setShowCompletionCards] = useState(false)
 
     const isBatchRunning = batchProgress !== null
     const groupId = `section-${sIndex}-part-${pIndex}-group-${gIndex}`
+    const qType = group.question_type
+
+    const isCompletionTemplate =
+        qType === QuestionType.NOTE_COMPLETION ||
+        qType === QuestionType.SUMMARY_COMPLETION
+    const isMcq = qType === QuestionType.MULTIPLE_CHOICE
+    const isHeadings = qType === QuestionType.MATCHING_HEADINGS
+    const isDiagram = qType === QuestionType.DIAGRAM_LABELING
+
+    const groupOptions: KeyTextOption[] = (() => {
+        const raw = isHeadings
+            ? group.metadata?.headings
+            : group.metadata?.options
+        return Array.isArray(raw) ? raw : []
+    })()
+
+    const usedAnswers = group.questions
+        .map((q) => (q.correct_answer || '').trim())
+        .filter(Boolean)
+
+    const handleGroupTypeChange = (nextType: QuestionType) => {
+        const syncedQuestions = group.questions.map((q) => ({
+            ...q,
+            question_type: nextType,
+        }))
+        actions.updateQuestionGroup(sIndex, pIndex, gIndex, {
+            question_type: nextType,
+            questions: syncedQuestions,
+        })
+    }
+
+    const handleBulkImportLines = () => {
+        const lines = bulkText
+            .split(/\r?\n/)
+            .map((l) => l.trim())
+            .filter(Boolean)
+        if (lines.length === 0) return
+
+        const baseCount = group.questions.length
+        const newQuestions = lines.map((line, i) => ({
+            id: `bulk-${Date.now()}-${i}-${Math.random().toString(36).slice(2, 6)}`,
+            title: `Câu ${baseCount + i + 1}`,
+            question_text: line.replace(/^\d+\s*[.)]\s*/, ''),
+            question_type: group.question_type,
+            skill_area: skillArea,
+            difficulty_level: DifficultyLevel.MEDIUM,
+            points: 1,
+        }))
+
+        actions.updateQuestionGroup(sIndex, pIndex, gIndex, {
+            questions: [...group.questions, ...newQuestions],
+        })
+        setBulkText('')
+        setBulkOpen(false)
+    }
 
     const handleBatchGenerate = async () => {
         if (isBatchRunning || group.questions.length === 0) return
@@ -241,15 +318,44 @@ export default function TestQuestionGroupCard({
                     mode={mode}
                     value={group.question_type}
                     onChange={(e) =>
-                        actions.updateQuestionGroup(sIndex, pIndex, gIndex, {
-                            question_type: e.target.value as QuestionType,
-                        })
+                        handleGroupTypeChange(e.target.value as QuestionType)
                     }
                     options={Object.values(QuestionType).map((type) => ({
                         label: getQuestionTypeLabel(type),
                         value: type,
                     }))}
                 />
+
+                {isMcq && (
+                    <div className={s.fullWidth}>
+                        <label className={ed.inlineToggle}>
+                            <input
+                                type="checkbox"
+                                checked={Boolean(
+                                    group.metadata?.allow_multiple
+                                )}
+                                onChange={(e) =>
+                                    actions.updateQuestionGroup(
+                                        sIndex,
+                                        pIndex,
+                                        gIndex,
+                                        {
+                                            metadata: {
+                                                ...(group.metadata ?? {}),
+                                                allow_multiple:
+                                                    e.target.checked,
+                                            },
+                                        }
+                                    )
+                                }
+                            />
+                            <span>
+                                Cho phép chọn nhiều đáp án (VD: Choose TWO
+                                letters)
+                            </span>
+                        </label>
+                    </div>
+                )}
 
                 <InputField
                     label="Hướng dẫn làm bài cho nhóm"
@@ -271,35 +377,128 @@ export default function TestQuestionGroupCard({
                 <div className={s.batchNoticeBanner}>{batchNotice}</div>
             )}
 
-            {/* Questions list */}
-            {group.questions.map((q, qIndex) => (
-                <TestQuestionCard
-                    key={q.id ?? qIndex}
-                    sIndex={sIndex}
-                    pIndex={pIndex}
-                    gIndex={gIndex}
-                    qIndex={qIndex}
-                    totalQuestions={group.questions.length}
-                    question={q}
-                    actions={actions}
+            {/* Specialized Group Editors */}
+            {isCompletionTemplate && (
+                <CompletionTemplateEditor
+                    group={group}
                     skillArea={skillArea}
-                    passageTitle={passageTitle}
-                    passageContent={passageContent}
-                    selectedPassageSnippet={selectedSnippet}
-                    mode={mode}
+                    onUpdateGroup={(patch) =>
+                        actions.updateQuestionGroup(
+                            sIndex,
+                            pIndex,
+                            gIndex,
+                            patch
+                        )
+                    }
                 />
-            ))}
+            )}
 
-            <ButtonGhost
-                size="sm"
-                className={s.addBlockBtn}
-                leftIcon={<IconPlus size={14} />}
-                onClick={() =>
-                    actions.handleAddQuestion(sIndex, pIndex, gIndex)
+            <GroupOptionsBankEditor
+                group={group}
+                passageContent={passageContent}
+                partImageUrl={partImageUrl}
+                onUpdateGroup={(patch) =>
+                    actions.updateQuestionGroup(sIndex, pIndex, gIndex, patch)
                 }
-            >
-                Thêm câu hỏi vào nhóm này
-            </ButtonGhost>
+            />
+
+            {/* Bulk Paste Helper for rapid question creation */}
+            {BULK_PASTE_TYPES.has(qType) && (
+                <div style={{ marginTop: 8 }}>
+                    <button
+                        type="button"
+                        className={ed.chipActionBtn}
+                        onClick={() => setBulkOpen((prev) => !prev)}
+                    >
+                        <IconPlus size={13} />
+                        <span>
+                            {bulkOpen
+                                ? 'Đóng dán nhanh nhiều câu'
+                                : 'Dán nhanh nhiều câu (1 dòng = 1 câu)'}
+                        </span>
+                    </button>
+
+                    {bulkOpen && (
+                        <div className={ed.bulkPasteBox}>
+                            <textarea
+                                className={ed.noteTextarea}
+                                value={bulkText}
+                                onChange={(e) => setBulkText(e.target.value)}
+                                placeholder={
+                                    'Dán danh sách câu hỏi, mỗi dòng 1 câu:\n1. The research began in 1998.\n2. Most participants agreed with the policy.'
+                                }
+                            />
+                            <div className={ed.toolRow}>
+                                <button
+                                    type="button"
+                                    className={ed.chipActionBtn}
+                                    disabled={!bulkText.trim()}
+                                    onClick={handleBulkImportLines}
+                                >
+                                    <IconPlus size={13} />
+                                    <span>Tạo câu hỏi từ danh sách</span>
+                                </button>
+                            </div>
+                        </div>
+                    )}
+                </div>
+            )}
+
+            {/* Questions list */}
+            {isCompletionTemplate && group.questions.length > 0 && (
+                <div style={{ marginTop: 10 }}>
+                    <button
+                        type="button"
+                        className={ed.chipActionBtn}
+                        onClick={() => setShowCompletionCards((prev) => !prev)}
+                    >
+                        <span>
+                            {showCompletionCards
+                                ? 'Ẩn khung giải thích & dẫn chứng từng câu'
+                                : `Mở khung giải thích & dẫn chứng từng câu (${group.questions.length})`}
+                        </span>
+                    </button>
+                </div>
+            )}
+
+            {(!isCompletionTemplate || showCompletionCards) &&
+                group.questions.map((q, qIndex) => (
+                    <TestQuestionCard
+                        key={q.id ?? qIndex}
+                        sIndex={sIndex}
+                        pIndex={pIndex}
+                        gIndex={gIndex}
+                        qIndex={qIndex}
+                        totalQuestions={group.questions.length}
+                        question={q}
+                        actions={actions}
+                        skillArea={skillArea}
+                        passageTitle={passageTitle}
+                        passageContent={passageContent}
+                        selectedPassageSnippet={selectedSnippet}
+                        mode={mode}
+                        groupOptions={groupOptions}
+                        allowMultiple={Boolean(group.metadata?.allow_multiple)}
+                        diagramWordBank={
+                            isDiagram &&
+                            Boolean(group.metadata?.diagram_word_bank)
+                        }
+                        usedAnswers={usedAnswers}
+                    />
+                ))}
+
+            {!isCompletionTemplate && (
+                <ButtonGhost
+                    size="sm"
+                    className={s.addBlockBtn}
+                    leftIcon={<IconPlus size={14} />}
+                    onClick={() =>
+                        actions.handleAddQuestion(sIndex, pIndex, gIndex)
+                    }
+                >
+                    Thêm câu hỏi vào nhóm này
+                </ButtonGhost>
+            )}
         </CollapsibleCard>
     )
 }

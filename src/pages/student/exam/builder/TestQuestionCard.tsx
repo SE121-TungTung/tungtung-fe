@@ -4,20 +4,25 @@ import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import { testApi } from '@/lib/test'
 import {
+    QuestionType,
     SkillArea,
     type DetailedQuestionExplanation,
     type QuestionCreatePayload,
 } from '@/types/test.types'
 import type { SelectedPassageSnippet, TestBuilderActions } from './types'
+import type { KeyTextOption } from './builderSerializers'
+import QuestionAnswerEditor from './editors/QuestionAnswerEditor'
 import {
     IconArrowDown,
     IconArrowUp,
     IconClose,
     IconDuplicate,
     IconPin,
+    IconPlus,
     IconSparkles,
     IconTrash,
 } from './BuilderIcons'
+import ed from './editors/BuilderEditors.module.css'
 import s from '../CreateTestPage.module.css'
 
 interface TestQuestionCardProps {
@@ -33,6 +38,10 @@ interface TestQuestionCardProps {
     passageContent?: string
     selectedPassageSnippet?: SelectedPassageSnippet | null
     mode?: 'light' | 'dark'
+    groupOptions?: KeyTextOption[]
+    allowMultiple?: boolean
+    diagramWordBank?: boolean
+    usedAnswers?: string[]
 }
 
 function buildEmptyStructured(
@@ -63,6 +72,10 @@ export default function TestQuestionCard({
     passageContent = '',
     selectedPassageSnippet = null,
     mode = 'light',
+    groupOptions = [],
+    allowMultiple = false,
+    diagramWordBank = false,
+    usedAnswers = [],
 }: TestQuestionCardProps) {
     const existingStructured =
         question.extra_metadata?.structured_explanation ?? null
@@ -75,8 +88,18 @@ export default function TestQuestionCard({
     )
 
     const [authoringOpen, setAuthoringOpen] = useState(hasSavedAuthoring)
+    const [showRawCueText, setShowRawCueText] = useState(false)
     const [generatingAi, setGeneratingAi] = useState(false)
     const [aiError, setAiError] = useState<string | null>(null)
+
+    const isSpeakingPart2 =
+        question.question_type === QuestionType.SPEAKING_PART_2
+    const isSentenceCompletion =
+        question.question_type === QuestionType.SENTENCE_COMPLETION
+
+    const updateQuestion = (patch: Partial<QuestionCreatePayload>) => {
+        actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, patch)
+    }
 
     const updateStructured = (
         patch: Partial<DetailedQuestionExplanation>,
@@ -89,7 +112,7 @@ export default function TestQuestionCard({
             ...base,
             ...patch,
         }
-        actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
+        updateQuestion({
             ...(syncedExplanation !== undefined
                 ? { explanation: syncedExplanation }
                 : {}),
@@ -142,7 +165,7 @@ export default function TestQuestionCard({
                 explanation: question.explanation ?? null,
             })
 
-            actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
+            updateQuestion({
                 explanation: generated.why_correct,
                 extra_metadata: {
                     ...(question.extra_metadata ?? {}),
@@ -267,7 +290,7 @@ export default function TestQuestionCard({
                     mode={mode}
                     value={question.points ?? 1}
                     onChange={(e) =>
-                        actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
+                        updateQuestion({
                             points: parseFloat(e.target.value) || 0,
                         })
                     }
@@ -275,34 +298,80 @@ export default function TestQuestionCard({
                     min="0"
                 />
 
-                <InputField
-                    label="Đáp án đúng"
-                    type="text"
-                    mode={mode}
-                    value={question.correct_answer || ''}
-                    onChange={(e) =>
-                        actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
-                            correct_answer: e.target.value,
-                        })
-                    }
-                    placeholder="Nhập đáp án đúng"
-                />
-
-                <InputField
-                    label="Nội dung câu hỏi"
-                    enableMarkdown={true}
-                    mode={mode}
-                    className={s.fullWidth}
-                    required={true}
-                    multiline={true}
-                    value={question.question_text}
-                    onChange={(e) =>
-                        actions.updateQuestion(sIndex, pIndex, gIndex, qIndex, {
-                            question_text: e.target.value,
-                        })
-                    }
-                />
+                {!isSpeakingPart2 && (
+                    <InputField
+                        label="Nội dung câu hỏi"
+                        enableMarkdown={true}
+                        mode={mode}
+                        className={s.fullWidth}
+                        required={true}
+                        multiline={true}
+                        value={question.question_text}
+                        onChange={(e) =>
+                            updateQuestion({ question_text: e.target.value })
+                        }
+                        markdownExtraActions={
+                            isSentenceCompletion ? (
+                                <button
+                                    type="button"
+                                    className={ed.chipActionBtn}
+                                    onClick={() =>
+                                        updateQuestion({
+                                            question_text: `${question.question_text || ''}${question.question_text ? ' ' : ''}_____`,
+                                        })
+                                    }
+                                    title="Chèn chỗ trống _____ vào cuối câu"
+                                >
+                                    <IconPlus size={12} />
+                                    <span>Chèn chỗ trống</span>
+                                </button>
+                            ) : undefined
+                        }
+                    />
+                )}
             </div>
+
+            {/* Specialized Answer / Criteria Editor for all 16 QuestionTypes */}
+            <QuestionAnswerEditor
+                question={question}
+                onUpdate={updateQuestion}
+                groupOptions={groupOptions}
+                allowMultiple={allowMultiple}
+                diagramWordBank={diagramWordBank}
+                usedAnswers={usedAnswers}
+            />
+
+            {isSpeakingPart2 && (
+                <div style={{ marginBottom: 8 }}>
+                    <button
+                        type="button"
+                        className={ed.chipActionBtn}
+                        onClick={() => setShowRawCueText((prev) => !prev)}
+                    >
+                        <span>
+                            {showRawCueText
+                                ? 'Ẩn văn bản Markdown Cue Card'
+                                : 'Xem văn bản Markdown đã tạo'}
+                        </span>
+                    </button>
+                    {showRawCueText && (
+                        <div style={{ marginTop: 8 }}>
+                            <InputField
+                                label="Markdown Cue Card"
+                                enableMarkdown={true}
+                                multiline={true}
+                                mode={mode}
+                                value={question.question_text}
+                                onChange={(e) =>
+                                    updateQuestion({
+                                        question_text: e.target.value,
+                                    })
+                                }
+                            />
+                        </div>
+                    )}
+                </div>
+            )}
 
             {/* Pre-authored Explanation & Passage Evidence Toolbar */}
             <div className={s.explanationAuthorBox}>

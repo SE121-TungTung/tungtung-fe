@@ -407,8 +407,31 @@ export interface DetailedQuestionExplanation {
     cached?: boolean
 }
 
+export interface QuestionGroupMetadata {
+    template?: string
+    options?: { key: string; text: string }[]
+    headings?: { key: string; text: string }[]
+    word_limit?: string
+    allow_multiple?: boolean
+    diagram_word_bank?: boolean
+    completion_layout?: 'note' | 'table'
+    [key: string]: unknown
+}
+
 export interface QuestionExtraMetadata {
     structured_explanation?: DetailedQuestionExplanation | null
+    word_limit?: string
+    sample_answer?: string
+    sample_notes?: string
+    writing_prompt_type?: string
+    min_words?: number
+    prep_seconds?: number
+    speak_seconds?: number
+    cue_topic?: string
+    cue_bullets?: string[]
+    cue_closing?: string
+    group_metadata?: Record<string, unknown>
+    group_template?: string
     [key: string]: unknown
 }
 
@@ -1060,6 +1083,7 @@ export interface QuestionGroupCreatePayload {
     image_url?: string | null
     min_questions?: number | null
     max_questions?: number | null
+    metadata?: QuestionGroupMetadata | null
     questions: QuestionCreatePayload[]
 }
 

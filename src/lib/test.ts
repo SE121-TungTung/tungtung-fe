@@ -1601,23 +1601,69 @@ function cleanCreatePayload(payload: TestCreatePayload): TestCreatePayload {
                             ? { id: partId }
                             : {}),
                         question_groups: part.question_groups.map((group) => {
-                            const { id: groupId, ...groupRest } = group
+                            const {
+                                id: groupId,
+                                metadata: groupMetadata,
+                                ...groupRest
+                            } = group
+                            const hasGroupMeta =
+                                groupMetadata &&
+                                Object.keys(groupMetadata).length > 0
+                            const templateStr =
+                                typeof groupMetadata?.template === 'string'
+                                    ? groupMetadata.template.trim()
+                                    : ''
+
                             return {
                                 ...groupRest,
                                 ...(groupId && UUID_V4_LIKE_RE.test(groupId)
                                     ? { id: groupId }
                                     : {}),
-                                questions: group.questions.map((question) => {
-                                    const { id: questionId, ...questionRest } =
-                                        question
-                                    return {
-                                        ...questionRest,
-                                        ...(questionId &&
-                                        UUID_V4_LIKE_RE.test(questionId)
-                                            ? { id: questionId }
-                                            : {}),
+                                questions: group.questions.map(
+                                    (question, qIdx) => {
+                                        const {
+                                            id: questionId,
+                                            extra_metadata,
+                                            ...questionRest
+                                        } = question
+
+                                        let nextMeta = extra_metadata
+                                            ? { ...extra_metadata }
+                                            : undefined
+
+                                        if (qIdx === 0 && hasGroupMeta) {
+                                            nextMeta = {
+                                                ...(nextMeta ?? {}),
+                                                group_metadata: {
+                                                    ...groupMetadata,
+                                                },
+                                                ...(templateStr
+                                                    ? {
+                                                          group_template:
+                                                              templateStr,
+                                                      }
+                                                    : {}),
+                                            }
+                                            if (!templateStr && nextMeta) {
+                                                delete nextMeta.group_template
+                                            }
+                                        } else if (qIdx > 0 && nextMeta) {
+                                            delete nextMeta.group_metadata
+                                            delete nextMeta.group_template
+                                        }
+
+                                        return {
+                                            ...questionRest,
+                                            ...(nextMeta
+                                                ? { extra_metadata: nextMeta }
+                                                : {}),
+                                            ...(questionId &&
+                                            UUID_V4_LIKE_RE.test(questionId)
+                                                ? { id: questionId }
+                                                : {}),
+                                        }
                                     }
-                                }),
+                                ),
                             }
                         }),
                     }

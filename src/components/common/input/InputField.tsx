@@ -1,8 +1,9 @@
-import React, { useId, useState, forwardRef } from 'react'
+import React, { useId, useState, useRef, forwardRef, useCallback } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import s from './InputField.module.css'
 import FieldMessage from '@/components/common/typography/FieldMessage'
+import MarkdownToolbar from './MarkdownToolbar'
 
 import ActionEyeVisable from '@/assets/Action Eye Visible.svg'
 import ActionEyeInvisable from '@/assets/Action Invisible.svg'
@@ -11,8 +12,9 @@ type Variant = 'glass' | 'neutral' | 'soft'
 type Size = 'sm' | 'md' | 'lg'
 type Mode = 'light' | 'dark'
 
-export interface InputFieldProps
-    extends React.InputHTMLAttributes<HTMLInputElement | HTMLTextAreaElement> {
+export interface InputFieldProps extends React.InputHTMLAttributes<
+    HTMLInputElement | HTMLTextAreaElement
+> {
     label?: string
     hint?: string
     error?: string
@@ -25,7 +27,8 @@ export interface InputFieldProps
     enablePasswordToggle?: boolean
     multiline?: boolean
     rows?: number
-    enableMarkdown?: boolean // Thuộc tính mới
+    enableMarkdown?: boolean
+    markdownExtraActions?: React.ReactNode
 }
 
 const InputField = forwardRef<
@@ -43,6 +46,7 @@ const InputField = forwardRef<
             uiSize = 'md',
             mode = 'light',
             enableMarkdown = false,
+            markdownExtraActions,
             fullWidth,
             enablePasswordToggle,
             multiline = false,
@@ -51,12 +55,16 @@ const InputField = forwardRef<
             className = '',
             value,
             id,
+            onChange,
+            onKeyDown,
+            disabled,
             ...rest
         },
         ref
     ) => {
         const autoId = useId()
         const inputId = id ?? `in-${autoId}`
+        const localTextareaRef = useRef<HTMLTextAreaElement | null>(null)
 
         const [reveal, setReveal] = useState(false)
         const [isPreview, setIsPreview] = useState(false)
@@ -70,6 +78,84 @@ const InputField = forwardRef<
                     ? 'text'
                     : 'password'
                 : type
+
+        const setCombinedRef = useCallback(
+            (node: HTMLInputElement | HTMLTextAreaElement | null) => {
+                if (multiline) {
+                    localTextareaRef.current =
+                        node as HTMLTextAreaElement | null
+                }
+                if (typeof ref === 'function') {
+                    ref(node)
+                } else if (ref) {
+                    ;(
+                        ref as React.MutableRefObject<
+                            HTMLInputElement | HTMLTextAreaElement | null
+                        >
+                    ).current = node
+                }
+            },
+            [multiline, ref]
+        )
+
+        const emitSyntheticChange = useCallback(
+            (nextValue: string) => {
+                if (!onChange) return
+                const syntheticEvent = {
+                    target: { value: nextValue, id: inputId, name: rest.name },
+                    currentTarget: {
+                        value: nextValue,
+                        id: inputId,
+                        name: rest.name,
+                    },
+                } as React.ChangeEvent<HTMLTextAreaElement>
+                onChange(syntheticEvent)
+            },
+            [onChange, inputId, rest.name]
+        )
+
+        const handleTextareaKeyDown = (
+            e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
+        ) => {
+            if (
+                enableMarkdown &&
+                multiline &&
+                !isPreview &&
+                !disabled &&
+                (e.ctrlKey || e.metaKey)
+            ) {
+                const key = e.key.toLowerCase()
+                if (key === 'b' || key === 'i') {
+                    const el = localTextareaRef.current
+                    if (el) {
+                        e.preventDefault()
+                        const start = el.selectionStart ?? 0
+                        const end = el.selectionEnd ?? 0
+                        const cur = String(value ?? '')
+                        const marker = key === 'b' ? '**' : '*'
+                        const placeholder =
+                            key === 'b' ? 'chữ đậm' : 'chữ nghiêng'
+                        const inner = cur.slice(start, end) || placeholder
+                        const nextVal =
+                            cur.slice(0, start) +
+                            marker +
+                            inner +
+                            marker +
+                            cur.slice(end)
+                        emitSyntheticChange(nextVal)
+                        requestAnimationFrame(() => {
+                            localTextareaRef.current?.focus()
+                            localTextareaRef.current?.setSelectionRange(
+                                start + marker.length,
+                                start + marker.length + inner.length
+                            )
+                        })
+                        return
+                    }
+                }
+            }
+            onKeyDown?.(e)
+        }
 
         const wrapperClasses = [
             s.wrapper,
@@ -114,6 +200,16 @@ const InputField = forwardRef<
                     )}
                 </div>
 
+                {enableMarkdown && multiline && !isPreview && (
+                    <MarkdownToolbar
+                        textareaRef={localTextareaRef}
+                        value={String(value ?? '')}
+                        disabled={disabled}
+                        onApply={(nextValue) => emitSyntheticChange(nextValue)}
+                        extraActions={markdownExtraActions}
+                    />
+                )}
+
                 <div className={s.inputContainer}>
                     {leftIcon && !isPreview && (
                         <span className={[s.icon, s.prefix].join(' ')}>
@@ -133,12 +229,14 @@ const InputField = forwardRef<
                     ) : (
                         <InputComponent
                             id={inputId}
-                            // @ts-expect-error - TS doesn't recognize dynamic component with ref
-                            ref={ref}
+                            ref={setCombinedRef}
                             className={s.input}
                             type={multiline ? undefined : inputType}
                             rows={multiline ? rows : undefined}
                             value={value}
+                            onChange={onChange}
+                            onKeyDown={handleTextareaKeyDown}
+                            disabled={disabled}
                             {...rest}
                         />
                     )}

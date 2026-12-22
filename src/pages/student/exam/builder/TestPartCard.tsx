@@ -503,6 +503,9 @@ export default function TestPartCard({
                         skillArea={skillArea}
                         passageTitle={passageTitle}
                         passageContent={passageContent}
+                        partImageUrl={
+                            imagePreviewUrl || part.passage?.image_url || null
+                        }
                         selectedPassageSnippet={selectedSnippet}
                         mode={mode}
                         isOpen={Boolean(openMap[groupKey])}
