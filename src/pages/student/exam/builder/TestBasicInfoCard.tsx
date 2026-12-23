@@ -2,6 +2,7 @@ import Card from '@/components/common/card/Card'
 import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
 import { TestType } from '@/types/test.types'
+import { getBasicInfoPlaceholders, TEST_TYPE_OPTIONS } from './builderPresets'
 import type { TestBasicInfo } from './types'
 import s from '../CreateTestPage.module.css'
 
@@ -18,6 +19,8 @@ export default function TestBasicInfoCard({
     mode = 'light',
     hasError = false,
 }: TestBasicInfoCardProps) {
+    const placeholders = getBasicInfoPlaceholders(basicInfo.testType)
+
     return (
         <div id="basic-info" style={{ scrollMarginTop: 96 }}>
             <Card
@@ -34,18 +37,20 @@ export default function TestBasicInfoCard({
                         : undefined
                 }
             >
-                <div className={s.formGrid}>
+                <div className={s.basicInfoGrid}>
                     <InputField
+                        className={s.colSpan8}
                         label="Tiêu đề bài thi"
                         required={true}
                         type="text"
                         mode={mode}
                         value={basicInfo.title}
                         onChange={(e) => onChange({ title: e.target.value })}
-                        placeholder="VD: IELTS Reading Practice Test 1"
+                        placeholder={placeholders.title}
                     />
 
                     <SelectField
+                        className={s.colSpan4}
                         label="Loại bài thi"
                         mode={mode}
                         value={basicInfo.testType || ''}
@@ -54,16 +59,11 @@ export default function TestBasicInfoCard({
                                 testType: (e.target.value as TestType) || null,
                             })
                         }
-                        options={Object.values(TestType).map((type) => ({
-                            label: type
-                                .toLowerCase()
-                                .replace(/_/g, ' ')
-                                .replace(/\b\w/g, (char) => char.toUpperCase()),
-                            value: type,
-                        }))}
+                        options={TEST_TYPE_OPTIONS}
                     />
 
                     <InputField
+                        className={s.colSpan4}
                         label="Thời gian làm bài (phút)"
                         type="number"
                         mode={mode}
@@ -77,6 +77,7 @@ export default function TestBasicInfoCard({
                     />
 
                     <InputField
+                        className={s.colSpan4}
                         label="Điểm đạt (%)"
                         type="number"
                         mode={mode}
@@ -91,6 +92,7 @@ export default function TestBasicInfoCard({
                     />
 
                     <InputField
+                        className={s.colSpan4}
                         label="Số lần làm tối đa"
                         type="number"
                         mode={mode}
@@ -104,6 +106,7 @@ export default function TestBasicInfoCard({
                     />
 
                     <InputField
+                        className={s.colSpan6}
                         label="Thời gian mở đề"
                         type="datetime-local"
                         mode={mode}
@@ -114,6 +117,7 @@ export default function TestBasicInfoCard({
                     />
 
                     <InputField
+                        className={s.colSpan6}
                         label="Thời gian đóng đề"
                         type="datetime-local"
                         mode={mode}
@@ -122,14 +126,16 @@ export default function TestBasicInfoCard({
                     />
 
                     <InputField
+                        className={s.colSpan12}
                         label="Mô tả ngắn"
                         multiline={true}
+                        rows={2}
                         mode={mode}
                         value={basicInfo.description}
                         onChange={(e) =>
                             onChange({ description: e.target.value })
                         }
-                        placeholder="Mô tả mục tiêu hoặc phạm vi bài thi..."
+                        placeholder={placeholders.description}
                     />
 
                     <InputField
@@ -137,15 +143,15 @@ export default function TestBasicInfoCard({
                         multiline={true}
                         enableMarkdown={true}
                         mode={mode}
-                        className={s.fullWidth}
+                        className={s.colSpan12}
                         value={basicInfo.instructions}
                         onChange={(e) =>
                             onChange({ instructions: e.target.value })
                         }
-                        placeholder="Nhập hướng dẫn chung hiển thị trước khi học viên bắt đầu..."
+                        placeholder={placeholders.instructions}
                     />
 
-                    <div className={`${s.fullWidth} ${s.checkboxGroup}`}>
+                    <div className={`${s.colSpan12} ${s.checkboxGroup}`}>
                         <label className={s.checkboxLabel}>
                             <input
                                 type="checkbox"

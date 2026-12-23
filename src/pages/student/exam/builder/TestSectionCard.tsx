@@ -3,7 +3,17 @@ import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import { useDialog } from '@/hooks/useDialog'
-import { SkillArea, type TestSectionCreatePayload } from '@/types/test.types'
+import {
+    SkillArea,
+    type TestSectionCreatePayload,
+    type TestType,
+} from '@/types/test.types'
+import {
+    getDefaultQuestionTypeForSkill,
+    getSectionCopy,
+    getSkillOptionsForTestType,
+    QUESTION_TYPES_BY_SKILL,
+} from './builderPresets'
 import type { TestBuilderActions } from './types'
 import {
     IconArrowDown,
@@ -19,6 +29,7 @@ interface TestSectionCardProps {
     sIndex: number
     totalSections: number
     section: TestSectionCreatePayload
+    testType?: TestType | null
     uploadedFiles: Record<string, File>
     actions: TestBuilderActions
     mode?: 'light' | 'dark'
@@ -33,6 +44,7 @@ export default function TestSectionCard({
     sIndex,
     totalSections,
     section,
+    testType = null,
     uploadedFiles,
     actions,
     mode = 'light',
@@ -53,10 +65,42 @@ export default function TestSectionCard({
 
     const hasError = Boolean(
         errorTargetIds &&
-        Array.from(errorTargetIds).some(
-            (id) => id === sectionId || id.startsWith(`${sectionId}-`)
-        )
+            Array.from(errorTargetIds).some(
+                (id) => id === sectionId || id.startsWith(`${sectionId}-`)
+            )
     )
+
+    const sectionCopy = getSectionCopy(section.skill_area, testType)
+    const skillOptions = getSkillOptionsForTestType(
+        testType,
+        section.skill_area
+    )
+
+    const handleSkillChange = (nextSkill: SkillArea) => {
+        const allowedTypes = QUESTION_TYPES_BY_SKILL[nextSkill] ?? []
+        const syncedParts = section.parts.map((part) => ({
+            ...part,
+            question_groups: part.question_groups.map((grp, gIdx) => {
+                if (
+                    grp.questions.length === 0 &&
+                    !allowedTypes.includes(grp.question_type)
+                ) {
+                    return {
+                        ...grp,
+                        question_type: getDefaultQuestionTypeForSkill(
+                            nextSkill,
+                            gIdx
+                        ),
+                    }
+                }
+                return grp
+            }),
+        }))
+        actions.updateSection(sIndex, {
+            skill_area: nextSkill,
+            parts: syncedParts,
+        })
+    }
 
     const handleDelete = async () => {
         if (totalSections <= 1) return
@@ -146,7 +190,7 @@ export default function TestSectionCard({
                             name: e.target.value,
                         })
                     }
-                    placeholder="VD: Reading Section"
+                    placeholder={sectionCopy.namePlaceholder}
                 />
 
                 <SelectField
@@ -154,14 +198,9 @@ export default function TestSectionCard({
                     mode={mode}
                     value={section.skill_area}
                     onChange={(e) =>
-                        actions.updateSection(sIndex, {
-                            skill_area: e.target.value as SkillArea,
-                        })
+                        handleSkillChange(e.target.value as SkillArea)
                     }
-                    options={Object.values(SkillArea).map((area) => ({
-                        label: area.charAt(0).toUpperCase() + area.slice(1),
-                        value: area,
-                    }))}
+                    options={skillOptions}
                 />
 
                 <InputField
@@ -186,6 +225,7 @@ export default function TestSectionCard({
                     className={s.fullWidth}
                     multiline={true}
                     value={section.instructions || ''}
+                    placeholder={sectionCopy.instructionsPlaceholder}
                     onChange={(e) =>
                         actions.updateSection(sIndex, {
                             instructions: e.target.value,

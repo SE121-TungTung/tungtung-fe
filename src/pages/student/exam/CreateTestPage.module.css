@@ -374,10 +374,39 @@
     scroll-margin-top: 96px;
 }
 
+.basicInfoGrid {
+    display: grid;
+    grid-template-columns: repeat(12, minmax(0, 1fr));
+    gap: 16px;
+    align-items: start;
+    padding-top: 12px;
+}
+
+.colSpan8 {
+    grid-column: span 8;
+    min-width: 0;
+}
+
+.colSpan6 {
+    grid-column: span 6;
+    min-width: 0;
+}
+
+.colSpan4 {
+    grid-column: span 4;
+    min-width: 0;
+}
+
+.colSpan12 {
+    grid-column: 1 / -1;
+    min-width: 0;
+}
+
 .formGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 16px;
+    align-items: start;
     padding-top: 12px;
 }
 
@@ -394,8 +423,13 @@
 .checkboxGroup {
     display: flex;
     flex-wrap: wrap;
-    gap: 16px 24px;
-    padding-top: 4px;
+    gap: 14px 24px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(23, 86, 118, 0.1);
+}
+
+:global([data-theme='dark']) .checkboxGroup {
+    border-top-color: rgba(132, 198, 231, 0.16);
 }
 
 .checkboxLabel {
@@ -846,5 +880,24 @@
 
     .stickyTopInner {
         padding: 10px 16px;
+    }
+}
+
+@media (max-width: 840px) {
+    .basicInfoGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .colSpan8,
+    .colSpan6,
+    .colSpan4 {
+        grid-column: span 1;
+    }
+}
+
+@media (max-width: 640px) {
+    .basicInfoGrid,
+    .formGrid {
+        grid-template-columns: 1fr;
     }
 }

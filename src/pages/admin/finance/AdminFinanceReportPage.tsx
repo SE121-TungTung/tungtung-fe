@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import Card from '@/components/common/card/Card'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { useDialog } from '@/hooks/useDialog'
 import {
     useRevenueReport,
     useExpensesReport,
@@ -523,6 +524,7 @@ function FileText(props: any) {
 }
 
 export default function AdminFinanceReportPage() {
+    const { alert } = useDialog()
     const [tab, setTab] = useState<'REVENUE' | 'EXPENSE' | 'PROFIT' | 'DEBT'>(
         'REVENUE'
     )
@@ -564,11 +566,11 @@ export default function AdminFinanceReportPage() {
             document.body.removeChild(a)
         } else if (jobStatus.status === 'failed') {
             setPollingJobId(undefined)
-            alert(
+            void alert(
                 `Xuất báo cáo thất bại: ${jobStatus.error_message || 'Lỗi không xác định'}`
             )
         }
-    }, [jobStatus])
+    }, [jobStatus, alert])
 
     const handleExport = () => {
         const mapping: Record<
@@ -594,7 +596,7 @@ export default function AdminFinanceReportPage() {
                     setPollingJobId(res.id)
                 },
                 onError: (err: any) => {
-                    alert(
+                    void alert(
                         `Không thể khởi tạo tiến trình xuất báo cáo: ${err.message || 'Lỗi không xác định'}`
                     )
                 },

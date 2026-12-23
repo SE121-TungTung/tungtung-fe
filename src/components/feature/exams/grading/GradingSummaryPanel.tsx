@@ -110,16 +110,11 @@ export default function GradingSummaryPanel({
                                         type="button"
                                         className={`${s.jumpPill} ${
                                             q.reviewed ? s.jumpPillDone : ''
-                                        }`}
-                                        style={
+                                        } ${
                                             activeQuestionNumber === q.number
-                                                ? {
-                                                      outline:
-                                                          '2px solid var(--color-brand-primary)',
-                                                      outlineOffset: 1,
-                                                  }
-                                                : undefined
-                                        }
+                                                ? s.jumpPillActive
+                                                : ''
+                                        }`}
                                         onClick={() =>
                                             onJumpToQuestion?.(q.number)
                                         }

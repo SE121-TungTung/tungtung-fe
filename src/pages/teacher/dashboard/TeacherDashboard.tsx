@@ -129,7 +129,10 @@ export default function TeacherDashboard() {
     const { data: subRequests } = useQuery({
         queryKey: ['substitutions', 'list'],
         queryFn: getSubstitutionRequests,
-        enabled: !!userData?.id,
+        enabled: Boolean(
+            userData?.id &&
+                (userData.role === 'teacher' || userData.role === 'ta')
+        ),
     })
 
     const todayLessons = useMemo<Lesson[]>(() => {

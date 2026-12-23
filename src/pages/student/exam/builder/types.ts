@@ -36,6 +36,34 @@ export function resolvePassageSelectionSnippet(
     }
 }
 
+export function resolvePassageSnippetFromText(
+    passageContent: string,
+    selectedText: string
+): SelectedPassageSnippet | null {
+    const quote = selectedText.replace(/\s+/g, ' ').trim()
+    if (quote.length < 4) return null
+    if (!passageContent) {
+        return { quote, location: null }
+    }
+    const idx = passageContent.indexOf(quote)
+    if (idx !== -1) {
+        const paragraphs = splitPassageIntoParagraphs(passageContent)
+        const matched = paragraphs.find(
+            (p) => idx >= p.startOffset && idx < p.endOffset
+        )
+        return { quote, location: matched?.label ?? null }
+    }
+    const paragraphs = splitPassageIntoParagraphs(passageContent)
+    const normalizedQuote = quote.toLowerCase()
+    const matched = paragraphs.find((p) =>
+        p.text.replace(/\s+/g, ' ').toLowerCase().includes(normalizedQuote)
+    )
+    return {
+        quote,
+        location: matched?.label ?? null,
+    }
+}
+
 export interface TestBasicInfo {
     title: string
     description: string

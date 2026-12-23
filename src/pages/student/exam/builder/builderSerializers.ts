@@ -198,6 +198,82 @@ export function parseTableFromInstructions(instructions?: string | null): {
     return null
 }
 
+export function hasPartialBlankToken(text: string): boolean {
+    if (!text) return false
+    // Matches unclosed double brace `{{...` (e.g. `{{`, `{{2`, `{{2}`) or stray `{N}}`
+    return (
+        /\{\{(?!\s*\d+\s*\}\})/.test(text) ||
+        /(?<!\{)\{\s*\d+\s*\}\}/.test(text)
+    )
+}
+
+export function renumberBlankTokensInText(
+    text: string,
+    renumberMap: Map<number, number>
+): string {
+    if (!text || renumberMap.size === 0) return text
+    return text.replace(/\{\{\s*(\d+)\s*\}\}/g, (match, rawNum) => {
+        const parsed = Number.parseInt(rawNum, 10)
+        if (!renumberMap.has(parsed)) return match
+        return `{{${renumberMap.get(parsed)}}}`
+    })
+}
+
+export function syncBlanksWithQuestions<
+    T extends { title?: string; question_text: string },
+>(
+    presentNums: number[],
+    currentQuestions: T[],
+    createQuestion: (num: number) => T
+): {
+    nextQuestions: T[]
+    renumberMap: Map<number, number>
+    changed: boolean
+} {
+    const sortedNums = Array.from(
+        new Set(presentNums.filter((n) => Number.isInteger(n) && n >= 1))
+    ).sort((a, b) => a - b)
+
+    const renumberMap = new Map<number, number>()
+    let changed = sortedNums.length !== currentQuestions.length
+
+    const nextQuestions: T[] = sortedNums.map((oldNum, idx) => {
+        const newNum = idx + 1
+        renumberMap.set(oldNum, newNum)
+        if (oldNum !== newNum) {
+            changed = true
+        }
+        const existing = currentQuestions[oldNum - 1]
+        if (existing) {
+            const nextTitle =
+                existing.title && /^Câu \d+$/.test(existing.title.trim())
+                    ? `Câu ${newNum}`
+                    : existing.title
+            const nextText = /^Điền vào ô trống số \d+$/.test(
+                existing.question_text.trim()
+            )
+                ? `Điền vào ô trống số ${newNum}`
+                : existing.question_text
+            if (
+                nextTitle !== existing.title ||
+                nextText !== existing.question_text
+            ) {
+                changed = true
+                return {
+                    ...existing,
+                    title: nextTitle,
+                    question_text: nextText,
+                }
+            }
+            return existing
+        }
+        changed = true
+        return createQuestion(newNum)
+    })
+
+    return { nextQuestions, renumberMap, changed }
+}
+
 export function buildCueCardMarkdown(
     topic: string,
     bullets: string[],

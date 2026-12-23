@@ -132,6 +132,9 @@ const TeacherGradingPage = lazy(
 const TeacherGradingQueuePage = lazy(
     () => import('@/pages/teacher/grading/TeacherGradingQueuePage')
 )
+const TeacherTestManagementPage = lazy(
+    () => import('@/pages/teacher/tests/TeacherTestManagementPage')
+)
 const GradeAttemptPage = lazy(
     () => import('@/pages/teacher/grading/GradeAttemptPage')
 )
@@ -650,15 +653,30 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
-                                <ExamPracticePage />
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'teacher',
+                                    'ta',
+                                    'office_admin',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
+                                <TeacherTestManagementPage />
                             </ProtectedRoute>
                         ),
                     },
                     {
                         path: '/teacher/tests/create',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'teacher',
+                                    'ta',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
                                 <CreateTestPage />
                             </ProtectedRoute>
                         ),
@@ -666,7 +684,15 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests/:testId/view',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'teacher',
+                                    'ta',
+                                    'office_admin',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
                                 <TestDetailPage />
                             </ProtectedRoute>
                         ),
@@ -674,7 +700,14 @@ export const router = createBrowserRouter([
                     {
                         path: '/teacher/tests/:testId/edit',
                         element: (
-                            <ProtectedRoute allowedRoles={['teacher', 'ta']}>
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'teacher',
+                                    'ta',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
                                 <EditTestPage />
                             </ProtectedRoute>
                         ),

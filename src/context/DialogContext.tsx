@@ -1,45 +1,67 @@
 import React, { useState, useCallback, useRef } from 'react'
-import { Modal } from '@/components/core/Modal'
-import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
-import ButtonGhost from '@/components/common/button/ButtonGhost'
-import { DialogContext, type DialogOptions } from './dialog.constants'
+import { ActionDialog } from '@/components/core/ActionDialog'
+import {
+    DialogContext,
+    type DialogOptions,
+    type DialogType,
+} from './dialog.constants'
 
 // eslint-disable-next-line react-refresh/only-export-components
-export let globalAlert: (message: string, title?: string) => Promise<void> = () => Promise.resolve()
+export let globalAlert: (
+    message: string,
+    title?: string
+) => Promise<void> = () => Promise.resolve()
 // eslint-disable-next-line react-refresh/only-export-components
-export let globalConfirm: (options: DialogOptions | string) => Promise<boolean> = () => Promise.resolve(false)
+export let globalConfirm: (
+    options: DialogOptions | string
+) => Promise<boolean> = () => Promise.resolve(false)
+
+function inferAlertType(message: string, title: string): DialogType {
+    const combined = `${title} ${message}`.toLowerCase()
+    if (/lỗi|thất bại|không thể|error|failed/.test(combined)) {
+        return 'danger'
+    }
+    if (/thành công|hoàn tất|success/.test(combined)) {
+        return 'success'
+    }
+    if (/cảnh báo|chú ý|warning/.test(combined)) {
+        return 'warning'
+    }
+    return 'info'
+}
 
 export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({
     children,
 }) => {
     const [isOpen, setIsOpen] = useState(false)
-    const [config, setConfig] = useState<DialogOptions>({ message: '' })
+    const [config, setConfig] = useState<
+        DialogOptions & { showCancel?: boolean }
+    >({
+        message: '',
+        type: 'info',
+        showCancel: false,
+    })
 
-    // Dùng useRef để giữ hàm resolve của Promise
     const awaiter = useRef<(value: boolean) => void>(() => {})
 
-    const close = () => {
+    const handleConfirm = useCallback(() => {
         setIsOpen(false)
-        awaiter.current(false) // Mặc định trả về false nếu đóng
-    }
+        awaiter.current(true)
+    }, [])
 
-    const handleConfirm = () => {
-        setIsOpen(false)
-        awaiter.current(true) // Trả về true nếu bấm confirm
-    }
-
-    const handleCancel = () => {
+    const handleCancel = useCallback(() => {
         setIsOpen(false)
         awaiter.current(false)
-    }
+    }, [])
 
     const alert = useCallback((message: string, title = 'Thông báo') => {
         return new Promise<void>((resolve) => {
             setConfig({
                 title,
                 message,
-                type: 'info',
+                type: inferAlertType(message, title),
                 confirmText: 'Đóng',
+                showCancel: false,
             })
             awaiter.current = () => resolve()
             setIsOpen(true)
@@ -49,19 +71,32 @@ export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({
     const confirm = useCallback((options: DialogOptions | string) => {
         return new Promise<boolean>((resolve) => {
             if (typeof options === 'string') {
+                const isDanger = /xóa|delete|gỡ/i.test(options)
                 setConfig({
-                    title: 'Xác nhận',
+                    title: isDanger ? 'Xác nhận xóa' : 'Xác nhận',
                     message: options,
-                    type: 'confirm',
+                    type: isDanger ? 'danger' : 'confirm',
+                    confirmText: isDanger ? 'Xóa' : 'Xác nhận',
+                    cancelText: 'Hủy',
+                    showCancel: true,
                 })
             } else {
+                const resolvedType = options.type || 'confirm'
                 setConfig({
-                    title: options.title || 'Xác nhận',
+                    title:
+                        options.title ||
+                        (resolvedType === 'danger'
+                            ? 'Xác nhận xóa'
+                            : 'Xác nhận'),
                     message: options.message,
-                    confirmText: options.confirmText,
-                    cancelText: options.cancelText,
-                    type: options.type || 'confirm',
+                    confirmText:
+                        options.confirmText ||
+                        (resolvedType === 'danger' ? 'Xóa' : 'Xác nhận'),
+                    cancelText: options.cancelText || 'Hủy',
+                    type: resolvedType,
                     renderConfirm: options.renderConfirm,
+                    showCancel:
+                        resolvedType !== 'info' && resolvedType !== 'success',
                 })
             }
             awaiter.current = resolve
@@ -76,55 +111,18 @@ export const DialogProvider: React.FC<{ children: React.ReactNode }> = ({
         <DialogContext.Provider value={{ alert, confirm }}>
             {children}
 
-            {/* GLOBAL MODAL RENDER Ở ĐÂY */}
-            <Modal
-                isOpen={isOpen}
-                onClose={close}
+            <ActionDialog
+                open={isOpen}
+                type={config.type || 'info'}
                 title={config.title || 'Thông báo'}
-                footer={
-                    <div
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'flex-end',
-                            gap: '10px',
-                        }}
-                    >
-                        {config.type !== 'info' && (
-                            <ButtonGhost onClick={handleCancel}>
-                                {config.cancelText || 'Hủy bỏ'}
-                            </ButtonGhost>
-                        )}
-                        <ButtonPrimary
-                            onClick={handleConfirm}
-                            style={
-                                config.type === 'danger'
-                                    ? {
-                                          backgroundColor:
-                                              'var(--status-danger-500-light)',
-                                          borderColor:
-                                              'var(--status-danger-500-light)',
-                                      }
-                                    : {}
-                            }
-                        >
-                            {config.confirmText || 'Đồng ý'}
-                        </ButtonPrimary>
-                    </div>
-                }
-            >
-                {config.renderConfirm ? (
-                    config.renderConfirm()
-                ) : (
-                    <p
-                        style={{
-                            color: 'var(--text-secondary-light)',
-                            lineHeight: 1.5,
-                        }}
-                    >
-                        {config.message}
-                    </p>
-                )}
-            </Modal>
+                message={config.message}
+                confirmText={config.confirmText || 'Xác nhận'}
+                cancelText={config.cancelText || 'Hủy'}
+                showCancel={config.showCancel ?? true}
+                renderContent={config.renderConfirm}
+                onConfirm={handleConfirm}
+                onCancel={handleCancel}
+            />
         </DialogContext.Provider>
     )
 }

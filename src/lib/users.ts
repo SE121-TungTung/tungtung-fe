@@ -107,6 +107,55 @@ export async function listUsers(params: ListUsersParams = {}) {
     }
 }
 
+export interface TeacherDirectoryEntry {
+    id: string
+    firstName: string
+    lastName: string
+    fullName: string
+    email: string
+    avatarUrl: string
+}
+
+interface BackendTeacherDirectoryItem {
+    id: string
+    first_name: string | null
+    last_name: string | null
+    email: string
+    avatar_url: string | null
+}
+
+// 2b. Minimal Teacher Directory (for teachers/TAs/admins in substitution flows)
+export async function listTeacherDirectory(params?: {
+    search?: string
+    limit?: number
+}): Promise<TeacherDirectoryEntry[]> {
+    const qs = new URLSearchParams()
+    if (params?.search?.trim()) qs.set('search', params.search.trim())
+    if (params?.limit != null) qs.set('limit', String(params.limit))
+    const queryStr = qs.toString()
+    const path = queryStr
+        ? `/api/v1/users/teachers?${queryStr}`
+        : '/api/v1/users/teachers'
+    const res = await api<BackendTeacherDirectoryItem[]>(path, {
+        method: 'GET',
+    })
+    const rows = Array.isArray(res) ? res : []
+    return rows.map((u) => {
+        const firstName = u.first_name ?? ''
+        const lastName = u.last_name ?? ''
+        const fullName =
+            [firstName, lastName].filter(Boolean).join(' ').trim() || u.email
+        return {
+            id: u.id,
+            firstName,
+            lastName,
+            fullName,
+            email: u.email,
+            avatarUrl: u.avatar_url ?? '',
+        }
+    })
+}
+
 // 3. Create User
 export async function createUser(
     body: CreateUserPayload,

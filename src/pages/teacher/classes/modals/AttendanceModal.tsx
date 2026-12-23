@@ -3,25 +3,37 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
     getSessionAttendance,
     markAttendance,
+    updateAttendanceNotes,
     type AttendanceStatus,
 } from '@/lib/attendance'
 import { type ClassMember } from '@/components/common/card/MemberCard'
 import { UserAvatar } from '@/components/common/avatar'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { useDialog } from '@/hooks/useDialog'
 
 interface AttendanceModalProps {
     sessionId: string
+    sessionStatus?: string
     students: ClassMember[]
     onClose: () => void
 }
 
 export function AttendanceModal({
     sessionId,
+    sessionStatus,
     students,
     onClose,
 }: AttendanceModalProps) {
     const { alert } = useDialog()
     const queryClient = useQueryClient()
+
+    const normalizedStatus = (sessionStatus || '').toLowerCase()
+    const isNotesOnly = Boolean(
+        normalizedStatus &&
+            normalizedStatus !== 'scheduled' &&
+            normalizedStatus !== 'in_progress'
+    )
 
     const { data: attendanceRecords, isLoading } = useQuery({
         queryKey: ['session-attendance', sessionId],
@@ -47,22 +59,49 @@ export function AttendanceModal({
                 status: matchedRecord
                     ? (matchedRecord.status as AttendanceStatus)
                     : 'present',
-                notes: matchedRecord?.remarks || '',
+                notes: matchedRecord?.notes ?? matchedRecord?.remarks ?? '',
             }
         })
         setRecords(initialRecords)
     }, [attendanceRecords, students])
 
     const submitMutation = useMutation({
-        mutationFn: (items: any[]) => markAttendance(sessionId, items),
+        mutationFn: (
+            items: {
+                student_id: string
+                status: AttendanceStatus
+                notes: string
+            }[]
+        ) =>
+            isNotesOnly
+                ? updateAttendanceNotes(
+                      sessionId,
+                      items.map(({ student_id, notes }) => ({
+                          student_id,
+                          notes: notes ?? '',
+                      }))
+                  )
+                : markAttendance(sessionId, items),
         onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['my-classes'] })
-            alert(res.message || 'Lưu điểm danh thành công!', 'Thành công')
+            queryClient.invalidateQueries({
+                queryKey: ['session-attendance', sessionId],
+            })
+            alert(
+                res.message ||
+                    (isNotesOnly
+                        ? 'Cập nhật ghi chú thành công!'
+                        : 'Lưu điểm danh thành công!'),
+                'Thành công'
+            )
             onClose()
         },
         onError: (err: any) => {
             alert(
-                err?.message || 'Có lỗi xảy ra khi lưu điểm danh.',
+                err?.message ||
+                    (isNotesOnly
+                        ? 'Có lỗi xảy ra khi cập nhật ghi chú.'
+                        : 'Có lỗi xảy ra khi lưu điểm danh.'),
                 'Thất bại'
             )
         },
@@ -72,6 +111,7 @@ export function AttendanceModal({
         studentId: string,
         status: AttendanceStatus
     ) => {
+        if (isNotesOnly) return
         setRecords((prev) => ({
             ...prev,
             [studentId]: {
@@ -115,20 +155,62 @@ export function AttendanceModal({
         <div style={{ textAlign: 'left' }}>
             <h2
                 style={{
-                    fontSize: '20px',
-                    fontWeight: '700',
-                    marginBottom: '20px',
-                    color: '#1e293b',
+                    fontSize: '19px',
+                    fontWeight: 700,
+                    margin: isNotesOnly ? '0 0 12px' : '0 0 18px',
+                    color: 'var(--color-text-primary, #0f172a)',
                 }}
             >
-                Chi tiết điểm danh buổi học
+                {isNotesOnly
+                    ? 'Xem điểm danh & Cập nhật ghi chú'
+                    : 'Chi tiết điểm danh buổi học'}
             </h2>
+
+            {isNotesOnly && (
+                <div
+                    role="note"
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        marginBottom: '16px',
+                        padding: '10px 14px',
+                        borderRadius: '10px',
+                        fontSize: '13px',
+                        lineHeight: 1.45,
+                        color: 'var(--color-brand-primary, #175676)',
+                        background: 'rgba(36, 132, 181, 0.08)',
+                        border: '1px solid rgba(36, 132, 181, 0.22)',
+                    }}
+                >
+                    <svg
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                        style={{ flexShrink: 0 }}
+                    >
+                        <circle cx="12" cy="12" r="10" />
+                        <line x1="12" y1="16" x2="12" y2="12" />
+                        <line x1="12" y1="8" x2="12.01" y2="8" />
+                    </svg>
+                    <span>
+                        Buổi học đã kết thúc — trạng thái điểm danh đã khóa, bạn
+                        chỉ có thể cập nhật ghi chú.
+                    </span>
+                </div>
+            )}
 
             <div
                 style={{
                     maxHeight: '400px',
                     overflowY: 'auto',
-                    marginBottom: '24px',
+                    marginBottom: '20px',
                     paddingRight: '8px',
                 }}
             >
@@ -144,9 +226,9 @@ export function AttendanceModal({
                                 display: 'flex',
                                 flexDirection: 'column',
                                 gap: '12px',
-                                padding: '16px',
+                                padding: '14px 12px',
                                 borderBottom: '1px solid #f1f5f9',
-                                backgroundColor: '#fff',
+                                backgroundColor: 'transparent',
                             }}
                         >
                             <div
@@ -174,8 +256,8 @@ export function AttendanceModal({
                                     <div>
                                         <div
                                             style={{
-                                                fontWeight: '600',
-                                                color: '#1e293b',
+                                                fontWeight: 600,
+                                                color: 'var(--color-text-primary, #1e293b)',
                                             }}
                                         >
                                             {student.lastName}{' '}
@@ -184,7 +266,7 @@ export function AttendanceModal({
                                         <div
                                             style={{
                                                 fontSize: '12px',
-                                                color: '#64748b',
+                                                color: 'var(--color-text-secondary, #64748b)',
                                             }}
                                         >
                                             {student.email}
@@ -222,6 +304,8 @@ export function AttendanceModal({
                                         return (
                                             <button
                                                 key={status}
+                                                type="button"
+                                                disabled={isNotesOnly}
                                                 onClick={() =>
                                                     handleStatusChange(
                                                         student.id,
@@ -241,8 +325,15 @@ export function AttendanceModal({
                                                         ? activeColor
                                                         : '#64748b',
                                                     fontSize: '12px',
-                                                    fontWeight: '600',
-                                                    cursor: 'pointer',
+                                                    fontWeight: 600,
+                                                    opacity: isNotesOnly
+                                                        ? isSelected
+                                                            ? 1
+                                                            : 0.45
+                                                        : 1,
+                                                    cursor: isNotesOnly
+                                                        ? 'not-allowed'
+                                                        : 'pointer',
                                                     transition: 'all 0.2s',
                                                 }}
                                             >
@@ -263,7 +354,7 @@ export function AttendanceModal({
                                 <span
                                     style={{
                                         fontSize: '12px',
-                                        color: '#64748b',
+                                        color: 'var(--color-text-secondary, #64748b)',
                                         minWidth: '60px',
                                     }}
                                 >
@@ -281,9 +372,9 @@ export function AttendanceModal({
                                     }
                                     style={{
                                         flex: 1,
-                                        padding: '6px 12px',
-                                        borderRadius: '6px',
-                                        border: '1px solid #e2e8f0',
+                                        padding: '7px 12px',
+                                        borderRadius: '8px',
+                                        border: '1px solid #cbd5e1',
                                         fontSize: '13px',
                                         outline: 'none',
                                     }}
@@ -297,40 +388,25 @@ export function AttendanceModal({
             <div
                 style={{
                     display: 'flex',
-                    gap: '12px',
+                    gap: '10px',
                     justifyContent: 'flex-end',
+                    paddingTop: '12px',
+                    borderTop: '1px solid rgba(23, 86, 118, 0.1)',
                 }}
             >
-                <button
-                    onClick={onClose}
-                    style={{
-                        padding: '10px 20px',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        backgroundColor: '#fff',
-                        color: '#475569',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                    }}
-                >
+                <ButtonGhost type="button" size="md" onClick={onClose}>
                     Hủy
-                </button>
-                <button
+                </ButtonGhost>
+                <ButtonPrimary
+                    type="button"
+                    size="md"
+                    variant="solid"
                     onClick={handleSave}
-                    disabled={submitMutation.isPending}
-                    style={{
-                        padding: '10px 20px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: '#4f46e5',
-                        color: '#fff',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                        opacity: submitMutation.isPending ? 0.7 : 1,
-                    }}
+                    loading={submitMutation.isPending}
+                    loadingText="Đang lưu..."
                 >
-                    {submitMutation.isPending ? 'Đang lưu...' : 'Lưu điểm danh'}
-                </button>
+                    {isNotesOnly ? 'Lưu ghi chú' : 'Lưu điểm danh'}
+                </ButtonPrimary>
             </div>
         </div>
     )

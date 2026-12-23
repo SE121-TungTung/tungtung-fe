@@ -49,6 +49,7 @@ import {
     type TestCreatePayload,
     type ListTestsParams,
     type ListStudentTestsParams,
+    type TestManageOverview,
 
     // Enums
     QuestionType,
@@ -414,8 +415,24 @@ function mapTestListItem(dto: BackendTestListResponse): TestListItem {
         totalQuestions: dto.total_questions,
         createdAt: dto.created_at,
         status: parseEnum(TestStatus, dto.status),
-        pendingAttemptsCount: dto.pending_attempts_count,
-        totalAttemptsCount: dto.total_attempts_count,
+        pendingAttemptsCount: dto.pending_attempts_count ?? 0,
+        totalAttemptsCount: dto.total_attempts_count ?? 0,
+        classId: dto.class_id ?? null,
+        className: dto.class_name ?? null,
+        createdById: dto.created_by_id ?? null,
+        createdByName: dto.created_by_name ?? null,
+        updatedAt: dto.updated_at ?? null,
+        startTime: dto.start_time ?? null,
+        endTime: dto.end_time ?? null,
+        totalPoints: dto.total_points ?? 0,
+        gradedAttemptsCount: dto.graded_attempts_count ?? 0,
+        inProgressAttemptsCount: dto.in_progress_attempts_count ?? 0,
+        uniqueStudentsCount: dto.unique_students_count ?? 0,
+        avgPercentage: dto.avg_percentage ?? null,
+        passRate: dto.pass_rate ?? null,
+        lastAttemptAt: dto.last_attempt_at ?? null,
+        skills: Array.isArray(dto.skills) ? dto.skills : [],
+        canManage: dto.can_manage ?? true,
     }
 }
 
@@ -828,7 +845,11 @@ export interface SuggestAnswersPayload {
 }
 
 export type GradingQueueSortBy =
-    'submitted_at' | 'score' | 'student_name' | 'test_title' | 'status'
+    | 'submitted_at'
+    | 'score'
+    | 'student_name'
+    | 'test_title'
+    | 'status'
 
 export interface GradingQueueItem {
     attempt_id: string
@@ -896,6 +917,13 @@ export const testApi = {
             if (params?.class_id) query.append('class_id', params.class_id)
             if (params?.status) query.append('status', params.status)
             if (params?.skill) query.append('skill', params.skill)
+            if (params?.search) query.append('search', params.search)
+            if (params?.test_type) query.append('test_type', params.test_type)
+            if (params?.kind) query.append('kind', params.kind)
+            if (params?.scope) query.append('scope', params.scope)
+            if (params?.sort_by) query.append('sort_by', params.sort_by)
+            if (params?.sort_order)
+                query.append('sort_order', params.sort_order)
 
             const queryString = query.toString()
             const url = queryString
@@ -1652,8 +1680,33 @@ export const testApi = {
     },
 
     /**
+     * Dashboard KPI overview for teacher/admin test management
+     * Endpoint: GET /tests/manage/overview
+     */
+    getManageOverview: async (
+        scope: 'mine' | 'all' = 'mine'
+    ): Promise<TestManageOverview> => {
+        const res = await api<any>(
+            `${BASE_URL}/manage/overview?scope=${encodeURIComponent(scope)}`,
+            { method: 'GET' }
+        )
+        return (res?.data ?? res) as TestManageOverview
+    },
+
+    /**
+     * Soft-delete a test
+     * Endpoint: DELETE /tests/{test_id}
+     */
+    deleteTest: async (testId: string): Promise<boolean> => {
+        const res = await api<any>(`${BASE_URL}/${testId}`, {
+            method: 'DELETE',
+        })
+        return Boolean(res?.data ?? res ?? true)
+    },
+
+    /**
      * Publish a draft test
-     * Endpoint: PATCH /tests/{test_id}/publish
+     * Endpoint: POST /tests/{test_id}/publish
      *
      * Changes test status from DRAFT to PUBLISHED
      *
@@ -1666,7 +1719,7 @@ export const testApi = {
         return api<{ id: string; status: string }>(
             `${BASE_URL}/${testId}/publish`,
             {
-                method: 'PATCH',
+                method: 'POST',
             }
         )
     },

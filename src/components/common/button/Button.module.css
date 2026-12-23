@@ -222,20 +222,40 @@
 /* ---------- GHOST (minimal, no border) ---------- */
 .variant-ghost {
     --btn-bg: transparent;
-    --btn-bg-hover: var(--color-surface-raised);
+    --btn-bg-hover: color-mix(
+        in srgb,
+        var(--color-text-primary) 7%,
+        transparent
+    );
     --btn-bg-active: color-mix(
-        in oklab,
-        var(--color-surface-raised) 85%,
-        black
+        in srgb,
+        var(--color-text-primary) 13%,
+        transparent
     );
     --btn-text: var(--color-text-primary);
     --btn-border: transparent;
     --btn-shadow: none;
 }
 
+.variant-ghost:where(:hover):not(:disabled):not([aria-busy='true']) {
+    background: var(--btn-bg-hover);
+    transform: none;
+    box-shadow: none;
+}
+
+.variant-ghost:where(:active):not(:disabled):not([aria-busy='true']) {
+    background: var(--btn-bg-active);
+    transform: none;
+    box-shadow: none;
+}
+
 .variant-ghost.selected {
-    --btn-bg: var(--color-surface-raised);
-    --btn-border: var(--color-border-soft);
+    --btn-bg: color-mix(in srgb, var(--color-text-primary) 9%, transparent);
+    --btn-border: color-mix(
+        in srgb,
+        var(--color-text-primary) 14%,
+        transparent
+    );
 }
 
 /* ---------- GRADIENT (colorful gradient) ---------- */
@@ -354,8 +374,16 @@
 
 .tone-neutral.variant-ghost {
     --btn-bg: transparent;
-    --btn-bg-hover: var(--color-border-soft);
-    --btn-bg-active: var(--color-border-medium);
+    --btn-bg-hover: color-mix(
+        in srgb,
+        var(--color-text-primary) 7%,
+        transparent
+    );
+    --btn-bg-active: color-mix(
+        in srgb,
+        var(--color-text-primary) 12%,
+        transparent
+    );
     --btn-text: var(--color-text-primary);
     --btn-border: transparent;
 }
@@ -644,7 +672,8 @@
    ============================================================================ */
 
 [data-theme='dark'] .variant-ghost {
-    --btn-bg-hover: var(--color-surface-raised);
+    --btn-bg-hover: rgba(255, 255, 255, 0.08);
+    --btn-bg-active: rgba(255, 255, 255, 0.14);
 }
 
 [data-theme='dark'] .variant-outline {
@@ -662,7 +691,8 @@
 
 [data-theme='dark'] .tone-neutral.variant-ghost {
     --btn-bg: transparent;
-    --btn-bg-hover: var(--color-border-medium);
+    --btn-bg-hover: rgba(255, 255, 255, 0.08);
+    --btn-bg-active: rgba(255, 255, 255, 0.14);
 }
 
 /* ============================================================================

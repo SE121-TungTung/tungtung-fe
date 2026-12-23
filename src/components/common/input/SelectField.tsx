@@ -2,7 +2,6 @@ import React, { useId } from 'react'
 import { type UseFormRegisterReturn } from 'react-hook-form'
 import s from './SelectField.module.css'
 import FieldMessage from '@/components/common/typography/FieldMessage'
-import IconCaretDown from '@/assets/Caret Down.svg'
 
 type SelectOption = {
     label: string
@@ -83,8 +82,17 @@ export const SelectField: React.FC<SelectFieldProps> = ({
                         </option>
                     ))}
                 </select>
-                <div className={s.icon}>
-                    <img src={IconCaretDown} alt="Caret Down" />
+                <div className={s.icon} aria-hidden="true">
+                    <svg
+                        viewBox="0 0 20 20"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                    >
+                        <path d="M5.5 7.5L10 12l4.5-4.5" />
+                    </svg>
                 </div>
             </div>
             {error && (

@@ -108,21 +108,21 @@
     font-size: 15px;
     line-height: 1.65;
     color: var(--color-text-primary);
-    margin-bottom: 18px;
+    margin-bottom: 16px;
     white-space: pre-wrap;
 }
 
 .answerSection {
-    margin: 16px 0;
+    margin: 0 0 16px;
 }
 
 .sectionTitle {
-    font-size: 13px;
+    font-size: 12px;
     font-weight: var(--primitive-font-semibold);
     text-transform: uppercase;
-    letter-spacing: 0.04em;
+    letter-spacing: 0.05em;
     color: var(--color-text-secondary);
-    margin: 0 0 10px 0;
+    margin: 0 0 8px 0;
 }
 
 .answerBox {
@@ -144,8 +144,8 @@
 
 /* AI Section (Lapis/Cyan subtle glass) */
 .aiSection {
-    margin: 18px 0;
-    padding: 18px;
+    margin: 16px 0 0;
+    padding: 16px 18px;
     background: rgba(75, 163, 195, 0.08);
     border-radius: 14px;
     border: 1px solid rgba(75, 163, 195, 0.28);
@@ -176,7 +176,7 @@
 }
 
 .aiValue {
-    font-size: 20px;
+    font-size: 18px;
     font-weight: var(--primitive-font-bold);
     color: var(--color-brand-primary);
 }
@@ -187,7 +187,7 @@
 
 .aiFeedback {
     padding: 14px;
-    background: var(--glass-panel-bg);
+    background: var(--glass-subcard-bg);
     border: 1px solid var(--glass-panel-border);
     border-radius: 10px;
     font-size: 14px;
@@ -288,11 +288,11 @@
 
 /* Teacher Grading Section — Subtle Lapis glass tint (no harsh yellow) */
 .gradingSection {
-    margin: 18px 0 4px;
-    padding: 18px 20px;
+    margin: 16px 0 0;
+    padding: 16px 18px;
     background: rgba(23, 86, 118, 0.06);
     border-radius: 14px;
-    border: 1px solid rgba(23, 86, 118, 0.25);
+    border: 1px solid rgba(23, 86, 118, 0.22);
 }
 
 :global([data-theme='dark']) .gradingSection {
@@ -300,34 +300,90 @@
     border-color: rgba(75, 163, 195, 0.3);
 }
 
+.gradingSection input:disabled,
+.gradingSection textarea:disabled {
+    opacity: 1;
+    color: var(--color-text-primary);
+}
+
 .gradingInputs {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
     gap: 16px;
-    margin-bottom: 14px;
+    margin-bottom: 10px;
+}
+
+.applyAiBtn {
+    display: inline-flex;
+    align-items: center;
+    height: 28px;
+    padding: 0 11px;
+    border-radius: 999px;
+    border: 1px solid rgba(36, 132, 181, 0.3);
+    background: rgba(36, 132, 181, 0.1);
+    color: var(--color-brand-primary);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: var(--primitive-font-semibold);
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        border-color 0.15s ease;
+}
+
+.applyAiBtn:hover {
+    background: rgba(36, 132, 181, 0.18);
+    border-color: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .applyAiBtn {
+    background: rgba(75, 163, 195, 0.18);
+    border-color: rgba(75, 163, 195, 0.36);
+    color: #7dd3fc;
 }
 
 .feedbackToggle {
-    width: 100%;
-    padding: 9px 12px;
-    background: var(--glass-panel-bg);
-    border: 1px solid var(--glass-panel-border);
-    border-radius: 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: auto;
+    padding: 4px 0;
+    background: none;
+    border: none;
     font-family: inherit;
-    font-size: 13.5px;
-    font-weight: 500;
-    color: var(--color-text-secondary);
+    font-size: 13px;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-brand-primary);
     cursor: pointer;
-    transition:
-        border-color 0.15s ease,
-        color 0.15s ease;
-    margin-bottom: 12px;
-    text-align: left;
+    transition: color 0.15s ease;
 }
 
 .feedbackToggle:hover {
-    color: var(--color-text-primary);
-    border-color: var(--color-brand-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.feedbackToggle:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 3px;
+    border-radius: 4px;
+}
+
+:global([data-theme='dark']) .feedbackToggle {
+    color: var(--primitive-cyan-500);
+}
+
+.toggleChevron {
+    transition: transform 0.16s ease;
+    flex-shrink: 0;
+}
+
+.toggleChevronOpen {
+    transform: rotate(180deg);
+}
+
+.feedbackFieldWrap {
+    margin-top: 10px;
 }
 
 .autoGradedBadge {

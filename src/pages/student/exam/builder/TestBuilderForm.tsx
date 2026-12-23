@@ -478,6 +478,7 @@ export default function TestBuilderForm({
                                             sIndex={sIndex}
                                             totalSections={sections.length}
                                             section={section}
+                                            testType={basicInfo.testType}
                                             uploadedFiles={uploadedFiles}
                                             actions={actions}
                                             mode={cardMode}

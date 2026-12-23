@@ -196,16 +196,36 @@
     border-color: var(--color-brand-primary);
 }
 
+.jumpPill:focus:not(:focus-visible) {
+    outline: none;
+}
+
+.jumpPill:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+}
+
 .jumpPillDone {
     background: rgba(23, 86, 118, 0.14);
     border-color: rgba(23, 86, 118, 0.35);
     color: var(--color-brand-primary);
 }
 
+.jumpPillActive {
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 2px
+        color-mix(in srgb, var(--color-brand-primary) 28%, transparent);
+}
+
 :global([data-theme='dark']) .jumpPillDone {
     background: rgba(75, 163, 195, 0.22);
     border-color: rgba(75, 163, 195, 0.4);
     color: #7dd3fc;
+}
+
+:global([data-theme='dark']) .jumpPillActive {
+    border-color: var(--primitive-cyan-500);
+    box-shadow: 0 0 0 2px rgba(75, 163, 195, 0.34);
 }
 
 .sidebarSubmitWrap {

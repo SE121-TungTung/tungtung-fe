@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Card from '@/components/common/card/Card'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { useCalculateRefund, useCreateRefund } from '@/hooks/domain/useFinance'
+import { useDialog } from '@/hooks/useDialog'
 
 interface Props {
     enrollmentId: string
@@ -9,6 +10,7 @@ interface Props {
 }
 
 export function RefundCalculateModal({ enrollmentId, onClose }: Props) {
+    const { alert } = useDialog()
     const {
         data: calcRes,
         isLoading,
@@ -34,7 +36,7 @@ export function RefundCalculateModal({ enrollmentId, onClose }: Props) {
                     setSuccess(true)
                 },
                 onError: (err: any) => {
-                    alert(
+                    void alert(
                         'Lỗi khi tạo yêu cầu: ' + (err.message || 'Thử lại sau')
                     )
                 },

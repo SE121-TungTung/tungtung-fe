@@ -1,11 +1,14 @@
+import type React from 'react'
 import { createContext } from 'react'
+
+export type DialogType = 'info' | 'danger' | 'confirm' | 'success' | 'warning'
 
 export interface DialogOptions {
     title?: string
     message: string
     confirmText?: string
     cancelText?: string
-    type?: 'info' | 'danger' | 'confirm'
+    type?: DialogType
     renderConfirm?: () => React.ReactNode
 }
 

@@ -44,6 +44,9 @@ export default function TeacherKpiDashboard() {
     const { data: subRequests } = useQuery({
         queryKey: ['substitutions', 'list'],
         queryFn: getSubstitutionRequests,
+        enabled: Boolean(
+            user?.id && (user.role === 'teacher' || user.role === 'ta')
+        ),
     })
 
     // 2. Mutations

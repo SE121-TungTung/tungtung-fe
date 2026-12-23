@@ -4,6 +4,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import type { ClassPost, MaterialCategory } from '@/lib/classes'
 import { MATERIAL_CATEGORY_LABELS } from '@/lib/classes'
+import { useDialog } from '@/hooks/useDialog'
 import s from './PostModals.module.css'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -55,6 +56,7 @@ export default function EditPostModal({
     onClose,
     onSubmit,
 }: EditPostModalProps) {
+    const { alert } = useDialog()
     const {
         register,
         handleSubmit,
@@ -115,7 +117,7 @@ export default function EditPostModal({
         setNewFiles((prev) => {
             const merged = [...prev, ...incoming]
             if (keptExistingCount + merged.length > MAX_FILES) {
-                alert(
+                void alert(
                     `Tổng cộng tối đa ${MAX_FILES} tệp. Hiện tại đã giữ lại ${keptExistingCount} tệp cũ.`
                 )
                 return prev

@@ -14,7 +14,7 @@ import {
     declineSubstitution,
     createSubstitutionRequest,
 } from '@/lib/substitutions'
-import { listUsers } from '@/lib/users'
+import { listTeacherDirectory } from '@/lib/users'
 import { useDialog } from '@/hooks/useDialog'
 
 // Reuse views
@@ -40,10 +40,11 @@ export default function TeacherSchedulePage() {
     const [selectedSessionForSub, setSelectedSessionForSub] =
         useState<WeeklySession | null>(null)
 
-    // Fetch teachers list for substitution proposal
+    // Fetch teachers list for substitution proposal (only when modal opens)
     const { data: teachersData } = useQuery({
-        queryKey: ['users', 'teachers', 'list'],
-        queryFn: () => listUsers({ role: 'teacher', limit: 100 }),
+        queryKey: ['users', 'teachers', 'directory'],
+        queryFn: () => listTeacherDirectory({ limit: 100 }),
+        enabled: Boolean(selectedSessionForSub),
         staleTime: 5 * 60 * 1000,
     })
 
@@ -77,7 +78,9 @@ export default function TeacherSchedulePage() {
     const { data: subRequests } = useQuery({
         queryKey: ['substitutions', 'list'],
         queryFn: getSubstitutionRequests,
-        enabled: !!user?.id,
+        enabled: Boolean(
+            user?.id && (user.role === 'teacher' || user.role === 'ta')
+        ),
     })
 
     // Filter incoming requests where this teacher is the target substitute and it is pending their acceptance (ACCEPTED)
@@ -599,7 +602,7 @@ export default function TeacherSchedulePage() {
                     >
                         <SubstitutionRequestModal
                             session={selectedSessionForSub}
-                            teachers={teachersData?.users || []}
+                            teachers={teachersData || []}
                             onClose={() => setSelectedSessionForSub(null)}
                         />
                     </div>

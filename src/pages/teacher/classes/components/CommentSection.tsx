@@ -15,6 +15,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNow } from 'date-fns'
 import { vi } from 'date-fns/locale'
 import { UserAvatar } from '@/components/common/avatar'
+import { useDialog } from '@/hooks/useDialog'
 import {
     type ClassPostComment,
     getPostComments,
@@ -177,6 +178,7 @@ function CommentItem({
     isReply = false,
 }: CommentItemProps) {
     const queryClient = useQueryClient()
+    const { confirm } = useDialog()
     const [isEditing, setIsEditing] = useState(false)
     const [showReplyForm, setShowReplyForm] = useState(false)
 
@@ -307,9 +309,9 @@ function CommentItem({
                         <button
                             type="button"
                             className={`${s.actionBtn} ${s.deleteBtn}`}
-                            onClick={() => {
-                                if (window.confirm('Xóa bình luận này?'))
-                                    deleteMutation.mutate()
+                            onClick={async () => {
+                                const ok = await confirm('Xóa bình luận này?')
+                                if (ok) deleteMutation.mutate()
                             }}
                             disabled={deleteMutation.isPending}
                         >

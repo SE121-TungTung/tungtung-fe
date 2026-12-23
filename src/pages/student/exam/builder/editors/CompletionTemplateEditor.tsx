@@ -10,11 +10,14 @@ import { parseNoteTemplateLines } from '@/components/feature/exams/noteTemplateP
 import {
     buildTableMarkdown,
     extractBlankNumbersFromTemplate,
+    hasPartialBlankToken,
     insertBlankIntoTemplate,
     nextOptionKey,
     parseAcceptedAnswers,
     parseTableFromInstructions,
+    renumberBlankTokensInText,
     serializeAcceptedAnswers,
+    syncBlanksWithQuestions,
     type KeyTextOption,
 } from '../builderSerializers'
 import { IconPlus, IconTrash } from '../BuilderIcons'
@@ -169,24 +172,98 @@ export default function CompletionTemplateEditor({
         onUpdateGroup({ questions: nextQuestions })
     }
 
-    const handleRemoveBlankRow = (qIdx: number) => {
-        const targetNum = qIdx + 1
-        const nextQuestions = group.questions.filter((_, idx) => idx !== qIdx)
-        // Re-number tokens in template cleanly if present
-        let nextTemplate = template.replace(
-            new RegExp(`\\{\\{\\s*${targetNum}\\s*\\}\\}`, 'g'),
-            ''
+    const reindexDefaultQuestionLabels = (
+        questions: QuestionCreatePayload[]
+    ): QuestionCreatePayload[] =>
+        questions.map((q, idx) => {
+            const num = idx + 1
+            return {
+                ...q,
+                title:
+                    q.title && /^Câu \d+$/.test(q.title.trim())
+                        ? `Câu ${num}`
+                        : q.title,
+                question_text: /^Điền vào ô trống số \d+$/.test(
+                    q.question_text.trim()
+                )
+                    ? `Điền vào ô trống số ${num}`
+                    : q.question_text,
+            }
+        })
+
+    const handleTemplateChange = (nextTemplate: string, forceSync = false) => {
+        if (!forceSync && hasPartialBlankToken(nextTemplate)) {
+            updateMetadata({ template: nextTemplate })
+            return
+        }
+
+        const presentNums = extractBlankNumbersFromTemplate(nextTemplate)
+        const { nextQuestions, renumberMap, changed } = syncBlanksWithQuestions(
+            presentNums,
+            group.questions,
+            createBlankQuestion
         )
-        if (nextTemplate !== template) {
-            nextTemplate = nextTemplate.replace(
-                /\{\{\s*(\d+)\s*\}\}/g,
-                (m, n) => {
-                    const parsed = Number.parseInt(n, 10)
-                    if (parsed > targetNum) return `{{${parsed - 1}}}`
-                    return m
-                }
+        const renumberedTemplate = renumberBlankTokensInText(
+            nextTemplate,
+            renumberMap
+        )
+
+        if (!changed && renumberedTemplate === nextTemplate) {
+            updateMetadata({ template: nextTemplate })
+            return
+        }
+
+        if (nextQuestions.length !== group.questions.length) {
+            setDraftAnswers({})
+            setActiveRowIdx((prev) =>
+                prev !== null && prev < nextQuestions.length ? prev : null
             )
         }
+
+        onUpdateGroup({
+            metadata: {
+                ...(group.metadata ?? {}),
+                template: renumberedTemplate,
+            },
+            questions: nextQuestions,
+        })
+    }
+
+    const handleRemoveBlankRow = (qIdx: number) => {
+        const targetNum = qIdx + 1
+        const nextQuestions = reindexDefaultQuestionLabels(
+            group.questions.filter((_, idx) => idx !== qIdx)
+        )
+        setDraftAnswers({})
+        setActiveRowIdx(null)
+
+        const stripAndShift = (text: string): string => {
+            const stripped = text.replace(
+                new RegExp(`\\{\\{\\s*${targetNum}\\s*\\}\\}`, 'g'),
+                ''
+            )
+            return stripped.replace(/\{\{\s*(\d+)\s*\}\}/g, (m, n) => {
+                const parsed = Number.parseInt(n, 10)
+                if (parsed > targetNum) return `{{${parsed - 1}}}`
+                return m
+            })
+        }
+
+        if (layout === 'table') {
+            const nextRows = tableData.rows.map((r) =>
+                r.map((cell) => stripAndShift(cell))
+            )
+            commitTable(
+                tableData.prose,
+                tableData.headers,
+                nextRows,
+                nextQuestions,
+                false
+            )
+            return
+        }
+
+        const nextTemplate = stripAndShift(template)
         onUpdateGroup({
             metadata: {
                 ...(group.metadata ?? {}),
@@ -197,15 +274,17 @@ export default function CompletionTemplateEditor({
     }
 
     const handleSyncFromTemplate = () => {
-        const nums = extractBlankNumbersFromTemplate(template)
-        if (nums.length === 0) return
-        const maxNum = Math.max(...nums)
-        if (maxNum <= group.questions.length) return
-        const nextQuestions = [...group.questions]
-        for (let i = group.questions.length + 1; i <= maxNum; i += 1) {
-            nextQuestions.push(createBlankQuestion(i))
+        if (layout === 'table') {
+            commitTable(
+                tableData.prose,
+                tableData.headers,
+                tableData.rows,
+                undefined,
+                true
+            )
+            return
         }
-        onUpdateGroup({ questions: nextQuestions })
+        handleTemplateChange(template, true)
     }
 
     const handleAddAnswerVariant = (qIdx: number) => {
@@ -238,9 +317,43 @@ export default function CompletionTemplateEditor({
         prose: string,
         headers: string[],
         rows: string[][],
-        nextQuestions?: QuestionCreatePayload[]
+        nextQuestions?: QuestionCreatePayload[],
+        syncQuestions = true
     ) => {
-        const md = buildTableMarkdown(headers, rows)
+        let resolvedRows = rows
+        let resolvedQuestions = nextQuestions
+
+        if (syncQuestions && !nextQuestions) {
+            const combined = rows.flat().join('\n')
+            if (!hasPartialBlankToken(combined)) {
+                const presentNums = extractBlankNumbersFromTemplate(combined)
+                const synced = syncBlanksWithQuestions(
+                    presentNums,
+                    group.questions,
+                    createBlankQuestion
+                )
+                if (synced.changed) {
+                    resolvedRows = rows.map((r) =>
+                        r.map((cell) =>
+                            renumberBlankTokensInText(cell, synced.renumberMap)
+                        )
+                    )
+                    resolvedQuestions = synced.nextQuestions
+                    if (
+                        synced.nextQuestions.length !== group.questions.length
+                    ) {
+                        setDraftAnswers({})
+                        setActiveRowIdx((prev) =>
+                            prev !== null && prev < synced.nextQuestions.length
+                                ? prev
+                                : null
+                        )
+                    }
+                }
+            }
+        }
+
+        const md = buildTableMarkdown(headers, resolvedRows)
         const instructions = prose.trim() ? `${prose.trim()}\n\n${md}` : md
         onUpdateGroup({
             instructions,
@@ -248,7 +361,7 @@ export default function CompletionTemplateEditor({
                 ...(group.metadata ?? {}),
                 completion_layout: 'table',
             },
-            ...(nextQuestions ? { questions: nextQuestions } : {}),
+            ...(resolvedQuestions ? { questions: resolvedQuestions } : {}),
         })
     }
 
@@ -265,7 +378,13 @@ export default function CompletionTemplateEditor({
                 : r
         )
         const nextQuestions = [...group.questions, createBlankQuestion(nextNum)]
-        commitTable(tableData.prose, tableData.headers, nextRows, nextQuestions)
+        commitTable(
+            tableData.prose,
+            tableData.headers,
+            nextRows,
+            nextQuestions,
+            false
+        )
     }
 
     // Word Bank Handlers
@@ -388,9 +507,8 @@ export default function CompletionTemplateEditor({
                         ref={textareaRef}
                         className={s.templateTextarea}
                         value={template}
-                        onChange={(e) =>
-                            updateMetadata({ template: e.target.value })
-                        }
+                        onChange={(e) => handleTemplateChange(e.target.value)}
+                        onBlur={() => handleTemplateChange(template, true)}
                         placeholder={
                             '# The History of Coffee\n## Early origins\n- Originally grown in {{1}}\n- Introduced to Europe in the {{2}} century'
                         }

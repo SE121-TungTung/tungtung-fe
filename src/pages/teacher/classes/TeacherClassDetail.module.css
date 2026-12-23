@@ -300,6 +300,18 @@
     width: 100%;
 }
 
+.tabs :global([role='tablist']) {
+    justify-content: safe center;
+}
+
+.tabs :global([role='tablist']) > :first-child {
+    margin-left: auto;
+}
+
+.tabs :global([role='tablist']) > :last-child {
+    margin-right: auto;
+}
+
 .tabContent {
     width: 100%;
     padding-bottom: var(--space-12);
@@ -373,4 +385,102 @@
     width: 100%;
     height: 200px;
     border-radius: 16px;
+}
+
+/* ─── 2-Tier Sub-Tab Navigation (Glassmorphism) ─────────────────────────── */
+
+.overviewStack {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 100%;
+}
+
+.membersSectionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 16px;
+}
+
+.subTabSection {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+}
+
+.subTabBar {
+    display: inline-flex;
+    align-items: center;
+    align-self: center;
+    gap: 4px;
+    padding: 4px;
+    border-radius: 12px;
+    background: var(--glass-subcard-bg, rgba(255, 255, 255, 0.72));
+    border: 1px solid var(--glass-panel-border, rgba(255, 255, 255, 0.85));
+    box-shadow: var(--glass-panel-shadow, 0 4px 14px rgba(14, 52, 72, 0.06));
+    backdrop-filter: var(--glass-blur, blur(12px));
+    -webkit-backdrop-filter: var(--glass-blur, blur(12px));
+    flex-wrap: wrap;
+}
+
+.subTabBtn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 7px 14px;
+    border-radius: 9px;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    transition:
+        background-color 0.16s ease,
+        color 0.16s ease;
+    white-space: nowrap;
+}
+
+.subTabBtn:hover {
+    color: var(--color-text-primary);
+    background: rgba(23, 86, 118, 0.06);
+}
+
+.subTabBtnActive {
+    background: var(--color-brand-primary);
+    color: #ffffff;
+    font-weight: var(--primitive-font-semibold);
+}
+
+.subTabBtnActive:hover {
+    background: var(--color-brand-primary-hover);
+    color: #ffffff;
+}
+
+:global([data-theme='dark']) .subTabBar {
+    background: rgba(14, 52, 72, 0.62);
+    border-color: rgba(132, 198, 231, 0.22);
+}
+
+:global([data-theme='dark']) .subTabBtn {
+    color: #cbd5e1;
+}
+
+:global([data-theme='dark']) .subTabBtn:hover {
+    color: #ffffff;
+    background: rgba(75, 163, 195, 0.14);
+}
+
+:global([data-theme='dark']) .subTabBtnActive {
+    background: var(--color-brand-primary);
+    color: #ffffff;
+}
+
+:global([data-theme='monochrome']) .subTabBar {
+    background: #ffffff;
+    border-color: #d4d4d4;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
 }

@@ -1,9 +1,7 @@
 import React, { useId, useState, useRef, forwardRef, useCallback } from 'react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import s from './InputField.module.css'
 import FieldMessage from '@/components/common/typography/FieldMessage'
-import MarkdownToolbar from './MarkdownToolbar'
+import RichMarkdownEditor from './RichMarkdownEditor'
 
 import ActionEyeVisable from '@/assets/Action Eye Visible.svg'
 import ActionEyeInvisable from '@/assets/Action Invisible.svg'
@@ -12,9 +10,8 @@ type Variant = 'glass' | 'neutral' | 'soft'
 type Size = 'sm' | 'md' | 'lg'
 type Mode = 'light' | 'dark'
 
-export interface InputFieldProps extends React.InputHTMLAttributes<
-    HTMLInputElement | HTMLTextAreaElement
-> {
+export interface InputFieldProps
+    extends React.InputHTMLAttributes<HTMLInputElement | HTMLTextAreaElement> {
     label?: string
     hint?: string
     error?: string
@@ -29,6 +26,7 @@ export interface InputFieldProps extends React.InputHTMLAttributes<
     rows?: number
     enableMarkdown?: boolean
     markdownExtraActions?: React.ReactNode
+    onTextSelect?: (selectedText: string) => void
 }
 
 const InputField = forwardRef<
@@ -47,6 +45,7 @@ const InputField = forwardRef<
             mode = 'light',
             enableMarkdown = false,
             markdownExtraActions,
+            onTextSelect,
             fullWidth,
             enablePasswordToggle,
             multiline = false,
@@ -67,7 +66,10 @@ const InputField = forwardRef<
         const localTextareaRef = useRef<HTMLTextAreaElement | null>(null)
 
         const [reveal, setReveal] = useState(false)
-        const [isPreview, setIsPreview] = useState(false)
+        const [editorFocusTrigger, setEditorFocusTrigger] = useState(0)
+
+        const useRichEditor = enableMarkdown && multiline
+        const labelId = `${inputId}-label`
 
         const isPassword = type === 'password' && !multiline
         const isFile = type === 'file'
@@ -117,43 +119,6 @@ const InputField = forwardRef<
         const handleTextareaKeyDown = (
             e: React.KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>
         ) => {
-            if (
-                enableMarkdown &&
-                multiline &&
-                !isPreview &&
-                !disabled &&
-                (e.ctrlKey || e.metaKey)
-            ) {
-                const key = e.key.toLowerCase()
-                if (key === 'b' || key === 'i') {
-                    const el = localTextareaRef.current
-                    if (el) {
-                        e.preventDefault()
-                        const start = el.selectionStart ?? 0
-                        const end = el.selectionEnd ?? 0
-                        const cur = String(value ?? '')
-                        const marker = key === 'b' ? '**' : '*'
-                        const placeholder =
-                            key === 'b' ? 'chữ đậm' : 'chữ nghiêng'
-                        const inner = cur.slice(start, end) || placeholder
-                        const nextVal =
-                            cur.slice(0, start) +
-                            marker +
-                            inner +
-                            marker +
-                            cur.slice(end)
-                        emitSyntheticChange(nextVal)
-                        requestAnimationFrame(() => {
-                            localTextareaRef.current?.focus()
-                            localTextareaRef.current?.setSelectionRange(
-                                start + marker.length,
-                                start + marker.length + inner.length
-                            )
-                        })
-                        return
-                    }
-                }
-            }
             onKeyDown?.(e)
         }
 
@@ -175,58 +140,43 @@ const InputField = forwardRef<
             <div className={wrapperClasses}>
                 <div className={s.labelRow}>
                     {label && (
-                        <label htmlFor={inputId} className={s.label}>
+                        <label
+                            id={labelId}
+                            htmlFor={useRichEditor ? undefined : inputId}
+                            className={s.label}
+                            onClick={
+                                useRichEditor
+                                    ? () => setEditorFocusTrigger((c) => c + 1)
+                                    : undefined
+                            }
+                        >
                             {label}
                         </label>
                     )}
-
-                    {enableMarkdown && multiline && (
-                        <div className={s.mdTabs}>
-                            <button
-                                type="button"
-                                className={!isPreview ? s.activeTab : ''}
-                                onClick={() => setIsPreview(false)}
-                            >
-                                Soạn thảo
-                            </button>
-                            <button
-                                type="button"
-                                className={isPreview ? s.activeTab : ''}
-                                onClick={() => setIsPreview(true)}
-                            >
-                                Xem trước
-                            </button>
-                        </div>
-                    )}
                 </div>
 
-                {enableMarkdown && multiline && !isPreview && (
-                    <MarkdownToolbar
-                        textareaRef={localTextareaRef}
+                {useRichEditor ? (
+                    <RichMarkdownEditor
+                        id={inputId}
+                        labelId={label ? labelId : undefined}
                         value={String(value ?? '')}
+                        onChange={emitSyntheticChange}
+                        placeholder={rest.placeholder}
+                        rows={rows}
                         disabled={disabled}
-                        onApply={(nextValue) => emitSyntheticChange(nextValue)}
+                        mode={mode}
                         extraActions={markdownExtraActions}
+                        onTextSelect={onTextSelect}
+                        focusTrigger={editorFocusTrigger}
                     />
-                )}
+                ) : (
+                    <div className={s.inputContainer}>
+                        {leftIcon && (
+                            <span className={[s.icon, s.prefix].join(' ')}>
+                                {leftIcon}
+                            </span>
+                        )}
 
-                <div className={s.inputContainer}>
-                    {leftIcon && !isPreview && (
-                        <span className={[s.icon, s.prefix].join(' ')}>
-                            {leftIcon}
-                        </span>
-                    )}
-
-                    {isPreview && enableMarkdown && multiline ? (
-                        <div
-                            className={`${s.input} ${s.previewArea}`}
-                            style={{ minHeight: `${rows * 24}px` }}
-                        >
-                            <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                {String(value || '')}
-                            </ReactMarkdown>
-                        </div>
-                    ) : (
                         <InputComponent
                             id={inputId}
                             ref={setCombinedRef}
@@ -239,36 +189,39 @@ const InputField = forwardRef<
                             disabled={disabled}
                             {...rest}
                         />
-                    )}
 
-                    {/* Toggle Password Icon */}
-                    {isPassword && enablePasswordToggle && !multiline ? (
-                        <button
-                            type="button"
-                            className={[s.icon, s.suffix, s.toggleBtn].join(
-                                ' '
-                            )}
-                            onClick={() => setReveal(!reveal)}
-                            tabIndex={-1}
-                        >
-                            <img
-                                src={
-                                    reveal
-                                        ? ActionEyeVisable
-                                        : ActionEyeInvisable
-                                }
-                                alt={reveal ? 'Hide password' : 'Show password'}
-                            />
-                        </button>
-                    ) : (
-                        rightIcon &&
-                        !isPreview && (
-                            <span className={[s.icon, s.suffix].join(' ')}>
-                                {rightIcon}
-                            </span>
-                        )
-                    )}
-                </div>
+                        {/* Toggle Password Icon */}
+                        {isPassword && enablePasswordToggle && !multiline ? (
+                            <button
+                                type="button"
+                                className={[s.icon, s.suffix, s.toggleBtn].join(
+                                    ' '
+                                )}
+                                onClick={() => setReveal(!reveal)}
+                                tabIndex={-1}
+                            >
+                                <img
+                                    src={
+                                        reveal
+                                            ? ActionEyeVisable
+                                            : ActionEyeInvisable
+                                    }
+                                    alt={
+                                        reveal
+                                            ? 'Hide password'
+                                            : 'Show password'
+                                    }
+                                />
+                            </button>
+                        ) : (
+                            rightIcon && (
+                                <span className={[s.icon, s.suffix].join(' ')}>
+                                    {rightIcon}
+                                </span>
+                            )
+                        )}
+                    </div>
+                )}
 
                 {error ? (
                     <FieldMessage

@@ -78,7 +78,7 @@
 .mainContent {
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 16px;
     min-width: 0;
 }
 
@@ -124,29 +124,47 @@
 .statusBadge {
     display: inline-flex;
     align-items: center;
-    padding: 4px 11px;
+    gap: 6px;
+    height: 24px;
+    padding: 0 10px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: var(--primitive-font-semibold);
+    line-height: 1;
+    border: 1px solid transparent;
+    white-space: nowrap;
+}
+
+.statusBadge::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    flex-shrink: 0;
 }
 
 .badgePending {
-    background: rgba(214, 40, 57, 0.12);
+    background: rgba(214, 40, 57, 0.1);
+    border-color: rgba(214, 40, 57, 0.24);
     color: var(--color-brand-secondary);
 }
 
 .badgeGraded {
-    background: rgba(75, 163, 195, 0.18);
-    color: #175676;
+    background: rgba(36, 132, 181, 0.12);
+    border-color: rgba(36, 132, 181, 0.26);
+    color: var(--color-brand-primary);
 }
 
 :global([data-theme='dark']) .badgePending {
-    background: rgba(214, 40, 57, 0.22);
+    background: rgba(214, 40, 57, 0.2);
+    border-color: rgba(251, 113, 133, 0.34);
     color: #fb7185;
 }
 
 :global([data-theme='dark']) .badgeGraded {
-    background: rgba(75, 163, 195, 0.22);
+    background: rgba(75, 163, 195, 0.2);
+    border-color: rgba(75, 163, 195, 0.34);
     color: #7dd3fc;
 }
 
@@ -176,37 +194,14 @@
 .questionsList {
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: 16px;
 }
 
 .feedbackHeading {
-    margin: 0 0 12px;
+    margin: 0 0 10px;
     font-size: 15px;
     font-weight: var(--primitive-font-semibold);
     color: var(--color-text-primary);
-}
-
-.feedbackTextarea {
-    width: 100%;
-    padding: 14px 16px;
-    border: 1px solid var(--glass-panel-border);
-    border-radius: 12px;
-    background: var(--glass-subcard-bg);
-    color: var(--color-text-primary);
-    font-family: inherit;
-    font-size: 14.5px;
-    line-height: 1.6;
-    transition: border-color 0.15s ease;
-}
-
-.feedbackTextarea:focus {
-    outline: none;
-    border-color: var(--color-brand-primary);
-}
-
-.feedbackTextarea:disabled {
-    opacity: 0.7;
-    cursor: not-allowed;
 }
 
 .actions {

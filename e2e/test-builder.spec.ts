@@ -1,4 +1,4 @@
-﻿import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { collectPageErrors, loginViaApi } from './helpers'
 
 async function addReadingPart2WithGroups(page: Page) {
@@ -139,14 +139,20 @@ test.describe('Test builder (/teacher/tests/create)', () => {
         await expect(dialog).toHaveCount(0)
     })
 
-    test('markdown toolbar wraps selected text in bold', async ({ page }) => {
+    test('rich editor formats selected text in bold visually without raw markdown', async ({
+        page,
+    }) => {
         const instructions = page.getByLabel('Hướng dẫn làm bài', {
             exact: true,
         })
-        await instructions.fill('hello')
-        await instructions.selectText()
-        await page.getByRole('button', { name: 'In đậm' }).first().click()
-        await expect(instructions).toHaveValue('**hello**')
+        await instructions.click()
+        await page.keyboard.type('hello')
+        await page.keyboard.press('Control+a')
+        const boldBtn = page.getByRole('button', { name: 'In đậm' }).first()
+        await boldBtn.click()
+        await expect(instructions.locator('strong')).toHaveText('hello')
+        await expect(instructions).not.toContainText('**')
+        await expect(boldBtn).toHaveAttribute('aria-pressed', 'true')
     })
 
     test('question editors adapt to question type (TFNG segmented + MCQ options)', async ({
@@ -182,5 +188,43 @@ test.describe('Test builder (/teacher/tests/create)', () => {
         await expect(
             page.getByRole('button', { name: 'Thêm lựa chọn' }).first()
         ).toBeVisible()
+    })
+
+    test('select options and labels filter dynamically by test type and skill', async ({
+        page,
+    }) => {
+        await page.getByLabel('Loại bài thi').selectOption('ielts_full')
+        const skillOptions = await page
+            .getByLabel('Kỹ năng')
+            .first()
+            .locator('option:not([disabled])')
+            .evaluateAll((els) =>
+                els.map((el) => (el as HTMLOptionElement).value)
+            )
+        expect(skillOptions).toEqual([
+            'reading',
+            'listening',
+            'writing',
+            'speaking',
+        ])
+
+        await page.getByLabel('Kỹ năng').first().selectOption('writing')
+        await expect(page.getByLabel('Tiêu đề đề viết').first()).toBeVisible()
+        await expect(
+            page.getByLabel('Đề bài viết (Writing Prompt)').first()
+        ).toBeVisible()
+
+        await page
+            .getByRole('button', { name: 'Thêm nhóm câu hỏi' })
+            .first()
+            .click()
+        const qTypeValues = await page
+            .getByLabel('Dạng câu hỏi')
+            .first()
+            .locator('option:not([disabled])')
+            .evaluateAll((els) =>
+                els.map((el) => (el as HTMLOptionElement).value)
+            )
+        expect(qTypeValues).toEqual(['writing_task_1', 'writing_task_2'])
     })
 })

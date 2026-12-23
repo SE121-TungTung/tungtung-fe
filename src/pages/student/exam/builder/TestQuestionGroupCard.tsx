@@ -11,11 +11,8 @@ import {
     SkillArea,
     type QuestionGroupCreatePayload,
 } from '@/types/test.types'
-import {
-    getQuestionTypeLabel,
-    type SelectedPassageSnippet,
-    type TestBuilderActions,
-} from './types'
+import { getGroupCopy, getQuestionTypesForSkill } from './builderPresets'
+import { type SelectedPassageSnippet, type TestBuilderActions } from './types'
 import {
     IconArrowDown,
     IconArrowUp,
@@ -98,6 +95,8 @@ export default function TestQuestionGroupCard({
         group.question_type === QuestionType.SPEAKING_PART_3
     const groupId = `section-${sIndex}-part-${pIndex}-group-${gIndex}`
     const qType = group.question_type
+    const groupCopy = getGroupCopy(qType)
+    const questionTypeOptions = getQuestionTypesForSkill(skillArea, qType)
 
     const isCompletionTemplate =
         qType === QuestionType.NOTE_COMPLETION ||
@@ -429,7 +428,7 @@ export default function TestQuestionGroupCard({
                             name: e.target.value,
                         })
                     }
-                    placeholder="VD: Questions 1-5"
+                    placeholder={groupCopy.namePlaceholder}
                 />
 
                 <SelectField
@@ -439,10 +438,7 @@ export default function TestQuestionGroupCard({
                     onChange={(e) =>
                         handleGroupTypeChange(e.target.value as QuestionType)
                     }
-                    options={Object.values(QuestionType).map((type) => ({
-                        label: getQuestionTypeLabel(type),
-                        value: type,
-                    }))}
+                    options={questionTypeOptions}
                 />
 
                 {isMcq && (
@@ -488,7 +484,7 @@ export default function TestQuestionGroupCard({
                         })
                     }
                     className={s.fullWidth}
-                    placeholder="VD: Choose NO MORE THAN TWO WORDS from the passage..."
+                    placeholder={groupCopy.instructionsPlaceholder}
                 />
             </div>
 

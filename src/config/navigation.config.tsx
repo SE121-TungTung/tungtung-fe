@@ -265,6 +265,12 @@ const adminNavItems: AppNavItem[] = [
                 href: '/admin/classes',
             },
             {
+                id: 'manage-tests',
+                label: 'Quản lý đề thi',
+                href: '/teacher/tests',
+                allowedRoles: ['office_admin', 'center_admin', 'system_admin'],
+            },
+            {
                 id: 'schedules',
                 label: 'Quản lý lịch học',
                 href: '/admin/schedule',
@@ -446,6 +452,12 @@ const systemAdminNavItems: AppNavItem[] = [
                 id: 'classes',
                 label: 'Quản lý lớp học',
                 href: '/admin/classes',
+            },
+            {
+                id: 'manage-tests',
+                label: 'Quản lý đề thi',
+                href: '/teacher/tests',
+                allowedRoles: ['office_admin', 'center_admin', 'system_admin'],
             },
             {
                 id: 'schedules',

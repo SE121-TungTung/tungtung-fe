@@ -295,14 +295,7 @@ export default function GradingQuestionCard({
                             {!readOnly && (
                                 <button
                                     type="button"
-                                    className={s.feedbackToggle}
-                                    style={{
-                                        width: 'auto',
-                                        margin: 0,
-                                        padding: '5px 12px',
-                                        fontSize: 12.5,
-                                        fontWeight: 600,
-                                    }}
+                                    className={s.applyAiBtn}
                                     onClick={() =>
                                         onUpdate({
                                             ...(aiPoints !== null
@@ -417,25 +410,46 @@ export default function GradingQuestionCard({
                     <button
                         type="button"
                         className={s.feedbackToggle}
+                        aria-expanded={showFeedback}
                         onClick={() => setShowFeedback(!showFeedback)}
                     >
-                        {showFeedback
-                            ? 'Ẩn nhận xét chi tiết'
-                            : 'Hiện / thêm nhận xét chi tiết'}
+                        <svg
+                            width="14"
+                            height="14"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                            className={`${s.toggleChevron} ${showFeedback ? s.toggleChevronOpen : ''}`}
+                        >
+                            <polyline points="6 9 12 15 18 9" />
+                        </svg>
+                        <span>
+                            {showFeedback
+                                ? 'Ẩn nhận xét chi tiết'
+                                : 'Hiện / thêm nhận xét chi tiết'}
+                        </span>
                     </button>
 
                     {showFeedback && (
-                        <InputField
-                            label="Nhận xét"
-                            multiline
-                            value={grade?.teacher_feedback || ''}
-                            onChange={(e) =>
-                                onUpdate({ teacher_feedback: e.target.value })
-                            }
-                            placeholder="Nhập nhận xét cho học sinh..."
-                            rows={4}
-                            disabled={readOnly}
-                        />
+                        <div className={s.feedbackFieldWrap}>
+                            <InputField
+                                label="Nhận xét"
+                                multiline
+                                value={grade?.teacher_feedback || ''}
+                                onChange={(e) =>
+                                    onUpdate({
+                                        teacher_feedback: e.target.value,
+                                    })
+                                }
+                                placeholder="Nhập nhận xét cho học sinh..."
+                                rows={4}
+                                disabled={readOnly}
+                            />
+                        </div>
                     )}
                 </div>
 

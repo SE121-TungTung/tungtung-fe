@@ -8,7 +8,11 @@ import type {
     PassageCreatePayload,
     TestTeacher,
 } from '@/types/test.types'
-import { SkillArea, QuestionType, DifficultyLevel } from '@/types/test.types'
+import { SkillArea, DifficultyLevel } from '@/types/test.types'
+import {
+    getDefaultGroupNameForSkill,
+    getDefaultQuestionTypeForSkill,
+} from '@/pages/student/exam/builder/builderPresets'
 
 export const useEditTest = (testId: string) => {
     const generateId = useCallback(
@@ -245,7 +249,7 @@ export const useEditTest = (testId: string) => {
                             name: `Part ${section.parts.length + 1}`,
                             order_number: section.parts.length + 1,
                             passage: {
-                                title: `Part ${section.parts.length + 1} Passage`,
+                                title: '',
                                 content_type: contentType,
                                 text_content: '',
                             },
@@ -372,16 +376,23 @@ export const useEditTest = (testId: string) => {
                     ...section,
                     parts: section.parts.map((part, pi) => {
                         if (pi !== pIdx) return part
+                        const nextGroupIndex = part.question_groups.length
                         return {
                             ...part,
                             question_groups: [
                                 ...part.question_groups,
                                 {
                                     id: generateId(),
-                                    name: `Questions ${part.question_groups.length * 5 + 1}-${(part.question_groups.length + 1) * 5}`,
-                                    order_number:
-                                        part.question_groups.length + 1,
-                                    question_type: QuestionType.SHORT_ANSWER,
+                                    name: getDefaultGroupNameForSkill(
+                                        section.skill_area,
+                                        nextGroupIndex
+                                    ),
+                                    order_number: nextGroupIndex + 1,
+                                    question_type:
+                                        getDefaultQuestionTypeForSkill(
+                                            section.skill_area,
+                                            nextGroupIndex
+                                        ),
                                     questions: [],
                                 },
                             ],

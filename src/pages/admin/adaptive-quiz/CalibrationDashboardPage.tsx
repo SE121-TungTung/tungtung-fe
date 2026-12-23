@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react'
 import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
 import type { CalibrationStats, QuestionIRT } from '@/types/adaptive-quiz'
+import { useDialog } from '@/hooks/useDialog'
 import {
     CheckCircleIcon,
     XCircleIcon,
@@ -10,6 +11,7 @@ import {
 import styles from './CalibrationDashboardPage.module.css'
 
 export const CalibrationDashboardPage: React.FC = () => {
+    const { alert, confirm } = useDialog()
     const [stats, setStats] = useState<CalibrationStats | null>(null)
     const [questions, setQuestions] = useState<QuestionIRT[]>([])
     const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -62,19 +64,24 @@ export const CalibrationDashboardPage: React.FC = () => {
     }, [skillFilter, calibratedFilter, searchQuery, page])
 
     const handleTriggerBatchCalibration = async () => {
-        const confirmed = window.confirm(
-            'Hệ thống sẽ chạy thuật toán EM / Joint Maximum Likelihood để hiệu chỉnh lại toàn bộ câu hỏi có tối thiểu 30 lượt làm bài. Bạn có muốn tiếp tục?'
-        )
+        const confirmed = await confirm({
+            title: 'Chạy hiệu chuẩn IRT',
+            message:
+                'Hệ thống sẽ chạy thuật toán EM / Joint Maximum Likelihood để hiệu chỉnh lại toàn bộ câu hỏi có tối thiểu 30 lượt làm bài. Bạn có muốn tiếp tục?',
+            confirmText: 'Tiếp tục',
+            cancelText: 'Hủy',
+            type: 'warning',
+        })
         if (!confirmed) return
 
         setIsCalibrating(true)
         try {
             await adaptiveQuizApi.triggerBatchCalibration(30)
-            alert('Khởi chạy tiến trình hiệu chuẩn IRT thành công!')
+            await alert('Khởi chạy tiến trình hiệu chuẩn IRT thành công!')
             loadData()
         } catch (err) {
             console.error('Calibration failed', err)
-            alert('Lỗi khi kích hoạt hiệu chuẩn')
+            await alert('Lỗi khi kích hoạt hiệu chuẩn')
         } finally {
             setIsCalibrating(false)
         }
@@ -102,7 +109,7 @@ export const CalibrationDashboardPage: React.FC = () => {
             loadData()
         } catch (err) {
             console.error('Failed to update question IRT', err)
-            alert('Không thể lưu tham số IRT')
+            await alert('Không thể lưu tham số IRT')
         } finally {
             setIsSaving(false)
         }

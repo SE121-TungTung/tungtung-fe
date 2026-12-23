@@ -9,6 +9,7 @@ import {
     type DetailedQuestionExplanation,
     type QuestionCreatePayload,
 } from '@/types/test.types'
+import { getGroupCopy } from './builderPresets'
 import type { SelectedPassageSnippet, TestBuilderActions } from './types'
 import type { KeyTextOption } from './builderSerializers'
 import QuestionAnswerEditor from './editors/QuestionAnswerEditor'
@@ -86,9 +87,9 @@ export default function TestQuestionCard({
 
     const hasSavedAuthoring = Boolean(
         question.explanation?.trim() ||
-        existingStructured?.evidence_quote?.trim() ||
-        existingStructured?.why_correct?.trim() ||
-        existingStructured?.exam_tip?.trim()
+            existingStructured?.evidence_quote?.trim() ||
+            existingStructured?.why_correct?.trim() ||
+            existingStructured?.exam_tip?.trim()
     )
 
     const [authoringOpen, setAuthoringOpen] = useState(hasSavedAuthoring)
@@ -381,6 +382,10 @@ export default function TestQuestionCard({
                         required={true}
                         multiline={true}
                         value={question.question_text}
+                        placeholder={
+                            getGroupCopy(question.question_type)
+                                .questionTextPlaceholder
+                        }
                         onChange={(e) =>
                             updateQuestion({ question_text: e.target.value })
                         }

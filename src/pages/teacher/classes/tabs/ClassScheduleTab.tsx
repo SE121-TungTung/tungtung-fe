@@ -20,7 +20,8 @@ interface ClassScheduleTabProps {
     onGenerateQr: (sessionId: string) => void
     onOpenQrModal: (session: any) => void
     onOpenSubstitutionModal: (session: any) => void
-    onOpenAttendanceModal: (sessionId: string) => void
+    onOpenAttendanceModal: (session: any) => void
+    onOpenPersonalSchedule?: () => void
 }
 
 export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
@@ -41,11 +42,82 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
     onOpenQrModal,
     onOpenSubstitutionModal,
     onOpenAttendanceModal,
+    onOpenPersonalSchedule,
 }) => {
     if (subTab === 'schedule') {
         return (
             <div style={{ width: '100%', textAlign: 'left' }}>
                 <div className={s.card}>
+                    <div
+                        role="note"
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                            gap: '12px',
+                            marginBottom: '20px',
+                            padding: '12px 14px',
+                            borderRadius: '12px',
+                            fontSize: '13px',
+                            lineHeight: 1.45,
+                            color: 'var(--color-brand-primary, #175676)',
+                            background: 'rgba(36, 132, 181, 0.08)',
+                            border: '1px solid rgba(36, 132, 181, 0.2)',
+                        }}
+                    >
+                        <div
+                            style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                flex: 1,
+                                minWidth: '220px',
+                            }}
+                        >
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                                style={{ flexShrink: 0 }}
+                            >
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="12" y1="16" x2="12" y2="12" />
+                                <line x1="12" y1="8" x2="12.01" y2="8" />
+                            </svg>
+                            <span>
+                                Lịch học khung do Admin quản lý để xếp thời khóa
+                                biểu toàn trung tâm. Giáo viên có thể đăng ký
+                                lịch bận cá nhân hoặc gửi yêu cầu dạy thế theo
+                                từng buổi.
+                            </span>
+                        </div>
+                        {onOpenPersonalSchedule && (
+                            <button
+                                type="button"
+                                onClick={onOpenPersonalSchedule}
+                                style={{
+                                    padding: '6px 12px',
+                                    borderRadius: '8px',
+                                    border: '1px solid rgba(23, 86, 118, 0.3)',
+                                    background: 'rgba(255, 255, 255, 0.85)',
+                                    color: 'var(--color-brand-primary, #175676)',
+                                    fontSize: '12.5px',
+                                    fontWeight: 600,
+                                    cursor: 'pointer',
+                                    whiteSpace: 'nowrap',
+                                }}
+                            >
+                                Lịch bận cá nhân
+                            </button>
+                        )}
+                    </div>
                     <p style={{ fontWeight: 600, marginBottom: 12 }}>
                         Lịch học mong muốn:
                     </p>
@@ -170,9 +242,14 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
                         {paginatedSessions.map((session: any) => {
                             const sessionDate = new Date(session.session_date)
                             const now = new Date()
+                            const normalizedStatus = String(
+                                session.status || ''
+                            ).toLowerCase()
+                            const isSessionEnded =
+                                normalizedStatus === 'completed' ||
+                                normalizedStatus === 'cancelled'
                             const isCompleted =
-                                session.status === 'completed' ||
-                                session.attendance_taken
+                                isSessionEnded || session.attendance_taken
                             const isQrActive =
                                 session.qr_token &&
                                 session.qr_expires_at &&
@@ -323,6 +400,7 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
                                         {/* QR Code Actions */}
                                         {isQrActive ? (
                                             <button
+                                                type="button"
                                                 onClick={() =>
                                                     onOpenQrModal(session)
                                                 }
@@ -340,29 +418,33 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
                                                 Xem mã QR
                                             </button>
                                         ) : (
-                                            <button
-                                                onClick={() =>
-                                                    onGenerateQr(session.id)
-                                                }
-                                                disabled={isGeneratingQr}
-                                                style={{
-                                                    padding: '8px 14px',
-                                                    borderRadius: '8px',
-                                                    border: '1px solid #cbd5e1',
-                                                    backgroundColor: '#fff',
-                                                    color: '#334155',
-                                                    fontSize: '13px',
-                                                    fontWeight: '600',
-                                                    cursor: 'pointer',
-                                                }}
-                                            >
-                                                Tạo mã QR
-                                            </button>
+                                            !isSessionEnded && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        onGenerateQr(session.id)
+                                                    }
+                                                    disabled={isGeneratingQr}
+                                                    style={{
+                                                        padding: '8px 14px',
+                                                        borderRadius: '8px',
+                                                        border: '1px solid #cbd5e1',
+                                                        backgroundColor: '#fff',
+                                                        color: '#334155',
+                                                        fontSize: '13px',
+                                                        fontWeight: '600',
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    Tạo mã QR
+                                                </button>
+                                            )
                                         )}
 
                                         {/* Substitution Action */}
                                         {!isCompleted && (
                                             <button
+                                                type="button"
                                                 onClick={() =>
                                                     onOpenSubstitutionModal(
                                                         session
@@ -384,23 +466,39 @@ export const ClassScheduleTab: React.FC<ClassScheduleTabProps> = ({
                                         )}
 
                                         <button
+                                            type="button"
                                             onClick={() =>
-                                                onOpenAttendanceModal(
-                                                    session.id
-                                                )
+                                                onOpenAttendanceModal(session)
                                             }
-                                            style={{
-                                                padding: '8px 14px',
-                                                borderRadius: '8px',
-                                                border: 'none',
-                                                backgroundColor: '#4f46e5',
-                                                color: '#fff',
-                                                fontSize: '13px',
-                                                fontWeight: '600',
-                                                cursor: 'pointer',
-                                            }}
+                                            style={
+                                                isSessionEnded
+                                                    ? {
+                                                          padding: '8px 14px',
+                                                          borderRadius: '8px',
+                                                          border: '1px solid rgba(23, 86, 118, 0.3)',
+                                                          backgroundColor:
+                                                              'rgba(23, 86, 118, 0.06)',
+                                                          color: 'var(--color-brand-primary, #175676)',
+                                                          fontSize: '13px',
+                                                          fontWeight: '600',
+                                                          cursor: 'pointer',
+                                                      }
+                                                    : {
+                                                          padding: '8px 14px',
+                                                          borderRadius: '8px',
+                                                          border: 'none',
+                                                          backgroundColor:
+                                                              'var(--color-brand-primary, #175676)',
+                                                          color: '#fff',
+                                                          fontSize: '13px',
+                                                          fontWeight: '600',
+                                                          cursor: 'pointer',
+                                                      }
+                                            }
                                         >
-                                            Điểm danh
+                                            {isSessionEnded
+                                                ? 'Ghi chú'
+                                                : 'Điểm danh'}
                                         </button>
                                     </div>
                                 </div>

@@ -9,8 +9,10 @@ import {
     DifficultyLevel,
     type TestSectionPartCreatePayload,
 } from '@/types/test.types'
+import { DIFFICULTY_LEVEL_OPTIONS, getPartCopy } from './builderPresets'
 import {
     resolvePassageSelectionSnippet,
+    resolvePassageSnippetFromText,
     type SelectedPassageSnippet,
     type TestBuilderActions,
 } from './types'
@@ -96,6 +98,7 @@ export default function TestPartCard({
 
     const passageContent = part.passage?.text_content || ''
     const passageTitle = part.passage?.title || part.name
+    const partCopy = getPartCopy(skillArea)
     const questionCount = part.question_groups.reduce(
         (sum, g) => sum + g.questions.length,
         0
@@ -103,9 +106,9 @@ export default function TestPartCard({
 
     const hasError = Boolean(
         errorTargetIds &&
-        Array.from(errorTargetIds).some(
-            (id) => id === partId || id.startsWith(`${partId}-`)
-        )
+            Array.from(errorTargetIds).some(
+                (id) => id === partId || id.startsWith(`${partId}-`)
+            )
     )
 
     const handlePassageSelection = (
@@ -213,6 +216,7 @@ export default function TestPartCard({
                     type="text"
                     mode={mode}
                     value={part.name}
+                    placeholder={partCopy.namePlaceholder}
                     onChange={(e) =>
                         actions.updatePart(sIndex, pIndex, {
                             name: e.target.value,
@@ -221,7 +225,7 @@ export default function TestPartCard({
                 />
 
                 <InputField
-                    label="Tiêu đề bài đọc / đoạn nghe"
+                    label={partCopy.titleLabel}
                     type="text"
                     mode={mode}
                     value={part.passage?.title || ''}
@@ -230,7 +234,7 @@ export default function TestPartCard({
                             title: e.target.value,
                         })
                     }
-                    placeholder="VD: The History of Coffee"
+                    placeholder={partCopy.titlePlaceholder}
                 />
 
                 <InputField
@@ -243,7 +247,7 @@ export default function TestPartCard({
                             topic: e.target.value,
                         })
                     }
-                    placeholder="VD: Môi trường, Công nghệ"
+                    placeholder={partCopy.topicPlaceholder}
                 />
 
                 <SelectField
@@ -257,26 +261,13 @@ export default function TestPartCard({
                             difficulty_level: e.target.value as DifficultyLevel,
                         })
                     }
-                    options={Object.values(DifficultyLevel).map((level) => ({
-                        label:
-                            level.charAt(0).toUpperCase() +
-                            level.slice(1).replace(/_/g, ' '),
-                        value: level,
-                    }))}
+                    options={DIFFICULTY_LEVEL_OPTIONS}
                 />
 
                 <InputField
                     className={s.fullWidth}
                     mode={mode}
-                    label={
-                        skillArea === SkillArea.LISTENING
-                            ? 'Bản chép lời (Audio Script)'
-                            : skillArea === SkillArea.SPEAKING
-                              ? 'Nội dung gợi ý nói (Cue Card)'
-                              : skillArea === SkillArea.WRITING
-                                ? 'Đề bài viết (Writing Prompt)'
-                                : 'Đoạn văn đọc (Reading Passage)'
-                    }
+                    label={partCopy.contentLabel}
                     enableMarkdown={true}
                     required={true}
                     value={part.passage?.text_content || ''}
@@ -289,15 +280,18 @@ export default function TestPartCard({
                     onSelect={handlePassageSelection}
                     onMouseUp={handlePassageSelection}
                     onKeyUp={handlePassageSelection}
+                    onTextSelect={(text) => {
+                        const snippet = resolvePassageSnippetFromText(
+                            passageContent,
+                            text
+                        )
+                        if (snippet) {
+                            setSelectedSnippet(snippet)
+                        }
+                    }}
                     multiline={true}
                     rows={6}
-                    placeholder={
-                        skillArea === SkillArea.LISTENING
-                            ? 'Nhập nội dung audio script...'
-                            : skillArea === SkillArea.SPEAKING
-                              ? 'Nhập nội dung cue card...'
-                              : 'Nhập đoạn văn reading...'
-                    }
+                    placeholder={partCopy.contentPlaceholder}
                 />
 
                 {selectedSnippet && (
@@ -411,7 +405,7 @@ export default function TestPartCard({
                                 <span className={s.filePickerText}>
                                     {imageFile
                                         ? imageFile.name
-                                        : 'Tải ảnh minh họa (Biểu đồ / Sơ đồ)'}
+                                        : partCopy.imageUploadLabel}
                                 </span>
                                 <input
                                     type="file"
@@ -478,6 +472,7 @@ export default function TestPartCard({
                     enableMarkdown={true}
                     mode={mode}
                     value={part.instructions || ''}
+                    placeholder={partCopy.instructionsPlaceholder}
                     multiline={true}
                     onChange={(e) =>
                         actions.updatePart(sIndex, pIndex, {

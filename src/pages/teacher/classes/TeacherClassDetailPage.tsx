@@ -21,7 +21,7 @@ import {
     type ClassPost,
     type MaterialCategory,
 } from '@/lib/classes'
-import { getMyClasses, listUsers } from '@/lib/users'
+import { getMyClasses, listTeacherDirectory } from '@/lib/users'
 import { type ClassMember } from '@/components/common/card/MemberCard'
 import { useDialog } from '@/hooks/useDialog'
 import {
@@ -69,6 +69,15 @@ export default function TeacherClassDetailPage() {
     const queryClient = useQueryClient()
 
     const [activeTab, setActiveTab] = useState('overview')
+    const [contentSubTab, setContentSubTab] = useState<'feed' | 'materials'>(
+        'feed'
+    )
+    const [scheduleSubTab, setScheduleSubTab] = useState<
+        'sessions' | 'schedule'
+    >('sessions')
+    const [analyticsSubTab, setAnalyticsSubTab] = useState<
+        'reports' | 'streak'
+    >('reports')
     const [searchTerm, setSearchTerm] = useState('')
     const [attendanceFilter, setAttendanceFilter] = useState('all')
     const [timeFilter, setTimeFilter] = useState('all')
@@ -96,7 +105,7 @@ export default function TeacherClassDetailPage() {
 
     // Modal states
     const [selectedSessionForAttendance, setSelectedSessionForAttendance] =
-        useState<string | null>(null)
+        useState<any | null>(null)
     const [selectedSessionForQr, setSelectedSessionForQr] = useState<
         any | null
     >(null)
@@ -122,10 +131,11 @@ export default function TeacherClassDetailPage() {
         enabled: !!classId,
     })
 
-    // 3. Fetch Teachers list
+    // 3. Fetch Teachers list (only when opening substitution modal)
     const { data: teachersData } = useQuery({
-        queryKey: ['users', 'teachers', 'list'],
-        queryFn: () => listUsers({ role: 'teacher', limit: 100 }),
+        queryKey: ['users', 'teachers', 'directory'],
+        queryFn: () => listTeacherDirectory({ limit: 100 }),
+        enabled: Boolean(selectedSessionForSub),
         staleTime: 5 * 60 * 1000,
     })
 
@@ -141,20 +151,26 @@ export default function TeacherClassDetailPage() {
             !!classId &&
             ((classDetail?.status === 'completed' &&
                 activeTab === 'certificates') ||
-                activeTab === 'reports'),
+                (activeTab === 'analytics' && analyticsSubTab === 'reports')),
     })
 
     // 5. Fetch Attendance & Student Stats
     const { data: attendanceStats, isLoading: isLoadingAttendance } = useQuery({
         queryKey: ['class-attendance-stats', classId],
         queryFn: () => getClassAttendanceStats(classId!),
-        enabled: !!classId && activeTab === 'reports',
+        enabled:
+            !!classId &&
+            activeTab === 'analytics' &&
+            analyticsSubTab === 'reports',
     })
 
     const { data: studentStats, isLoading: isLoadingStudentStats } = useQuery({
         queryKey: ['class-student-stats', classId],
         queryFn: () => getStudentAttendanceStats(classId!),
-        enabled: !!classId && activeTab === 'reports',
+        enabled:
+            !!classId &&
+            activeTab === 'analytics' &&
+            analyticsSubTab === 'reports',
     })
 
     // 6. Fetch My Classes
@@ -389,13 +405,9 @@ export default function TeacherClassDetailPage() {
     const tabItems = useMemo<TabItem[]>(() => {
         const items: TabItem[] = [
             { label: 'Tổng quan', value: 'overview' },
-            { label: 'Bảng tin & Tài liệu', value: 'feed' },
-            { label: 'Kho học liệu', value: 'materials' },
-            { label: 'Thành viên', value: 'members' },
-            { label: 'Buổi học & Điểm danh', value: 'sessions' },
-            { label: 'Lịch học (Khung)', value: 'schedule' },
-            { label: 'Báo cáo & Thống kê', value: 'reports' },
-            { label: 'Tiến độ & Chuỗi', value: 'streak' },
+            { label: 'Bảng tin & Học liệu', value: 'content' },
+            { label: 'Lịch học & Điểm danh', value: 'schedule' },
+            { label: 'Báo cáo & Tiến độ', value: 'analytics' },
         ]
         if (classDetail?.status === 'completed') {
             items.push({ label: 'Chứng chỉ', value: 'certificates' })
@@ -629,75 +641,199 @@ export default function TeacherClassDetailPage() {
                 }}
             >
                 {activeTab === 'overview' && (
-                    <ClassOverviewTab classDetail={classDetail} />
+                    <div className={s.overviewStack}>
+                        <ClassOverviewTab classDetail={classDetail} />
+                        <div className={s.card}>
+                            <div className={s.membersSectionHeader}>
+                                <h3
+                                    className={s.sectionTitle}
+                                    style={{ margin: 0 }}
+                                >
+                                    Thành viên lớp (
+                                    {
+                                        classMembers.filter(
+                                            (m) => m.role === 'student'
+                                        ).length
+                                    }
+                                    )
+                                </h3>
+                            </div>
+                            <ClassMembersTab
+                                searchTerm={searchTerm}
+                                setSearchTerm={setSearchTerm}
+                                classMembers={classMembers}
+                            />
+                        </div>
+                    </div>
                 )}
 
-                {activeTab === 'feed' && (
-                    <ClassPostsFeedTab
-                        posts={postsData?.data ?? []}
-                        postsLoading={postsLoading}
-                        postType={postType}
-                        setPostType={setPostType}
-                        postTitle={postTitle}
-                        setPostTitle={setPostTitle}
-                        postContent={postContent}
-                        setPostContent={setPostContent}
-                        materialCategory={materialCategory}
-                        setMaterialCategory={setMaterialCategory}
-                        selectedFiles={selectedFiles}
-                        setSelectedFiles={setSelectedFiles}
-                        isCreatingPost={isCreatingPost}
-                        handleCreatePost={handleCreatePost}
-                        handleDeletePost={handleDeletePost}
-                        handlePinPost={handlePinPost}
-                        handleEditPost={handleEditPost}
-                        currentUserId={String(classDetail?.teacher?.id ?? '')}
-                        classId={classId ?? ''}
-                        teacherId={String(classDetail?.teacher?.id ?? '')}
-                        currentUserRole="teacher"
-                    />
+                {activeTab === 'content' && (
+                    <div className={s.subTabSection}>
+                        <div
+                            className={s.subTabBar}
+                            role="tablist"
+                            aria-label="Bảng tin và kho học liệu"
+                        >
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={contentSubTab === 'feed'}
+                                className={`${s.subTabBtn} ${contentSubTab === 'feed' ? s.subTabBtnActive : ''}`}
+                                onClick={() => setContentSubTab('feed')}
+                            >
+                                Bảng tin
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={contentSubTab === 'materials'}
+                                className={`${s.subTabBtn} ${contentSubTab === 'materials' ? s.subTabBtnActive : ''}`}
+                                onClick={() => setContentSubTab('materials')}
+                            >
+                                Kho học liệu
+                            </button>
+                        </div>
+
+                        {contentSubTab === 'feed' ? (
+                            <ClassPostsFeedTab
+                                posts={postsData?.data ?? []}
+                                postsLoading={postsLoading}
+                                postType={postType}
+                                setPostType={setPostType}
+                                postTitle={postTitle}
+                                setPostTitle={setPostTitle}
+                                postContent={postContent}
+                                setPostContent={setPostContent}
+                                materialCategory={materialCategory}
+                                setMaterialCategory={setMaterialCategory}
+                                selectedFiles={selectedFiles}
+                                setSelectedFiles={setSelectedFiles}
+                                isCreatingPost={isCreatingPost}
+                                handleCreatePost={handleCreatePost}
+                                handleDeletePost={handleDeletePost}
+                                handlePinPost={handlePinPost}
+                                handleEditPost={handleEditPost}
+                                currentUserId={String(
+                                    classDetail?.teacher?.id ?? ''
+                                )}
+                                classId={classId ?? ''}
+                                teacherId={String(
+                                    classDetail?.teacher?.id ?? ''
+                                )}
+                                currentUserRole="teacher"
+                            />
+                        ) : (
+                            <ClassMaterialsLibraryTab classId={classId ?? ''} />
+                        )}
+                    </div>
                 )}
 
-                {activeTab === 'materials' && (
-                    <ClassMaterialsLibraryTab classId={classId ?? ''} />
+                {activeTab === 'schedule' && (
+                    <div className={s.subTabSection}>
+                        <div
+                            className={s.subTabBar}
+                            role="tablist"
+                            aria-label="Buổi học và lịch khung"
+                        >
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={scheduleSubTab === 'sessions'}
+                                className={`${s.subTabBtn} ${scheduleSubTab === 'sessions' ? s.subTabBtnActive : ''}`}
+                                onClick={() => setScheduleSubTab('sessions')}
+                            >
+                                Buổi học &amp; Điểm danh
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={scheduleSubTab === 'schedule'}
+                                className={`${s.subTabBtn} ${scheduleSubTab === 'schedule' ? s.subTabBtnActive : ''}`}
+                                onClick={() => setScheduleSubTab('schedule')}
+                            >
+                                Lịch học (Khung)
+                            </button>
+                        </div>
+
+                        <ClassScheduleTab
+                            subTab={scheduleSubTab}
+                            classDetail={classDetail}
+                            sessions={sessions}
+                            filteredSessions={filteredSessions}
+                            paginatedSessions={paginatedSessions}
+                            attendanceFilter={attendanceFilter}
+                            setAttendanceFilter={setAttendanceFilter}
+                            timeFilter={timeFilter}
+                            setTimeFilter={setTimeFilter}
+                            currentPage={currentPage}
+                            setCurrentPage={setCurrentPage}
+                            totalPages={totalPages}
+                            isGeneratingQr={generateQrMutation.isPending}
+                            onGenerateQr={(sessionId) =>
+                                generateQrMutation.mutate(sessionId)
+                            }
+                            onOpenQrModal={(session) =>
+                                setSelectedSessionForQr(session)
+                            }
+                            onOpenSubstitutionModal={(session) =>
+                                setSelectedSessionForSub(session)
+                            }
+                            onOpenAttendanceModal={(session) =>
+                                setSelectedSessionForAttendance(session)
+                            }
+                            onOpenPersonalSchedule={() =>
+                                navigate('/teacher/schedule')
+                            }
+                        />
+                    </div>
                 )}
 
-                {activeTab === 'members' && (
-                    <ClassMembersTab
-                        searchTerm={searchTerm}
-                        setSearchTerm={setSearchTerm}
-                        classMembers={classMembers}
-                    />
-                )}
+                {activeTab === 'analytics' && (
+                    <div className={s.subTabSection}>
+                        <div
+                            className={s.subTabBar}
+                            role="tablist"
+                            aria-label="Báo cáo và tiến độ"
+                        >
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={analyticsSubTab === 'reports'}
+                                className={`${s.subTabBtn} ${analyticsSubTab === 'reports' ? s.subTabBtnActive : ''}`}
+                                onClick={() => setAnalyticsSubTab('reports')}
+                            >
+                                Báo cáo lớp
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={analyticsSubTab === 'streak'}
+                                className={`${s.subTabBtn} ${analyticsSubTab === 'streak' ? s.subTabBtnActive : ''}`}
+                                onClick={() => setAnalyticsSubTab('streak')}
+                            >
+                                Tiến độ &amp; Chuỗi
+                            </button>
+                        </div>
 
-                {(activeTab === 'schedule' || activeTab === 'sessions') && (
-                    <ClassScheduleTab
-                        subTab={activeTab}
-                        classDetail={classDetail}
-                        sessions={sessions}
-                        filteredSessions={filteredSessions}
-                        paginatedSessions={paginatedSessions}
-                        attendanceFilter={attendanceFilter}
-                        setAttendanceFilter={setAttendanceFilter}
-                        timeFilter={timeFilter}
-                        setTimeFilter={setTimeFilter}
-                        currentPage={currentPage}
-                        setCurrentPage={setCurrentPage}
-                        totalPages={totalPages}
-                        isGeneratingQr={generateQrMutation.isPending}
-                        onGenerateQr={(sessionId) =>
-                            generateQrMutation.mutate(sessionId)
-                        }
-                        onOpenQrModal={(session) =>
-                            setSelectedSessionForQr(session)
-                        }
-                        onOpenSubstitutionModal={(session) =>
-                            setSelectedSessionForSub(session)
-                        }
-                        onOpenAttendanceModal={(sessionId) =>
-                            setSelectedSessionForAttendance(sessionId)
-                        }
-                    />
+                        {analyticsSubTab === 'reports' ? (
+                            <ClassReportsTab
+                                classId={classId}
+                                attendanceStats={attendanceStats}
+                                eligibilityList={eligibilityList || []}
+                                studentStats={studentStats || []}
+                                totalStudents={classDetail.currentStudents || 0}
+                                isLoading={
+                                    isLoadingAttendance ||
+                                    isLoadingStudentStats ||
+                                    isLoadingEligibility
+                                }
+                            />
+                        ) : (
+                            classId && (
+                                <ClassStreakAnalyticsTab classId={classId} />
+                            )
+                        )}
+                    </div>
                 )}
 
                 {activeTab === 'certificates' && (
@@ -707,25 +843,6 @@ export default function TeacherClassDetailPage() {
                         issuingIds={issuingIds}
                         onIssueCertificate={handleIssueCertificate}
                     />
-                )}
-
-                {activeTab === 'reports' && (
-                    <ClassReportsTab
-                        classId={classId}
-                        attendanceStats={attendanceStats}
-                        eligibilityList={eligibilityList || []}
-                        studentStats={studentStats || []}
-                        totalStudents={classDetail.currentStudents || 0}
-                        isLoading={
-                            isLoadingAttendance ||
-                            isLoadingStudentStats ||
-                            isLoadingEligibility
-                        }
-                    />
-                )}
-
-                {activeTab === 'streak' && classId && (
-                    <ClassStreakAnalyticsTab classId={classId} />
                 )}
             </div>
 
@@ -757,7 +874,8 @@ export default function TeacherClassDetailPage() {
                         }}
                     >
                         <AttendanceModal
-                            sessionId={selectedSessionForAttendance}
+                            sessionId={selectedSessionForAttendance.id}
+                            sessionStatus={selectedSessionForAttendance.status}
                             students={classMembers.filter(
                                 (m) => m.role === 'student'
                             )}
@@ -833,7 +951,7 @@ export default function TeacherClassDetailPage() {
                     >
                         <SubstitutionRequestModal
                             session={selectedSessionForSub}
-                            teachers={teachersData?.users || []}
+                            teachers={teachersData || []}
                             onClose={() => setSelectedSessionForSub(null)}
                         />
                     </div>

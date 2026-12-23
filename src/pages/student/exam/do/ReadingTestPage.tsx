@@ -241,8 +241,16 @@ export default function ReadingTestPage() {
                         return next
                     })
                 }
-                onSubmit={() => {
-                    if (window.confirm('Submit test?')) {
+                onSubmit={async () => {
+                    const ok = await confirm({
+                        title: 'Nộp bài thi',
+                        message:
+                            'Bạn có chắc chắn muốn nộp bài thi ngay bây giờ?',
+                        confirmText: 'Nộp bài',
+                        cancelText: 'Tiếp tục làm',
+                        type: 'confirm',
+                    })
+                    if (ok) {
                         handleFinalSubmit()
                     }
                 }}

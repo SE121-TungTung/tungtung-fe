@@ -115,7 +115,8 @@ export interface BackendQuestionResponse {
 /**
  * Backend question response (teacher view with answers)
  */
-export interface BackendQuestionTeacherResponse extends BackendQuestionResponse {
+export interface BackendQuestionTeacherResponse
+    extends BackendQuestionResponse {
     correct_answer: any | null
     rubric: any | null
     explanation: string | null
@@ -141,10 +142,8 @@ export interface BackendQuestionGroupResponse {
 /**
  * Backend question group response (teacher view)
  */
-export interface BackendQuestionGroupTeacherResponse extends Omit<
-    BackendQuestionGroupResponse,
-    'questions'
-> {
+export interface BackendQuestionGroupTeacherResponse
+    extends Omit<BackendQuestionGroupResponse, 'questions'> {
     questions: BackendQuestionTeacherResponse[]
 }
 
@@ -167,10 +166,8 @@ export interface BackendPartResponse {
 /**
  * Backend part response (teacher view)
  */
-export interface BackendPartTeacherResponse extends Omit<
-    BackendPartResponse,
-    'question_groups'
-> {
+export interface BackendPartTeacherResponse
+    extends Omit<BackendPartResponse, 'question_groups'> {
     question_groups: BackendQuestionGroupTeacherResponse[]
     structure_part_id: string | null
 }
@@ -191,10 +188,8 @@ export interface BackendSectionResponse {
 /**
  * Backend section response (teacher view)
  */
-export interface BackendSectionTeacherResponse extends Omit<
-    BackendSectionResponse,
-    'parts'
-> {
+export interface BackendSectionTeacherResponse
+    extends Omit<BackendSectionResponse, 'parts'> {
     parts: BackendPartTeacherResponse[]
     structure_section_id: string | null
 }
@@ -224,10 +219,8 @@ export interface BackendTestResponse {
 /**
  * Backend test response (teacher view)
  */
-export interface BackendTestTeacherResponse extends Omit<
-    BackendTestResponse,
-    'sections'
-> {
+export interface BackendTestTeacherResponse
+    extends Omit<BackendTestResponse, 'sections'> {
     sections: BackendSectionTeacherResponse[]
     class_id: string | null
     course_id: string | null
@@ -257,6 +250,22 @@ export interface BackendTestListResponse {
     status?: string
     pending_attempts_count?: number
     total_attempts_count?: number
+    class_id?: string | null
+    class_name?: string | null
+    created_by_id?: string | null
+    created_by_name?: string | null
+    updated_at?: string | null
+    start_time?: string | null
+    end_time?: string | null
+    total_points?: number
+    graded_attempts_count?: number
+    in_progress_attempts_count?: number
+    unique_students_count?: number
+    avg_percentage?: number | null
+    pass_rate?: number | null
+    last_attempt_at?: string | null
+    skills?: string[]
+    can_manage?: boolean
 }
 
 /**
@@ -683,10 +692,8 @@ export interface TestSectionPart {
 /**
  * Frontend test section part (teacher view)
  */
-export interface TestSectionPartTeacher extends Omit<
-    TestSectionPart,
-    'questionGroups'
-> {
+export interface TestSectionPartTeacher
+    extends Omit<TestSectionPart, 'questionGroups'> {
     questionGroups: QuestionGroupTeacher[]
     structurePartId: string | null
 }
@@ -767,6 +774,55 @@ export interface TestListItem {
     status?: TestStatus | null
     pendingAttemptsCount?: number
     totalAttemptsCount?: number
+    classId?: string | null
+    className?: string | null
+    createdById?: string | null
+    createdByName?: string | null
+    updatedAt?: string | null
+    startTime?: string | null
+    endTime?: string | null
+    totalPoints?: number
+    gradedAttemptsCount?: number
+    inProgressAttemptsCount?: number
+    uniqueStudentsCount?: number
+    avgPercentage?: number | null
+    passRate?: number | null
+    lastAttemptAt?: string | null
+    skills?: string[]
+    canManage?: boolean
+}
+
+export interface TestManageOverview {
+    tests: {
+        total: number
+        draft: number
+        published: number
+        active: number
+        closed: number
+        archived: number
+        class_tests: number
+        practice_tests: number
+    }
+    attempts: {
+        total: number
+        last_7_days: number
+        pending_grading: number
+        graded: number
+        in_progress: number
+        unique_students: number
+        avg_percentage: number | null
+        pass_rate: number | null
+    }
+    top_tests: {
+        id: string
+        title: string
+        total_attempts: number
+    }[]
+    needs_attention: {
+        drafts_older_than_7_days: number
+        published_without_attempts: number
+        closing_within_3_days: number
+    }
 }
 
 /**
@@ -1136,12 +1192,28 @@ export interface TestCreatePayload {
 /**
  * List tests query parameters
  */
+export type TestListSortBy =
+    | 'created_at'
+    | 'updated_at'
+    | 'title'
+    | 'status'
+    | 'total_attempts'
+    | 'pending'
+    | 'avg_score'
+    | 'last_attempt_at'
+
 export interface ListTestsParams {
     skip?: number
     limit?: number
     class_id?: string
     status?: TestStatus
     skill?: SkillArea
+    search?: string
+    test_type?: string
+    kind?: 'class' | 'practice'
+    scope?: 'mine' | 'all'
+    sort_by?: TestListSortBy
+    sort_order?: 'asc' | 'desc'
 }
 
 /**

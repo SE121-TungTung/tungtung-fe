@@ -5,13 +5,16 @@ import {
     extractBlankNumbersFromTemplate,
     extractParagraphLabelsFromPassage,
     generateLetterRangeOptions,
+    hasPartialBlankToken,
     insertBlankIntoTemplate,
     nextOptionKey,
     parseAcceptedAnswers,
     parseCueCardMarkdown,
     parseTableFromInstructions,
+    renumberBlankTokensInText,
     romanNumeral,
     serializeAcceptedAnswers,
+    syncBlanksWithQuestions,
 } from './builderSerializers'
 
 describe('builderSerializers', () => {
@@ -99,5 +102,76 @@ describe('builderSerializers', () => {
         expect(parsed.topic).toBe('Describe a book you enjoyed reading.')
         expect(parsed.bullets).toEqual(['who wrote it', 'what it was about'])
         expect(parsed.closing).toBe('and explain why you liked it.')
+    })
+
+    it('detects partial blank tokens accurately', () => {
+        expect(hasPartialBlankToken('Value is {{2}')).toBe(true)
+        expect(hasPartialBlankToken('Value is {{')).toBe(true)
+        expect(hasPartialBlankToken('Value is {2}}')).toBe(true)
+        expect(hasPartialBlankToken('Value is {{2}}')).toBe(false)
+        expect(hasPartialBlankToken('Plain text without blanks')).toBe(false)
+    })
+
+    it('syncs and renumbers blanks when a middle blank is deleted', () => {
+        const current = [
+            {
+                id: 'q1',
+                title: 'Câu 1',
+                question_text: 'Điền vào ô trống số 1',
+                correct_answer: 'alpha',
+            },
+            {
+                id: 'q2',
+                title: 'Câu 2',
+                question_text: 'Điền vào ô trống số 2',
+                correct_answer: 'beta',
+            },
+            {
+                id: 'q3',
+                title: 'Câu 3',
+                question_text: 'Điền vào ô trống số 3',
+                correct_answer: 'gamma',
+            },
+        ]
+        const templateAfterDelete = 'First {{1}} and third {{3}}'
+        const presentNums = extractBlankNumbersFromTemplate(templateAfterDelete)
+        const result = syncBlanksWithQuestions(presentNums, current, (num) => ({
+            id: `new-${num}`,
+            title: `Câu ${num}`,
+            question_text: `Điền vào ô trống số ${num}`,
+            correct_answer: '',
+        }))
+
+        expect(result.changed).toBe(true)
+        expect(result.nextQuestions).toHaveLength(2)
+        expect(result.nextQuestions[0].correct_answer).toBe('alpha')
+        expect(result.nextQuestions[0].title).toBe('Câu 1')
+        expect(result.nextQuestions[1].correct_answer).toBe('gamma')
+        expect(result.nextQuestions[1].title).toBe('Câu 2')
+        expect(result.nextQuestions[1].question_text).toBe(
+            'Điền vào ô trống số 2'
+        )
+        expect(
+            renumberBlankTokensInText(templateAfterDelete, result.renumberMap)
+        ).toBe('First {{1}} and third {{2}}')
+    })
+
+    it('clears all questions when all blank tokens are removed', () => {
+        const current = [
+            {
+                id: 'q1',
+                title: 'Câu 1',
+                question_text: 'Điền vào ô trống số 1',
+                correct_answer: 'alpha',
+            },
+        ]
+        const result = syncBlanksWithQuestions([], current, (num) => ({
+            id: `new-${num}`,
+            title: `Câu ${num}`,
+            question_text: `Điền vào ô trống số ${num}`,
+            correct_answer: '',
+        }))
+        expect(result.changed).toBe(true)
+        expect(result.nextQuestions).toEqual([])
     })
 })

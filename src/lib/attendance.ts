@@ -8,6 +8,7 @@ export interface AttendanceRecord {
     student_id: string
     session_id: string
     status: AttendanceStatus
+    notes?: string
     remarks?: string
     check_in_time?: string
 }
@@ -51,6 +52,19 @@ export async function markAttendance(
         `${BASE_URL}/${sessionId}/attendance`,
         {
             method: 'PUT',
+            body: JSON.stringify({ items }),
+        }
+    )
+}
+
+export async function updateAttendanceNotes(
+    sessionId: string,
+    items: { student_id: string; notes: string }[]
+): Promise<{ success: boolean; message: string }> {
+    return api<{ success: boolean; message: string }>(
+        `${BASE_URL}/${sessionId}/attendance/notes`,
+        {
+            method: 'PATCH',
             body: JSON.stringify({ items }),
         }
     )

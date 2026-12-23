@@ -5,6 +5,7 @@ import { AttemptStatus } from '@/types/test.types'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
+import ErrorState from '@/components/common/state/ErrorState'
 import { useDialog } from '@/hooks/useDialog'
 import { useUIStore } from '@/stores/ui.store'
 import GradingQuestionCard from '@/components/feature/exams/grading/GradingQuestionCard'
@@ -336,20 +337,15 @@ export default function GradeAttemptPage() {
                     <span className={`${s.ambientOrb} ${s.orbPrimary}`} />
                     <span className={`${s.ambientOrb} ${s.orbSecondary}`} />
                 </div>
-                <div className={s.errorBox}>
-                    <Card
-                        variant="glass"
-                        mode={cardMode}
-                        className={s.glassCard}
-                    >
-                        <h2>Không tìm thấy bài làm</h2>
-                        <ButtonPrimary
-                            onClick={() => navigate('/teacher/grading')}
-                        >
-                            Về hàng đợi chấm bài
-                        </ButtonPrimary>
-                    </Card>
-                </div>
+                <ErrorState
+                    status={404}
+                    title="Không tìm thấy bài làm"
+                    message="Bài làm có thể đã bị xóa hoặc bạn không có quyền truy cập."
+                    primaryAction={{
+                        label: 'Về hàng đợi chấm bài',
+                        onClick: () => navigate('/teacher/grading'),
+                    }}
+                />
             </div>
         )
     }
@@ -420,9 +416,26 @@ export default function GradeAttemptPage() {
                                 </p>
                             </div>
                             <ButtonGhost
+                                size="sm"
+                                leftIcon={
+                                    <svg
+                                        width="14"
+                                        height="14"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M19 12H5" />
+                                        <path d="m12 19-7-7 7-7" />
+                                    </svg>
+                                }
                                 onClick={() => navigate('/teacher/grading')}
                             >
-                                ← Về hàng đợi chấm bài
+                                Về hàng đợi chấm bài
                             </ButtonGhost>
                         </div>
                     </Card>
@@ -460,11 +473,10 @@ export default function GradeAttemptPage() {
                         <h2 className={s.feedbackHeading}>Nhận xét chung</h2>
                         <InputField
                             multiline
-                            className={s.feedbackTextarea}
                             value={overallFeedback}
                             onChange={(e) => setOverallFeedback(e.target.value)}
                             placeholder="Nhập nhận xét chung về bài làm của học sinh..."
-                            rows={6}
+                            rows={5}
                             disabled={isReadOnly}
                         />
                     </Card>
@@ -480,7 +492,7 @@ export default function GradeAttemptPage() {
                             <ButtonPrimary
                                 onClick={handleSubmitGrading}
                                 loading={submitting}
-                                size="lg"
+                                size="md"
                                 variant="solid"
                             >
                                 Hoàn tất chấm điểm
