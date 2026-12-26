@@ -271,6 +271,10 @@ export interface ChatbotDocumentPreview {
     content_preview?: string | null
     has_preview: boolean
     truncated: boolean
+    page_count?: number | null
+    extracted_chars?: number
+    is_scanned_pdf?: boolean
+    warning_message?: string | null
     created_at?: string | null
     updated_at?: string | null
 }
@@ -376,13 +380,20 @@ export const chatbotApi = {
         )
     },
 
-    previewLocalFile: async (file: File): Promise<ChatbotDocumentPreview> => {
+    previewLocalFile: async (
+        file: File,
+        options?: { inspectOnly?: boolean }
+    ): Promise<ChatbotDocumentPreview> => {
         const formData = new FormData()
         formData.append('file', file)
-        return api<ChatbotDocumentPreview>(`${BASE_URL}/admin/preview-file`, {
-            method: 'POST',
-            body: formData,
-        })
+        const qs = options?.inspectOnly ? '?inspect_only=true' : ''
+        return api<ChatbotDocumentPreview>(
+            `${BASE_URL}/admin/preview-file${qs}`,
+            {
+                method: 'POST',
+                body: formData,
+            }
+        )
     },
 
     getDocumentPreview: async (

@@ -48,6 +48,134 @@ const PreviewCloseIcon = () => (
     </svg>
 )
 
+const WarningTriangleIcon = () => (
+    <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+)
+
+const CheckCircleIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+        <polyline points="22 4 12 14.01 9 11.01" />
+    </svg>
+)
+
+const EyeIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+        <circle cx="12" cy="12" r="3" />
+    </svg>
+)
+
+const ShieldUsersIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <circle cx="12" cy="10" r="2.5" />
+        <path d="M8.5 16c.8-1.4 2.1-2 3.5-2s2.7.6 3.5 2" />
+    </svg>
+)
+
+const ReplaceFileIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <polyline points="1 4 1 10 7 10" />
+        <polyline points="23 20 23 14 17 14" />
+        <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15" />
+    </svg>
+)
+
+const TrashIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+)
+
+const LARGE_FILE_THRESHOLD_BYTES = 25 * 1024 * 1024
+
+interface FileCheckState {
+    status: 'idle' | 'checking' | 'ok' | 'warning' | 'error'
+    isScannedPdf: boolean
+    pageCount: number | null
+    extractedChars: number
+    warningMessage: string | null
+    isLargeFile: boolean
+}
+
+const INITIAL_FILE_CHECK_STATE: FileCheckState = {
+    status: 'idle',
+    isScannedPdf: false,
+    pageCount: null,
+    extractedChars: 0,
+    warningMessage: null,
+    isLargeFile: false,
+}
+
 const AUDIENCE_OPTIONS: ReadonlyArray<{
     value: DocumentAudience
     label: string
@@ -80,11 +208,116 @@ export default function ChatbotUploadPage() {
 
     // Upload state
     const [selectedFile, setSelectedFile] = useState<File | null>(null)
+    const [fileCheckState, setFileCheckState] = useState<FileCheckState>(
+        INITIAL_FILE_CHECK_STATE
+    )
     const [docCategory, setDocCategory] = useState<string>('business')
     const [uploadAudiences, setUploadAudiences] =
         useState<DocumentAudience[]>(DEFAULT_AUDIENCES)
     const [isDragOver, setIsDragOver] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
+
+    useEffect(() => {
+        if (!selectedFile) {
+            setFileCheckState(INITIAL_FILE_CHECK_STATE)
+            return
+        }
+
+        let cancelled = false
+        const ext = getFileExt(selectedFile.name)
+        const isLargeFile = selectedFile.size > LARGE_FILE_THRESHOLD_BYTES
+
+        if (ext === 'pdf' || ext === 'doc') {
+            setFileCheckState({
+                status: 'checking',
+                isScannedPdf: false,
+                pageCount: null,
+                extractedChars: 0,
+                warningMessage: null,
+                isLargeFile,
+            })
+
+            chatbotApi
+                .previewLocalFile(selectedFile, { inspectOnly: true })
+                .then((res) => {
+                    if (cancelled) return
+                    const isScannedPdf = Boolean(res.is_scanned_pdf)
+                    const warningMessage = res.warning_message ?? null
+                    const hasWarning =
+                        isScannedPdf || Boolean(warningMessage) || isLargeFile
+                    setFileCheckState({
+                        status: hasWarning ? 'warning' : 'ok',
+                        isScannedPdf,
+                        pageCount: res.page_count ?? null,
+                        extractedChars: res.extracted_chars ?? 0,
+                        warningMessage,
+                        isLargeFile,
+                    })
+                })
+                .catch(() => {
+                    if (cancelled) return
+                    setFileCheckState({
+                        status: isLargeFile ? 'warning' : 'error',
+                        isScannedPdf: false,
+                        pageCount: null,
+                        extractedChars: 0,
+                        warningMessage: null,
+                        isLargeFile,
+                    })
+                })
+        } else if (ext === 'txt' || ext === 'md' || ext === 'markdown') {
+            selectedFile
+                .text()
+                .then((text) => {
+                    if (cancelled) return
+                    const trimmed = text.trim()
+                    if (!trimmed) {
+                        setFileCheckState({
+                            status: 'warning',
+                            isScannedPdf: false,
+                            pageCount: null,
+                            extractedChars: 0,
+                            warningMessage:
+                                'Tài liệu đang rỗng, không có nội dung văn bản để Chatbot học.',
+                            isLargeFile,
+                        })
+                    } else {
+                        setFileCheckState({
+                            status: isLargeFile ? 'warning' : 'ok',
+                            isScannedPdf: false,
+                            pageCount: null,
+                            extractedChars: trimmed.length,
+                            warningMessage: null,
+                            isLargeFile,
+                        })
+                    }
+                })
+                .catch(() => {
+                    if (cancelled) return
+                    setFileCheckState({
+                        status: isLargeFile ? 'warning' : 'error',
+                        isScannedPdf: false,
+                        pageCount: null,
+                        extractedChars: 0,
+                        warningMessage: null,
+                        isLargeFile,
+                    })
+                })
+        } else {
+            setFileCheckState({
+                status: isLargeFile ? 'warning' : 'idle',
+                isScannedPdf: false,
+                pageCount: null,
+                extractedChars: 0,
+                warningMessage: null,
+                isLargeFile,
+            })
+        }
+
+        return () => {
+            cancelled = true
+        }
+    }, [selectedFile])
 
     // File replace state
     const replaceInputRef = useRef<HTMLInputElement>(null)
@@ -579,7 +812,7 @@ export default function ChatbotUploadPage() {
         }
     }
 
-    const handleUpload = () => {
+    const handleUpload = async () => {
         if (!selectedFile) return
         if (uploadAudiences.length === 0) {
             showAlert(
@@ -587,6 +820,17 @@ export default function ChatbotUploadPage() {
                 'Thiếu thông tin phân quyền'
             )
             return
+        }
+        if (fileCheckState.isScannedPdf) {
+            const ok = await confirm({
+                title: 'Phát hiện PDF scan không có văn bản',
+                message:
+                    'File PDF này không có lớp văn bản (PDF scan dạng ảnh). Chatbot RAG có thể không đọc được nội dung và bản xem trước sau khi tải lên sẽ không khả dụng. Bạn vẫn muốn tiếp tục tải lên?',
+                type: 'warning',
+                confirmText: 'Vẫn tải lên',
+                cancelText: 'Hủy',
+            })
+            if (!ok) return
         }
         uploadMutation.mutate(selectedFile)
     }
@@ -695,12 +939,21 @@ export default function ChatbotUploadPage() {
                 <div className={s.tableActions}>
                     <button
                         type="button"
-                        className={s.btnText}
+                        className={s.iconActionBtn}
                         onClick={() => void handlePreviewSavedDocument(doc)}
+                        data-tooltip="Xem tài liệu"
+                        title="Xem tài liệu"
+                        aria-label="Xem tài liệu"
                     >
-                        Xem
+                        <EyeIcon />
                     </button>
-                    <span className={s.mutedStatusText}>Đang xử lý...</span>
+                    <span
+                        className={s.processingActionHint}
+                        title="Đang xử lý trên AI Server..."
+                        aria-label="Đang xử lý trên AI Server"
+                    >
+                        <span className={s.spinner} />
+                    </span>
                 </div>
             )
         }
@@ -710,59 +963,94 @@ export default function ChatbotUploadPage() {
                 <div className={s.tableActions}>
                     <button
                         type="button"
-                        className={s.btnText}
+                        className={s.iconActionBtn}
                         onClick={() => void handlePreviewSavedDocument(doc)}
+                        data-tooltip="Xem tài liệu"
+                        title="Xem tài liệu"
+                        aria-label="Xem tài liệu"
                     >
-                        Xem
+                        <EyeIcon />
                     </button>
                     <button
                         type="button"
-                        className={`${s.btnText} ${s.btnTextDanger}`}
+                        className={`${s.iconActionBtn} ${s.iconActionBtnDanger}`}
                         onClick={() => handleDelete(doc)}
                         disabled={isPending}
+                        data-tooltip="Xóa tài liệu"
+                        title="Xóa tài liệu"
+                        aria-label="Xóa tài liệu"
                     >
-                        Xóa
+                        <TrashIcon />
                     </button>
                 </div>
             )
         }
 
+        const isReplacingThis =
+            updateMutation.isPending && editingDocId === doc.doc_id
+
         return (
             <div className={s.tableActions}>
                 <button
                     type="button"
-                    className={s.btnText}
+                    className={s.iconActionBtn}
                     onClick={() => void handlePreviewSavedDocument(doc)}
+                    data-tooltip="Xem tài liệu"
+                    title="Xem tài liệu"
+                    aria-label="Xem tài liệu"
                 >
-                    Xem
+                    <EyeIcon />
                 </button>
                 <button
                     type="button"
-                    className={s.btnText}
+                    className={s.iconActionBtn}
                     onClick={() => openSingleAudienceModal(doc)}
                     disabled={isPending}
+                    data-tooltip="Phân quyền truy cập"
+                    title="Phân quyền truy cập"
+                    aria-label="Phân quyền truy cập"
                 >
-                    Phân quyền
+                    <ShieldUsersIcon />
                 </button>
                 {doc.doc_id && (
                     <button
                         type="button"
-                        className={s.btnText}
+                        className={s.iconActionBtn}
                         onClick={() => triggerReplace(doc.doc_id!)}
                         disabled={isPending}
+                        data-tooltip={
+                            isReplacingThis
+                                ? 'Đang thay thế...'
+                                : 'Thay thế file'
+                        }
+                        title={
+                            isReplacingThis
+                                ? 'Đang thay thế...'
+                                : 'Thay thế file'
+                        }
+                        aria-label={
+                            isReplacingThis
+                                ? 'Đang thay thế file'
+                                : 'Thay thế file'
+                        }
                     >
-                        {updateMutation.isPending && editingDocId === doc.doc_id
-                            ? 'Đang tải...'
-                            : 'Thay thế'}
+                        {isReplacingThis ? (
+                            <span className={s.spinner} />
+                        ) : (
+                            <ReplaceFileIcon />
+                        )}
                     </button>
                 )}
                 <button
                     type="button"
-                    className={`${s.btnText} ${s.btnTextDanger}`}
+                    className={`${s.iconActionBtn} ${s.iconActionBtnDanger}`}
                     onClick={() => handleDelete(doc)}
                     disabled={isPending}
+                    data-tooltip="Xóa tài liệu"
+                    title="Xóa tài liệu"
+                    aria-label="Xóa tài liệu"
                 >
-                    Xóa
+                    <TrashIcon />
                 </button>
             </div>
         )
@@ -872,6 +1160,60 @@ export default function ChatbotUploadPage() {
                                     Xóa
                                 </button>
                             </div>
+                        </div>
+                    )}
+
+                    {selectedFile && fileCheckState.status === 'checking' && (
+                        <div className={s.fileCheckStatus} role="status">
+                            <span className={s.spinner} />
+                            <span>
+                                Đang kiểm tra lớp văn bản của tài liệu...
+                            </span>
+                        </div>
+                    )}
+
+                    {selectedFile &&
+                        fileCheckState.status === 'ok' &&
+                        getFileExt(selectedFile.name) === 'pdf' && (
+                            <div className={s.fileCheckOk} role="status">
+                                <CheckCircleIcon />
+                                <span>
+                                    PDF có lớp văn bản hợp lệ
+                                    {fileCheckState.pageCount
+                                        ? ` (${fileCheckState.pageCount} trang)`
+                                        : ''}
+                                    .
+                                </span>
+                            </div>
+                        )}
+
+                    {selectedFile && fileCheckState.status === 'warning' && (
+                        <div className={s.fileCheckWarning} role="alert">
+                            <div className={s.fileCheckWarningHeader}>
+                                <WarningTriangleIcon />
+                                <span>
+                                    {fileCheckState.isScannedPdf
+                                        ? `Phát hiện PDF scan (không có lớp văn bản)${
+                                              fileCheckState.pageCount
+                                                  ? ` (${fileCheckState.pageCount} trang)`
+                                                  : ''
+                                          }`
+                                        : 'Cảnh báo tài liệu tải lên'}
+                                </span>
+                            </div>
+                            {fileCheckState.warningMessage && (
+                                <p className={s.fileCheckWarningBody}>
+                                    {fileCheckState.warningMessage}
+                                </p>
+                            )}
+                            {fileCheckState.isLargeFile && (
+                                <p className={s.fileCheckWarningMeta}>
+                                    Dung lượng file{' '}
+                                    {formatFileSize(selectedFile.size)} lớn hơn
+                                    25 MB — quá trình gửi sang AI Server có thể
+                                    bị chậm hoặc quá thời gian chờ (timeout).
+                                </p>
+                            )}
                         </div>
                     )}
 
@@ -1358,9 +1700,11 @@ export default function ChatbotUploadPage() {
                                     )
                                 ) : (
                                     <div className={s.emptyState}>
-                                        {previewState.source === 'saved'
-                                            ? 'Tài liệu này chưa có bản xem trước đã lưu (được tải lên trước khi hỗ trợ tính năng xem trước hoặc là file nhị phân không trích xuất được văn bản).'
-                                            : 'Không trích xuất được nội dung văn bản đọc được từ file này (ví dụ file .doc cũ hoặc PDF scan ảnh).'}
+                                        {previewState.data?.warning_message
+                                            ? previewState.data.warning_message
+                                            : previewState.source === 'saved'
+                                              ? 'Tài liệu này chưa có bản xem trước đã lưu (được tải lên trước khi hỗ trợ tính năng xem trước hoặc là file nhị phân không trích xuất được văn bản).'
+                                              : 'Không trích xuất được nội dung văn bản đọc được từ file này (ví dụ file .doc cũ hoặc PDF scan ảnh).'}
                                     </div>
                                 )}
                             </div>
