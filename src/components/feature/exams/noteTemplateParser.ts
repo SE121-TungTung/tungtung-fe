@@ -124,3 +124,78 @@ export function splitFallbackQuestionText(
 
     return segments
 }
+
+const HEADING_PREFIX_RE =
+    /^\s*[‘'“"]?([^‘'“":–—-][^:–—]{1,58}?)[’'”"]?\s*(?::|\s+[-–—]\s+)\s*(.+)$/
+
+function extractSubheadingPrefix(
+    questionText: string | null | undefined
+): { heading: string; key: string; body: string } | null {
+    const raw = (questionText || '').trim()
+    if (!raw) return null
+    const m = raw.match(HEADING_PREFIX_RE)
+    if (!m) return null
+    const heading = m[1].replace(/^[‘'“"]+|[’'”"]+$/g, '').trim()
+    const body = m[2].trim()
+    if (!heading || !body || heading.length > 52) return null
+    // Ignore blank tokens appearing before separator
+    if (/_{2,}|\{\{/.test(heading)) return null
+    return {
+        heading,
+        key: heading.toLowerCase().replace(/\s+/g, ' '),
+        body,
+    }
+}
+
+export function parseFallbackNoteLines(
+    questions: Array<{
+        questionText?: string | null
+        globalNumber?: number
+        orderNumber?: number
+    }>
+): ParsedNoteLine[] {
+    const lines: ParsedNoteLine[] = []
+    let i = 0
+
+    while (i < questions.length) {
+        const currentPref = extractSubheadingPrefix(questions[i]?.questionText)
+        if (currentPref) {
+            let j = i + 1
+            while (j < questions.length) {
+                const nextPref = extractSubheadingPrefix(
+                    questions[j]?.questionText
+                )
+                if (!nextPref || nextPref.key !== currentPref.key) break
+                j += 1
+            }
+
+            if (j - i >= 2) {
+                lines.push({ kind: 'heading', text: currentPref.heading })
+                for (let k = i; k < j; k += 1) {
+                    const q = questions[k]
+                    const num = q.globalNumber ?? q.orderNumber ?? k + 1
+                    const pref = extractSubheadingPrefix(q.questionText)
+                    lines.push({
+                        kind: 'bullet',
+                        segments: splitFallbackQuestionText(
+                            pref ? pref.body : q.questionText,
+                            num
+                        ),
+                    })
+                }
+                i = j
+                continue
+            }
+        }
+
+        const q = questions[i]
+        const num = q.globalNumber ?? q.orderNumber ?? i + 1
+        lines.push({
+            kind: 'bullet',
+            segments: splitFallbackQuestionText(q.questionText, num),
+        })
+        i += 1
+    }
+
+    return lines
+}

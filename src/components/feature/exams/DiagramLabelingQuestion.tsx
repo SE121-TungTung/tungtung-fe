@@ -61,12 +61,28 @@ export default function DiagramLabelingQuestion({
         if (Array.isArray(firstQOpts) && firstQOpts.length > 0) {
             return firstQOpts
         }
+        const instr = group.instructions || ''
+        if (/\b(?:letter|label|plan|map|diagram)\b/i.test(instr)) {
+            const rangeMatch = instr.match(
+                /\b([A-Z])\s*(?:[-–—]|to)\s*([A-Z])\b/
+            )
+            if (rangeMatch) {
+                const start = rangeMatch[1].charCodeAt(0)
+                const end = rangeMatch[2].charCodeAt(0)
+                if (start < end && end - start + 1 <= 15) {
+                    return Array.from({ length: end - start + 1 }, (_, i) => {
+                        const letter = String.fromCharCode(start + i)
+                        return { key: letter, text: letter, isCorrect: false }
+                    })
+                }
+            }
+        }
         return []
-    }, [group.metadata?.options, group.questions])
+    }, [group.instructions, group.metadata?.options, group.questions])
 
     const useLetterMatrix =
         sharedOptions.length > 0 &&
-        sharedOptions.length <= 9 &&
+        sharedOptions.length <= 12 &&
         sharedOptions.every((o, i) => resolveOptionKey(o, i).length <= 3)
 
     const hasDescriptiveLabels = sharedOptions.some((o, i) => {

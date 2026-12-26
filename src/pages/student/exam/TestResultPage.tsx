@@ -12,6 +12,7 @@ import ResultHeroSidebar, {
 } from './result/ResultHeroSidebar'
 import {
     AlertCircleIcon,
+    ArrowLeftIcon,
     ClockIcon,
     MessageSquareIcon,
     PenLineIcon,
@@ -410,6 +411,14 @@ export default function TestResultPage() {
                 {/* Editorial Frosted Header Strip */}
                 <header className={s.pageHeroHeader}>
                     <div className={s.pageEyebrowRow}>
+                        <button
+                            type="button"
+                            onClick={() => navigate('/student/tests')}
+                            className={s.topBackBtn}
+                        >
+                            <ArrowLeftIcon size={15} />
+                            <span>Quay lại danh sách đề</span>
+                        </button>
                         <span className={s.skillHeaderTag}>
                             {getSkillDisplayLabel(
                                 result.primarySkill || activeSkill
@@ -648,7 +657,6 @@ export default function TestResultPage() {
                                       )
                                 : undefined
                         }
-                        onBackToList={() => navigate('/student/tests')}
                     />
 
                     <TextSelectionLookupPopover

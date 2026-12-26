@@ -16,13 +16,7 @@ import {
     type ObjectiveStatus,
     type ResultSkill,
 } from './resultHelpers'
-import {
-    ArrowLeftIcon,
-    CalendarIcon,
-    ClockIcon,
-    FlagIcon,
-    SkillIcon,
-} from './ResultIcons'
+import { CalendarIcon, ClockIcon, FlagIcon, SkillIcon } from './ResultIcons'
 
 export type NavigatorFilter = 'all' | ObjectiveStatus
 
@@ -40,7 +34,7 @@ interface ResultHeroSidebarProps {
     onChangeObjectiveFilter: (filter: NavigatorFilter) => void
     uiMode: 'light' | 'dark'
     onContinueTest?: () => void
-    onBackToList: () => void
+    onBackToList?: () => void
 }
 
 const BAND_SEGMENTS = [1, 2, 3, 4, 5, 6, 7, 8, 9]
@@ -58,7 +52,6 @@ export const ResultHeroSidebar: React.FC<ResultHeroSidebarProps> = ({
     objectiveFilter,
     onChangeObjectiveFilter,
     onContinueTest,
-    onBackToList,
 }) => {
     const isInProgress = result.status === AttemptStatus.IN_PROGRESS
     const isObjectiveSkill =
@@ -259,32 +252,17 @@ export const ResultHeroSidebar: React.FC<ResultHeroSidebarProps> = ({
                             )}
                     </dl>
 
-                    {/* Primary & Secondary Actions */}
-                    <div className={s.sidebarActions}>
-                        {isInProgress && onContinueTest && (
+                    {/* Primary Action (in-progress attempts only) */}
+                    {isInProgress && onContinueTest && (
+                        <div className={s.sidebarActions}>
                             <ButtonPrimary
                                 onClick={onContinueTest}
                                 className={s.fullWidthBtn}
                             >
                                 Tiếp tục làm bài
                             </ButtonPrimary>
-                        )}
-                        <button
-                            type="button"
-                            onClick={onBackToList}
-                            className={s.backToTestsBtn}
-                        >
-                            <span
-                                className={s.backBtnIconBadge}
-                                aria-hidden="true"
-                            >
-                                <ArrowLeftIcon size={15} />
-                            </span>
-                            <span className={s.backBtnLabel}>
-                                Quay lại danh sách đề
-                            </span>
-                        </button>
-                    </div>
+                        </div>
+                    )}
                 </div>
             </section>
 
@@ -294,7 +272,7 @@ export const ResultHeroSidebar: React.FC<ResultHeroSidebarProps> = ({
                     className={s.glassCardCompact}
                     aria-label="Chọn kỹ năng"
                 >
-                    <h3 className={s.navPanelTitle}>Kỹ năng trong bài thi</h3>
+                    <h2 className={s.navPanelTitle}>Kỹ năng trong bài thi</h2>
                     <div className={s.skillSwitcherGrid}>
                         {availableSkills.map((sk) => {
                             const isActive = sk === activeSkill
@@ -324,13 +302,13 @@ export const ResultHeroSidebar: React.FC<ResultHeroSidebarProps> = ({
                     aria-label="Điều hướng từng câu hỏi"
                 >
                     <div className={s.navPanelHeader}>
-                        <h3 className={s.navPanelTitle}>
+                        <h2 className={s.navPanelTitle}>
                             {isObjectiveSkill
                                 ? 'Bảng câu hỏi'
                                 : activeSkill === 'writing'
                                   ? 'Danh sách bài viết'
                                   : 'Danh sách câu hỏi nói'}
-                        </h3>
+                        </h2>
                         <span className={s.navCounter}>
                             {activeQuestionIndex + 1}/{skillDetails.length}
                         </span>

@@ -13,7 +13,10 @@ export interface SelectOptionItem<T extends string = string> {
 
 export const TEST_TYPE_OPTIONS: SelectOptionItem<TestType>[] = [
     { value: TestType.IELTS_FULL, label: 'IELTS Full Test' },
-    { value: TestType.PRACTICE, label: 'Luyện tập (Practice)' },
+    {
+        value: TestType.PRACTICE,
+        label: 'Luyện tập (Tự do tua & chỉnh tốc độ audio)',
+    },
     { value: TestType.QUIZ, label: 'Kiểm tra nhanh (Quiz)' },
     { value: TestType.MIDTERM, label: 'Kiểm tra giữa kỳ (Midterm)' },
     { value: TestType.FINAL, label: 'Thi cuối kỳ (Final)' },

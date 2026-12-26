@@ -157,8 +157,11 @@ const ReadingSectionView: React.FC<ReadingSectionViewProps> = ({
                     onAnswerChange={onAnswerChange}
                     registerRef={registerRef}
                     attemptId={attemptId}
+                    testId={testId}
                     reviewed={reviewed}
                     onToggleReview={onToggleReview}
+                    isExamMode={isExamMode}
+                    clearHighlightsRef={effectiveClearRef}
                 />
             </div>
         </main>

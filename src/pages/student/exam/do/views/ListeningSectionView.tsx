@@ -21,6 +21,9 @@ interface ListeningSectionViewProps {
     onToggleReview?: (num: number) => void
     isReviewMode?: boolean
     isExamMode?: boolean
+    canToggleExamMode?: boolean
+    onToggleExamMode?: (strict: boolean) => void
+    onAudioPlayingChange?: (playing: boolean) => void
 }
 
 const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
@@ -29,11 +32,16 @@ const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
     onAnswerChange,
     registerRef,
     attemptId,
+    testId,
+    clearHighlightsRef,
     partIndex = 0,
     reviewed,
     onToggleReview,
     isReviewMode = false,
     isExamMode = true,
+    canToggleExamMode = false,
+    onToggleExamMode,
+    onAudioPlayingChange,
 }) => {
     const activePartIndex = partIndex ?? 0
     const currentPart = section.parts[activePartIndex] || section.parts[0]
@@ -76,9 +84,34 @@ const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
                                 'Listening Section'}
                         </h2>
                         <p className={s.listeningGuide}>
-                            Listen carefully to the audio track and answer all
-                            questions in this part.
+                            {isExamMode
+                                ? 'Chế độ thi thật: phát liên tục 1 lượt, không tua.'
+                                : 'Chế độ luyện tập: tự do tua lại và chỉnh tốc độ phát.'}
                         </p>
+                        {canToggleExamMode && onToggleExamMode && (
+                            <div
+                                className={s.modeToggleRow}
+                                role="group"
+                                aria-label="Chế độ làm bài"
+                            >
+                                <button
+                                    type="button"
+                                    className={`${s.modeToggleBtn} ${!isExamMode ? s.modeToggleBtnActive : ''}`}
+                                    aria-pressed={!isExamMode}
+                                    onClick={() => onToggleExamMode(false)}
+                                >
+                                    Luyện tập
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`${s.modeToggleBtn} ${isExamMode ? s.modeToggleBtnActive : ''}`}
+                                    aria-pressed={isExamMode}
+                                    onClick={() => onToggleExamMode(true)}
+                                >
+                                    Thi thật (1 lượt)
+                                </button>
+                            </div>
+                        )}
                     </div>
 
                     {/* Modern Audio Player */}
@@ -88,6 +121,7 @@ const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
                             audioUrl={audioUrl}
                             mode={isExamMode ? 'exam' : 'practice'}
                             showTranscript={false}
+                            onPlayingChange={onAudioPlayingChange}
                             storageKey={
                                 attemptId
                                     ? `listeningFinished_${attemptId}`
@@ -117,9 +151,12 @@ const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
                     onAnswerChange={onAnswerChange}
                     registerRef={registerRef}
                     attemptId={attemptId}
+                    testId={testId}
                     hidePartAudio={true}
                     reviewed={reviewed}
                     onToggleReview={onToggleReview}
+                    isExamMode={isExamMode}
+                    clearHighlightsRef={clearHighlightsRef}
                 />
             </section>
         </main>

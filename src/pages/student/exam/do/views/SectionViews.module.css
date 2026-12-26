@@ -384,6 +384,42 @@
     margin: 0;
 }
 
+.modeToggleRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 4px;
+    margin-top: 12px;
+    padding: 3px;
+    border-radius: 10px;
+    background: #f1f5f9;
+    border: 1px solid #e2e8f0;
+}
+
+.modeToggleBtn {
+    border: none;
+    background: transparent;
+    color: #475569;
+    font-size: 12px;
+    font-weight: 600;
+    padding: 6px 8px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition:
+        background-color 0.15s ease,
+        color 0.15s ease,
+        box-shadow 0.15s ease;
+}
+
+.modeToggleBtn:hover {
+    color: #0f172a;
+}
+
+.modeToggleBtnActive {
+    background: #ffffff;
+    color: var(--color-brand-primary, #175676);
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
 .playerWrapper {
     width: 100%;
 }

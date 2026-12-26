@@ -339,13 +339,13 @@ export const ObjectiveQuestionWorkspace: React.FC<
                     ) : (
                         <BookOpenIcon size={17} />
                     )}
-                    <h3 className={s.passageTitle}>
+                    <h2 className={s.passageTitle}>
                         {skill === 'listening'
                             ? `Transcript · ${detail.passageTitle || detail.partName || 'Audio Listening'}`
                             : detail.passageTitle ||
                               detail.partName ||
                               'Đoạn văn đọc hiểu'}
-                    </h3>
+                    </h2>
                 </div>
 
                 <div className={s.passageControlsGroup}>

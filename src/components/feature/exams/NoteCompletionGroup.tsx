@@ -2,8 +2,8 @@ import React, { useMemo, useRef } from 'react'
 import type { Question, QuestionGroup } from '@/types/test.types'
 import { FlagReviewButton } from './shared/FlagReviewButton'
 import {
+    parseFallbackNoteLines,
     parseNoteTemplateLines,
-    splitFallbackQuestionText,
     type NoteSegment,
     type ParsedNoteLine,
 } from './noteTemplateParser'
@@ -67,13 +67,7 @@ export default function NoteCompletionGroup({
         if (template) {
             return parseNoteTemplateLines(template)
         }
-        return group.questions.map((q, idx) => {
-            const num = q.globalNumber ?? q.orderNumber ?? idx + 1
-            return {
-                kind: 'bullet',
-                segments: splitFallbackQuestionText(q.questionText, num),
-            }
-        })
+        return parseFallbackNoteLines(group.questions)
     }, [template, group.questions])
 
     const handleInputKeyDown = (

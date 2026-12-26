@@ -362,6 +362,7 @@ function mapTest(dto: BackendTestResponse): Test {
         endTime: dto.end_time,
         status: parseEnum(TestStatus, dto.status) || TestStatus.DRAFT,
         aiGradingEnabled: dto.ai_grading_enabled,
+        classId: dto.class_id ?? null,
         sections: dto.sections.map(mapSection),
     }
 }
@@ -930,11 +931,7 @@ export interface SuggestAnswersPayload {
 }
 
 export type GradingQueueSortBy =
-    | 'submitted_at'
-    | 'score'
-    | 'student_name'
-    | 'test_title'
-    | 'status'
+    'submitted_at' | 'score' | 'student_name' | 'test_title' | 'status'
 
 export interface GradingQueueItem {
     attempt_id: string

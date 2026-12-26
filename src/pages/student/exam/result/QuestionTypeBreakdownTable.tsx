@@ -23,9 +23,9 @@ export const QuestionTypeBreakdownTable: React.FC<
         >
             <div className={s.breakdownHeader}>
                 <div>
-                    <h3 className={s.breakdownTitle}>
+                    <h2 className={s.breakdownTitle}>
                         Phân tích chi tiết theo dạng câu hỏi
-                    </h3>
+                    </h2>
                     <p className={s.breakdownSubtitle}>
                         Nhận diện nhanh dạng bài làm tốt và dạng câu hỏi cần
                         củng cố thêm

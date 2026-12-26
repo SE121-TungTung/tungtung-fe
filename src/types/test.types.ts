@@ -71,12 +71,7 @@ export enum AttemptStatus {
 }
 
 export type AIGradingStatus =
-    | 'none'
-    | 'queued'
-    | 'grading'
-    | 'completed'
-    | 'partial'
-    | 'failed'
+    'none' | 'queued' | 'grading' | 'completed' | 'partial' | 'failed'
 
 export interface AIGradingProgress {
     total: number
@@ -211,8 +206,7 @@ export interface BackendQuestionResponse {
 /**
  * Backend question response (teacher view with answers)
  */
-export interface BackendQuestionTeacherResponse
-    extends BackendQuestionResponse {
+export interface BackendQuestionTeacherResponse extends BackendQuestionResponse {
     correct_answer: any | null
     rubric: any | null
     explanation: string | null
@@ -238,8 +232,10 @@ export interface BackendQuestionGroupResponse {
 /**
  * Backend question group response (teacher view)
  */
-export interface BackendQuestionGroupTeacherResponse
-    extends Omit<BackendQuestionGroupResponse, 'questions'> {
+export interface BackendQuestionGroupTeacherResponse extends Omit<
+    BackendQuestionGroupResponse,
+    'questions'
+> {
     questions: BackendQuestionTeacherResponse[]
 }
 
@@ -262,8 +258,10 @@ export interface BackendPartResponse {
 /**
  * Backend part response (teacher view)
  */
-export interface BackendPartTeacherResponse
-    extends Omit<BackendPartResponse, 'question_groups'> {
+export interface BackendPartTeacherResponse extends Omit<
+    BackendPartResponse,
+    'question_groups'
+> {
     question_groups: BackendQuestionGroupTeacherResponse[]
     structure_part_id: string | null
 }
@@ -284,8 +282,10 @@ export interface BackendSectionResponse {
 /**
  * Backend section response (teacher view)
  */
-export interface BackendSectionTeacherResponse
-    extends Omit<BackendSectionResponse, 'parts'> {
+export interface BackendSectionTeacherResponse extends Omit<
+    BackendSectionResponse,
+    'parts'
+> {
     parts: BackendPartTeacherResponse[]
     structure_section_id: string | null
 }
@@ -309,14 +309,17 @@ export interface BackendTestResponse {
     end_time: string | null
     status: string // TestStatus
     ai_grading_enabled: boolean
+    class_id?: string | null
     sections: BackendSectionResponse[]
 }
 
 /**
  * Backend test response (teacher view)
  */
-export interface BackendTestTeacherResponse
-    extends Omit<BackendTestResponse, 'sections'> {
+export interface BackendTestTeacherResponse extends Omit<
+    BackendTestResponse,
+    'sections'
+> {
     sections: BackendSectionTeacherResponse[]
     class_id: string | null
     course_id: string | null
@@ -823,8 +826,10 @@ export interface TestSectionPart {
 /**
  * Frontend test section part (teacher view)
  */
-export interface TestSectionPartTeacher
-    extends Omit<TestSectionPart, 'questionGroups'> {
+export interface TestSectionPartTeacher extends Omit<
+    TestSectionPart,
+    'questionGroups'
+> {
     questionGroups: QuestionGroupTeacher[]
     structurePartId: string | null
 }
@@ -869,6 +874,7 @@ export interface Test {
     endTime: string | null
     status: TestStatus
     aiGradingEnabled: boolean
+    classId?: string | null
     sections: TestSection[]
 }
 

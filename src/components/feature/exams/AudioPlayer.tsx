@@ -4,6 +4,7 @@ import s from './AudioPlayer.module.css'
 export interface AudioPlayerProps {
     audioUrl: string | null
     onTimeUpdate?: (currentTime: number) => void
+    onPlayingChange?: (playing: boolean) => void
     showTranscript?: boolean
     transcript?: string | null
     mode?: 'exam' | 'practice'
@@ -12,6 +13,37 @@ export interface AudioPlayerProps {
     compact?: boolean
     trackLabel?: string
     storageKey?: string
+}
+
+function readSavedPositions(storageKey?: string): Record<string, number> {
+    if (!storageKey || typeof window === 'undefined') return {}
+    try {
+        const raw = localStorage.getItem(`${storageKey}_pos`)
+        if (!raw) return {}
+        const parsed = JSON.parse(raw)
+        return parsed && typeof parsed === 'object' ? parsed : {}
+    } catch {
+        return {}
+    }
+}
+
+function writeSavedPosition(
+    storageKey: string | undefined,
+    url: string | null,
+    seconds: number | null
+) {
+    if (!storageKey || !url || typeof window === 'undefined') return
+    try {
+        const map = readSavedPositions(storageKey)
+        if (seconds === null || !Number.isFinite(seconds) || seconds <= 1) {
+            delete map[url]
+        } else {
+            map[url] = Math.floor(seconds)
+        }
+        localStorage.setItem(`${storageKey}_pos`, JSON.stringify(map))
+    } catch {
+        // ignore quota errors
+    }
 }
 
 const PLAYBACK_SPEEDS = [0.75, 1, 1.25, 1.5] as const
@@ -26,6 +58,7 @@ type SliderCssVars = CSSProperties & {
 export function AudioPlayer({
     audioUrl,
     onTimeUpdate,
+    onPlayingChange,
     showTranscript = false,
     transcript,
     mode = 'practice',
@@ -37,6 +70,9 @@ export function AudioPlayer({
 }: AudioPlayerProps) {
     const audioRef = useRef<HTMLAudioElement>(null)
     const finishedUrlsRef = useRef<Set<string>>(new Set())
+    const lastSavedSecRef = useRef<number>(-1)
+    const onPlayingChangeRef = useRef(onPlayingChange)
+    onPlayingChangeRef.current = onPlayingChange
 
     const isExamMode = mode === 'exam'
     const canSeek = allowSeek ?? !isExamMode
@@ -73,6 +109,21 @@ export function AudioPlayer({
     const [showTranscriptText, setShowTranscriptText] = useState(false)
     const [hasFinishedExamTrack, setHasFinishedExamTrack] = useState(false)
     const [audioError, setAudioError] = useState(false)
+    const [resumedFromSec, setResumedFromSec] = useState<number | null>(null)
+
+    useEffect(() => {
+        onPlayingChangeRef.current?.(isPlaying)
+    }, [isPlaying])
+
+    useEffect(() => {
+        return () => {
+            onPlayingChangeRef.current?.(false)
+            const audio = audioRef.current
+            if (audio && audioUrl && storageKey && audio.currentTime > 1) {
+                writeSavedPosition(storageKey, audioUrl, audio.currentTime)
+            }
+        }
+    }, [audioUrl, storageKey])
 
     const progressRatio =
         duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0
@@ -84,6 +135,8 @@ export function AudioPlayer({
         setCurrentTime(0)
         setDuration(0)
         setAudioError(false)
+        setResumedFromSec(null)
+        lastSavedSecRef.current = -1
         let persistedFinished = false
         if (
             isExamMode &&
@@ -107,7 +160,7 @@ export function AudioPlayer({
         setHasFinishedExamTrack(
             Boolean(
                 audioUrl &&
-                    (persistedFinished || finishedUrlsRef.current.has(audioUrl))
+                (persistedFinished || finishedUrlsRef.current.has(audioUrl))
             )
         )
         const audio = audioRef.current
@@ -123,18 +176,46 @@ export function AudioPlayer({
         if (!audio) return
 
         const handleLoadedMetadata = () => {
-            setDuration(Number.isFinite(audio.duration) ? audio.duration : 0)
+            const dur = Number.isFinite(audio.duration) ? audio.duration : 0
+            setDuration(dur)
             setAudioError(false)
             audio.playbackRate = isExamMode ? 1 : playbackRate
+
+            if (
+                storageKey &&
+                audioUrl &&
+                dur > 2 &&
+                !finishedUrlsRef.current.has(audioUrl)
+            ) {
+                const savedPos = readSavedPositions(storageKey)[audioUrl]
+                if (
+                    typeof savedPos === 'number' &&
+                    savedPos > 1 &&
+                    savedPos < dur - 1
+                ) {
+                    audio.currentTime = savedPos
+                    setCurrentTime(savedPos)
+                    setResumedFromSec(savedPos)
+                }
+            }
         }
 
         const handleTimeUpdate = () => {
             setCurrentTime(audio.currentTime)
             onTimeUpdate?.(audio.currentTime)
+            if (storageKey && audioUrl) {
+                const secInt = Math.floor(audio.currentTime)
+                if (secInt !== lastSavedSecRef.current && secInt > 0) {
+                    lastSavedSecRef.current = secInt
+                    writeSavedPosition(storageKey, audioUrl, secInt)
+                }
+            }
         }
 
         const handleEnded = () => {
             setIsPlaying(false)
+            setResumedFromSec(null)
+            writeSavedPosition(storageKey, audioUrl, null)
             if (isExamMode && audioUrl) {
                 finishedUrlsRef.current.add(audioUrl)
                 setHasFinishedExamTrack(true)
@@ -180,9 +261,11 @@ export function AudioPlayer({
         if (isPlaying) {
             audio.pause()
             setIsPlaying(false)
+            writeSavedPosition(storageKey, audioUrl, audio.currentTime)
             return
         }
 
+        setResumedFromSec(null)
         const playPromise = audio.play()
         if (playPromise && typeof playPromise.catch === 'function') {
             playPromise.catch(() => {
@@ -294,9 +377,11 @@ export function AudioPlayer({
           ? 'Đã phát xong 1 lượt'
           : isPlaying
             ? 'Đang phát âm thanh'
-            : isExamMode
-              ? 'Sẵn sàng nghe (1 lượt)'
-              : 'Sẵn sàng nghe'
+            : resumedFromSec !== null && resumedFromSec > 1
+              ? `Tiếp tục từ ${formatTime(resumedFromSec)}`
+              : isExamMode
+                ? 'Sẵn sàng nghe (1 lượt)'
+                : 'Sẵn sàng nghe'
 
     const progressStyle: SliderCssVars = {
         '--slider-ratio': progressRatio,

@@ -1,4 +1,4 @@
-import React from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import s from './do/ReadingTestPage.module.css'
 
 // --- Question Components ---
@@ -25,6 +25,9 @@ import YesNoNotGivenQuestion from '@/components/feature/exams/YesNoNotGivenQuest
 import DiagramLabelingQuestion from '@/components/feature/exams/DiagramLabelingQuestion'
 import TableCompletionGroup from '@/components/feature/exams/TableCompletionGroup'
 import { parseMarkdownTableInstructions } from '@/components/feature/exams/tableCompletionParser'
+import HighlightToolbar from '@/components/feature/exams/HighlightToolbar'
+import SaveWordModal from '@/components/feature/exams/SaveWordModal'
+import { useTextHighlighter } from '@/hooks/useTextHighlighter'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 
@@ -33,8 +36,10 @@ export interface EnhancedQuestion extends Question {
     globalNumber: number
 }
 
-export interface EnhancedQuestionGroup
-    extends Omit<QuestionGroup, 'questions'> {
+export interface EnhancedQuestionGroup extends Omit<
+    QuestionGroup,
+    'questions'
+> {
     questions: EnhancedQuestion[]
 }
 
@@ -322,10 +327,13 @@ interface QuestionGroupRendererProps {
     onAnswerChange: (id: string, val: any) => void
     registerRef: (id: string, el: HTMLElement | null) => void
     attemptId: string
+    testId?: string
     hidePartAudio?: boolean
     partIndex?: number
     reviewed?: Set<number>
     onToggleReview?: (num: number) => void
+    isExamMode?: boolean
+    clearHighlightsRef?: React.RefObject<(() => void) | null>
 }
 
 export const QuestionGroupRenderer = React.memo<QuestionGroupRendererProps>(
@@ -335,11 +343,50 @@ export const QuestionGroupRenderer = React.memo<QuestionGroupRendererProps>(
         onAnswerChange,
         registerRef,
         attemptId,
+        testId,
         hidePartAudio = false,
         partIndex,
         reviewed,
         onToggleReview,
+        isExamMode = false,
+        clearHighlightsRef,
     }) => {
+        const questionScrollRef = useRef<HTMLDivElement | null>(null)
+        const [wordToSave, setWordToSave] = useState<string | null>(null)
+        const [savedToast, setSavedToast] = useState(false)
+
+        const {
+            toolbarState,
+            highlightsCount,
+            addHighlight,
+            recolorHighlight,
+            removeHighlight,
+            clearAllHighlights,
+            dismissToolbar,
+        } = useTextHighlighter(
+            questionScrollRef,
+            testId || attemptId,
+            `${section.id}_part_${partIndex ?? 0}_questions`
+        )
+
+        useEffect(() => {
+            if (!clearHighlightsRef) return
+            const prevClear = clearHighlightsRef.current
+            clearHighlightsRef.current = () => {
+                prevClear?.()
+                clearAllHighlights()
+            }
+            return () => {
+                clearHighlightsRef.current = prevClear
+            }
+        }, [clearAllHighlights, clearHighlightsRef])
+
+        useEffect(() => {
+            if (!savedToast) return
+            const timer = window.setTimeout(() => setSavedToast(false), 2600)
+            return () => window.clearTimeout(timer)
+        }, [savedToast])
+
         const partsToRender =
             partIndex !== undefined && section.parts[partIndex]
                 ? [section.parts[partIndex]]
@@ -347,7 +394,28 @@ export const QuestionGroupRenderer = React.memo<QuestionGroupRendererProps>(
 
         return (
             <div className={s.questionContainer}>
-                <div className={s.questionScrollArea}>
+                {(highlightsCount > 0 || savedToast) && (
+                    <div className={s.questionHighlightBar}>
+                        {savedToast && (
+                            <span
+                                className={s.questionSavedToast}
+                                role="status"
+                            >
+                                Saved to Flashcards
+                            </span>
+                        )}
+                        {highlightsCount > 0 && (
+                            <button
+                                type="button"
+                                className={s.clearQuestionHighlightsBtn}
+                                onClick={clearAllHighlights}
+                            >
+                                Clear highlights ({highlightsCount})
+                            </button>
+                        )}
+                    </div>
+                )}
+                <div className={s.questionScrollArea} ref={questionScrollRef}>
                     {partsToRender.map((part) => (
                         <React.Fragment key={part.id}>
                             {/* Part Instructions */}
@@ -449,6 +517,35 @@ export const QuestionGroupRenderer = React.memo<QuestionGroupRendererProps>(
                         </React.Fragment>
                     ))}
                 </div>
+
+                {toolbarState && (
+                    <HighlightToolbar
+                        state={toolbarState}
+                        onAdd={addHighlight}
+                        onRecolor={recolorHighlight}
+                        onRemove={removeHighlight}
+                        onSaveWord={
+                            isExamMode
+                                ? undefined
+                                : (selected) => {
+                                      if (!selected) return
+                                      dismissToolbar()
+                                      setWordToSave(selected)
+                                  }
+                        }
+                    />
+                )}
+
+                {!isExamMode && wordToSave !== null && (
+                    <SaveWordModal
+                        initialWord={wordToSave}
+                        onClose={() => setWordToSave(null)}
+                        onSuccess={() => {
+                            setWordToSave(null)
+                            setSavedToast(true)
+                        }}
+                    />
+                )}
             </div>
         )
     }

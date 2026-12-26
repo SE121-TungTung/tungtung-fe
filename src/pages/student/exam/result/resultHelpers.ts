@@ -684,26 +684,63 @@ const STOP_WORDS = new Set([
     'letter',
 ])
 
+function reflowRawSingleLineTranscript(raw: string): string {
+    const lines = raw
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter((l) => l && !/^Q\d{1,2}$/.test(l))
+    if (lines.length <= 1) return raw
+
+    const speakerRe = /^[A-Z][A-Za-z0-9\s.'-]{0,24}:\s+/
+    const narratorRe =
+        /^(?:You will hear|Now listen|Listen carefully|Before you hear|That is the end)\b/i
+
+    const blocks: string[] = []
+    for (const line of lines) {
+        if (!blocks.length || speakerRe.test(line) || narratorRe.test(line)) {
+            blocks.push(line)
+        } else {
+            const prev = blocks[blocks.length - 1]
+            if (prev.endsWith('-') && /[a-z]/.test(line[0] || '')) {
+                blocks[blocks.length - 1] = prev.slice(0, -1) + line
+            } else {
+                blocks[blocks.length - 1] = `${prev} ${line}`
+            }
+        }
+    }
+    return blocks.join('\n\n')
+}
+
+export function normalizePassageForDisplay(passage: string): string {
+    const hasDoubleBreak = /\r?\n\s*\r?\n/.test(passage)
+    if (hasDoubleBreak) return passage
+    if (/^[A-Z][A-Za-z0-9\s.'-]{0,24}:\s+/m.test(passage)) {
+        return reflowRawSingleLineTranscript(passage)
+    }
+    return passage
+}
+
 export function splitPassageIntoParagraphs(
     passage: string | null | undefined
 ): PassageParagraph[] {
     if (!passage || !passage.trim()) return []
 
-    const hasDoubleBreak = /\r?\n\s*\r?\n/.test(passage)
-    const separatorRe = hasDoubleBreak ? /\r?\n\s*\r?\n/g : /\r?\n/g
+    const normalizedPassage = normalizePassageForDisplay(passage)
+    const effectiveDoubleBreak = /\r?\n\s*\r?\n/.test(normalizedPassage)
+    const separatorRe = effectiveDoubleBreak ? /\r?\n\s*\r?\n/g : /\r?\n/g
 
     const paragraphs: PassageParagraph[] = []
     let cursor = 0
 
     const pushSlice = (rawStart: number, rawEnd: number) => {
-        const rawSlice = passage.slice(rawStart, rawEnd)
+        const rawSlice = normalizedPassage.slice(rawStart, rawEnd)
         const leadingTrim = rawSlice.length - rawSlice.trimStart().length
         const trailingTrim = rawSlice.length - rawSlice.trimEnd().length
         const startOffset = rawStart + leadingTrim
         const endOffset = rawEnd - trailingTrim
         if (endOffset <= startOffset) return
 
-        const text = passage.slice(startOffset, endOffset)
+        const text = normalizedPassage.slice(startOffset, endOffset)
         const idx = paragraphs.length
         const prefixMatch = text.match(/^([A-Z])(?:\s*[.)\]:-]|\s{2,})/)
         const label = prefixMatch ? `Đoạn ${prefixMatch[1]}` : `Đoạn ${idx + 1}`
@@ -719,11 +756,11 @@ export function splitPassageIntoParagraphs(
 
     separatorRe.lastIndex = 0
     let match: RegExpExecArray | null
-    while ((match = separatorRe.exec(passage)) !== null) {
+    while ((match = separatorRe.exec(normalizedPassage)) !== null) {
         pushSlice(cursor, match.index)
         cursor = match.index + match[0].length
     }
-    pushSlice(cursor, passage.length)
+    pushSlice(cursor, normalizedPassage.length)
 
     return paragraphs
 }
@@ -797,14 +834,35 @@ function resolveParagraphForOffset(
     return paragraphs[0] ?? null
 }
 
+function stemSimpleToken(token: string): string {
+    if (token.length > 4 && token.endsWith('es') && !token.endsWith('ies')) {
+        return token.slice(0, -2)
+    }
+    if (token.length > 4 && token.endsWith('ies')) {
+        return `${token.slice(0, -3)}y`
+    }
+    if (token.length > 3 && token.endsWith('s') && !token.endsWith('ss')) {
+        return token.slice(0, -1)
+    }
+    return token
+}
+
 function extractContentTokens(text: string): string[] {
-    const matches = text.toLowerCase().match(/[a-z]{4,}/g) ?? []
+    const matches = text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []
     const unique: string[] = []
-    for (const token of matches) {
-        if (STOP_WORDS.has(token)) continue
-        if (!unique.includes(token)) unique.push(token)
+    for (const raw of matches) {
+        if (STOP_WORDS.has(raw)) continue
+        if (!unique.includes(raw)) unique.push(raw)
     }
     return unique
+}
+
+function stripRepeatedQuestionPrefix(text: string | null | undefined): string {
+    const raw = (text ?? '').trim()
+    const m = raw.match(
+        /^\s*[‘'“"]?[^‘'“":–—-][^:–—]{1,52}?[’'”"]?\s*(?::|\s+[-–—]\s+)\s*(.+)$/
+    )
+    return m ? m[1].trim() : raw
 }
 
 export interface FindEvidenceParams {
@@ -824,7 +882,8 @@ export function findEvidenceInPassage({
 }: FindEvidenceParams): PassageEvidenceMatch | null {
     if (!passageContent || !passageContent.trim()) return null
 
-    const paragraphs = splitPassageIntoParagraphs(passageContent)
+    const normalizedContent = normalizePassageForDisplay(passageContent)
+    const paragraphs = splitPassageIntoParagraphs(normalizedContent)
     if (paragraphs.length === 0) return null
 
     // 1. Explicit AI verbatim quote (also support "..." split clauses)
@@ -837,14 +896,20 @@ export function findEvidenceInPassage({
                 .filter((s) => s.length >= 16),
         ]
         for (const candidate of candidates) {
-            const hit = findNormalizedSubstringRange(passageContent, candidate)
+            const hit = findNormalizedSubstringRange(
+                normalizedContent,
+                candidate
+            )
             if (hit) {
                 const para = resolveParagraphForOffset(
                     paragraphs,
                     hit.startOffset
                 )
                 return {
-                    quote: passageContent.slice(hit.startOffset, hit.endOffset),
+                    quote: normalizedContent.slice(
+                        hit.startOffset,
+                        hit.endOffset
+                    ),
                     paragraphIndex: para?.index ?? 0,
                     paragraphLabel: para?.label ?? 'Đoạn 1',
                     startOffset: hit.startOffset,
@@ -864,14 +929,17 @@ export function findEvidenceInPassage({
         while ((qMatch = quoteRe.exec(explanation)) !== null) {
             const snippet = qMatch[1]?.trim()
             if (!snippet) continue
-            const hit = findNormalizedSubstringRange(passageContent, snippet)
+            const hit = findNormalizedSubstringRange(normalizedContent, snippet)
             if (hit) {
                 const para = resolveParagraphForOffset(
                     paragraphs,
                     hit.startOffset
                 )
                 return {
-                    quote: passageContent.slice(hit.startOffset, hit.endOffset),
+                    quote: normalizedContent.slice(
+                        hit.startOffset,
+                        hit.endOffset
+                    ),
                     paragraphIndex: para?.index ?? 0,
                     paragraphLabel: para?.label ?? 'Đoạn 1',
                     startOffset: hit.startOffset,
@@ -883,17 +951,29 @@ export function findEvidenceInPassage({
         }
     }
 
-    // 3. Sentence-level content-word overlap fallback
+    // 3. Sentence-level & 2-sentence sliding window content-word overlap fallback
     const answerTokens = extractContentTokens(correctAnswerText ?? '')
-    const queryTokens = extractContentTokens(
-        `${questionText ?? ''} ${explanation ?? ''}`
-    )
-    if (answerTokens.length === 0 && queryTokens.length === 0) {
+    const explanationTokens = extractContentTokens(explanation ?? '')
+    const questionTokens = extractContentTokens(
+        stripRepeatedQuestionPrefix(questionText)
+    ).filter((t) => !explanationTokens.includes(t))
+    if (
+        answerTokens.length === 0 &&
+        explanationTokens.length === 0 &&
+        questionTokens.length === 0
+    ) {
         return null
     }
 
+    const tokenMatchesSet = (
+        tok: string,
+        sentSet: Set<string>,
+        stemSet: Set<string>
+    ) => sentSet.has(tok) || stemSet.has(stemSimpleToken(tok))
+
     let best: {
         score: number
+        len: number
         para: PassageParagraph
         startOffset: number
         endOffset: number
@@ -902,47 +982,117 @@ export function findEvidenceInPassage({
 
     for (const para of paragraphs) {
         const sentenceRe = /[^.!?\n]+(?:[.!?]+|$)/g
+        const sentences: Array<{
+            startOffset: number
+            endOffset: number
+            len: number
+            tokenSet: Set<string>
+            stemSet: Set<string>
+        }> = []
+
         let sMatch: RegExpExecArray | null
         while ((sMatch = sentenceRe.exec(para.text)) !== null) {
             const rawSent = sMatch[0]
             const trimmed = rawSent.trim()
-            if (trimmed.length < 18) continue
+            if (trimmed.length < 14) continue
+            const toks = extractContentTokens(trimmed)
+            if (toks.length === 0) continue
+            const lead = rawSent.length - rawSent.trimStart().length
+            const startOffset = para.startOffset + sMatch.index + lead
+            const endOffset = startOffset + trimmed.length
+            sentences.push({
+                startOffset,
+                endOffset,
+                len: endOffset - startOffset,
+                tokenSet: new Set(toks),
+                stemSet: new Set(toks.map(stemSimpleToken)),
+            })
+        }
 
-            const sentTokens = new Set(extractContentTokens(trimmed))
-            if (sentTokens.size === 0) continue
+        const candidateWindows: Array<{
+            startOffset: number
+            endOffset: number
+            len: number
+            tokenSet: Set<string>
+            stemSet: Set<string>
+            isWindow: boolean
+        }> = []
 
+        for (let idx = 0; idx < sentences.length; idx += 1) {
+            candidateWindows.push({ ...sentences[idx], isWindow: false })
+            if (idx < sentences.length - 1) {
+                const a = sentences[idx]
+                const b = sentences[idx + 1]
+                const combinedToks = new Set([...a.tokenSet, ...b.tokenSet])
+                const combinedStems = new Set([...a.stemSet, ...b.stemSet])
+                candidateWindows.push({
+                    startOffset: a.startOffset,
+                    endOffset: b.endOffset,
+                    len: b.endOffset - a.startOffset,
+                    tokenSet: combinedToks,
+                    stemSet: combinedStems,
+                    isWindow: true,
+                })
+            }
+        }
+
+        for (const win of candidateWindows) {
             let score = 0
+            let hasAnswerHit = false
+            let hasContextHit = false
             const matched: string[] = []
 
             for (const tok of answerTokens) {
-                if (sentTokens.has(tok)) {
-                    score += 1.6
+                if (tokenMatchesSet(tok, win.tokenSet, win.stemSet)) {
+                    score += win.tokenSet.has(tok) ? 3.8 : 3.2
+                    hasAnswerHit = true
                     if (!matched.includes(tok)) matched.push(tok)
                 }
             }
-            for (const tok of queryTokens) {
-                if (sentTokens.has(tok)) {
-                    score += 1
+            for (const tok of explanationTokens) {
+                if (tokenMatchesSet(tok, win.tokenSet, win.stemSet)) {
+                    score += 1.4
+                    hasContextHit = true
                     if (!matched.includes(tok)) matched.push(tok)
                 }
+            }
+            for (const tok of questionTokens) {
+                if (tokenMatchesSet(tok, win.tokenSet, win.stemSet)) {
+                    score += 0.7
+                    hasContextHit = true
+                    if (!matched.includes(tok)) matched.push(tok)
+                }
+            }
+
+            if (hasAnswerHit && hasContextHit) {
+                score += 2.5
+            }
+            // Slight penalty for 2-sentence window so a single exact sentence wins ties
+            if (win.isWindow) {
+                score -= 0.4
             }
 
             const hasStrongSingleAnswerHit =
+                hasAnswerHit &&
                 answerTokens.some(
-                    (tok) => tok.length >= 6 && sentTokens.has(tok)
-                ) && matched.length >= 1
+                    (tok) =>
+                        (tok.length >= 4 || /^\d+$/.test(tok)) &&
+                        tokenMatchesSet(tok, win.tokenSet, win.stemSet)
+                )
 
             if (matched.length < 2 && !hasStrongSingleAnswerHit) continue
 
-            if (!best || score > best.score) {
-                const lead = rawSent.length - rawSent.trimStart().length
-                const startOffset = para.startOffset + sMatch.index + lead
-                const endOffset = startOffset + trimmed.length
+            if (
+                !best ||
+                score > best.score + 0.01 ||
+                (Math.abs(score - best.score) <= 0.01 && win.len < best.len)
+            ) {
                 best = {
                     score,
+                    len: win.len,
                     para,
-                    startOffset,
-                    endOffset,
+                    startOffset: win.startOffset,
+                    endOffset: win.endOffset,
                     matchedKeywords: matched.slice(0, 6),
                 }
             }
@@ -951,8 +1101,11 @@ export function findEvidenceInPassage({
 
     if (!best) return null
 
+    const quoted =
+        normalizedContent.slice(best.startOffset, best.endOffset).trim() ||
+        best.para.text
     return {
-        quote: passageContent.slice(best.startOffset, best.endOffset),
+        quote: quoted,
         paragraphIndex: best.para.index,
         paragraphLabel: best.para.label,
         startOffset: best.startOffset,

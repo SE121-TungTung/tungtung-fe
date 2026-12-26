@@ -259,6 +259,15 @@ export function useTextHighlighter(
             if (!container) return
 
             const target = e.target as HTMLElement | null
+            if (
+                target?.closest(
+                    'input, textarea, select, option, button, [contenteditable="true"]'
+                )
+            ) {
+                setToolbarState(null)
+                return
+            }
+
             const selection = window.getSelection()
 
             if (
@@ -267,6 +276,25 @@ export function useTextHighlighter(
                 selection.rangeCount > 0
             ) {
                 const range = selection.getRangeAt(0)
+                const startEl =
+                    range.startContainer.nodeType === Node.ELEMENT_NODE
+                        ? (range.startContainer as HTMLElement)
+                        : range.startContainer.parentElement
+                const endEl =
+                    range.endContainer.nodeType === Node.ELEMENT_NODE
+                        ? (range.endContainer as HTMLElement)
+                        : range.endContainer.parentElement
+                if (
+                    startEl?.closest(
+                        'input, textarea, select, option, button, [contenteditable="true"]'
+                    ) ||
+                    endEl?.closest(
+                        'input, textarea, select, option, button, [contenteditable="true"]'
+                    )
+                ) {
+                    setToolbarState(null)
+                    return
+                }
                 if (container.contains(range.commonAncestorContainer)) {
                     const selectedText = range.toString().trim()
                     if (selectedText.length > 0) {

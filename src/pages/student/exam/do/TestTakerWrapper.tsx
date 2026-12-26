@@ -1,5 +1,5 @@
 import { useEffect, useState, useRef, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom'
 import s from './TestTakerWrapper.module.css'
 
 import { testApi } from '@/lib/test'
@@ -52,6 +52,7 @@ export default function TestTakerWrapper() {
         testId: string
         attemptId: string
     }>()
+    const [searchParams] = useSearchParams()
     const navigate = useNavigate()
     const { confirm: showConfirm } = useDialog()
 
@@ -69,12 +70,16 @@ export default function TestTakerWrapper() {
     const [startTime, setStartTime] = useState('')
     const [speakingResults, setSpeakingResults] =
         useState<BatchSubmitSpeakingResponse | null>(null)
+    const [modeOverride, setModeOverride] = useState<
+        'practice' | 'exam' | null
+    >(null)
 
     // Refs for question navigation & highlights
     const questionElementRefs = useRef<Map<string, HTMLElement | null>>(
         new Map()
     )
     const clearHighlightsRef = useRef<(() => void) | null>(null)
+    const isListeningAudioPlayingRef = useRef(false)
 
     // --- HOOKS ---
     const { answers, handleAnswerChange, clearAnswers, saveAnswersNow } =
@@ -105,6 +110,7 @@ export default function TestTakerWrapper() {
                 localStorage.removeItem(`speakingResults_${attemptId}`)
                 localStorage.removeItem(`speakingUploads_${attemptId}`)
                 localStorage.removeItem(`listeningFinished_${attemptId}`)
+                localStorage.removeItem(`listeningFinished_${attemptId}_pos`)
             }
             markNavigationAllowed()
             setTestFinished(true)
@@ -247,10 +253,20 @@ export default function TestTakerWrapper() {
         [testFinished, handleAnswerChange]
     )
 
-    const handleNavigateQuestion = useCallback(
-        (qNum: number) => {
-            setCurrentQuestionNumber(qNum)
+    const confirmAudioSwitchIfPlaying = useCallback(async () => {
+        if (!isListeningAudioPlayingRef.current) return true
+        return showConfirm({
+            title: 'Âm thanh đang phát',
+            message:
+                'Âm thanh của phần hiện tại đang phát. Nếu chuyển phần, hệ thống sẽ tạm dừng và lưu lại vị trí đang nghe để bạn tiếp tục sau. Bạn muốn chuyển ngay?',
+            confirmText: 'Chuyển phần',
+            cancelText: 'Ở lại nghe tiếp',
+            type: 'warning',
+        })
+    }, [showConfirm])
 
+    const handleNavigateQuestion = useCallback(
+        async (qNum: number) => {
             let targetId: string | undefined
             let foundSectionIdx = -1
             let foundPartIdx = -1
@@ -269,10 +285,19 @@ export default function TestTakerWrapper() {
                 })
             })
 
-            if (foundSectionIdx !== -1) {
+            const isSwitchingLocation =
+                foundSectionIdx !== -1 &&
+                (foundSectionIdx !== currentSectionIndex ||
+                    foundPartIdx !== currentPartIndex)
+
+            if (isSwitchingLocation) {
+                const ok = await confirmAudioSwitchIfPlaying()
+                if (!ok) return
                 setCurrentSectionIndex(foundSectionIdx)
                 setCurrentPartIndex(foundPartIdx)
             }
+
+            setCurrentQuestionNumber(qNum)
 
             setTimeout(() => {
                 const el = targetId
@@ -281,7 +306,12 @@ export default function TestTakerWrapper() {
                 el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
             }, 100)
         },
-        [sections]
+        [
+            sections,
+            currentSectionIndex,
+            currentPartIndex,
+            confirmAudioSwitchIfPlaying,
+        ]
     )
 
     const handleFinalSubmit = useCallback(async () => {
@@ -329,7 +359,10 @@ export default function TestTakerWrapper() {
     }, [])
 
     const handleSectionChange = useCallback(
-        (index: number) => {
+        async (index: number) => {
+            if (index === currentSectionIndex) return
+            const ok = await confirmAudioSwitchIfPlaying()
+            if (!ok) return
             setCurrentSectionIndex(index)
             setCurrentPartIndex(0)
 
@@ -339,11 +372,14 @@ export default function TestTakerWrapper() {
                 setCurrentQuestionNumber(firstQuestion.globalNumber)
             }
         },
-        [sections]
+        [sections, currentSectionIndex, confirmAudioSwitchIfPlaying]
     )
 
     const handlePartChange = useCallback(
-        (index: number) => {
+        async (index: number) => {
+            if (index === currentPartIndex) return
+            const ok = await confirmAudioSwitchIfPlaying()
+            if (!ok) return
             setCurrentPartIndex(index)
 
             const currentSection = sections[currentSectionIndex]
@@ -353,7 +389,12 @@ export default function TestTakerWrapper() {
                 setCurrentQuestionNumber(firstQuestion.globalNumber)
             }
         },
-        [sections, currentSectionIndex]
+        [
+            sections,
+            currentSectionIndex,
+            currentPartIndex,
+            confirmAudioSwitchIfPlaying,
+        ]
     )
 
     const handleSpeakingProgress = useCallback(
@@ -391,7 +432,26 @@ export default function TestTakerWrapper() {
             onToggleReview: handleToggleReview,
         }
 
-        const isStrictExam = test?.testType !== TestType.PRACTICE
+        const queryMode = searchParams.get('mode')
+        const isAssignedOrFormalExam =
+            Boolean(test?.classId) ||
+            test?.testType === TestType.FINAL ||
+            test?.testType === TestType.MIDTERM ||
+            test?.testType === TestType.PLACEMENT ||
+            test?.testType === TestType.ASSESSMENT
+        const defaultStrictExam =
+            queryMode === 'practice'
+                ? false
+                : queryMode === 'exam'
+                  ? true
+                  : isAssignedOrFormalExam
+        const isStrictExam =
+            modeOverride === 'practice'
+                ? false
+                : modeOverride === 'exam'
+                  ? true
+                  : defaultStrictExam
+        const canToggleExamMode = !test?.classId
 
         switch (currentSection.skillArea) {
             case SkillArea.LISTENING:
@@ -402,6 +462,13 @@ export default function TestTakerWrapper() {
                         partIndex={currentPartIndex}
                         onPartChange={handlePartChange}
                         isExamMode={isStrictExam}
+                        canToggleExamMode={canToggleExamMode}
+                        onToggleExamMode={(strict) =>
+                            setModeOverride(strict ? 'exam' : 'practice')
+                        }
+                        onAudioPlayingChange={(playing) => {
+                            isListeningAudioPlayingRef.current = playing
+                        }}
                     />
                 )
 
