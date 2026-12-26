@@ -720,6 +720,44 @@
 }
 
 /* ============================================================================
+   OPAQUE ELEVATED & INSET SURFACES (for modals and cards nested inside glass)
+   Glass blur is reserved ONLY for top-level panes over --bg-page-gradient.
+   ============================================================================ */
+:root {
+    --surface-elevated: #f7fbfd;
+    --surface-elevated-header: #eef6fa;
+    --surface-inset: #ffffff;
+    --surface-inset-muted: #f3f8fb;
+    --surface-inset-border: rgba(23, 86, 118, 0.12);
+    --surface-inset-shadow:
+        0 1px 2px rgba(14, 52, 72, 0.05), 0 4px 12px -6px rgba(14, 52, 72, 0.08);
+    --surface-elevated-shadow:
+        0 24px 60px -16px rgba(5, 17, 24, 0.35),
+        0 8px 20px -8px rgba(5, 17, 24, 0.18);
+}
+
+[data-theme='dark'] {
+    --surface-elevated: #0c2a3a;
+    --surface-elevated-header: #0f3245;
+    --surface-inset: #123a50;
+    --surface-inset-muted: #0f3245;
+    --surface-inset-border: rgba(132, 198, 231, 0.16);
+    --surface-inset-shadow:
+        0 1px 2px rgba(0, 0, 0, 0.3), 0 6px 16px -6px rgba(0, 0, 0, 0.4);
+    --surface-elevated-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.7);
+}
+
+[data-theme='monochrome'] {
+    --surface-elevated: #ffffff;
+    --surface-elevated-header: #f5f5f5;
+    --surface-inset: #ffffff;
+    --surface-inset-muted: #f5f5f5;
+    --surface-inset-border: #d4d4d4;
+    --surface-inset-shadow: none;
+    --surface-elevated-shadow: 0 12px 32px rgba(0, 0, 0, 0.12);
+}
+
+/* ============================================================================
    UTILITY: Common Transitions
    Ready-to-use transition values
    ============================================================================ */

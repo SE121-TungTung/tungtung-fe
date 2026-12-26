@@ -45,6 +45,9 @@ export const mapUser = (u: BackendUser): User => ({
     isFirstLogin: !!u.is_first_login,
     emergencyContact: safeParse(u.emergency_contact),
     preferences: safeParse(u.preferences),
+    teacherType: u.teacher_type ?? null,
+    contractType: u.contract_type ?? null,
+    schedulingProfile: safeParse(u.scheduling_profile),
 })
 
 // --- API FUNCTIONS ---
@@ -193,6 +196,18 @@ export async function updateUser(
     }
     if (body.preferences) {
         formData.append('preferences', JSON.stringify(body.preferences))
+    }
+    if (body.teacher_type) {
+        formData.append('teacher_type', body.teacher_type)
+    }
+    if (body.contract_type) {
+        formData.append('contract_type', body.contract_type)
+    }
+    if (body.scheduling_profile) {
+        formData.append(
+            'scheduling_profile',
+            JSON.stringify(body.scheduling_profile)
+        )
     }
 
     if (avatarFile) {

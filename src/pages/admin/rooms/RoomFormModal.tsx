@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useForm, useFieldArray } from 'react-hook-form'
+import { useForm, useFieldArray, Controller } from 'react-hook-form'
 import {
     createRoom,
     updateRoom,
@@ -7,11 +7,13 @@ import {
     type RoomType,
     type RoomStatus,
     type CreateRoomDto,
+    type RoomUnavailableSlot,
 } from '@/lib/rooms'
 import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
 import { Modal } from '@/components/core/Modal'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { SlotSelectionMatrix } from '@/components/feature/schedule/SlotSelectionMatrix'
 import styles from './RoomFormModal.module.css'
 
 interface Props {
@@ -37,8 +39,9 @@ const ROOM_STATUS: { label: string; value: RoomStatus }[] = [
 ]
 
 // Định nghĩa form interface mở rộng để chứa mảng thiết bị tạm thời
-type RoomFormValues = Omit<CreateRoomDto, 'equipment'> & {
+type RoomFormValues = Omit<CreateRoomDto, 'equipment' | 'unavailable_slots'> & {
     equipmentList: { name: string; quantity: number }[]
+    unavailable_slots: Array<{ day: string; slots: number[] }>
 }
 
 export const RoomFormModal: React.FC<Props> = ({
@@ -63,6 +66,8 @@ export const RoomFormModal: React.FC<Props> = ({
             location: '',
             room_type: 'classroom',
             status: 'available',
+            changeover_buffer_minutes: 0,
+            unavailable_slots: [],
             notes: '',
             equipmentList: [],
         },
@@ -85,12 +90,26 @@ export const RoomFormModal: React.FC<Props> = ({
                       )
                     : []
 
+                const matrixSlots = (editing.unavailableSlots ?? [])
+                    .filter(
+                        (
+                            entry
+                        ): entry is RoomUnavailableSlot & {
+                            day: string
+                            slots: number[]
+                        } => Boolean(entry.day && Array.isArray(entry.slots))
+                    )
+                    .map((entry) => ({ day: entry.day, slots: entry.slots }))
+
                 reset({
                     name: editing.name,
                     capacity: editing.capacity,
                     location: editing.location ?? '',
                     room_type: editing.roomType,
                     status: editing.status,
+                    changeover_buffer_minutes:
+                        editing.changeoverBufferMinutes ?? 0,
+                    unavailable_slots: matrixSlots,
                     notes: editing.notes ?? '',
                     equipmentList: equipmentArray,
                 })
@@ -101,6 +120,8 @@ export const RoomFormModal: React.FC<Props> = ({
                     location: '',
                     room_type: 'classroom',
                     status: 'available',
+                    changeover_buffer_minutes: 0,
+                    unavailable_slots: [],
                     notes: '',
                     equipmentList: [],
                 })
@@ -125,6 +146,10 @@ export const RoomFormModal: React.FC<Props> = ({
             location: data.location,
             room_type: data.room_type,
             status: data.status,
+            changeover_buffer_minutes: Number(
+                data.changeover_buffer_minutes || 0
+            ),
+            unavailable_slots: data.unavailable_slots || [],
             notes: data.notes,
             equipment: equipmentJson,
         }
@@ -223,11 +248,45 @@ export const RoomFormModal: React.FC<Props> = ({
                 </div>
 
                 <InputField
+                    type="number"
+                    label="Thời gian đệm chuyển lớp - HC6 (phút)"
+                    id="changeover_buffer_minutes"
+                    placeholder="0"
+                    error={errors.changeover_buffer_minutes?.message}
+                    {...register('changeover_buffer_minutes', {
+                        valueAsNumber: true,
+                        min: { value: 0, message: 'Không thể âm' },
+                        max: { value: 120, message: 'Tối đa 120 phút' },
+                    })}
+                />
+
+                <InputField
                     label="Ghi chú (Tùy chọn)"
                     id="notes"
                     placeholder="Gần ổ điện, máy chiếu..."
                     {...register('notes')}
                 />
+
+                <div className={styles.sectionDivider} />
+
+                <div>
+                    <h3
+                        className={styles.inputLabel}
+                        style={{ marginBottom: 10 }}
+                    >
+                        Lịch bận cố định của phòng - HC5 (Tùy chọn)
+                    </h3>
+                    <Controller
+                        control={control}
+                        name="unavailable_slots"
+                        render={({ field: { value, onChange } }) => (
+                            <SlotSelectionMatrix
+                                value={value}
+                                onChange={onChange}
+                            />
+                        )}
+                    />
+                </div>
 
                 <div className={styles.sectionDivider} />
 

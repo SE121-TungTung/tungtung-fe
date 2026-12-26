@@ -1,0 +1,409 @@
+/* Deployment-style Run Queue Page (Glass top-level pane + Opaque inset list) */
+
+.pageShell {
+    min-height: 100vh;
+    padding: 20px 24px 40px;
+    background: var(--bg-page-gradient);
+    font-family: var(--primitive-font-sans);
+    color: var(--color-text-primary);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.pageHeader {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
+}
+
+.headerLeft {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.backLink {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    padding: 5px 11px;
+    border-radius: 999px;
+    border: 1px solid var(--surface-inset-border);
+    background: var(--surface-inset);
+    color: var(--color-text-secondary);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    font-family: var(--primitive-font-sans);
+    transition:
+        border-color 150ms ease,
+        color 150ms ease;
+}
+
+.backLink:hover {
+    border-color: var(--color-brand-primary);
+    color: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .backLink:hover {
+    color: var(--primitive-cyan-700);
+}
+
+.pageTitle {
+    margin: 0;
+    font-size: 1.55rem;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    color: var(--color-text-primary);
+}
+
+.pageSubtitle {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--color-text-secondary);
+}
+
+.btnContent {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* 4-stat strip (opaque inset) */
+.statsGrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.statCard {
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: var(--surface-inset);
+    border: 1px solid var(--surface-inset-border);
+    box-shadow: var(--surface-inset-shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.statLabel {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--color-text-muted);
+}
+
+.statValue {
+    font-size: 1.45rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+    line-height: 1.2;
+}
+
+.statValueBrand {
+    color: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .statValueBrand {
+    color: var(--primitive-cyan-700);
+}
+
+.statValueDanger {
+    color: var(--color-brand-secondary);
+}
+
+/* Single top-level glass pane holding toolbar + opaque inset list */
+.glassPane {
+    border-radius: 22px;
+    background: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    padding: 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.toolbarActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+/* Opaque inset deployment list */
+.listSurface {
+    border-radius: 16px;
+    background: var(--surface-inset);
+    border: 1px solid var(--surface-inset-border);
+    box-shadow: var(--surface-inset-shadow);
+    overflow: hidden;
+}
+
+.listHeader {
+    display: grid;
+    grid-template-columns: 32px 136px minmax(
+            150px,
+            1.3fr
+        ) 118px 112px 78px 84px 96px 128px;
+    gap: 12px;
+    align-items: center;
+    padding: 10px 16px;
+    background: var(--surface-inset-muted);
+    border-bottom: 1px solid var(--surface-inset-border);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
+}
+
+.runRow {
+    display: grid;
+    grid-template-columns: 32px 136px minmax(
+            150px,
+            1.3fr
+        ) 118px 112px 78px 84px 96px 128px;
+    gap: 12px;
+    align-items: center;
+    padding: 13px 16px;
+    border-bottom: 1px solid var(--surface-inset-border);
+    font-size: 13px;
+    transition: background 140ms ease;
+}
+
+.runRow:last-child {
+    border-bottom: none;
+}
+
+.runRow:hover {
+    background: var(--surface-inset-muted);
+}
+
+.runRowHighlight {
+    background: color-mix(
+        in srgb,
+        var(--color-brand-accent) 10%,
+        var(--surface-inset)
+    );
+    box-shadow: inset 0 0 0 1.5px var(--color-brand-accent);
+}
+
+.checkCell {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.statusBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    width: fit-content;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: rgba(75, 163, 195, 0.14);
+    color: var(--color-brand-primary);
+    white-space: nowrap;
+}
+
+:global([data-theme='dark']) .statusBadge {
+    color: var(--primitive-cyan-700);
+}
+
+.statusApplied {
+    background: rgba(16, 185, 129, 0.16);
+    color: #065f46;
+}
+
+:global([data-theme='dark']) .statusApplied {
+    color: #6ee7b7;
+}
+
+.statusDanger {
+    background: color-mix(
+        in srgb,
+        var(--color-brand-secondary) 12%,
+        var(--surface-inset)
+    );
+    color: var(--color-brand-secondary);
+}
+
+.statusDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: currentColor;
+    flex-shrink: 0;
+}
+
+.miniSpinner {
+    width: 11px;
+    height: 11px;
+    border-radius: 999px;
+    border: 2px solid rgba(75, 163, 195, 0.28);
+    border-top-color: currentColor;
+    animation: queueSpin 0.8s linear infinite;
+    flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .miniSpinner {
+        animation: none;
+    }
+}
+
+@keyframes queueSpin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+.algoCell {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.algoTitleRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.algoName {
+    font-weight: 600;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.newChip {
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 10px;
+    font-weight: 600;
+    background: var(--color-brand-primary);
+    color: var(--primitive-white);
+    flex-shrink: 0;
+}
+
+.shortId {
+    font-size: 11.5px;
+    color: var(--color-text-muted);
+    font-family: var(--primitive-font-mono);
+}
+
+.cellMuted {
+    color: var(--color-text-secondary);
+    font-size: 12.5px;
+    white-space: nowrap;
+}
+
+.cellNum {
+    font-weight: 600;
+    font-size: 12.5px;
+    color: var(--color-text-primary);
+    white-space: nowrap;
+}
+
+.cellDanger {
+    color: var(--color-brand-secondary);
+}
+
+.actionCell {
+    display: flex;
+    justify-content: flex-end;
+}
+
+.emptyState {
+    padding: 56px 24px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 10px;
+    color: var(--color-text-muted);
+}
+
+.emptyTitle {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.emptyDesc {
+    margin: 0;
+    font-size: 13px;
+    max-width: 380px;
+    color: var(--color-text-secondary);
+}
+
+@media (max-width: 1100px) {
+    .statsGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 900px) {
+    .listHeader {
+        display: none;
+    }
+    .runRow {
+        grid-template-columns: 28px 1fr auto;
+        grid-template-areas:
+            'check algo status'
+            'meta meta action';
+        gap: 8px 10px;
+    }
+    .checkCell {
+        grid-area: check;
+    }
+    .algoCell {
+        grid-area: algo;
+    }
+    .statusCell {
+        grid-area: status;
+        justify-self: end;
+    }
+    .mobileMeta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px 14px;
+        grid-area: meta;
+        padding-left: 38px;
+    }
+    .actionCell {
+        grid-area: action;
+    }
+}
+
+.mobileMeta {
+    display: contents;
+}
+
+@media (max-width: 560px) {
+    .statsGrid {
+        grid-template-columns: 1fr;
+    }
+}

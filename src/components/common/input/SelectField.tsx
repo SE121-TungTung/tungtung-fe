@@ -12,8 +12,7 @@ type Variant = 'glass' | 'neutral' | 'soft'
 type Size = 'sm' | 'md' | 'lg'
 type Mode = 'light' | 'dark'
 
-interface SelectFieldProps
-    extends React.SelectHTMLAttributes<HTMLSelectElement> {
+interface SelectFieldProps extends React.SelectHTMLAttributes<HTMLSelectElement> {
     label?: string
     registration?: Partial<UseFormRegisterReturn>
     error?: string
@@ -56,13 +55,13 @@ export const SelectField: React.FC<SelectFieldProps> = ({
 
     return (
         <div className={wrapperClasses}>
-            <div className={s.labelRow}>
-                {label && (
+            {label && (
+                <div className={s.labelRow}>
                     <label htmlFor={inputId} className={s.label}>
                         {label}
                     </label>
-                )}
-            </div>
+                </div>
+            )}
             <div className={s.inputContainer}>
                 <select
                     id={inputId}

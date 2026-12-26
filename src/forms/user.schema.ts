@@ -39,6 +39,15 @@ export const userFormSchema = z.object({
 
     preferences: z.any().optional(),
 
+    teacherType: z.enum(['native', 'local']).optional(),
+    contractType: z.enum(['full_time', 'part_time']).optional(),
+    maxDailyMinutes: z.number().int().min(30).max(720).optional(),
+    maxWeeklyMinutes: z.number().int().min(60).max(3600).optional(),
+    minWeeklyMinutes: z.number().int().min(0).max(3600).optional(),
+    preferredTimePeriod: z
+        .enum(['morning', 'afternoon', 'evening', ''])
+        .optional(),
+
     // --- CÁC TRƯỜNG CHỈ DÙNG CHO CREATE HOẶC READ-ONLY KHI EDIT ---
     email: z
         .email({ message: 'Email không hợp lệ' })

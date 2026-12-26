@@ -1,41 +1,37 @@
-import s from './views/ScheduleViews.module.css'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import { useUIStore } from '@/stores/ui.store'
 
-export type ViewMode = 'full-calendar' | 'time-grid' | 'room-grid' | 'list'
+export type ViewMode =
+    'period-grid' | 'full-calendar' | 'time-grid' | 'room-grid' | 'list'
 
 interface ViewModeSelectorProps {
     currentMode: ViewMode
     onModeChange: (mode: ViewMode) => void
 }
 
-const VIEW_OPTIONS: Array<{ value: ViewMode; label: string; desc: string }> = [
-    {
-        value: 'full-calendar',
-        label: '📅 FullCalendar',
-        desc: 'Chế độ tương tác Tuần / Tháng',
-    },
-    { value: 'time-grid', label: 'Theo giờ', desc: 'Grid view by time' },
-    { value: 'room-grid', label: 'Theo phòng', desc: 'Grid view by room' },
-    { value: 'list', label: 'Danh sách', desc: 'Simple list view' },
+const VIEW_OPTIONS: Array<{ label: string; value: ViewMode }> = [
+    { value: 'period-grid', label: 'Sáng / Chiều / Tối' },
+    { value: 'full-calendar', label: 'Lịch tương tác' },
+    { value: 'time-grid', label: 'Theo giờ' },
+    { value: 'room-grid', label: 'Theo phòng' },
+    { value: 'list', label: 'Danh sách' },
 ]
 
 export default function ViewModeSelector({
     currentMode,
     onModeChange,
 }: ViewModeSelectorProps) {
+    const theme = useUIStore((st) => st.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
+
     return (
-        <div className={s.viewSelector}>
-            {VIEW_OPTIONS.map((option) => (
-                <button
-                    key={option.value}
-                    className={`${s.viewButton} ${
-                        currentMode === option.value ? s.active : ''
-                    }`}
-                    onClick={() => onModeChange(option.value)}
-                    title={option.desc}
-                >
-                    {option.label}
-                </button>
-            ))}
-        </div>
+        <SegmentedControl
+            mode={cardMode}
+            variant="glass"
+            size="sm"
+            value={currentMode}
+            onChange={(val) => onModeChange(val as ViewMode)}
+            items={VIEW_OPTIONS}
+        />
     )
 }

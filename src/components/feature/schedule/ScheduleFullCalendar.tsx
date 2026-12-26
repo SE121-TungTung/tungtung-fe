@@ -8,12 +8,22 @@ import type {
     DatesSetArg,
     EventClickArg,
 } from '@fullcalendar/core'
+import { useUIStore } from '@/stores/ui.store'
+import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import {
+    formatSessionStatus,
+    formatSlotBadge,
+    getClassPalette,
+    getConflictStyle,
+} from './scheduleColors'
+import type { SchedulePerspective } from './views/PeriodGridView'
 import s from './ScheduleFullCalendar.module.css'
 import type { CalendarSession } from '@/types/schedule.types'
 
 export interface ScheduleFullCalendarProps {
     sessions: CalendarSession[]
     currentView?: 'timeGridWeek' | 'dayGridMonth'
+    perspective?: SchedulePerspective
     onViewChange?: (view: 'timeGridWeek' | 'dayGridMonth') => void
     onDatesSet?: (dates: {
         start: Date
@@ -26,79 +36,10 @@ export interface ScheduleFullCalendarProps {
     isProposalPreview?: boolean
 }
 
-// Harmonious, modern color palette for distinct classes
-const CLASS_PALETTES = [
-    {
-        bg: '#eff6ff',
-        border: '#3b82f6',
-        text: '#1d4ed8',
-        badgeBg: '#dbeafe',
-        badgeText: '#1e40af',
-    }, // Blue
-    {
-        bg: '#f0fdf4',
-        border: '#22c55e',
-        text: '#15803d',
-        badgeBg: '#dcfce7',
-        badgeText: '#166534',
-    }, // Green
-    {
-        bg: '#faf5ff',
-        border: '#a855f7',
-        text: '#7e22ce',
-        badgeBg: '#f3e8ff',
-        badgeText: '#6b21a8',
-    }, // Purple
-    {
-        bg: '#fff7ed',
-        border: '#f97316',
-        text: '#c2410c',
-        badgeBg: '#ffedd5',
-        badgeText: '#9a3412',
-    }, // Orange
-    {
-        bg: '#fdf2f8',
-        border: '#ec4899',
-        text: '#be185d',
-        badgeBg: '#fce7f3',
-        badgeText: '#9d174d',
-    }, // Pink
-    {
-        bg: '#f0fdfa',
-        border: '#14b8a6',
-        text: '#0f766e',
-        badgeBg: '#ccfbf1',
-        badgeText: '#115e59',
-    }, // Teal
-    {
-        bg: '#fefce8',
-        border: '#eab308',
-        text: '#a16207',
-        badgeBg: '#fef9c3',
-        badgeText: '#854d0e',
-    }, // Amber
-    {
-        bg: '#eef2ff',
-        border: '#6366f1',
-        text: '#4338ca',
-        badgeBg: '#e0e7ff',
-        badgeText: '#3730a3',
-    }, // Indigo
-]
-
-function getClassColor(classIdentifier: string) {
-    if (!classIdentifier) return CLASS_PALETTES[0]
-    let hash = 0
-    for (let i = 0; i < classIdentifier.length; i++) {
-        hash = classIdentifier.charCodeAt(i) + ((hash << 5) - hash)
-    }
-    const index = Math.abs(hash) % CLASS_PALETTES.length
-    return CLASS_PALETTES[index]
-}
-
 export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
     sessions,
     currentView = 'timeGridWeek',
+    perspective = 'class',
     onViewChange,
     onDatesSet,
     onEventClick,
@@ -106,8 +47,8 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
     isProposalPreview = false,
 }) => {
     const calendarRef = useRef<FullCalendar>(null)
+    const theme = useUIStore((st) => st.theme)
 
-    // Sync view change when prop changes
     useEffect(() => {
         if (calendarRef.current) {
             const api = calendarRef.current.getApi()
@@ -117,147 +58,171 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
         }
     }, [currentView])
 
-    // Convert sessions to FullCalendar events format
     const events = useMemo(() => {
+        const conflictStyle = getConflictStyle(theme)
         return sessions.map((item) => {
             const dateStr = item.session_date
             const startTime = item.start_time
                 ? item.start_time.slice(0, 5)
                 : '08:00'
             const endTime = item.end_time ? item.end_time.slice(0, 5) : '10:00'
-            const classId = item.class_id || item.class_name || 'default'
+            const classKey = item.class_name || item.class_id || 'default'
             const isConflict = item.is_conflict === true
-            const colors = isConflict
-                ? {
-                      bg: '#fef2f2',
-                      border: '#ef4444',
-                      text: '#991b1b',
-                      badgeBg: '#fee2e2',
-                      badgeText: '#b91c1c',
-                  }
-                : getClassColor(classId)
+            const palette = getClassPalette(classKey, theme)
 
-            const startIso = `${dateStr}T${startTime}:00`
-            const endIso = `${dateStr}T${endTime}:00`
+            const primaryTitle =
+                perspective === 'teacher'
+                    ? item.teacher_name || 'Chưa gán GV'
+                    : perspective === 'room'
+                      ? item.room_name || 'Chưa gán phòng'
+                      : item.class_name || 'Lớp học'
+
+            const secondaryLine =
+                perspective === 'teacher'
+                    ? `${item.room_name || 'Chưa gán phòng'} · ${item.class_name || 'Lớp học'}`
+                    : perspective === 'room'
+                      ? `${item.teacher_name || 'Chưa gán GV'} · ${item.class_name || 'Lớp học'}`
+                      : `${item.room_name || 'Chưa gán phòng'} · ${item.teacher_name || 'Chưa gán GV'}`
 
             return {
                 id: item.session_id || `${dateStr}-${startTime}`,
-                title: item.class_name || 'Lớp học',
-                start: startIso,
-                end: endIso,
+                title: primaryTitle,
+                start: `${dateStr}T${startTime}:00`,
+                end: `${dateStr}T${endTime}:00`,
                 extendedProps: {
                     raw: item,
-                    colors,
+                    palette,
+                    conflictStyle,
+                    secondaryLine,
+                    className: item.class_name || 'Lớp học',
                     teacherName: item.teacher_name || 'Chưa gán GV',
                     roomName: item.room_name || 'Chưa gán phòng',
                     status:
                         item.status ||
                         (isProposalPreview ? 'proposal' : 'scheduled'),
-                    topic: item.topic,
                     isProposal: isProposalPreview || item.status === 'proposal',
                     isConflict,
+                    slotLabel: formatSlotBadge(
+                        item.time_slots,
+                        item.start_time,
+                        item.end_time
+                    ),
                 },
             }
         })
-    }, [sessions, isProposalPreview])
+    }, [sessions, isProposalPreview, theme, perspective])
 
     const handleEventClick = (info: EventClickArg) => {
-        if (onEventClick) {
-            onEventClick(info.event.extendedProps.raw)
+        const raw = info.event.extendedProps.raw as CalendarSession | undefined
+        if (raw && onEventClick) {
+            onEventClick(raw)
         }
     }
 
     const renderEventContent = (eventInfo: EventContentArg) => {
         const { extendedProps, title } = eventInfo.event
-        const {
-            colors,
-            teacherName,
-            roomName,
-            status,
-            isProposal,
-            isConflict,
-        } = extendedProps
+        const palette = extendedProps.palette as ReturnType<
+            typeof getClassPalette
+        >
+        const conflictStyle = extendedProps.conflictStyle as ReturnType<
+            typeof getConflictStyle
+        >
+        const secondaryLine = extendedProps.secondaryLine as string
+        const className = extendedProps.className as string
+        const teacherName = extendedProps.teacherName as string
+        const roomName = extendedProps.roomName as string
+        const status = extendedProps.status as string
+        const isProposal = extendedProps.isProposal as boolean
+        const isConflict = extendedProps.isConflict as boolean
+        const slotLabel = extendedProps.slotLabel as string
 
-        let statusText = 'Đã xếp'
-        let badgeColor = colors.badgeBg
-        let badgeTextColor = colors.badgeText
+        let statusText = slotLabel
+        let badgeBg = palette.chipBg
+        let badgeText = palette.text
 
         if (isConflict) {
-            statusText = '⚠ Xung đột'
-            badgeColor = '#fee2e2'
-            badgeTextColor = '#b91c1c'
+            statusText = 'Xung đột'
+            badgeBg = conflictStyle.chipBg
+            badgeText = conflictStyle.textColor
         } else if (isProposal) {
             statusText = 'Đề xuất'
-            badgeColor = '#fef3c7'
-            badgeTextColor = '#b45309'
         } else if (status === 'completed') {
             statusText = 'Đã học'
-            badgeColor = '#dcfce7'
-            badgeTextColor = '#15803d'
         } else if (status === 'cancelled') {
             statusText = 'Đã hủy'
-            badgeColor = '#fee2e2'
-            badgeTextColor = '#b91c1c'
+            badgeBg = conflictStyle.chipBg
+            badgeText = conflictStyle.textColor
         } else if (status === 'in_progress') {
-            statusText = 'Đang diễn ra'
-            badgeColor = '#dbeafe'
-            badgeTextColor = '#1d4ed8'
+            statusText = 'Đang học'
         }
 
         const isMonthView = eventInfo.view.type === 'dayGridMonth'
 
-        return (
-            <div
-                className={`${s.eventCard} ${isConflict ? s.conflictCard : isProposal ? s.proposalCard : ''}`}
-                style={{
-                    backgroundColor: colors.bg,
-                    borderLeft: `4px solid ${colors.border}`,
-                    borderTop: `1px solid ${colors.border}40`,
-                    borderRight: `1px solid ${colors.border}40`,
-                    borderBottom: `1px solid ${colors.border}40`,
-                    color: colors.text,
-                }}
-            >
-                <div className={s.eventHeader}>
-                    <span className={s.eventClassName} title={title}>
-                        {isConflict && (
-                            <span style={{ marginRight: 3 }}>⚠️</span>
-                        )}
-                        {title}
-                    </span>
-                    <span
-                        className={s.statusBadge}
-                        style={{
-                            backgroundColor: badgeColor,
-                            color: badgeTextColor,
-                        }}
-                    >
-                        {statusText}
-                    </span>
-                </div>
+        const cardStyle: React.CSSProperties = isConflict
+            ? {
+                  backgroundColor: palette.bg,
+                  backgroundImage: conflictStyle.backgroundImage,
+                  borderColor: conflictStyle.borderColor,
+                  color: conflictStyle.textColor,
+              }
+            : {
+                  backgroundColor: palette.bg,
+                  borderColor: palette.border,
+                  color: palette.text,
+              }
 
-                {!isMonthView && (
-                    <div className={s.eventDetails}>
-                        <div
-                            className={s.detailRow}
-                            title={`Giáo viên: ${teacherName}`}
-                        >
-                            <span className={s.detailIcon}>👨‍🏫</span>
-                            <span>{teacherName}</span>
-                        </div>
-                        <div
-                            className={s.detailRow}
-                            title={`Phòng: ${roomName}`}
-                        >
-                            <span className={s.detailIcon}>🚪</span>
-                            <span>{roomName}</span>
-                        </div>
-                        <div className={s.eventTime}>
-                            ⏰ {eventInfo.timeText}
-                        </div>
-                    </div>
-                )}
+        const tooltipContent = (
+            <div className={s.tooltipContent}>
+                <div className={s.tooltipTitle}>{className}</div>
+                <div>
+                    Khung giờ: {slotLabel} ({eventInfo.timeText})
+                </div>
+                <div>Phòng học: {roomName}</div>
+                <div>Giáo viên: {teacherName}</div>
+                <div>Trạng thái: {formatSessionStatus(status)}</div>
             </div>
+        )
+
+        return (
+            <StyledTooltip content={tooltipContent}>
+                <div
+                    className={`${s.eventCard} ${isProposal && !isConflict ? s.proposalCard : ''}`}
+                    style={cardStyle}
+                >
+                    <div className={s.eventHeader}>
+                        <span className={s.titleGroup}>
+                            <span
+                                className={s.classDot}
+                                style={{
+                                    background: isConflict
+                                        ? conflictStyle.borderColor
+                                        : palette.dot,
+                                }}
+                                aria-hidden="true"
+                            />
+                            <span className={s.eventClassName}>{title}</span>
+                        </span>
+                        <span
+                            className={s.statusBadge}
+                            style={{
+                                backgroundColor: badgeBg,
+                                color: badgeText,
+                            }}
+                        >
+                            {statusText}
+                        </span>
+                    </div>
+
+                    {!isMonthView && (
+                        <div className={s.eventDetails}>
+                            <div className={s.detailRow}>{secondaryLine}</div>
+                            <div className={s.eventTime}>
+                                {eventInfo.timeText}
+                            </div>
+                        </div>
+                    )}
+                </div>
+            </StyledTooltip>
         )
     }
 
@@ -265,7 +230,8 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
         <div className={s.calendarWrapper}>
             {isLoading && (
                 <div className={s.loadingOverlay}>
-                    <span>⏳</span> Đang tải dữ liệu thời khóa biểu...
+                    <span className={s.loadingSpinner} aria-hidden="true" />
+                    <span>Đang tải dữ liệu thời khóa biểu...</span>
                 </div>
             )}
             <FullCalendar
@@ -282,8 +248,15 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
                     month: 'Tháng',
                     week: 'Tuần',
                 }}
+                buttonHints={{
+                    prev: '',
+                    next: '',
+                    today: '',
+                    month: '',
+                    week: '',
+                }}
                 locale="vi"
-                firstDay={1} // Monday
+                firstDay={1}
                 slotMinTime="07:30:00"
                 slotMaxTime="22:00:00"
                 slotDuration="00:30:00"
@@ -311,6 +284,10 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
                 editable={false}
                 selectable={false}
                 expandRows={true}
+                slotEventOverlap={false}
+                eventMinHeight={36}
+                dayMaxEvents={3}
+                moreLinkText={(n) => `+${n} lớp`}
             />
         </div>
     )

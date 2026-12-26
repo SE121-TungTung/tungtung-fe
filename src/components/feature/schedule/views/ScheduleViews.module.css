@@ -1,303 +1,216 @@
 /* =============================================================================
-   SHARED STYLES FOR ALL SCHEDULE VIEWS
+   UNIFIED OPAQUE INSET STYLES FOR ALL SCHEDULE VIEWS
    ============================================================================= */
 
-/* -----------------------------------------------------------------------------
-   View Mode Selector
-   ----------------------------------------------------------------------------- */
-.viewSelector {
-    display: flex;
-    gap: 8px;
-    padding: 4px;
-    background: var(--color-surface-card);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border-soft);
-    backdrop-filter: blur(20px);
-}
-
-.viewButton {
-    padding: 8px 16px;
-    border: 1px solid var(--color-border-soft);
-    border-radius: var(--radius-sm);
-    background: transparent;
-    color: var(--color-text-secondary);
-    font-size: 14px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s ease;
-}
-
-.viewButton:hover {
-    background: rgba(255, 255, 255, 0.5);
-    border-color: var(--color-brand-primary-500);
-    color: var(--color-text-primary);
-}
-
-.viewButton.active {
-    background: var(--color-brand-primary-500);
-    border-color: var(--color-brand-primary-500);
-    color: var(--color-text-on-primary);
-    font-weight: 600;
-}
-
-/* -----------------------------------------------------------------------------
-   Filters
-   ----------------------------------------------------------------------------- */
-.filters {
-    display: flex;
-    gap: 12px;
-    align-items: center;
-    padding: 12px 16px;
-    background: var(--color-surface-card);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border-soft);
-    backdrop-filter: blur(20px);
-    flex-wrap: wrap;
-}
-
-.filterGroup {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-}
-
-.filterLabel {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--color-text-secondary);
-    white-space: nowrap;
-}
-
-.filterSelect {
-    padding: 8px 12px;
-    border: 1px solid var(--color-border-soft);
-    border-radius: var(--radius-sm);
-    background: rgba(255, 255, 255, 0.7);
-    color: var(--color-text-primary);
-    font-size: 13px;
-    cursor: pointer;
-    min-width: 140px;
-    transition: all 0.2s;
-}
-
-.filterSelect:hover {
-    border-color: var(--color-brand-primary-500);
-}
-
-.filterSelect:focus {
-    outline: none;
-    border-color: var(--color-brand-primary-500);
-    box-shadow: 0 0 0 3px var(--color-focus-ring);
-}
-
-.clearFilters {
-    padding: 8px 12px;
-    background: transparent;
-    border: 1px solid var(--color-status-danger-500);
-    border-radius: var(--radius-sm);
-    color: var(--color-status-danger-500);
-    font-size: 13px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.2s;
-}
-
-.clearFilters:hover {
-    background: var(--color-status-danger-500);
-    color: white;
-}
-
-/* -----------------------------------------------------------------------------
-   Session Cards
-   ----------------------------------------------------------------------------- */
-
-/* Compact card for grid views */
 .sessionCardCompact {
     position: relative;
     width: 100%;
     height: 100%;
     padding: 0;
-    border-radius: var(--radius-sm);
-    background: rgba(48, 131, 255, 0.12);
-    border-left: 3px solid var(--color-brand-primary-500);
+    border-radius: 10px;
+    border: 1px solid transparent;
     cursor: pointer;
-    transition: all 0.2s;
+    text-align: left;
+    font-family: var(--primitive-font-sans);
+    transition:
+        transform 150ms ease,
+        box-shadow 150ms ease;
+    overflow: hidden;
+}
 
-    overflow: visible;
+.sessionCardCompact:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 14px -4px rgba(14, 52, 72, 0.22);
+    z-index: 20;
+}
+
+.sessionCardCompact:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
 }
 
 .cardInner {
     width: 100%;
     height: 100%;
-    padding: 4px 6px;
+    padding: 6px 8px;
     overflow: hidden;
     display: flex;
     flex-direction: column;
+    gap: 2px;
+    justify-content: center;
 }
 
-.sessionCardCompact:hover {
-    background: rgba(48, 131, 255, 0.2);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    z-index: 100;
+.cardTitleRow {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+}
+
+.classDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    flex-shrink: 0;
 }
 
 .sessionTitle {
     font-weight: 600;
-    font-size: 11px;
-    color: var(--color-text-primary);
-    margin-bottom: 2px;
+    font-size: 11.5px;
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
 }
 
 .sessionMeta {
-    font-size: 10px;
-    color: var(--color-text-secondary);
+    font-size: 10.5px;
+    opacity: 0.85;
     white-space: nowrap;
     overflow: hidden;
+    text-overflow: ellipsis;
+    padding-left: 13px;
 }
 
-/* Full card for list view */
 .sessionCardFull {
-    padding: var(--space-16);
-    background: var(--color-surface-card);
-    border: 1px solid var(--color-border-soft);
-    border-left: 4px solid var(--color-brand-primary-500);
-    border-radius: var(--radius-md);
+    width: 100%;
+    padding: 14px 16px;
+    border: 1px solid transparent;
+    border-radius: 14px;
     cursor: pointer;
-    transition: all 0.2s;
-    backdrop-filter: blur(20px);
+    text-align: left;
+    font-family: var(--primitive-font-sans);
+    transition:
+        transform 150ms ease,
+        box-shadow 150ms ease;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
 .sessionCardFull:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
-    border-left-color: var(--color-brand-primary-500);
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px -6px rgba(14, 52, 72, 0.18);
+}
+
+.sessionCardFull:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 1px;
 }
 
 .cardHeader {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
-    margin-bottom: var(--space-12);
+    align-items: center;
+    gap: 10px;
 }
 
 .cardHeader .sessionTitle {
-    font-size: 16px;
-    font-weight: 600;
-    color: var(--color-text-primary);
-}
-
-.sessionTime {
     font-size: 14px;
     font-weight: 600;
-    color: var(--color-brand-primary-500);
+}
+
+.slotChip {
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
     white-space: nowrap;
+    flex-shrink: 0;
 }
 
 .cardBody {
     display: flex;
     flex-direction: column;
-    gap: var(--space-8);
+    gap: 4px;
+    padding-left: 13px;
 }
 
 .cardInfo {
     display: flex;
-    gap: var(--space-12);
+    gap: 8px;
     align-items: center;
-    font-size: 13px;
-    color: var(--color-text-secondary);
+    font-size: 12.5px;
+    opacity: 0.9;
 }
 
 .cardTopic {
-    font-size: 13px;
-    color: var(--color-text-muted);
-    font-style: italic;
+    font-size: 12px;
+    opacity: 0.78;
 }
 
-/* Tooltip */
-.tooltip {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    margin-top: 4px;
-    width: max-content;
-    min-width: 200px;
-    max-width: 300px;
-    padding: 12px;
-    background: #fff;
-    border: 1px solid var(--color-border-soft);
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
-    z-index: 9999;
-    pointer-events: none;
+.tooltipBody {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    font-size: 12px;
+    line-height: 1.4;
 }
 
 .tooltipHeader {
     font-weight: 600;
-    font-size: 13px;
-    color: var(--color-text-primary);
-    margin-bottom: var(--space-8);
-    padding-bottom: var(--space-8);
-    border-bottom: 1px solid var(--color-border-soft);
+    padding-bottom: 4px;
+    margin-bottom: 2px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.18);
 }
 
 .tooltipRow {
     display: flex;
-    gap: var(--space-8);
-    align-items: center;
-    font-size: 12px;
-    color: var(--color-text-secondary);
-    margin-bottom: var(--space-4);
+    gap: 6px;
+    align-items: baseline;
 }
 
 /* -----------------------------------------------------------------------------
-   Time Grid View
+   Time Grid & Room Grid Views (Opaque Inset)
    ----------------------------------------------------------------------------- */
-.timeGridContainer {
+.timeGridContainer,
+.roomGridContainer {
     display: flex;
     flex-direction: column;
     width: 100%;
-    background: var(--color-surface-card);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border-soft);
-    backdrop-filter: blur(20px);
-
+    border-radius: 18px;
+    background: var(--surface-inset);
+    border: 1px solid var(--surface-inset-border);
+    box-shadow: var(--surface-inset-shadow);
     height: 600px;
-    overflow-y: auto;
+    overflow: auto;
     position: relative;
 }
 
 .timeGridHeader {
     display: grid;
-    grid-template-columns: 60px repeat(7, 1fr);
-    border-bottom: 1px solid var(--color-border-soft);
-
+    grid-template-columns: 64px repeat(7, minmax(110px, 1fr));
+    border-bottom: 1px solid var(--surface-inset-border);
     position: sticky;
     top: 0;
     z-index: 20;
-    background: #fff;
+    background: var(--surface-inset-muted);
 }
 
-.timeHeaderCell {
-    padding: var(--space-12);
+.timeHeaderCell,
+.roomHeaderCell {
+    padding: 12px 10px;
     font-weight: 600;
-    font-size: 13px;
-    color: var(--color-text-secondary);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-muted);
     text-align: center;
-    border-right: 1px solid var(--color-border-soft);
+    border-right: 1px solid var(--surface-inset-border);
 }
 
 .dayHeaderCell {
-    padding: var(--space-12);
+    padding: 10px 8px;
     text-align: center;
-    border-right: 1px solid var(--color-border-soft);
+    border-right: 1px solid var(--surface-inset-border);
+}
+
+.dayHeaderCell:last-child {
+    border-right: none;
 }
 
 .dayName {
-    font-weight: 700;
-    font-size: 13px;
+    font-weight: 600;
+    font-size: 12.5px;
     color: var(--color-text-primary);
     display: block;
     text-transform: capitalize;
@@ -305,64 +218,64 @@
 
 .dayDate {
     font-size: 11px;
-    color: var(--color-text-secondary);
-    margin-top: var(--space-4);
+    color: var(--color-text-muted);
+    margin-top: 2px;
 }
 
 .timeGridBody {
     display: grid;
-    grid-template-columns: 60px repeat(7, 1fr);
-
+    grid-template-columns: 64px repeat(7, minmax(110px, 1fr));
     position: relative;
 }
 
 .timeColumn {
-    border-right: 1px solid var(--color-border-soft);
+    border-right: 1px solid var(--surface-inset-border);
     position: sticky;
     left: 0;
-    background: #fff;
-    z-index: 100;
+    background: var(--surface-inset-muted);
+    z-index: 15;
 }
 
 .timeSlot {
     height: 60px;
-    border-bottom: 1px dashed var(--color-border-soft);
+    border-bottom: 1px dashed var(--surface-inset-border);
     font-size: 11px;
-    color: var(--color-text-secondary);
+    font-weight: 500;
+    color: var(--color-text-muted);
     text-align: center;
-    padding-top: var(--space-4);
+    padding-top: 4px;
 }
 
 .dayColumn {
-    border-right: 1px solid var(--color-border-soft);
+    border-right: 1px solid var(--surface-inset-border);
     position: relative;
     background: transparent;
 }
 
+.dayColumn:last-child {
+    border-right: none;
+}
+
 .gridLine {
     height: 60px;
-    border-bottom: 1px dashed var(--color-border-soft);
+    border-bottom: 1px dashed var(--surface-inset-border);
 }
 
 .gridSession {
     position: absolute;
-    transition:
-        box-shadow 0.2s,
-        z-index 0s;
+    padding: 2px;
+    box-sizing: border-box;
+    border-right: none !important;
+}
+
+.gridSession > span {
+    display: flex;
+    width: 100%;
+    height: 100%;
 }
 
 .gridSession:hover {
-    z-index: 1000 !important;
-}
-
-.gridSession:hover .sessionCardCompact {
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
-    background-color: #ebf5ff;
-    border-color: var(--color-brand-primary-500);
-}
-
-.gridSession.overlapping {
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+    z-index: 30 !important;
 }
 
 .emptyDay {
@@ -372,45 +285,21 @@
     transform: translate(-50%, -50%);
     font-size: 12px;
     color: var(--color-text-muted);
-    opacity: 0.3;
+    opacity: 0.35;
     pointer-events: none;
 }
 
 /* -----------------------------------------------------------------------------
    Room Grid View
    ----------------------------------------------------------------------------- */
-.roomGridContainer {
-    display: flex;
-    flex-direction: column;
-    width: 100%;
-    background: var(--color-surface-card);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border-soft);
-    backdrop-filter: blur(20px);
-
-    height: 600px;
-    overflow-y: auto;
-    position: relative;
-}
-
 .roomGridHeader {
     display: grid;
-    grid-template-columns: 140px repeat(7, minmax(0, 1fr));
-    border-bottom: 1px solid var(--color-border-soft);
-
+    grid-template-columns: 150px repeat(7, minmax(110px, 1fr));
+    border-bottom: 1px solid var(--surface-inset-border);
     position: sticky;
     top: 0;
     z-index: 20;
-    background: #fff;
-}
-
-.roomHeaderCell {
-    padding: var(--space-12);
-    font-weight: 600;
-    font-size: 13px;
-    color: var(--color-text-secondary);
-    border-right: 1px solid var(--color-border-soft);
-    text-align: center;
+    background: var(--surface-inset-muted);
 }
 
 .roomGridBody {
@@ -419,10 +308,9 @@
 
 .roomRow {
     display: grid;
-    grid-template-columns: 140px repeat(7, minmax(0, 1fr));
-    border-bottom: 1px solid var(--color-border-soft);
-    min-height: 80px;
-    background: transparent;
+    grid-template-columns: 150px repeat(7, minmax(110px, 1fr));
+    border-bottom: 1px solid var(--surface-inset-border);
+    min-height: 86px;
 }
 
 .roomRow:last-child {
@@ -432,29 +320,27 @@
 .roomNameCell {
     display: flex;
     align-items: center;
-    gap: var(--space-8);
-    padding: var(--space-12);
-    border-right: 1px solid var(--color-border-soft);
-    background: rgba(255, 255, 255, 0.3);
+    padding: 12px;
+    border-right: 1px solid var(--surface-inset-border);
+    background: var(--surface-inset-muted);
     position: sticky;
     left: 0;
-    z-index: 1;
-}
-
-.roomIcon {
-    font-size: 16px;
+    z-index: 5;
 }
 
 .roomName {
     font-weight: 600;
-    font-size: 13px;
+    font-size: 12.5px;
     color: var(--color-text-primary);
 }
 
 .roomDayCell {
-    padding: var(--space-8);
-    border-right: 1px solid var(--color-border-soft);
-    background: transparent;
+    padding: 8px;
+    border-right: 1px solid var(--surface-inset-border);
+}
+
+.roomDayCell:last-child {
+    border-right: none;
 }
 
 .emptyCell {
@@ -463,14 +349,14 @@
     justify-content: center;
     height: 100%;
     color: var(--color-text-muted);
-    opacity: 0.3;
-    font-size: 14px;
+    opacity: 0.35;
+    font-size: 13px;
 }
 
 .sessionStack {
     display: flex;
     flex-direction: column;
-    gap: var(--space-8);
+    gap: 6px;
 }
 
 /* -----------------------------------------------------------------------------
@@ -479,48 +365,52 @@
 .listContainer {
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
+    gap: 18px;
     max-height: 600px;
     overflow-y: auto;
-    padding: var(--space-8);
+    padding: 4px;
 }
 
 .dateGroup {
     display: flex;
     flex-direction: column;
-    gap: var(--space-12);
+    gap: 10px;
 }
 
 .dateHeader {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding: var(--space-12) var(--space-16);
-    background: var(--color-surface-raised);
-    border-radius: var(--radius-md);
-    border: 1px solid var(--color-border-soft);
+    padding: 10px 14px;
+    background: var(--surface-inset-muted);
+    border-radius: 12px;
+    border: 1px solid var(--surface-inset-border);
 }
 
 .dateTitle {
-    font-weight: 700;
-    font-size: 15px;
+    font-weight: 600;
+    font-size: 13.5px;
     color: var(--color-text-primary);
     text-transform: capitalize;
 }
 
 .sessionCount {
-    font-size: 12px;
+    font-size: 11.5px;
     font-weight: 600;
-    color: var(--color-brand-primary-500);
-    padding: var(--space-4) var(--space-12);
-    background: rgba(48, 131, 255, 0.1);
-    border-radius: var(--radius-full);
+    color: var(--color-brand-primary);
+    padding: 2px 10px;
+    background: rgba(75, 163, 195, 0.14);
+    border-radius: 999px;
+}
+
+:global([data-theme='dark']) .sessionCount {
+    color: var(--primitive-cyan-700);
 }
 
 .sessionList {
     display: flex;
     flex-direction: column;
-    gap: var(--space-12);
+    gap: 8px;
 }
 
 /* -----------------------------------------------------------------------------
@@ -531,49 +421,20 @@
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    padding: var(--space-60);
-    background: var(--color-surface-card);
-    border-radius: var(--radius-md);
-    border: 2px dashed var(--color-border-soft);
+    gap: 10px;
+    padding: 48px 24px;
+    border-radius: 18px;
+    background: var(--surface-inset-muted);
+    border: 1px dashed var(--surface-inset-border);
+    color: var(--color-text-muted);
 }
 
-.emptyIcon {
-    font-size: 48px;
-    margin-bottom: var(--space-16);
-    opacity: 0.5;
+.emptySvg {
+    opacity: 0.6;
 }
 
 .emptyText {
-    font-size: 16px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--color-text-secondary);
-}
-
-/* -----------------------------------------------------------------------------
-   Scrollbar Styling
-   ----------------------------------------------------------------------------- */
-.timeGridBody::-webkit-scrollbar,
-.roomGridBody::-webkit-scrollbar,
-.listContainer::-webkit-scrollbar {
-    width: 8px;
-    height: 8px;
-}
-
-.timeGridBody::-webkit-scrollbar-track,
-.roomGridBody::-webkit-scrollbar-track,
-.listContainer::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.timeGridBody::-webkit-scrollbar-thumb,
-.roomGridBody::-webkit-scrollbar-thumb,
-.listContainer::-webkit-scrollbar-thumb {
-    background: var(--color-border-soft);
-    border-radius: var(--radius-full);
-}
-
-.timeGridBody::-webkit-scrollbar-thumb:hover,
-.roomGridBody::-webkit-scrollbar-thumb:hover,
-.listContainer::-webkit-scrollbar-thumb:hover {
-    background: var(--color-boder-strong);
 }

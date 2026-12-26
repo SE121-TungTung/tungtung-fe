@@ -75,6 +75,7 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
         handleSubmit,
         reset,
         setValue,
+        watch,
         formState: { errors, isSubmitting },
     } = useForm<UserFormValues>({
         resolver: zodResolver(userFormSchema),
@@ -82,8 +83,16 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             role: 'student',
             defaultClassId: '',
             emergencyContact: { name: '', relationship: '', phone: '' },
+            teacherType: 'local',
+            contractType: 'full_time',
+            maxDailyMinutes: 240,
+            maxWeeklyMinutes: 1200,
+            minWeeklyMinutes: 0,
+            preferredTimePeriod: '',
         },
     })
+
+    const watchedRole = watch('role')
 
     // 3. Reset form data
     useEffect(() => {
@@ -122,6 +131,27 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                         phone: '',
                     })
                 }
+                setValue('teacherType', editingUser.teacherType ?? 'local')
+                setValue(
+                    'contractType',
+                    editingUser.contractType ?? 'full_time'
+                )
+                setValue(
+                    'maxDailyMinutes',
+                    editingUser.schedulingProfile?.max_daily_minutes ?? 240
+                )
+                setValue(
+                    'maxWeeklyMinutes',
+                    editingUser.schedulingProfile?.max_weekly_minutes ?? 1200
+                )
+                setValue(
+                    'minWeeklyMinutes',
+                    editingUser.schedulingProfile?.min_weekly_minutes ?? 0
+                )
+                setValue(
+                    'preferredTimePeriod',
+                    editingUser.schedulingProfile?.preferred_time_period ?? ''
+                )
             } else {
                 // --- RESET KHI CREATE ---
                 reset({
@@ -134,6 +164,12 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     address: '',
                     dateOfBirth: '',
                     emergencyContact: { name: '', relationship: '', phone: '' },
+                    teacherType: 'local',
+                    contractType: 'full_time',
+                    maxDailyMinutes: 240,
+                    maxWeeklyMinutes: 1200,
+                    minWeeklyMinutes: 0,
+                    preferredTimePeriod: '',
                 })
             }
         }
@@ -182,6 +218,18 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             data.emergencyContact?.phone
         )
 
+        const teacherProfile =
+            data.role === 'teacher'
+                ? {
+                      max_daily_minutes: data.maxDailyMinutes ?? 240,
+                      max_weekly_minutes: data.maxWeeklyMinutes ?? 1200,
+                      min_weekly_minutes: data.minWeeklyMinutes ?? 0,
+                      preferred_time_period: data.preferredTimePeriod
+                          ? data.preferredTimePeriod
+                          : null,
+                  }
+                : undefined
+
         if (isEditMode && editingUser) {
             const updatePayload: UpdateUserPayload = {
                 first_name: data.firstName,
@@ -196,6 +244,13 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                           phone: data.emergencyContact?.phone || undefined,
                       }
                     : undefined,
+                ...(data.role === 'teacher'
+                    ? {
+                          teacher_type: data.teacherType ?? 'local',
+                          contract_type: data.contractType ?? 'full_time',
+                          scheduling_profile: teacherProfile,
+                      }
+                    : {}),
             }
 
             updateUserMutation.mutate({
@@ -213,8 +268,13 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     role: data.role,
                     date_of_birth: data.dateOfBirth || undefined,
                     address: data.address || undefined,
-                    // Lưu ý: Nếu BE CreateUser model hỗ trợ emergency_contact thì thêm vào đây
-                    // Hiện tại UserCreate model chỉ có fields cơ bản, nên ta bỏ qua hoặc update sau
+                    ...(data.role === 'teacher'
+                        ? {
+                              teacher_type: data.teacherType ?? 'local',
+                              contract_type: data.contractType ?? 'full_time',
+                              scheduling_profile: teacherProfile,
+                          }
+                        : {}),
                 },
                 opts: { defaultClassId: data.defaultClassId },
             })
@@ -333,7 +393,96 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                     {...register('emergencyContact.phone')}
                 />
 
-                {/* --- NHÓM 3: CẤU HÌNH LỚP (CHỈ CREATE) --- */}
+                {/* --- NHÓM 3: CẤU HÌNH GIẢNG DẠY & XẾP LỊCH (CHỈ GIÁO VIÊN) --- */}
+                {watchedRole === 'teacher' && (
+                    <>
+                        <h5
+                            className={styles.sectionTitle}
+                            style={{ marginTop: 12 }}
+                        >
+                            Cấu hình giảng dạy & xếp lịch (CSOP)
+                        </h5>
+                        <div className={styles.grid2Cols}>
+                            <SelectField
+                                label="Loại giáo viên (HC9)"
+                                id="teacherType"
+                                registration={register('teacherType')}
+                                options={[
+                                    {
+                                        label: 'Giáo viên Việt Nam',
+                                        value: 'local',
+                                    },
+                                    {
+                                        label: 'Giáo viên bản ngữ',
+                                        value: 'native',
+                                    },
+                                ]}
+                            />
+                            <SelectField
+                                label="Loại hợp đồng"
+                                id="contractType"
+                                registration={register('contractType')}
+                                options={[
+                                    {
+                                        label: 'Toàn thời gian',
+                                        value: 'full_time',
+                                    },
+                                    {
+                                        label: 'Bán thời gian',
+                                        value: 'part_time',
+                                    },
+                                ]}
+                            />
+                        </div>
+                        <div className={styles.grid2Cols}>
+                            <InputField
+                                type="number"
+                                label="Tối đa phút dạy/ngày (HC4)"
+                                id="maxDailyMinutes"
+                                {...register('maxDailyMinutes', {
+                                    setValueAs: (v: string) =>
+                                        v === '' ? undefined : Number(v),
+                                })}
+                                error={errors.maxDailyMinutes?.message}
+                            />
+                            <InputField
+                                type="number"
+                                label="Tối đa phút dạy/tuần (HC4)"
+                                id="maxWeeklyMinutes"
+                                {...register('maxWeeklyMinutes', {
+                                    setValueAs: (v: string) =>
+                                        v === '' ? undefined : Number(v),
+                                })}
+                                error={errors.maxWeeklyMinutes?.message}
+                            />
+                        </div>
+                        <div className={styles.grid2Cols}>
+                            <InputField
+                                type="number"
+                                label="Tối thiểu phút dạy/tuần"
+                                id="minWeeklyMinutes"
+                                {...register('minWeeklyMinutes', {
+                                    setValueAs: (v: string) =>
+                                        v === '' ? undefined : Number(v),
+                                })}
+                                error={errors.minWeeklyMinutes?.message}
+                            />
+                            <SelectField
+                                label="Buổi dạy ưu tiên"
+                                id="preferredTimePeriod"
+                                registration={register('preferredTimePeriod')}
+                                options={[
+                                    { label: 'Không ưu tiên', value: '' },
+                                    { label: 'Buổi sáng', value: 'morning' },
+                                    { label: 'Buổi chiều', value: 'afternoon' },
+                                    { label: 'Buổi tối', value: 'evening' },
+                                ]}
+                            />
+                        </div>
+                    </>
+                )}
+
+                {/* --- NHÓM 4: CẤU HÌNH LỚP (CHỈ CREATE) --- */}
                 {!isEditMode && (
                     <>
                         <h5

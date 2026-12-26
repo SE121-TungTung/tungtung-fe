@@ -1,16 +1,19 @@
 import { format, parseISO } from 'date-fns'
 import { vi } from 'date-fns/locale'
 import type { WeeklySession } from '@/types/schedule.types'
+import type { SchedulePerspective } from './PeriodGridView'
 import SessionCard from '../SessionCard'
 import s from './ScheduleViews.module.css'
 
 interface ScheduleListViewProps {
     sessions: WeeklySession[]
+    perspective?: SchedulePerspective
     onSessionClick?: (session: WeeklySession) => void
 }
 
 export default function ScheduleListView({
     sessions,
+    perspective = 'class',
     onSessionClick,
 }: ScheduleListViewProps) {
     // Group sessions by date
@@ -36,7 +39,19 @@ export default function ScheduleListView({
     if (sessions.length === 0) {
         return (
             <div className={s.emptyState}>
-                <div className={s.emptyIcon}>📋</div>
+                <svg
+                    width="36"
+                    height="36"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="1.6"
+                    aria-hidden="true"
+                    className={s.emptySvg}
+                >
+                    <rect x="3" y="4" width="18" height="18" rx="3" />
+                    <path d="M16 2v4M8 2v4M3 10h18" />
+                </svg>
                 <div className={s.emptyText}>Không có buổi học nào</div>
             </div>
         )
@@ -66,6 +81,7 @@ export default function ScheduleListView({
                                 <SessionCard
                                     key={session.session_id}
                                     session={session}
+                                    perspective={perspective}
                                     onClick={onSessionClick}
                                 />
                             ))}

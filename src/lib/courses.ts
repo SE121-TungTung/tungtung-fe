@@ -18,12 +18,26 @@ export type CourseType =
     | 'grammar'
     | 'writing'
 
+export type TeacherQuotaRange = {
+    min: number
+    max: number
+}
+
+export type TeacherQuotaConfig = {
+    native?: TeacherQuotaRange
+    local?: TeacherQuotaRange
+}
+
 export type BackendCourse = {
     id: string
     name: string
     description?: string | null
     fee_amount: number
     duration_hours: number
+    session_duration_minutes?: number
+    required_room_type?: string | null
+    required_equipment?: string[] | null
+    teacher_quota?: TeacherQuotaConfig | null
     level: CourseLevel
     status: CourseStatus
     course_type: CourseType
@@ -43,6 +57,10 @@ export type Course = {
     description?: string | null
     feeAmount: number
     durationHours: number
+    sessionDurationMinutes: number
+    requiredRoomType: string | null
+    requiredEquipment: string[]
+    teacherQuota: TeacherQuotaConfig
     level: CourseLevel
     status: CourseStatus
     courseType: CourseType
@@ -62,6 +80,10 @@ const mapCourse = (c: BackendCourse): Course => ({
     description: c.description ?? null,
     feeAmount: c.fee_amount,
     durationHours: c.duration_hours,
+    sessionDurationMinutes: c.session_duration_minutes ?? 120,
+    requiredRoomType: c.required_room_type ?? null,
+    requiredEquipment: c.required_equipment ?? [],
+    teacherQuota: c.teacher_quota ?? {},
     level: c.level,
     status: c.status,
     courseType: c.course_type,
@@ -164,6 +186,10 @@ export type CreateCourseDto = {
     description?: string | null
     fee_amount: number
     duration_hours: number
+    session_duration_minutes?: number
+    required_room_type?: string | null
+    required_equipment?: string[]
+    teacher_quota?: TeacherQuotaConfig
     level: CourseLevel
     status: CourseStatus
     course_type: CourseType

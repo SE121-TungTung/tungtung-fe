@@ -32,3 +32,6 @@ skills-lock.json
 playwright-report/
 test-results/
 blob-report/
+
+# Storybook
+storybook-static/
