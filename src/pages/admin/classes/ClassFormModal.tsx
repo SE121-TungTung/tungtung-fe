@@ -34,6 +34,17 @@ const CLASS_STATUSES: { label: string; value: ClassStatus }[] = [
     { label: 'Dời ngày', value: 'postponed' },
 ]
 
+const WEEKLY_PATTERN_OPTIONS = [
+    { label: 'Tự động (theo bộ giải)', value: '' },
+    { label: 'Thứ 2 - 4 - 6', value: 'mon_wed_fri' },
+    { label: 'Thứ 3 - 5 - 7', value: 'tue_thu_sat' },
+    { label: 'Thứ 7 - Chủ nhật', value: 'sat_sun' },
+    { label: 'Thứ 2 - 5', value: 'mon_thu' },
+    { label: 'Thứ 3 - 6', value: 'tue_fri' },
+    { label: 'Thứ 4 - 7', value: 'wed_sat' },
+    { label: 'Tùy chỉnh', value: 'custom' },
+]
+
 export const ClassFormModal: React.FC<Props> = ({
     isOpen,
     onClose,
@@ -96,10 +107,14 @@ export const ClassFormModal: React.FC<Props> = ({
         end_date: string
         max_students: number
         sessions_per_week?: number | null
+        weekly_pattern?: string
+        enforce_same_start_time?: boolean
+        eligible_teacher_ids?: string[]
+        shared_student_group_id?: string
         fee_amount?: number | string | null
         notes?: string | null
-        preferred_slots: any[]
-        unavailable_slots: any[]
+        preferred_slots: Array<{ day: string; slots: number[] }>
+        unavailable_slots: Array<{ day: string; slots: number[] }>
     }
 
     const {
@@ -122,6 +137,10 @@ export const ClassFormModal: React.FC<Props> = ({
             end_date: '',
             max_students: 20,
             sessions_per_week: undefined,
+            weekly_pattern: '',
+            enforce_same_start_time: false,
+            eligible_teacher_ids: [],
+            shared_student_group_id: '',
             fee_amount: undefined,
             notes: '',
             preferred_slots: [{ day: 'monday', slots: [1, 2] }],
@@ -157,6 +176,12 @@ export const ClassFormModal: React.FC<Props> = ({
                     end_date: editing.endDate,
                     max_students: editing.maxStudents,
                     sessions_per_week: editing.sessionsPerWeek ?? undefined,
+                    weekly_pattern: editing.weeklyPattern ?? '',
+                    enforce_same_start_time: Boolean(
+                        editing.enforceSameStartTime
+                    ),
+                    eligible_teacher_ids: editing.eligibleTeacherIds ?? [],
+                    shared_student_group_id: editing.sharedStudentGroupId ?? '',
                     fee_amount: editing.feeAmount ?? undefined,
                     notes: editing.notes || '',
                     preferred_slots: editing.preferredSlots || [],
@@ -174,6 +199,10 @@ export const ClassFormModal: React.FC<Props> = ({
                     end_date: '',
                     max_students: 20,
                     sessions_per_week: undefined,
+                    weekly_pattern: '',
+                    enforce_same_start_time: false,
+                    eligible_teacher_ids: [],
+                    shared_student_group_id: '',
                     fee_amount: undefined,
                     notes: '',
                     preferred_slots: [{ day: 'monday', slots: [1, 2] }],
@@ -199,6 +228,17 @@ export const ClassFormModal: React.FC<Props> = ({
                 Number.isInteger(form.sessions_per_week)
                     ? form.sessions_per_week
                     : null,
+            weekly_pattern: form.weekly_pattern || null,
+            enforce_same_start_time: Boolean(form.enforce_same_start_time),
+            eligible_teacher_ids:
+                form.eligible_teacher_ids &&
+                form.eligible_teacher_ids.length > 0
+                    ? form.eligible_teacher_ids
+                    : form.teacher_id
+                      ? [form.teacher_id]
+                      : null,
+            shared_student_group_id:
+                form.shared_student_group_id?.trim() || null,
             fee_amount:
                 typeof form.fee_amount === 'number' &&
                 !Number.isNaN(form.fee_amount)
@@ -367,6 +407,133 @@ export const ClassFormModal: React.FC<Props> = ({
                         id="notes"
                         {...register('notes')}
                     />
+                </div>
+
+                <div
+                    style={{
+                        border: '1px solid var(--color-border-soft)',
+                        borderRadius: 'var(--primitive-radius-md)',
+                        padding: 16,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 12,
+                    }}
+                >
+                    <div
+                        style={{
+                            fontSize: 13,
+                            fontWeight: 600,
+                            color: 'var(--color-text-primary)',
+                        }}
+                    >
+                        Cấu hình xếp lịch tự động (CSOP)
+                    </div>
+
+                    <div className={styles.grid2Cols}>
+                        <SelectField
+                            label="Lịch lặp theo tuần (HC2)"
+                            id="weekly_pattern"
+                            options={WEEKLY_PATTERN_OPTIONS}
+                            registration={register('weekly_pattern')}
+                        />
+                        <InputField
+                            label="Nhóm học viên dùng chung (HC3)"
+                            id="shared_student_group_id"
+                            placeholder="VD: cohort-2026-a"
+                            {...register('shared_student_group_id')}
+                        />
+                    </div>
+
+                    <label
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: 13,
+                            color: 'var(--color-text-secondary)',
+                            cursor: 'pointer',
+                        }}
+                    >
+                        <input
+                            type="checkbox"
+                            {...register('enforce_same_start_time')}
+                        />
+                        Cố định cùng giờ bắt đầu mọi buổi học trong tuần (HC2)
+                    </label>
+
+                    <div>
+                        <label
+                            className={styles.inputLabel}
+                            style={{ marginBottom: 8, display: 'block' }}
+                        >
+                            Giáo viên đủ điều kiện giảng dạy (HC4)
+                        </label>
+                        <Controller
+                            control={control}
+                            name="eligible_teacher_ids"
+                            render={({ field: { value, onChange } }) => {
+                                const selected = value ?? []
+                                return (
+                                    <div
+                                        style={{
+                                            display: 'grid',
+                                            gridTemplateColumns:
+                                                'repeat(auto-fill, minmax(180px, 1fr))',
+                                            gap: 6,
+                                            maxHeight: 120,
+                                            overflowY: 'auto',
+                                            padding: 8,
+                                            border: '1px solid var(--color-border-soft)',
+                                            borderRadius:
+                                                'var(--primitive-radius-sm)',
+                                        }}
+                                    >
+                                        {teacherOptions.map((opt) => {
+                                            const checked = selected.includes(
+                                                opt.value
+                                            )
+                                            return (
+                                                <label
+                                                    key={opt.value}
+                                                    style={{
+                                                        display: 'flex',
+                                                        alignItems: 'center',
+                                                        gap: 6,
+                                                        fontSize: 12,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={checked}
+                                                        onChange={(e) => {
+                                                            if (
+                                                                e.target.checked
+                                                            ) {
+                                                                onChange([
+                                                                    ...selected,
+                                                                    opt.value,
+                                                                ])
+                                                            } else {
+                                                                onChange(
+                                                                    selected.filter(
+                                                                        (id) =>
+                                                                            id !==
+                                                                            opt.value
+                                                                    )
+                                                                )
+                                                            }
+                                                        }}
+                                                    />
+                                                    <span>{opt.label}</span>
+                                                </label>
+                                            )
+                                        })}
+                                    </div>
+                                )
+                            }}
+                        />
+                    </div>
                 </div>
 
                 <div

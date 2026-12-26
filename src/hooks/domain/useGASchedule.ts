@@ -9,6 +9,8 @@ import type {
     GAScheduleRequest,
     TeacherUnavailabilityCreate,
     AIAnalyzeRequest,
+    SchedulePreflightRequest,
+    ProposalPatchRequest,
 } from '@/types/ga-schedule.types'
 
 // ============================================================================
@@ -49,6 +51,36 @@ export const useGARunDetail = (runId: string | undefined) =>
             return false
         },
     })
+
+/** Mutation: Kiểm tra pre-flight HC9 + kích thước mô hình trước khi chạy */
+export const usePreflightSchedule = () =>
+    useMutation({
+        mutationFn: (request: SchedulePreflightRequest) =>
+            gaApi.preflightScheduleRun(request),
+    })
+
+/** Mutation: Tinh chỉnh thủ công 1 buổi đề xuất và re-validate HC1-HC9 */
+export const usePatchScheduleProposal = () => {
+    const qc = useQueryClient()
+    return useMutation({
+        mutationFn: ({
+            runId,
+            proposalId,
+            patch,
+        }: {
+            runId: string
+            proposalId: string
+            patch: ProposalPatchRequest
+        }) => gaApi.patchScheduleProposal(runId, proposalId, patch),
+        onSuccess: (_data, variables) => {
+            qc.invalidateQueries({
+                queryKey: ['schedule-run', variables.runId],
+            })
+            qc.invalidateQueries({ queryKey: ['ga-run', variables.runId] })
+            qc.invalidateQueries({ queryKey: ['schedule-runs'] })
+        },
+    })
+}
 
 /** Mutation: Apply GA proposal → tạo ClassSession thật */
 export const useApplyGAProposal = () => {

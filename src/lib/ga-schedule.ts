@@ -9,6 +9,10 @@ import type {
     TeacherUnavailabilityResponse,
     AIAnalyzeRequest,
     AIAnalyzeResponse,
+    SchedulePreflightRequest,
+    SchedulePreflightResponse,
+    ProposalPatchRequest,
+    ProposalPatchResponse,
 } from '@/types/ga-schedule.types'
 
 const BASE = '/api/v1/schedule/ga'
@@ -41,6 +45,29 @@ export const getScheduleRunDetail = (
     runId: string
 ): Promise<GARunDetailResponse> =>
     api<GARunDetailResponse>(`${RUNS_BASE}/${runId}`)
+
+/** Kiểm tra tính hợp lệ dữ liệu đầu vào trước khi chạy bộ giải (HC9 + model size) */
+export const preflightScheduleRun = (
+    request: SchedulePreflightRequest
+): Promise<SchedulePreflightResponse> =>
+    api<SchedulePreflightResponse>(`${RUNS_BASE}/preflight`, {
+        method: 'POST',
+        body: JSON.stringify(request),
+    })
+
+/** Tinh chỉnh thủ công một buổi học trong đề xuất và re-validate HC1-HC9 */
+export const patchScheduleProposal = (
+    runId: string,
+    proposalId: string,
+    patch: ProposalPatchRequest
+): Promise<ProposalPatchResponse> =>
+    api<ProposalPatchResponse>(
+        `${RUNS_BASE}/${runId}/proposals/${proposalId}`,
+        {
+            method: 'PATCH',
+            body: JSON.stringify(patch),
+        }
+    )
 
 /** Admin xác nhận & áp dụng đề xuất xếp lịch vào class_sessions */
 export const applyScheduleRun = (runId: string): Promise<GAApplyResponse> =>

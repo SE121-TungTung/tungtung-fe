@@ -12,6 +12,7 @@ import {
     TrophyIcon,
     WaveformIcon,
 } from '../FlashcardIcons'
+import { speakWord as speakWithTTS } from '@/utils/speech'
 import styles from './WriteClozeMode.module.css'
 
 interface WriteClozeModeProps {
@@ -21,12 +22,7 @@ interface WriteClozeModeProps {
 type WriteSubMode = 'meaning' | 'cloze' | 'dictation'
 
 function speakWord(word: string) {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return
-    window.speechSynthesis.cancel()
-    const u = new SpeechSynthesisUtterance(word)
-    u.lang = 'en-US'
-    u.rate = 0.86
-    window.speechSynthesis.speak(u)
+    speakWithTTS(word, { lang: 'en-US', rate: 0.86 })
 }
 
 function normalizeAnswer(value: string): string {

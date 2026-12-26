@@ -2,17 +2,29 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import s from './StyledTooltip.module.css'
 
+export type TooltipPlacement =
+    'top' | 'bottom' | 'left' | 'right' | 'bottom-start' | 'bottom-end'
+
 export interface StyledTooltipProps {
     content: React.ReactNode
-    children: React.ReactElement<Record<string, unknown>>
-    placement?: 'top' | 'bottom'
+    children: React.ReactNode
+    placement?: TooltipPlacement
     disabled?: boolean
 }
 
 interface TooltipCoords {
     top: number
     left: number
-    resolvedPlacement: 'top' | 'bottom'
+    resolvedPlacement: TooltipPlacement
+}
+
+const PLACEMENT_CLASS: Record<TooltipPlacement, string> = {
+    top: s.placementTop,
+    bottom: s.placementBottom,
+    left: s.placementLeft,
+    right: s.placementRight,
+    'bottom-start': s.placementBottomStart,
+    'bottom-end': s.placementBottomEnd,
 }
 
 export default function StyledTooltip({
@@ -38,22 +50,63 @@ export default function StyledTooltip({
         const el = triggerRef.current
         if (!el) return
         const rect = el.getBoundingClientRect()
-        const resolvedPlacement: 'top' | 'bottom' =
-            placement === 'top' && rect.top < 64 ? 'bottom' : placement
 
-        const rawLeft = rect.left + rect.width / 2
+        let resolvedPlacement: TooltipPlacement = placement
+        if (resolvedPlacement === 'top' && rect.top < 64) {
+            resolvedPlacement = 'bottom'
+        }
+        if (
+            resolvedPlacement === 'bottom' &&
+            rect.right > window.innerWidth - 100
+        ) {
+            resolvedPlacement = 'bottom-end'
+        }
+
         const padding = 16
-        const clampedLeft = Math.min(
-            Math.max(rawLeft, padding),
-            window.innerWidth - padding
-        )
-        const top = resolvedPlacement === 'top' ? rect.top - 8 : rect.bottom + 8
+        let top = 0
+        let left = 0
 
-        setCoords({
-            top,
-            left: clampedLeft,
-            resolvedPlacement,
-        })
+        switch (resolvedPlacement) {
+            case 'bottom':
+                top = rect.bottom + 8
+                left = Math.min(
+                    Math.max(rect.left + rect.width / 2, padding),
+                    window.innerWidth - padding
+                )
+                break
+            case 'bottom-start':
+                top = rect.bottom + 8
+                left = Math.min(
+                    Math.max(rect.left, padding),
+                    window.innerWidth - padding
+                )
+                break
+            case 'bottom-end':
+                top = rect.bottom + 8
+                left = Math.min(
+                    Math.max(rect.right, padding),
+                    window.innerWidth - padding
+                )
+                break
+            case 'left':
+                top = rect.top + rect.height / 2
+                left = rect.left - 8
+                break
+            case 'right':
+                top = rect.top + rect.height / 2
+                left = rect.right + 8
+                break
+            case 'top':
+            default:
+                top = rect.top - 8
+                left = Math.min(
+                    Math.max(rect.left + rect.width / 2, padding),
+                    window.innerWidth - padding
+                )
+                break
+        }
+
+        setCoords({ top, left, resolvedPlacement })
     }, [placement])
 
     const show = useCallback(() => {
@@ -100,19 +153,21 @@ export default function StyledTooltip({
     useEffect(() => clearHideTimer, [clearHideTimer])
 
     if (disabled || !content) {
-        return children
+        return <>{children}</>
     }
 
-    const existingDescribedBy =
-        typeof children.props['aria-describedby'] === 'string'
-            ? children.props['aria-describedby']
-            : undefined
-
-    const childWithAria = React.cloneElement(children, {
-        'aria-describedby': isOpen
-            ? [existingDescribedBy, tooltipId].filter(Boolean).join(' ')
-            : existingDescribedBy,
-    })
+    let renderedChild = children
+    if (React.isValidElement<Record<string, unknown>>(children)) {
+        const existingDescribedBy =
+            typeof children.props['aria-describedby'] === 'string'
+                ? children.props['aria-describedby']
+                : undefined
+        renderedChild = React.cloneElement(children, {
+            'aria-describedby': isOpen
+                ? [existingDescribedBy, tooltipId].filter(Boolean).join(' ')
+                : existingDescribedBy,
+        })
+    }
 
     return (
         <>
@@ -124,7 +179,7 @@ export default function StyledTooltip({
                 onFocus={show}
                 onBlur={scheduleHide}
             >
-                {childWithAria}
+                {renderedChild}
             </span>
 
             {isOpen &&
@@ -134,11 +189,7 @@ export default function StyledTooltip({
                     <div
                         id={tooltipId}
                         role="tooltip"
-                        className={`${s.tooltip} ${
-                            coords.resolvedPlacement === 'top'
-                                ? s.placementTop
-                                : s.placementBottom
-                        }`}
+                        className={`${s.tooltip} ${PLACEMENT_CLASS[coords.resolvedPlacement]}`}
                         style={{
                             top: coords.top,
                             left: coords.left,

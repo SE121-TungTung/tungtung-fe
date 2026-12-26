@@ -1,12 +1,11 @@
 import React from 'react'
-import s from './ButtonGlow.module.css'
+import Button, { type ButtonProps } from './Button'
 
 type Mode = 'light' | 'dark'
 type Variant = 'glass' | 'solid' | 'outline'
 type Size = 'sm' | 'md' | 'lg' | 'xl'
 
-export interface ButtonGlowProps
-    extends React.ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonGlowProps extends Omit<ButtonProps, 'variant' | 'size'> {
     mode?: Mode
     variant?: Variant
     size?: Size
@@ -18,42 +17,21 @@ export interface ButtonGlowProps
 }
 
 export default function ButtonGlow({
-    mode = 'light',
+    mode: _mode,
     variant = 'glass',
     size = 'md',
-    leftIcon,
-    rightIcon,
-    block,
-    loading,
     glow = true,
-    className = '',
-    children,
-    disabled,
+    tone = 'brand',
     ...rest
 }: ButtonGlowProps) {
-    const cls = [
-        s.root,
-        s[mode],
-        s[variant],
-        s[size],
-        block ? s.block : '',
-        loading ? s.loading : '',
-        className,
-    ]
-        .filter(Boolean)
-        .join(' ')
-
+    void _mode
     return (
-        <button
-            className={cls}
-            disabled={disabled || loading}
-            aria-busy={loading || undefined}
+        <Button
+            variant={variant}
+            tone={tone}
+            size={size}
+            glow={glow}
             {...rest}
-        >
-            {glow && <span className={s.aura} />}
-            {leftIcon && <span className={s.icon}>{leftIcon}</span>}
-            <span className={s.label}>{children}</span>
-            {rightIcon && <span className={s.icon}>{rightIcon}</span>}
-        </button>
+        />
     )
 }

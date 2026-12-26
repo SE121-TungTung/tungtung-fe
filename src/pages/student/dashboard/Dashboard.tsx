@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import s from './Dashboard.module.css'
 
 import Card from '@/components/common/card/Card'
+import StatCard from '@/components/common/card/StatCard'
 import ButtonGlow from '@/components/common/button/ButtonGlow'
 import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import TextType from '@/components/common/text/TextType'
@@ -315,185 +316,80 @@ export default function StudentDashboard() {
                             aria-label="Tổng quan"
                         >
                             {/* KPI 1: Active Courses */}
-                            <Card
-                                variant="glass"
-                                mode={cardMode}
-                                className={s.summaryCard}
-                            >
-                                {statsLoading ? (
-                                    <Skeleton height={92} variant="rect" />
-                                ) : (
-                                    <div className={s.kpiCardInner}>
-                                        <div className={s.kpiTopRow}>
-                                            <span className={s.sectionLabel}>
-                                                KHÓA HỌC ĐANG HỌC
-                                            </span>
-                                            <img
-                                                src={BookOpenIcon}
-                                                alt=""
-                                                className={s.kpiHeaderIcon}
-                                            />
-                                        </div>
-                                        <div className={s.kpiValue}>
-                                            {overviewData?.active_courses ?? 0}
-                                        </div>
-                                        <div className={s.kpiFootRow}>
-                                            <span className={s.kpiFootText}>
-                                                Chuyên cần lớp học
-                                            </span>
-                                            <span
-                                                className={`${s.kpiTrend} ${s.trendPrimary}`}
-                                            >
-                                                {recData?.attendance_rate !==
-                                                    undefined &&
-                                                recData?.attendance_rate !==
-                                                    null
-                                                    ? `${Math.round(recData.attendance_rate)}%`
-                                                    : '90%'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                )}
-                            </Card>
+                            <StatCard
+                                title="KHÓA HỌC ĐANG HỌC"
+                                value={overviewData?.active_courses ?? 0}
+                                subtitle="Chuyên cần lớp học"
+                                trend={
+                                    recData?.attendance_rate !== undefined &&
+                                    recData?.attendance_rate !== null
+                                        ? `${Math.round(recData.attendance_rate)}%`
+                                        : '90%'
+                                }
+                                trendTone="primary"
+                                icon={BookOpenIcon}
+                                loading={statsLoading}
+                            />
 
                             {/* KPI 2: Average Score */}
-                            <Card
-                                variant="glass"
-                                mode={cardMode}
-                                className={s.summaryCard}
-                            >
-                                {statsLoading ? (
-                                    <Skeleton height={92} variant="rect" />
-                                ) : (
-                                    <div className={s.kpiCardInner}>
-                                        <div className={s.kpiTopRow}>
-                                            <span className={s.sectionLabel}>
-                                                ĐIỂM TRUNG BÌNH
-                                            </span>
-                                            <img
-                                                src={ChartBarIcon}
-                                                alt=""
-                                                className={s.kpiHeaderIcon}
-                                            />
-                                        </div>
-                                        <div className={s.kpiValue}>
-                                            {overviewData?.average_test_score !==
-                                                undefined &&
-                                            overviewData?.average_test_score !==
-                                                null
-                                                ? Number(
-                                                      overviewData.average_test_score
-                                                  ).toFixed(2)
-                                                : '0.00'}
-                                            <span className={s.kpiUnit}>
-                                                /10
-                                            </span>
-                                        </div>
-                                        <div className={s.kpiFootRow}>
-                                            <span className={s.kpiFootText}>
-                                                Mục tiêu đặt ra
-                                            </span>
-                                            <span
-                                                className={`${s.kpiTrend} ${s.trendPrimary}`}
-                                            >
-                                                Band{' '}
-                                                {recData?.target_band
-                                                    ? recData.target_band.toFixed(
-                                                          1
-                                                      )
-                                                    : '6.5'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                )}
-                            </Card>
+                            <StatCard
+                                title="ĐIỂM TRUNG BÌNH"
+                                value={
+                                    overviewData?.average_test_score !==
+                                        undefined &&
+                                    overviewData?.average_test_score !== null
+                                        ? Number(
+                                              overviewData.average_test_score
+                                          ).toFixed(2)
+                                        : '0.00'
+                                }
+                                unit="/10"
+                                subtitle="Mục tiêu đặt ra"
+                                trend={`Band ${
+                                    recData?.target_band
+                                        ? recData.target_band.toFixed(1)
+                                        : '6.5'
+                                }`}
+                                trendTone="primary"
+                                icon={ChartBarIcon}
+                                loading={statsLoading}
+                            />
 
                             {/* KPI 3: Tests Taken */}
-                            <Card
-                                variant="glass"
-                                mode={cardMode}
-                                className={s.summaryCard}
-                            >
-                                {statsLoading ? (
-                                    <Skeleton height={92} variant="rect" />
-                                ) : (
-                                    <div className={s.kpiCardInner}>
-                                        <div className={s.kpiTopRow}>
-                                            <span className={s.sectionLabel}>
-                                                BÀI THI ĐÃ LÀM
-                                            </span>
-                                            <img
-                                                src={CheckBadgeIcon}
-                                                alt=""
-                                                className={s.kpiHeaderIcon}
-                                            />
-                                        </div>
-                                        <div className={s.kpiValue}>
-                                            {overviewData?.tests_taken ?? 0}
-                                        </div>
-                                        <div className={s.kpiFootRow}>
-                                            <span className={s.kpiFootText}>
-                                                Kỹ năng ưu tiên
-                                            </span>
-                                            <span
-                                                className={`${s.kpiTrend} ${s.trendSecondary}`}
-                                            >
-                                                {weakestSkillInfo.shortLabel}
-                                            </span>
-                                        </div>
-                                    </div>
-                                )}
-                            </Card>
+                            <StatCard
+                                title="BÀI THI ĐÃ LÀM"
+                                value={overviewData?.tests_taken ?? 0}
+                                subtitle="Kỹ năng ưu tiên"
+                                trend={weakestSkillInfo.shortLabel}
+                                trendTone="secondary"
+                                icon={CheckBadgeIcon}
+                                loading={statsLoading}
+                            />
 
                             {/* KPI 4: Predicted Band (AI) */}
-                            <Card
-                                variant="glass"
-                                mode={cardMode}
-                                className={s.summaryCard}
-                            >
-                                {recLoading ? (
-                                    <Skeleton height={92} variant="rect" />
-                                ) : (
-                                    <div className={s.kpiCardInner}>
-                                        <div className={s.kpiTopRow}>
-                                            <span className={s.sectionLabel}>
-                                                DỰ ĐOÁN BAND (AI)
-                                            </span>
-                                            <img
-                                                src={RobotIcon}
-                                                alt=""
-                                                className={s.kpiHeaderIcon}
-                                            />
-                                        </div>
-                                        <div className={s.kpiValue}>
-                                            {recData?.predicted_band !==
-                                                undefined &&
-                                            recData?.predicted_band !== null
-                                                ? recData.predicted_band.toFixed(
-                                                      1
-                                                  )
-                                                : '--'}
-                                            {recData?.predicted_cefr && (
-                                                <span className={s.kpiUnit}>
-                                                    ({recData.predicted_cefr})
-                                                </span>
-                                            )}
-                                        </div>
-                                        <div className={s.kpiFootRow}>
-                                            <span className={s.kpiFootText}>
-                                                Lộ trình dự kiến
-                                            </span>
-                                            <span
-                                                className={`${s.kpiTrend} ${s.trendSecondary}`}
-                                            >
-                                                {recData?.estimated_weeks
-                                                    ? `${recData.estimated_weeks} tuần`
-                                                    : '4 tuần'}
-                                            </span>
-                                        </div>
-                                    </div>
-                                )}
-                            </Card>
+                            <StatCard
+                                title="DỰ ĐOÁN BAND (AI)"
+                                value={
+                                    recData?.predicted_band !== undefined &&
+                                    recData?.predicted_band !== null
+                                        ? recData.predicted_band.toFixed(1)
+                                        : '--'
+                                }
+                                unit={
+                                    recData?.predicted_cefr
+                                        ? `(${recData.predicted_cefr})`
+                                        : undefined
+                                }
+                                subtitle="Lộ trình dự kiến"
+                                trend={
+                                    recData?.estimated_weeks
+                                        ? `${recData.estimated_weeks} tuần`
+                                        : '4 tuần'
+                                }
+                                trendTone="secondary"
+                                icon={RobotIcon}
+                                loading={recLoading}
+                            />
                         </section>
 
                         {/* 2. AI SUGGESTED LEARNING */}

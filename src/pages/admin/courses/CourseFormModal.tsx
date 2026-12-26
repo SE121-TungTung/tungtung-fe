@@ -52,11 +52,27 @@ const CURRENCIES = [
     { label: 'USD', value: 'USD' },
 ]
 
+const REQUIRED_ROOM_TYPE_OPTIONS = [
+    { label: 'Không yêu cầu', value: '' },
+    { label: 'Phòng học thường', value: 'classroom' },
+    { label: 'Lab máy tính', value: 'computer_lab' },
+    { label: 'Phòng họp', value: 'meeting_room' },
+    { label: 'Hội trường', value: 'auditorium' },
+    { label: 'Thư viện', value: 'library' },
+]
+
 type FormValues = {
     name: string
     description: string
     fee_amount: number
     duration_hours: number
+    session_duration_minutes: number
+    required_room_type: string
+    required_equipment_text: string
+    native_min: string
+    native_max: string
+    local_min: string
+    local_max: string
     level: string
     status: string
     course_type: CourseType
@@ -243,6 +259,13 @@ export const CourseFormModal: React.FC<Props> = ({
             description: '',
             fee_amount: 500000,
             duration_hours: 40,
+            session_duration_minutes: 90,
+            required_room_type: '',
+            required_equipment_text: '',
+            native_min: '',
+            native_max: '',
+            local_min: '',
+            local_max: '',
             level: 'beginner',
             status: 'active',
             course_type: 'general_english',
@@ -263,6 +286,28 @@ export const CourseFormModal: React.FC<Props> = ({
                     description: editing.description ?? '',
                     fee_amount: editing.feeAmount,
                     duration_hours: editing.durationHours,
+                    session_duration_minutes:
+                        editing.sessionDurationMinutes ?? 90,
+                    required_room_type: editing.requiredRoomType ?? '',
+                    required_equipment_text: (
+                        editing.requiredEquipment ?? []
+                    ).join(', '),
+                    native_min:
+                        editing.teacherQuota?.native?.min != null
+                            ? String(editing.teacherQuota.native.min)
+                            : '',
+                    native_max:
+                        editing.teacherQuota?.native?.max != null
+                            ? String(editing.teacherQuota.native.max)
+                            : '',
+                    local_min:
+                        editing.teacherQuota?.local?.min != null
+                            ? String(editing.teacherQuota.local.min)
+                            : '',
+                    local_max:
+                        editing.teacherQuota?.local?.max != null
+                            ? String(editing.teacherQuota.local.max)
+                            : '',
                     level: editing.level,
                     status: editing.status,
                     course_type: editing.courseType,
@@ -281,6 +326,13 @@ export const CourseFormModal: React.FC<Props> = ({
                     description: '',
                     fee_amount: 500000,
                     duration_hours: 40,
+                    session_duration_minutes: 90,
+                    required_room_type: '',
+                    required_equipment_text: '',
+                    native_min: '',
+                    native_max: '',
+                    local_min: '',
+                    local_max: '',
                     level: 'beginner',
                     status: 'active',
                     course_type: 'general_english',
@@ -302,13 +354,38 @@ export const CourseFormModal: React.FC<Props> = ({
                 .filter(Boolean),
         }
 
+        const teacherQuota: NonNullable<CreateCourseDto['teacher_quota']> = {}
+        if (data.native_min !== '' || data.native_max !== '') {
+            teacherQuota.native = {
+                min: data.native_min !== '' ? Number(data.native_min) : 0,
+                max: data.native_max !== '' ? Number(data.native_max) : 99,
+            }
+        }
+        if (data.local_min !== '' || data.local_max !== '') {
+            teacherQuota.local = {
+                min: data.local_min !== '' ? Number(data.local_min) : 0,
+                max: data.local_max !== '' ? Number(data.local_max) : 99,
+            }
+        }
+
         const payload: CreateCourseDto = {
             name: data.name,
             description: data.description || null,
             fee_amount: Number(data.fee_amount),
             duration_hours: Number(data.duration_hours),
-            level: data.level as any,
-            status: data.status as any,
+            session_duration_minutes: Number(
+                data.session_duration_minutes || 90
+            ),
+            required_room_type: data.required_room_type || null,
+            required_equipment: data.required_equipment_text
+                ? data.required_equipment_text
+                      .split(',')
+                      .map((s) => s.trim())
+                      .filter(Boolean)
+                : [],
+            teacher_quota: teacherQuota,
+            level: data.level as CreateCourseDto['level'],
+            status: data.status as CreateCourseDto['status'],
             course_type: data.course_type,
             max_students: Number(data.max_students),
             min_students: Number(data.min_students),
@@ -474,6 +551,95 @@ export const CourseFormModal: React.FC<Props> = ({
                             max: { value: 30, message: 'Tối đa 30' },
                         })}
                     />
+                </div>
+
+                <div
+                    style={{
+                        border: '1px solid var(--color-border-soft)',
+                        borderRadius: 'var(--primitive-radius-md)',
+                        padding: 16,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 12,
+                    }}
+                >
+                    <div
+                        style={{
+                            fontSize: 13,
+                            fontWeight: 600,
+                            color: 'var(--color-text-primary)',
+                        }}
+                    >
+                        Ràng buộc xếp lịch khóa học (CSOP HC2 / HC7 / HC9)
+                    </div>
+                    <div className={styles.grid2Cols}>
+                        <InputField
+                            type="number"
+                            label="Thời lượng mỗi buổi (phút)"
+                            id="session_duration_minutes"
+                            placeholder="90"
+                            error={errors.session_duration_minutes?.message}
+                            {...register('session_duration_minutes', {
+                                valueAsNumber: true,
+                                min: { value: 30, message: 'Tối thiểu 30' },
+                                max: { value: 360, message: 'Tối đa 360' },
+                            })}
+                        />
+                        <SelectField
+                            label="Loại phòng yêu cầu (HC7)"
+                            id="required_room_type"
+                            options={REQUIRED_ROOM_TYPE_OPTIONS}
+                            registration={register('required_room_type')}
+                        />
+                    </div>
+                    <div
+                        style={{
+                            fontSize: 12,
+                            color: 'var(--color-text-muted)',
+                            marginTop: -6,
+                        }}
+                    >
+                        Chế độ fixed_slot sử dụng khối 90 phút; chế độ flexible
+                        sử dụng đúng thời lượng cấu hình ở trên.
+                    </div>
+                    <InputField
+                        label="Thiết bị yêu cầu (HC7, phân tách bằng dấu phẩy)"
+                        id="required_equipment_text"
+                        placeholder="VD: projector, audio, pc"
+                        {...register('required_equipment_text')}
+                    />
+                    <div className={styles.grid2Cols}>
+                        <InputField
+                            type="number"
+                            label="GV bản ngữ tối thiểu (HC9)"
+                            id="native_min"
+                            placeholder="Để trống nếu không ràng buộc"
+                            {...register('native_min')}
+                        />
+                        <InputField
+                            type="number"
+                            label="GV bản ngữ tối đa (HC9)"
+                            id="native_max"
+                            placeholder="VD: 4"
+                            {...register('native_max')}
+                        />
+                    </div>
+                    <div className={styles.grid2Cols}>
+                        <InputField
+                            type="number"
+                            label="GV Việt Nam tối thiểu (HC9)"
+                            id="local_min"
+                            placeholder="Để trống nếu không ràng buộc"
+                            {...register('local_min')}
+                        />
+                        <InputField
+                            type="number"
+                            label="GV Việt Nam tối đa (HC9)"
+                            id="local_max"
+                            placeholder="VD: 4"
+                            {...register('local_max')}
+                        />
+                    </div>
                 </div>
 
                 <InputField

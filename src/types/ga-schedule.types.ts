@@ -28,8 +28,19 @@ export interface GAScheduleRequest {
     algorithm_type?: 'GA' | 'CP_SAT' | 'HYBRID' | 'HYBRID_SEQ' | 'HYBRID_SEL' // Default 'CP_SAT'
     time_limit_seconds?: number
     scheduling_mode?: 'fixed_slot' | 'flexible'
+    w_consec?: number
+    w_compact?: number
+    w_pref?: number
+    w_cap?: number
     w_stab?: number
     w_load?: number
+
+    // Reproducibility & ablation controls
+    solver_seed?: number
+    num_search_workers?: number
+    hint_direction?: 'cpsat_to_population' | 'record_only'
+    enable_repair?: boolean
+    enable_adaptive_mutation?: boolean
 
     // GA Hyperparameters
     population_size?: number // 10–500, default 100
@@ -54,6 +65,47 @@ export interface GAScheduleRequest {
     class_unavailabilities?: GAClassUnavailability[] | null
 }
 
+// --- Extended CSOP Telemetry ---
+
+export interface RoomMetrics {
+    a_room: number
+    u_room: number
+    f_room: number
+}
+
+export interface ConvergenceTracePoint {
+    t: number
+    z: number
+    hard: number
+    source?: string
+    [key: string]: number | string | boolean | null | undefined
+}
+
+export interface SolverTelemetry {
+    ga_stop_reason?: string | null
+    hint_used?: boolean | null
+    unused_time_s?: number | null
+    rho_free_mean?: number | null
+    rho_free_min?: number | null
+    rho_free_max?: number | null
+    model_build_s?: number | null
+    n_bool_vars?: number | null
+    n_intervals?: number | null
+    z_ga_init?: number | null
+    z_cpsat?: number | null
+    ortools_version?: string | null
+    num_search_workers?: number | null
+    sel_calls?: Array<Record<string, unknown>>
+    hard_violation_details?: Array<Record<string, unknown>>
+}
+
+export interface StaleInputDiff {
+    changed_classes?: string[]
+    changed_rooms?: string[]
+    teacher_unavailability_changed?: boolean
+    [key: string]: unknown
+}
+
 // --- Run Responses ---
 
 export interface GARunResponse {
@@ -64,6 +116,7 @@ export interface GARunResponse {
     runtime?: number | null
     solver_status?: string | null
     penalty_breakdown?: Record<string, number> | null
+    room_metrics?: RoomMetrics | null
     runtime_ga?: number | null
     runtime_cpsat?: number | null
     time_to_first_feasible?: number | null
@@ -114,6 +167,48 @@ export interface GARunDetailResponse extends GARunResponse {
     conflicts: GAConflictInfo[]
     statistics: Record<string, unknown>
     config: Record<string, unknown>
+    convergence_trace?: ConvergenceTracePoint[] | null
+    solver_telemetry?: SolverTelemetry | null
+}
+
+// --- Pre-flight & Manual Proposal Edit ---
+
+export interface SchedulePreflightRequest {
+    start_date: string
+    end_date: string
+    class_ids?: string[] | null
+    scheduling_mode?: 'fixed_slot' | 'flexible'
+    class_unavailabilities?: GAClassUnavailability[] | null
+}
+
+export interface SchedulePreflightResponse {
+    valid: boolean
+    hc9_errors: string[]
+    weak_quota_class_ids: string[]
+    class_count: number
+    room_count: number
+    teacher_count: number
+    total_sessions: number
+    model_size: Record<string, number | string | boolean | null>
+    warnings: string[]
+}
+
+export interface ProposalPatchRequest {
+    session_date?: string
+    time_slots?: number[]
+    start_time?: string
+    end_time?: string
+    room_id?: string
+    teacher_id?: string
+}
+
+export interface ProposalPatchResponse {
+    proposal: GASessionProposal
+    hard_violations: number
+    soft_score: number | null
+    penalty_breakdown: Record<string, number> | null
+    room_metrics: RoomMetrics | null
+    conflict_count: number
 }
 
 export interface GAApplyResponse {
@@ -158,6 +253,9 @@ export interface AIAnalyzeResponse {
     class_preferences?: GAClassPreference[] | null
     class_unavailabilities?: GAClassUnavailability[] | null
     penalties_override?: Record<string, number> | null
+    scheduling_mode?: 'fixed_slot' | 'flexible' | null
+    w_stab?: number | null
+    w_load?: number | null
     ai_explanation?: string | null
     warnings?: string[] | null
     raw_response?: Record<string, unknown> | null

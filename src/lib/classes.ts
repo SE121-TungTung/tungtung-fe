@@ -30,6 +30,10 @@ export type BackendClass = {
     current_students: number
     fee_amount?: number | string | null
     sessions_per_week?: number | null
+    weekly_pattern?: string | null
+    enforce_same_start_time?: boolean
+    eligible_teacher_ids?: string[] | null
+    shared_student_group_id?: string | null
     notes?: string | null
     created_at: string
     updated_at: string
@@ -58,6 +62,10 @@ export type Class = {
     currentStudents: number
     feeAmount?: number | null
     sessionsPerWeek?: number | null
+    weeklyPattern?: string | null
+    enforceSameStartTime?: boolean
+    eligibleTeacherIds?: string[]
+    sharedStudentGroupId?: string | null
     notes?: string | null
     createdAt: string
     updatedAt: string
@@ -85,6 +93,10 @@ const mapClass = (c: BackendClass): Class => ({
     currentStudents: c.current_students,
     feeAmount: c.fee_amount ? Number(c.fee_amount) : null,
     sessionsPerWeek: c.sessions_per_week,
+    weeklyPattern: c.weekly_pattern ?? null,
+    enforceSameStartTime: Boolean(c.enforce_same_start_time),
+    eligibleTeacherIds: c.eligible_teacher_ids ?? [],
+    sharedStudentGroupId: c.shared_student_group_id ?? null,
     notes: c.notes,
     createdAt: c.created_at,
     updatedAt: c.updated_at,
@@ -185,6 +197,10 @@ export type CreateClassDto = {
     current_students?: number
     fee_amount?: number | string | null
     sessions_per_week?: number | null
+    weekly_pattern?: string | null
+    enforce_same_start_time?: boolean
+    eligible_teacher_ids?: string[] | null
+    shared_student_group_id?: string | null
     notes?: string | null
 }
 
@@ -242,12 +258,7 @@ export interface ClassPostAttachment {
 
 /** Phân loại tài liệu học tập — map 1-1 với MaterialCategory enum phía BE */
 export type MaterialCategory =
-    | 'lecture_slide'
-    | 'exercise'
-    | 'reference'
-    | 'audio'
-    | 'video'
-    | 'other'
+    'lecture_slide' | 'exercise' | 'reference' | 'audio' | 'video' | 'other'
 
 export const MATERIAL_CATEGORY_LABELS: Record<MaterialCategory, string> = {
     lecture_slide: 'Slide bài giảng',

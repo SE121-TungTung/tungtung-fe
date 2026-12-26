@@ -1,18 +1,21 @@
 import { format, addDays, startOfWeek } from 'date-fns'
 import { vi } from 'date-fns/locale'
 import type { WeeklySession } from '@/types/schedule.types'
+import type { SchedulePerspective } from './PeriodGridView'
 import SessionCard from '../SessionCard'
 import s from './ScheduleViews.module.css'
 
 interface TimeGridViewProps {
     startDate: Date
     sessions: WeeklySession[]
+    perspective?: SchedulePerspective
     onSessionClick?: (session: WeeklySession) => void
 }
 
 export default function TimeGridView({
     startDate,
     sessions,
+    perspective = 'class',
     onSessionClick,
 }: TimeGridViewProps) {
     const weekStart = startOfWeek(startDate, { weekStartsOn: 1 })
@@ -146,7 +149,6 @@ export default function TimeGridView({
                             {groups.map((group) =>
                                 group.map((session, indexInGroup) => {
                                     const style = getSessionStyle(session)
-
                                     const widthPercent = 100 / group.length
                                     const leftPercent =
                                         indexInGroup * widthPercent
@@ -158,18 +160,14 @@ export default function TimeGridView({
                                             style={{
                                                 ...style,
                                                 left: `${leftPercent}%`,
-                                                width: `${widthPercent}%`,
-                                                borderRight:
-                                                    indexInGroup <
-                                                    group.length - 1
-                                                        ? '1px solid white'
-                                                        : 'none',
+                                                width: `calc(${widthPercent}% - 3px)`,
                                                 zIndex: 10,
                                             }}
                                         >
                                             <SessionCard
                                                 session={session}
                                                 compact
+                                                perspective={perspective}
                                                 onClick={onSessionClick}
                                             />
                                         </div>

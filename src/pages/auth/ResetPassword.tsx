@@ -9,7 +9,7 @@ import FormCard from '@/components/common/form/FormCard'
 import Button from '@/components/common/button/Button'
 import InputField from '@/components/common/input/InputField'
 import FieldMessage from '@/components/common/typography/FieldMessage'
-import SuccessModal from '@/components/core/SuccessModal'
+import { ActionDialog } from '@/components/core/ActionDialog'
 import PasswordStrengthIndicator from '@/components/common/password/PasswordStrengthIndicator'
 import PasswordRequirements from '@/components/common/password/PasswordRequirement'
 import { confirmPasswordReset } from '@/lib/auth'
@@ -208,15 +208,17 @@ export function ResetPasswordPage() {
                 </FormCard>
             </AuthLayout>
 
-            {/* Success Modal */}
-            {showSuccessModal && (
-                <SuccessModal
-                    title="Đặt lại mật khẩu thành công!"
-                    message="Mật khẩu của bạn đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới."
-                    onClose={handleModalClose}
-                    buttonText="Đăng nhập ngay"
-                />
-            )}
+            {/* Success Dialog */}
+            <ActionDialog
+                open={showSuccessModal}
+                type="success"
+                title="Đặt lại mật khẩu thành công!"
+                message="Mật khẩu của bạn đã được cập nhật. Bạn có thể đăng nhập bằng mật khẩu mới."
+                confirmText="Đăng nhập ngay"
+                showCancel={false}
+                onConfirm={handleModalClose}
+                onCancel={handleModalClose}
+            />
         </>
     )
 }

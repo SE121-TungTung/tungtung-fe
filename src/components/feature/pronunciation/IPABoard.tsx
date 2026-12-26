@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react'
 import { createPortal } from 'react-dom'
+import { speakWord } from '@/utils/speech'
 import { IPA_PHONEMES } from './ipaData'
 import { getIpaVideoUrl } from './ipaVideoMap'
 import { MouthDiagram } from './MouthDiagram'
@@ -75,34 +76,19 @@ export const IPABoard: React.FC<IPABoardProps> = ({
 
         audio.onended = () => setPlayingSymbol(null)
         audio.onerror = () => {
-            // Fallback sang Web Speech API
-            if ('speechSynthesis' in window) {
-                const utterance = new SpeechSynthesisUtterance(
-                    phoneme.sampleWord
-                )
-                utterance.lang = 'en-US'
-                utterance.rate = 0.85
-                utterance.onend = () => setPlayingSymbol(null)
-                utterance.onerror = () => setPlayingSymbol(null)
-                window.speechSynthesis.speak(utterance)
-            } else {
-                setPlayingSymbol(null)
-            }
+            speakWord(phoneme.sampleWord, {
+                lang: 'en-US',
+                rate: 0.85,
+                onEnd: () => setPlayingSymbol(null),
+            })
         }
 
         audio.play().catch(() => {
-            if ('speechSynthesis' in window) {
-                const utterance = new SpeechSynthesisUtterance(
-                    phoneme.sampleWord
-                )
-                utterance.lang = 'en-US'
-                utterance.rate = 0.85
-                utterance.onend = () => setPlayingSymbol(null)
-                utterance.onerror = () => setPlayingSymbol(null)
-                window.speechSynthesis.speak(utterance)
-            } else {
-                setPlayingSymbol(null)
-            }
+            speakWord(phoneme.sampleWord, {
+                lang: 'en-US',
+                rate: 0.85,
+                onEnd: () => setPlayingSymbol(null),
+            })
         })
     }
 

@@ -176,14 +176,18 @@ async function parseBody<T>(res: Response): Promise<T> {
 async function parseError(res: Response): Promise<never> {
     let msg = 'Đã có lỗi, vui lòng thử lại'
     let code: string | undefined
+    let details: unknown
     try {
         const ct = res.headers.get('content-type') || ''
         if (ct.includes('application/json')) {
             const data = (await res.json()) as {
-                detail?: Array<{ loc?: unknown[]; msg?: string }> | string
+                detail?:
+                    | Array<{ loc?: unknown[]; msg?: string }>
+                    | Record<string, unknown>
+                    | string
                 message?: string
                 code?: string
-                error?: { code?: string; message?: string }
+                error?: { code?: string; message?: string; details?: unknown }
             }
             console.error('Backend error:', data)
 
@@ -191,9 +195,21 @@ async function parseError(res: Response): Promise<never> {
                 msg = data.detail
                     .map(
                         (d) =>
-                            `${Array.isArray(d.loc) ? d.loc.join('.') : ''} → ${d.msg ?? ''}`
+                            `${Array.isArray(d.loc) ? d.loc.join('.') : ''} -> ${d.msg ?? ''}`
                     )
                     .join('\n')
+                details = data.detail
+            } else if (data?.detail && typeof data.detail === 'object') {
+                const detailObj = data.detail
+                code =
+                    typeof detailObj.code === 'string'
+                        ? detailObj.code
+                        : undefined
+                msg =
+                    typeof detailObj.message === 'string'
+                        ? detailObj.message
+                        : msg
+                details = 'diff' in detailObj ? detailObj.diff : detailObj
             } else {
                 msg =
                     data?.error?.message ||
@@ -201,6 +217,7 @@ async function parseError(res: Response): Promise<never> {
                     (typeof data?.detail === 'string' ? data.detail : '') ||
                     msg
                 code = data?.error?.code || data?.code
+                details = data?.error?.details
             }
         } else {
             const text = await res.text()
@@ -219,10 +236,14 @@ async function parseError(res: Response): Promise<never> {
     const error = new Error(msg) as Error & {
         status?: number
         code?: string
+        details?: unknown
     }
     error.status = res.status
     if (code) {
         error.code = code
+    }
+    if (details !== undefined) {
+        error.details = details
     }
     throw error
 }

@@ -1,60 +1,110 @@
-import { useEffect, useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
-import s from './Schedule.module.css'
-import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
-import { scheduleApi } from '@/lib/schedule'
+import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useDialog } from '@/hooks/useDialog'
+import {
+    addDays,
+    addMonths,
+    addWeeks,
+    eachDayOfInterval,
+    endOfMonth,
+    endOfWeek,
+    format,
+    isSameDay,
+    isSameMonth,
+    isWithinInterval,
+    startOfMonth,
+    startOfWeek,
+    subMonths,
+    subWeeks,
+} from 'date-fns'
+import { vi } from 'date-fns/locale'
+import { scheduleApi } from '@/lib/schedule'
 import {
     getSubstitutionRequests,
     approveSubstitution,
     rejectSubstitution,
 } from '@/lib/substitutions'
-import { startOfWeek, format, addWeeks, subWeeks } from 'date-fns'
-import type { WeeklySession } from '@/types/schedule.types'
-import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
-
-// New components
-import ViewModeSelector, {
-    type ViewMode,
-} from '@/components/feature/schedule/ViewModeSelector'
-import ScheduleFilters from '@/components/feature/schedule/ScheduleFilters'
-import TimeGridView from '@/components/feature/schedule/views/TimeGridView'
-import RoomGridView from '@/components/feature/schedule/views/RoomGridView'
-import ScheduleListView from '@/components/feature/schedule/views/ScheduleListView'
-import ButtonGhost from '@/components/common/button/ButtonGhost'
-import CreateSessionModal from '@/components/feature/schedule/CreateSessionModal'
-import ScheduleFullCalendar from '@/components/feature/schedule/ScheduleFullCalendar'
-import ProposalReviewModal from '@/components/feature/schedule/ProposalReviewModal'
-import AutoScheduleModal, {
-    type AutoScheduleSavedParams,
-} from '@/components/feature/schedule/AutoScheduleModal'
-import RunsHistoryModal from '@/components/feature/schedule/RunsHistoryModal'
 import { listClasses } from '@/lib/classes'
 import { listUsers } from '@/lib/users'
 import { listRooms, type Room } from '@/lib/rooms'
-import type { CalendarSession } from '@/types/schedule.types'
+import { useTeacherUnavailability } from '@/hooks/domain/useGASchedule'
+import { useUIStore } from '@/stores/ui.store'
+import { useDialog } from '@/hooks/useDialog'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import { SelectField } from '@/components/common/input/SelectField'
+import ViewModeSelector, {
+    type ViewMode,
+} from '@/components/feature/schedule/ViewModeSelector'
+import TimeGridView from '@/components/feature/schedule/views/TimeGridView'
+import RoomGridView from '@/components/feature/schedule/views/RoomGridView'
+import ScheduleListView from '@/components/feature/schedule/views/ScheduleListView'
+import PeriodGridView, {
+    type PeriodGridSessionItem,
+    type SchedulePerspective,
+    type UnavailableOverlayRule,
+} from '@/components/feature/schedule/views/PeriodGridView'
+import CreateSessionModal from '@/components/feature/schedule/CreateSessionModal'
+import ScheduleFullCalendar from '@/components/feature/schedule/ScheduleFullCalendar'
+import ProposalReviewModal, {
+    type ProposalReviewTab,
+} from '@/components/feature/schedule/ProposalReviewModal'
+import { formatSessionStatus } from '@/components/feature/schedule/scheduleColors'
+import type { CalendarSession, WeeklySession } from '@/types/schedule.types'
+import s from './ScheduleStudio.module.css'
+
+const TeacherUnavailabilityTab = lazy(
+    () => import('./tabs/TeacherUnavailabilityTab')
+)
+
+type RightDrawerMode = 'closed' | 'substitutions' | 'unavailability'
 
 function errorMessage(error: unknown, fallback: string): string {
     return error instanceof Error ? error.message : fallback
 }
 
-export default function ScheduleManagementPage() {
+const MINI_WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+
+const DAY_NAME_TO_IDX: Record<string, number> = {
+    monday: 0,
+    tuesday: 1,
+    wednesday: 2,
+    thursday: 3,
+    friday: 4,
+    saturday: 5,
+    sunday: 6,
+}
+
+export interface ScheduleManagementPageProps {
+    onNavigate?: (path: string) => void
+}
+
+export default function ScheduleManagementPage({
+    onNavigate,
+}: ScheduleManagementPageProps = {}) {
+    const navigate = useNavigate()
     const queryClient = useQueryClient()
     const { alert } = useDialog()
     const [searchParams, setSearchParams] = useSearchParams()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
+
     const [currentDate, setCurrentDate] = useState(new Date())
-    const [viewMode, setViewMode] = useState<ViewMode>('full-calendar')
+    const [miniMonth, setMiniMonth] = useState(new Date())
+    const [perspective, setPerspective] = useState<SchedulePerspective>('class')
+    const [viewMode, setViewMode] = useState<ViewMode>('period-grid')
     const [calendarSubView, setCalendarSubView] = useState<
         'timeGridWeek' | 'dayGridMonth'
     >('timeGridWeek')
+    const [drawerMode, setDrawerMode] = useState<RightDrawerMode>('closed')
+    const [sessionPopover, setSessionPopover] =
+        useState<PeriodGridSessionItem | null>(null)
+
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
-    const [isAutoScheduleOpen, setIsAutoScheduleOpen] = useState(false)
-    const [isRunsHistoryOpen, setIsRunsHistoryOpen] = useState(false)
     const [reviewRunId, setReviewRunId] = useState<string | null>(null)
-    const [reviewInitialTab, setReviewInitialTab] = useState<
-        'calendar' | 'list' | 'compare'
-    >('calendar')
+    const [reviewInitialTab, setReviewInitialTab] =
+        useState<ProposalReviewTab>('calendar')
     const [savedRunIds, setSavedRunIds] = useState<string[]>(() => {
         try {
             const raw = sessionStorage.getItem('tungtung_schedule_compare_runs')
@@ -63,8 +113,36 @@ export default function ScheduleManagementPage() {
             return []
         }
     })
-    const [lastScheduleParams, setLastScheduleParams] =
-        useState<AutoScheduleSavedParams | null>(null)
+
+    const goTo = (path: string) => {
+        if (onNavigate) {
+            onNavigate(path)
+            return
+        }
+        navigate(path)
+    }
+
+    const handleOpenAutoSchedule = () => goTo('/admin/schedule/auto/new')
+
+    // Substitution states
+    const [selectedSubs, setSelectedSubs] = useState<Record<string, string>>({})
+    const [adminNotes, setAdminNotes] = useState<Record<string, string>>({})
+
+    // Filter states
+    const [selectedRoom, setSelectedRoom] = useState<string>('')
+    const [selectedClass, setSelectedClass] = useState<string>('')
+    const [selectedTeacher, setSelectedTeacher] = useState<string>('')
+
+    const startWeek = startOfWeek(currentDate, { weekStartsOn: 1 })
+    const endWeek = addDays(startWeek, 6)
+
+    const [calendarDates, setCalendarDates] = useState<{
+        startStr: string
+        endStr: string
+    }>({
+        startStr: format(startWeek, 'yyyy-MM-dd'),
+        endStr: format(endWeek, 'yyyy-MM-dd'),
+    })
 
     useEffect(() => {
         try {
@@ -80,91 +158,19 @@ export default function ScheduleManagementPage() {
     useEffect(() => {
         const runParam = searchParams.get('run')
         if (runParam !== 'cp-sat' && runParam !== 'auto') return
-
-        setIsAutoScheduleOpen(true)
         const nextParams = new URLSearchParams(searchParams)
         nextParams.delete('run')
         setSearchParams(nextParams, { replace: true })
+        handleOpenAutoSchedule()
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchParams, setSearchParams])
 
-    // Substitution states
-    const [selectedSubs, setSelectedSubs] = useState<Record<string, string>>({})
-    const [adminNotes, setAdminNotes] = useState<Record<string, string>>({})
-
-    // Filter states
-    const [selectedRoom, setSelectedRoom] = useState<string | undefined>()
-    const [selectedClass, setSelectedClass] = useState<string | undefined>()
-    const [selectedTeacher, setSelectedTeacher] = useState<string | undefined>()
-
-    // FullCalendar date range state
-    const [calendarDates, setCalendarDates] = useState<{
-        startStr: string
-        endStr: string
-    }>({
-        startStr: format(
-            startOfWeek(new Date(), { weekStartsOn: 1 }),
-            'yyyy-MM-dd'
-        ),
-        endStr: format(
-            new Date(
-                startOfWeek(new Date(), { weekStartsOn: 1 }).getTime() +
-                    6 * 24 * 60 * 60 * 1000
-            ),
-            'yyyy-MM-dd'
-        ),
-    })
-
-    // Fetch substitution requests
+    // Queries
     const { data: subRequests } = useQuery({
         queryKey: ['substitutions', 'list'],
         queryFn: getSubstitutionRequests,
     })
 
-    // Approve mutation
-    const approveMutation = useMutation({
-        mutationFn: ({
-            requestId,
-            targetSubId,
-            note,
-        }: {
-            requestId: string
-            targetSubId?: string | null
-            note?: string
-        }) => approveSubstitution(requestId, targetSubId, note),
-        onSuccess: () => {
-            alert('Đã xử lý phê duyệt dạy thế thành công!', 'Thành công')
-            queryClient.invalidateQueries({ queryKey: ['schedule'] })
-            queryClient.invalidateQueries({ queryKey: ['substitutions'] })
-        },
-        onError: (err: unknown) => {
-            alert(errorMessage(err, 'Có lỗi xảy ra khi phê duyệt.'))
-        },
-    })
-
-    // Reject mutation
-    const rejectMutation = useMutation({
-        mutationFn: ({
-            requestId,
-            note,
-        }: {
-            requestId: string
-            note?: string
-        }) => rejectSubstitution(requestId, note),
-        onSuccess: () => {
-            alert('Đã từ chối yêu cầu dạy thế!', 'Thành công')
-            queryClient.invalidateQueries({ queryKey: ['schedule'] })
-            queryClient.invalidateQueries({ queryKey: ['substitutions'] })
-        },
-        onError: (err: unknown) => {
-            alert(errorMessage(err, 'Có lỗi xảy ra khi từ chối.'))
-        },
-    })
-
-    // Date logic
-    const startWeek = startOfWeek(currentDate, { weekStartsOn: 1 })
-    const endWeek = new Date(startWeek.getTime() + 6 * 24 * 60 * 60 * 1000)
-
-    // Fetch schedule data with filters (weekly)
     const {
         data: weeklyData,
         isLoading,
@@ -177,16 +183,13 @@ export default function ScheduleManagementPage() {
             selectedClass,
             selectedTeacher,
         ],
-        queryFn: async () => {
-            const response = await scheduleApi.getWeekly({
+        queryFn: () =>
+            scheduleApi.getWeekly({
                 start_date: format(startWeek, 'yyyy-MM-dd'),
                 end_date: format(endWeek, 'yyyy-MM-dd'),
-            })
-            return response
-        },
+            }),
     })
 
-    // Fetch schedule data for FullCalendar view
     const { data: calendarData, isLoading: isLoadingCalendar } = useQuery({
         queryKey: [
             'calendar-schedule',
@@ -196,21 +199,19 @@ export default function ScheduleManagementPage() {
             selectedClass,
             selectedTeacher,
         ],
-        queryFn: async () => {
-            const res = await scheduleApi.getCalendar({
+        queryFn: () =>
+            scheduleApi.getCalendar({
                 start_date: calendarDates.startStr,
                 end_date: calendarDates.endStr,
-                teacher_id: selectedTeacher,
-                room_id: selectedRoom,
-                class_id: selectedClass,
-            })
-            return res
-        },
+                teacher_id: selectedTeacher || undefined,
+                room_id: selectedRoom || undefined,
+                class_id: selectedClass || undefined,
+            }),
     })
 
     const { data: classesData } = useQuery({
         queryKey: ['classes', 'active', 'list'],
-        queryFn: () => listClasses({ status: 'active', limit: 100 }),
+        queryFn: () => listClasses({ limit: 100 }),
         staleTime: 5 * 60 * 1000,
     })
 
@@ -223,140 +224,263 @@ export default function ScheduleManagementPage() {
     const { data: roomsData } = useQuery({
         queryKey: ['rooms', 'all', 'list'],
         queryFn: () => listRooms({ limit: 100 }),
-        staleTime: 60 * 60 * 1000,
+        staleTime: 10 * 60 * 1000,
     })
 
-    const classOptions = useMemo(() => {
-        const list = classesData?.items || []
-        return list.map((c) => ({ label: c.name, value: c.id }))
-    }, [classesData])
+    const { data: teacherUnavailData } = useTeacherUnavailability(
+        selectedTeacher || undefined,
+        1,
+        100
+    )
 
-    const teacherOptions = useMemo(() => {
-        const list = teachersData?.users || []
-        return list.map((t) => ({
-            label: t.fullName,
-            value: t.id,
-        }))
-    }, [teachersData])
+    // Substitution mutations
+    const approveMutation = useMutation({
+        mutationFn: ({
+            requestId,
+            targetSubId,
+            note,
+        }: {
+            requestId: string
+            targetSubId?: string | null
+            note?: string
+        }) => approveSubstitution(requestId, targetSubId, note),
+        onSuccess: () => {
+            alert('Đã xử lý phê duyệt dạy thế thành công.', 'Thành công')
+            queryClient.invalidateQueries({ queryKey: ['schedule'] })
+            queryClient.invalidateQueries({ queryKey: ['substitutions'] })
+        },
+        onError: (err: unknown) => {
+            alert(errorMessage(err, 'Có lỗi xảy ra khi phê duyệt.'))
+        },
+    })
 
-    const roomOptions = useMemo(() => {
-        const list = roomsData?.items || []
-        return list.map((r: Room) => ({ label: r.name, value: r.id }))
-    }, [roomsData])
+    const rejectMutation = useMutation({
+        mutationFn: ({
+            requestId,
+            note,
+        }: {
+            requestId: string
+            note?: string
+        }) => rejectSubstitution(requestId, note),
+        onSuccess: () => {
+            alert('Đã từ chối yêu cầu dạy thế.', 'Thành công')
+            queryClient.invalidateQueries({ queryKey: ['schedule'] })
+            queryClient.invalidateQueries({ queryKey: ['substitutions'] })
+        },
+        onError: (err: unknown) => {
+            alert(errorMessage(err, 'Có lỗi xảy ra khi từ chối.'))
+        },
+    })
 
-    const pendingRequests = useMemo(() => {
-        if (!subRequests) return []
-        return subRequests.filter(
-            (req) => req.status === 'PENDING' || req.status === 'ACCEPTED'
-        )
-    }, [subRequests])
+    const classOptions = useMemo(
+        () =>
+            (classesData?.items ?? []).map((c) => ({
+                label: c.name,
+                value: c.id,
+            })),
+        [classesData]
+    )
 
-    const sessions = useMemo(() => {
-        return weeklyData?.schedule || []
-    }, [weeklyData])
+    const teacherOptions = useMemo(
+        () =>
+            (teachersData?.users ?? []).map((t) => ({
+                label: t.fullName,
+                value: t.id,
+            })),
+        [teachersData]
+    )
+
+    const roomOptions = useMemo(
+        () =>
+            (roomsData?.items ?? []).map((r: Room) => ({
+                label: r.name,
+                value: r.id,
+            })),
+        [roomsData]
+    )
+
+    const pendingRequests = useMemo(
+        () =>
+            (subRequests ?? []).filter(
+                (req) => req.status === 'PENDING' || req.status === 'ACCEPTED'
+            ),
+        [subRequests]
+    )
+
+    const sessions = useMemo<WeeklySession[]>(
+        () => weeklyData?.schedule ?? [],
+        [weeklyData]
+    )
 
     const calendarSessions = useMemo<CalendarSession[]>(() => {
-        return calendarData?.sessions ?? []
-    }, [calendarData])
-
-    // Client-side filtering
-    const filteredCalendarSessions = useMemo(() => {
-        let list = calendarSessions
-        if (selectedRoom) {
-            list = list.filter(
-                (s) =>
-                    s.room_id === selectedRoom || s.room_name === selectedRoom
-            )
-        }
+        let list = calendarData?.sessions ?? []
         if (selectedClass) {
-            list = list.filter(
-                (s) =>
-                    s.class_id === selectedClass ||
-                    s.class_name === selectedClass
-            )
+            list = list.filter((x) => x.class_id === selectedClass)
         }
         if (selectedTeacher) {
-            list = list.filter(
-                (s) =>
-                    s.teacher_id === selectedTeacher ||
-                    s.teacher_name === selectedTeacher
-            )
+            list = list.filter((x) => x.teacher_id === selectedTeacher)
+        }
+        if (selectedRoom) {
+            list = list.filter((x) => x.room_id === selectedRoom)
         }
         return list
-    }, [calendarSessions, selectedRoom, selectedClass, selectedTeacher])
+    }, [calendarData, selectedClass, selectedTeacher, selectedRoom])
 
     const filteredSessions = useMemo(() => {
-        let filtered = sessions
+        let list = sessions
+        const selClassName = classesData?.items.find(
+            (c) => c.id === selectedClass
+        )?.name
+        const selTeacherObj = teachersData?.users.find(
+            (t) => t.id === selectedTeacher
+        )
+        const selRoomName = roomsData?.items.find(
+            (r) => r.id === selectedRoom
+        )?.name
+        if (selectedClass && selClassName) {
+            list = list.filter((x) => x.class_name === selClassName)
+        }
+        if (selectedTeacher && selTeacherObj) {
+            const forward = selTeacherObj.fullName.trim().toLowerCase()
+            const reversed =
+                `${selTeacherObj.lastName} ${selTeacherObj.firstName}`
+                    .trim()
+                    .toLowerCase()
+            list = list.filter((x) => {
+                const tn = (x.teacher_name || '').trim().toLowerCase()
+                return tn === forward || tn === reversed
+            })
+        }
+        if (selectedRoom && selRoomName) {
+            list = list.filter((x) => x.room_name === selRoomName)
+        }
+        return list
+    }, [
+        sessions,
+        selectedClass,
+        selectedTeacher,
+        selectedRoom,
+        classesData?.items,
+        teachersData?.users,
+        roomsData?.items,
+    ])
 
+    const periodGridSessions = useMemo<PeriodGridSessionItem[]>(
+        () =>
+            filteredSessions.map((item) => ({
+                id: item.session_id,
+                class_name: item.class_name,
+                teacher_name: item.teacher_name,
+                room_name: item.room_name,
+                session_date: item.session_date,
+                start_time: item.start_time,
+                end_time: item.end_time,
+                is_conflict: item.is_conflict,
+            })),
+        [filteredSessions]
+    )
+
+    const unavailableOverlay = useMemo<UnavailableOverlayRule[]>(() => {
+        const rules: UnavailableOverlayRule[] = []
+        if (selectedTeacher && teacherUnavailData?.data) {
+            for (const rec of teacherUnavailData.data) {
+                if (rec.is_recurring && rec.day_of_week != null) {
+                    rules.push({
+                        dayOfWeek: rec.day_of_week,
+                        slots: rec.time_slots ?? [],
+                        label: rec.reason || 'GV bận',
+                    })
+                } else if (rec.unavailable_date) {
+                    const dt = new Date(`${rec.unavailable_date}T00:00:00`)
+                    if (
+                        isWithinInterval(dt, { start: startWeek, end: endWeek })
+                    ) {
+                        const weekdayIdx = (dt.getDay() + 6) % 7
+                        rules.push({
+                            dayOfWeek: weekdayIdx,
+                            slots: rec.time_slots ?? [],
+                            label: rec.reason || 'GV bận',
+                        })
+                    }
+                }
+            }
+        }
         if (selectedRoom) {
-            filtered = filtered.filter((s) => s.room_name === selectedRoom)
+            const roomObj = roomsData?.items.find((r) => r.id === selectedRoom)
+            for (const slot of roomObj?.unavailableSlots ?? []) {
+                if (
+                    slot.day &&
+                    DAY_NAME_TO_IDX[slot.day.toLowerCase()] != null
+                ) {
+                    rules.push({
+                        dayOfWeek: DAY_NAME_TO_IDX[slot.day.toLowerCase()],
+                        slots: slot.slots ?? [],
+                        label: slot.reason || 'Phòng chặn',
+                    })
+                }
+            }
         }
         if (selectedClass) {
-            filtered = filtered.filter((s) => s.class_name === selectedClass)
-        }
-        if (selectedTeacher) {
-            filtered = filtered.filter(
-                (s) => s.teacher_name === selectedTeacher
+            const classObj = classesData?.items.find(
+                (c) => c.id === selectedClass
             )
+            const rawUnavail = Array.isArray(classObj?.unavailableSlots)
+                ? (classObj.unavailableSlots as Array<{
+                      day?: string
+                      slots?: number[]
+                  }>)
+                : []
+            for (const slot of rawUnavail) {
+                if (
+                    slot.day &&
+                    DAY_NAME_TO_IDX[slot.day.toLowerCase()] != null
+                ) {
+                    rules.push({
+                        dayOfWeek: DAY_NAME_TO_IDX[slot.day.toLowerCase()],
+                        slots: slot.slots ?? [],
+                        label: 'Lớp bận',
+                    })
+                }
+            }
         }
+        return rules
+    }, [
+        selectedTeacher,
+        selectedRoom,
+        selectedClass,
+        teacherUnavailData?.data,
+        roomsData?.items,
+        classesData?.items,
+        startWeek,
+        endWeek,
+    ])
 
-        return filtered
-    }, [sessions, selectedRoom, selectedClass, selectedTeacher])
+    const miniDays = useMemo(() => {
+        const mStart = startOfWeek(startOfMonth(miniMonth), { weekStartsOn: 1 })
+        const mEnd = endOfWeek(endOfMonth(miniMonth), { weekStartsOn: 1 })
+        return eachDayOfInterval({ start: mStart, end: mEnd })
+    }, [miniMonth])
 
-    // Extract unique values for filter dropdowns
-    const uniqueRooms = useMemo(
-        () =>
-            Array.from(new Set(sessions.map((s) => s.room_name)))
-                .sort()
-                .map((name) => ({ id: name, name })),
-        [sessions]
-    )
-
-    const uniqueClasses = useMemo(
-        () =>
-            Array.from(new Set(sessions.map((s) => s.class_name)))
-                .sort()
-                .map((name) => ({ id: name, name })),
-        [sessions]
-    )
-
-    const uniqueTeachers = useMemo(
-        () =>
-            Array.from(new Set(sessions.map((s) => s.teacher_name)))
-                .sort()
-                .map((name) => ({ id: name, name })),
-        [sessions]
-    )
-
-    // Week navigation
-    const handlePrevWeek = () => setCurrentDate(subWeeks(currentDate, 1))
-    const handleNextWeek = () => setCurrentDate(addWeeks(currentDate, 1))
-    const handleToday = () => setCurrentDate(new Date())
-
-    // Session click handler (can be extended for modal/details)
-    const handleSessionClick = (session: WeeklySession) => {
-        console.log('Session clicked:', session)
-        // TODO: Open modal or navigate to session details
+    const handleClearFilters = () => {
+        setSelectedClass('')
+        setSelectedTeacher('')
+        setSelectedRoom('')
     }
 
-    // Render view based on mode
-    const renderView = () => {
-        if (isLoading) {
-            return <AdminLoadingSkeleton variant="table" rows={6} />
+    const renderCenterContent = () => {
+        if (isLoading && viewMode !== 'full-calendar') {
+            return (
+                <div className={s.emptyState}>
+                    <p className={s.emptyDesc}>Đang tải thời khóa biểu...</p>
+                </div>
+            )
         }
 
         if (error) {
             return (
-                <div
-                    style={{
-                        padding: 40,
-                        textAlign: 'center',
-                        color: '#ef4444',
-                        background: '#fee',
-                        borderRadius: 8,
-                    }}
-                >
-                    ⚠ Lỗi tải dữ liệu: {(error as Error).message}
+                <div className={s.emptyState} role="alert">
+                    <p className={s.emptyTitle}>Không thể tải lịch học</p>
+                    <p className={s.emptyDesc}>{(error as Error).message}</p>
                 </div>
             )
         }
@@ -364,479 +488,118 @@ export default function ScheduleManagementPage() {
         if (viewMode === 'full-calendar') {
             return (
                 <ScheduleFullCalendar
-                    sessions={filteredCalendarSessions}
+                    sessions={calendarSessions}
                     currentView={calendarSubView}
+                    perspective={perspective}
                     onViewChange={(v) => setCalendarSubView(v)}
                     onDatesSet={(d) => {
-                        const endInclusive = new Date(d.end)
-                        endInclusive.setDate(endInclusive.getDate() - 1)
+                        const endInc = new Date(d.end)
+                        endInc.setDate(endInc.getDate() - 1)
                         setCalendarDates({
                             startStr: d.startStr,
-                            endStr: format(endInclusive, 'yyyy-MM-dd'),
+                            endStr: format(endInc, 'yyyy-MM-dd'),
                         })
                     }}
-                    onEventClick={(session) => {
-                        alert(
-                            `Lớp: ${session.class_name}\nGiáo viên: ${session.teacher_name}\nPhòng: ${session.room_name}\nNgày: ${session.session_date}\nThời gian: ${session.start_time?.slice(0, 5)} - ${session.end_time?.slice(0, 5)}\nTrạng thái: ${session.status}`,
-                            'Chi tiết buổi học'
-                        )
-                    }}
+                    onEventClick={(ev) =>
+                        setSessionPopover({
+                            id: ev.session_id,
+                            class_name: ev.class_name,
+                            teacher_name: ev.teacher_name,
+                            room_name: ev.room_name,
+                            session_date: ev.session_date,
+                            start_time: ev.start_time,
+                            end_time: ev.end_time,
+                            status: ev.status,
+                        })
+                    }
                     isLoading={isLoadingCalendar}
+                />
+            )
+        }
+
+        if (viewMode === 'period-grid') {
+            return (
+                <PeriodGridView
+                    startDate={startWeek}
+                    sessions={periodGridSessions}
+                    perspective={perspective}
+                    unavailableOverlay={unavailableOverlay}
+                    onSessionClick={(item) => setSessionPopover(item)}
                 />
             )
         }
 
         if (filteredSessions.length === 0) {
             return (
-                <div
-                    style={{
-                        padding: 60,
-                        textAlign: 'center',
-                        background: '#f9fafb',
-                        borderRadius: 12,
-                        border: '2px dashed #e5e7eb',
-                    }}
-                >
-                    <div style={{ fontSize: 48, marginBottom: 16 }}>📅</div>
-                    <div
-                        style={{
-                            fontSize: 18,
-                            fontWeight: 500,
-                            marginBottom: 8,
-                            color: 'var(--text-primary-light)',
-                        }}
-                    >
-                        Chưa có lịch học nào
-                    </div>
-                    <div
-                        style={{
-                            fontSize: 14,
-                            color: '#666',
-                            marginBottom: 24,
-                        }}
-                    >
-                        Bắt đầu bằng cách tạo lịch tự động hoặc thêm thủ công
-                    </div>
-                    <ButtonPrimary onClick={() => setIsAutoScheduleOpen(true)}>
-                        Chạy xếp lịch tự động
+                <div className={s.emptyState}>
+                    <p className={s.emptyTitle}>
+                        Chưa có lịch học trong tuần này
+                    </p>
+                    <p className={s.emptyDesc}>
+                        Mở trang xếp lịch tự động để hệ thống đề xuất phương án
+                        tối ưu hoặc thêm buổi học thủ công.
+                    </p>
+                    <ButtonPrimary onClick={handleOpenAutoSchedule}>
+                        Mở xếp lịch tự động
                     </ButtonPrimary>
                 </div>
             )
         }
 
-        // Render based on view mode
-        switch (viewMode) {
-            case 'time-grid':
-                return (
-                    <TimeGridView
-                        startDate={startWeek}
-                        sessions={filteredSessions}
-                        onSessionClick={handleSessionClick}
-                    />
-                )
-            case 'room-grid':
-                return (
-                    <RoomGridView
-                        startDate={startWeek}
-                        sessions={filteredSessions}
-                        onSessionClick={handleSessionClick}
-                    />
-                )
-            case 'list':
-                return (
-                    <ScheduleListView
-                        sessions={filteredSessions}
-                        onSessionClick={handleSessionClick}
-                    />
-                )
-            default:
-                return null
+        const handleWeeklyClick = (item: WeeklySession) =>
+            setSessionPopover({
+                id: item.session_id,
+                class_name: item.class_name,
+                teacher_name: item.teacher_name,
+                room_name: item.room_name,
+                session_date: item.session_date,
+                start_time: item.start_time,
+                end_time: item.end_time,
+            })
+
+        if (viewMode === 'time-grid') {
+            return (
+                <TimeGridView
+                    startDate={startWeek}
+                    sessions={filteredSessions}
+                    perspective={perspective}
+                    onSessionClick={handleWeeklyClick}
+                />
+            )
         }
+        if (viewMode === 'room-grid') {
+            return (
+                <RoomGridView
+                    startDate={startWeek}
+                    sessions={filteredSessions}
+                    perspective={perspective}
+                    onSessionClick={handleWeeklyClick}
+                />
+            )
+        }
+        return (
+            <ScheduleListView
+                sessions={filteredSessions}
+                perspective={perspective}
+                onSessionClick={handleWeeklyClick}
+            />
+        )
     }
 
+    const showDrawer = drawerMode !== 'closed'
+
     return (
-        <div className={s.pageWrapperWithoutHeader}>
-            <main className={s.mainContent}>
-                <div className={s.schedulePageIntro}>
+        <div className={s.pageShell}>
+            {/* Studio Header */}
+            <header className={s.studioHeader}>
+                <div>
                     <h1 className={s.pageTitle}>Quản lý Thời khóa biểu</h1>
-                    <p>
-                        Xem lịch tuần/tháng, lọc theo giáo viên hoặc phòng, và
-                        tạo đề xuất xếp lịch bằng CP-SAT để duyệt trước khi áp
-                        dụng.
+                    <p className={s.pageSubtitle}>
+                        Điều phối lịch học theo Lớp, Giáo viên, Phòng và tối ưu
+                        tự động bằng CP-SAT / Hybrid / GA.
                     </p>
                 </div>
-
-                {/* Substitution requests section */}
-                {pendingRequests.length > 0 && (
-                    <div
-                        style={{
-                            width: '100%',
-                            background: '#f8fafc',
-                            border: '1px solid #e2e8f0',
-                            borderRadius: '16px',
-                            padding: '24px',
-                            marginBottom: '24px',
-                        }}
-                    >
-                        <h2
-                            style={{
-                                fontSize: '18px',
-                                fontWeight: '700',
-                                color: '#1e293b',
-                                margin: '0 0 16px 0',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                            }}
-                        >
-                            <span>🔄</span> Yêu cầu dạy thế cần xử lý (
-                            {pendingRequests.length})
-                        </h2>
-                        <div
-                            style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '16px',
-                            }}
-                        >
-                            {pendingRequests.map((req) => {
-                                const isFlowB = req.status === 'PENDING'
-                                const isFlowA = req.status === 'ACCEPTED'
-                                const reqDate = req.class_session?.session_date
-                                    ? new Date(
-                                          req.class_session.session_date
-                                      ).toLocaleDateString('vi-VN')
-                                    : ''
-
-                                return (
-                                    <div
-                                        key={req.id}
-                                        style={{
-                                            background: '#fff',
-                                            borderRadius: '12px',
-                                            padding: '20px',
-                                            border: '1px solid #e2e8f0',
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                            flexWrap: 'wrap',
-                                            gap: '20px',
-                                        }}
-                                    >
-                                        <div
-                                            style={{
-                                                flex: '1 1 300px',
-                                                textAlign: 'left',
-                                            }}
-                                        >
-                                            <div
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '8px',
-                                                    marginBottom: '8px',
-                                                }}
-                                            >
-                                                <span
-                                                    style={{
-                                                        fontSize: '12px',
-                                                        fontWeight: '700',
-                                                        padding: '2px 8px',
-                                                        borderRadius: '12px',
-                                                        backgroundColor: isFlowA
-                                                            ? '#dcfce7'
-                                                            : '#fef9c3',
-                                                        color: isFlowA
-                                                            ? '#15803d'
-                                                            : '#854d0e',
-                                                    }}
-                                                >
-                                                    {isFlowA
-                                                        ? 'Đã có GV nhận (Chờ duyệt)'
-                                                        : 'Chưa có GV thế (Cần chỉ định)'}
-                                                </span>
-                                                <span
-                                                    style={{
-                                                        fontSize: '12px',
-                                                        color: '#64748b',
-                                                    }}
-                                                >
-                                                    Người gửi:{' '}
-                                                    <strong>
-                                                        {
-                                                            req.requesting_teacher_name
-                                                        }
-                                                    </strong>
-                                                </span>
-                                            </div>
-
-                                            <h4
-                                                style={{
-                                                    fontSize: '16px',
-                                                    fontWeight: '600',
-                                                    color: '#1e293b',
-                                                    margin: '0 0 6px 0',
-                                                }}
-                                            >
-                                                Lớp:{' '}
-                                                {req.class_session?.class_name}
-                                            </h4>
-
-                                            <div
-                                                style={{
-                                                    fontSize: '13px',
-                                                    color: '#64748b',
-                                                    display: 'flex',
-                                                    gap: '12px',
-                                                    flexWrap: 'wrap',
-                                                    marginBottom: '8px',
-                                                }}
-                                            >
-                                                <span>📅 Ngày: {reqDate}</span>
-                                                <span>
-                                                    ⏰ Giờ:{' '}
-                                                    {req.class_session?.start_time?.slice(
-                                                        0,
-                                                        5
-                                                    )}{' '}
-                                                    -{' '}
-                                                    {req.class_session?.end_time?.slice(
-                                                        0,
-                                                        5
-                                                    )}
-                                                </span>
-                                            </div>
-
-                                            {req.reason && (
-                                                <p
-                                                    style={{
-                                                        margin: '4px 0',
-                                                        fontSize: '13px',
-                                                        color: '#475569',
-                                                        fontStyle: 'italic',
-                                                    }}
-                                                >
-                                                    <strong>Lý do vắng:</strong>{' '}
-                                                    {req.reason}
-                                                </p>
-                                            )}
-
-                                            {isFlowA && (
-                                                <p
-                                                    style={{
-                                                        margin: '4px 0',
-                                                        fontSize: '13px',
-                                                        color: '#1e293b',
-                                                    }}
-                                                >
-                                                    <strong>
-                                                        Giáo viên nhận thế đề
-                                                        xuất:
-                                                    </strong>{' '}
-                                                    {req.target_substitute_name ||
-                                                        'Đang chờ'}
-                                                </p>
-                                            )}
-                                        </div>
-
-                                        <div
-                                            style={{
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: '12px',
-                                                minWidth: '240px',
-                                            }}
-                                        >
-                                            {/* Note input */}
-                                            <input
-                                                type="text"
-                                                placeholder="Ghi chú của admin..."
-                                                value={adminNotes[req.id] || ''}
-                                                onChange={(e) =>
-                                                    setAdminNotes({
-                                                        ...adminNotes,
-                                                        [req.id]:
-                                                            e.target.value,
-                                                    })
-                                                }
-                                                style={{
-                                                    padding: '8px 12px',
-                                                    borderRadius: '6px',
-                                                    border: '1px solid #cbd5e1',
-                                                    fontSize: '13px',
-                                                    width: '100%',
-                                                }}
-                                            />
-
-                                            {/* For Flow B, let admin select a teacher */}
-                                            {isFlowB && (
-                                                <select
-                                                    value={
-                                                        selectedSubs[req.id] ||
-                                                        ''
-                                                    }
-                                                    onChange={(e) =>
-                                                        setSelectedSubs({
-                                                            ...selectedSubs,
-                                                            [req.id]:
-                                                                e.target.value,
-                                                        })
-                                                    }
-                                                    style={{
-                                                        padding: '8px 12px',
-                                                        borderRadius: '6px',
-                                                        border: '1px solid #cbd5e1',
-                                                        fontSize: '13px',
-                                                        width: '100%',
-                                                        background: '#fff',
-                                                    }}
-                                                >
-                                                    <option value="">
-                                                        -- Chọn giáo viên dạy
-                                                        thế --
-                                                    </option>
-                                                    {teachersData?.users?.map(
-                                                        (t) => (
-                                                            <option
-                                                                key={t.id}
-                                                                value={t.id}
-                                                            >
-                                                                {t.fullName}
-                                                            </option>
-                                                        )
-                                                    )}
-                                                </select>
-                                            )}
-
-                                            <div
-                                                style={{
-                                                    display: 'flex',
-                                                    gap: '8px',
-                                                    justifyContent: 'flex-end',
-                                                }}
-                                            >
-                                                <button
-                                                    disabled={
-                                                        approveMutation.isPending ||
-                                                        rejectMutation.isPending
-                                                    }
-                                                    onClick={() =>
-                                                        rejectMutation.mutate({
-                                                            requestId: req.id,
-                                                            note: adminNotes[
-                                                                req.id
-                                                            ],
-                                                        })
-                                                    }
-                                                    style={{
-                                                        padding: '8px 14px',
-                                                        borderRadius: '6px',
-                                                        border: '1px solid #ef4444',
-                                                        backgroundColor: '#fff',
-                                                        color: '#ef4444',
-                                                        fontSize: '13px',
-                                                        fontWeight: '600',
-                                                        cursor: 'pointer',
-                                                    }}
-                                                >
-                                                    Từ chối
-                                                </button>
-                                                <button
-                                                    disabled={
-                                                        approveMutation.isPending ||
-                                                        rejectMutation.isPending
-                                                    }
-                                                    onClick={() => {
-                                                        const targetSubId =
-                                                            isFlowB
-                                                                ? selectedSubs[
-                                                                      req.id
-                                                                  ]
-                                                                : req.target_substitute_id
-                                                        if (
-                                                            isFlowB &&
-                                                            !targetSubId
-                                                        ) {
-                                                            alert(
-                                                                'Vui lòng chọn giáo viên dạy thế trước.'
-                                                            )
-                                                            return
-                                                        }
-                                                        approveMutation.mutate({
-                                                            requestId: req.id,
-                                                            targetSubId,
-                                                            note: adminNotes[
-                                                                req.id
-                                                            ],
-                                                        })
-                                                    }}
-                                                    style={{
-                                                        padding: '8px 14px',
-                                                        borderRadius: '6px',
-                                                        border: 'none',
-                                                        backgroundColor:
-                                                            '#16a34a',
-                                                        color: '#fff',
-                                                        fontSize: '13px',
-                                                        fontWeight: '600',
-                                                        cursor: 'pointer',
-                                                    }}
-                                                >
-                                                    {isFlowB
-                                                        ? 'Chỉ định & Phê duyệt'
-                                                        : 'Phê duyệt'}
-                                                </button>
-                                            </div>
-                                        </div>
-                                    </div>
-                                )
-                            })}
-                        </div>
-                    </div>
-                )}
-
-                {/* Control bar */}
-                <div className={s.controls}>
-                    <ButtonPrimary
-                        size="sm"
-                        variant="outline"
-                        onClick={handlePrevWeek}
-                        disabled={isLoading}
-                    >
-                        ←
-                    </ButtonPrimary>
-                    <div className={s.dateDisplay}>
-                        {format(startWeek, 'dd/MM')} -{' '}
-                        {format(endWeek, 'dd/MM/yyyy')}
-                    </div>
-                    <ButtonPrimary
-                        size="sm"
-                        variant="outline"
-                        onClick={handleNextWeek}
-                        disabled={isLoading}
-                    >
-                        →
-                    </ButtonPrimary>
-                    <ButtonPrimary
-                        size="sm"
-                        variant="subtle"
-                        onClick={handleToday}
-                        disabled={isLoading}
-                    >
-                        Hôm nay
-                    </ButtonPrimary>
-                    <div style={{ flex: 1 }}></div> {/* Spacer */}
-                    {filteredSessions.length > 0 && (
-                        <div
-                            style={{
-                                fontSize: 14,
-                                color: '#666',
-                                marginRight: 16,
-                            }}
-                        >
-                            {filteredSessions.length} buổi học
-                        </div>
-                    )}
+                <div className={s.headerActions}>
                     {savedRunIds.length > 0 && (
                         <ButtonGhost
                             onClick={() => {
@@ -849,118 +612,702 @@ export default function ScheduleManagementPage() {
                             So sánh ({savedRunIds.length})
                         </ButtonGhost>
                     )}
-                    <ButtonGhost onClick={() => setIsRunsHistoryOpen(true)}>
-                        Lịch sử đề xuất
+                    <ButtonGhost onClick={() => goTo('/admin/schedule/auto')}>
+                        Hàng đợi xếp lịch
                     </ButtonGhost>
                     <ButtonGhost onClick={() => setIsCreateModalOpen(true)}>
-                        + Thêm buổi học
+                        Thêm buổi học
                     </ButtonGhost>
-                    <ButtonPrimary onClick={() => setIsAutoScheduleOpen(true)}>
-                        Chạy xếp lịch tự động
+                    <ButtonPrimary onClick={handleOpenAutoSchedule}>
+                        Xếp lịch tự động
                     </ButtonPrimary>
                 </div>
+            </header>
 
-                {/* View mode selector */}
-                <ViewModeSelector
-                    currentMode={viewMode}
-                    onModeChange={setViewMode}
-                />
+            {/* 3-Pane Floating Glass Layout */}
+            <div
+                className={`${s.studioGrid} ${showDrawer ? s.studioGridWithDrawer : ''}`}
+            >
+                {/* Left Glass Rail */}
+                <aside
+                    className={s.glassPane}
+                    aria-label="Bộ lọc và điều hướng lịch"
+                >
+                    {/* Mini Month Calendar */}
+                    <div className={s.subCard}>
+                        <div className={s.miniHeader}>
+                            <span className={s.miniMonthLabel}>
+                                {format(miniMonth, 'MMMM yyyy', { locale: vi })}
+                            </span>
+                            <div style={{ display: 'flex', gap: 4 }}>
+                                <button
+                                    type="button"
+                                    className={s.iconBtn}
+                                    aria-label="Tháng trước"
+                                    onClick={() =>
+                                        setMiniMonth((m) => subMonths(m, 1))
+                                    }
+                                >
+                                    <svg
+                                        width="14"
+                                        height="14"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M15 18l-6-6 6-6" />
+                                    </svg>
+                                </button>
+                                <button
+                                    type="button"
+                                    className={s.iconBtn}
+                                    aria-label="Tháng sau"
+                                    onClick={() =>
+                                        setMiniMonth((m) => addMonths(m, 1))
+                                    }
+                                >
+                                    <svg
+                                        width="14"
+                                        height="14"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        aria-hidden="true"
+                                    >
+                                        <path d="M9 18l6-6-6-6" />
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
 
-                {/* Filters */}
-                <ScheduleFilters
-                    selectedRoom={selectedRoom}
-                    selectedClass={selectedClass}
-                    selectedTeacher={selectedTeacher}
-                    onRoomChange={setSelectedRoom}
-                    onClassChange={setSelectedClass}
-                    onTeacherChange={setSelectedTeacher}
-                    rooms={uniqueRooms}
-                    classes={uniqueClasses}
-                    teachers={uniqueTeachers}
-                />
+                        <div className={s.miniGrid}>
+                            {MINI_WEEKDAYS.map((wd) => (
+                                <span key={wd} className={s.miniWeekday}>
+                                    {wd}
+                                </span>
+                            ))}
+                            {miniDays.map((day) => {
+                                const inMonth = isSameMonth(day, miniMonth)
+                                const inWeek = isWithinInterval(day, {
+                                    start: startWeek,
+                                    end: endWeek,
+                                })
+                                const isSelected = isSameDay(day, currentDate)
+                                return (
+                                    <button
+                                        key={day.toISOString()}
+                                        type="button"
+                                        className={[
+                                            s.miniDay,
+                                            !inMonth ? s.miniDayOutside : '',
+                                            inWeek ? s.miniDayInWeek : '',
+                                            isSelected ? s.miniDaySelected : '',
+                                        ]
+                                            .filter(Boolean)
+                                            .join(' ')}
+                                        onClick={() => setCurrentDate(day)}
+                                    >
+                                        {format(day, 'd')}
+                                    </button>
+                                )
+                            })}
+                        </div>
+                    </div>
 
-                {/* Render appropriate view */}
-                {renderView()}
+                    {/* Filters */}
+                    <div className={s.subCard}>
+                        <div className={s.drawerHeader}>
+                            <h2 className={s.sectionLabel}>Bộ lọc</h2>
+                            {(selectedClass ||
+                                selectedTeacher ||
+                                selectedRoom) && (
+                                <button
+                                    type="button"
+                                    className={s.iconBtn}
+                                    style={{
+                                        width: 'auto',
+                                        padding: '0 8px',
+                                        fontSize: 11,
+                                    }}
+                                    onClick={handleClearFilters}
+                                >
+                                    Đặt lại
+                                </button>
+                            )}
+                        </div>
 
-                <CreateSessionModal
-                    isOpen={isCreateModalOpen}
-                    onClose={() => setIsCreateModalOpen(false)}
-                    classes={classOptions}
-                    teachers={teacherOptions}
-                    rooms={roomOptions}
-                />
+                        <div className={s.filterGroup}>
+                            <div className={s.filterRow}>
+                                <span className={s.filterDotLabel}>
+                                    <span
+                                        className={s.dot}
+                                        style={{
+                                            background:
+                                                'var(--color-brand-accent)',
+                                        }}
+                                    />
+                                    Lớp học
+                                </span>
+                                <span className={s.countBadge}>
+                                    {classOptions.length}
+                                </span>
+                            </div>
+                            <SelectField
+                                variant="glass"
+                                uiSize="sm"
+                                mode={cardMode}
+                                placeholder="Tất cả lớp"
+                                placeholderDisabled={false}
+                                value={selectedClass}
+                                onChange={(e) =>
+                                    setSelectedClass(e.target.value)
+                                }
+                                options={classOptions}
+                                aria-label="Lọc theo lớp học"
+                            />
+                        </div>
 
-                <AutoScheduleModal
-                    isOpen={isAutoScheduleOpen}
-                    onClose={() => setIsAutoScheduleOpen(false)}
-                    initialParams={lastScheduleParams}
-                    savedRunCount={savedRunIds.length}
-                    onOpenCompare={() => {
-                        if (savedRunIds.length > 0) {
-                            setReviewInitialTab('compare')
-                            setReviewRunId(savedRunIds[savedRunIds.length - 1])
-                        }
-                    }}
-                    onRunCreated={(runId, params) => {
-                        if (params) setLastScheduleParams(params)
-                        setSavedRunIds((prev) =>
-                            prev.includes(runId) ? prev : [...prev, runId]
-                        )
-                        setReviewInitialTab('calendar')
-                        setReviewRunId(runId)
-                    }}
-                />
+                        <div className={s.filterGroup}>
+                            <div className={s.filterRow}>
+                                <span className={s.filterDotLabel}>
+                                    <span
+                                        className={s.dot}
+                                        style={{
+                                            background:
+                                                'var(--color-brand-primary)',
+                                        }}
+                                    />
+                                    Giáo viên
+                                </span>
+                                <span className={s.countBadge}>
+                                    {teacherOptions.length}
+                                </span>
+                            </div>
+                            <SelectField
+                                variant="glass"
+                                uiSize="sm"
+                                mode={cardMode}
+                                placeholder="Tất cả giáo viên"
+                                placeholderDisabled={false}
+                                value={selectedTeacher}
+                                onChange={(e) =>
+                                    setSelectedTeacher(e.target.value)
+                                }
+                                options={teacherOptions}
+                                aria-label="Lọc theo giáo viên"
+                            />
+                        </div>
 
-                <RunsHistoryModal
-                    isOpen={isRunsHistoryOpen}
-                    onClose={() => setIsRunsHistoryOpen(false)}
-                    onSelectRun={(runId) => {
-                        setReviewInitialTab('calendar')
-                        setReviewRunId(runId)
-                    }}
-                />
+                        <div className={s.filterGroup}>
+                            <div className={s.filterRow}>
+                                <span className={s.filterDotLabel}>
+                                    <span
+                                        className={s.dot}
+                                        style={{
+                                            background:
+                                                'var(--primitive-rose-500)',
+                                        }}
+                                    />
+                                    Phòng học
+                                </span>
+                                <span className={s.countBadge}>
+                                    {roomOptions.length}
+                                </span>
+                            </div>
+                            <SelectField
+                                variant="glass"
+                                uiSize="sm"
+                                mode={cardMode}
+                                placeholder="Tất cả phòng"
+                                placeholderDisabled={false}
+                                value={selectedRoom}
+                                onChange={(e) =>
+                                    setSelectedRoom(e.target.value)
+                                }
+                                options={roomOptions}
+                                aria-label="Lọc theo phòng học"
+                            />
+                        </div>
+                    </div>
 
-                <ProposalReviewModal
-                    isOpen={!!reviewRunId}
-                    onClose={() => setReviewRunId(null)}
-                    runId={reviewRunId}
-                    initialTab={reviewInitialTab}
-                    savedRunIds={savedRunIds}
-                    onSelectRunId={(id) => {
-                        setReviewInitialTab('calendar')
-                        setReviewRunId(id)
-                    }}
-                    onRemoveSavedRun={(id) => {
-                        setSavedRunIds((prev) => {
-                            const next = prev.filter((x) => x !== id)
-                            if (reviewRunId === id) {
-                                setReviewRunId(
-                                    next.length > 0
-                                        ? next[next.length - 1]
-                                        : null
+                    {/* Quick Contextual Drawer Triggers */}
+                    <div className={s.subCard}>
+                        <h2 className={s.sectionLabel}>Điều phối nhanh</h2>
+                        <button
+                            type="button"
+                            className={s.railButton}
+                            onClick={() =>
+                                setDrawerMode((m) =>
+                                    m === 'substitutions'
+                                        ? 'closed'
+                                        : 'substitutions'
                                 )
                             }
-                            return next
-                        })
-                    }}
-                    onClearSavedRuns={() => {
-                        setSavedRunIds([])
-                        setReviewInitialTab('calendar')
-                    }}
-                    onBackToAlgorithmSelect={() => {
-                        setReviewRunId(null)
-                        setIsAutoScheduleOpen(true)
-                    }}
-                    onAppliedSuccess={() => {
-                        queryClient.invalidateQueries({
-                            queryKey: ['calendar-schedule'],
-                        })
-                        queryClient.invalidateQueries({
-                            queryKey: ['schedule'],
-                        })
-                    }}
-                />
-            </main>
+                        >
+                            <span>Yêu cầu dạy thay</span>
+                            <span
+                                className={`${s.countBadge} ${pendingRequests.length > 0 ? s.countBadgeDanger : ''}`}
+                            >
+                                {pendingRequests.length}
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            className={s.railButton}
+                            onClick={() =>
+                                setDrawerMode((m) =>
+                                    m === 'unavailability'
+                                        ? 'closed'
+                                        : 'unavailability'
+                                )
+                            }
+                        >
+                            <span>Lịch bận giáo viên</span>
+                            <span className={s.countBadge}>
+                                {teacherUnavailData?.meta?.total ??
+                                    teacherUnavailData?.data?.length ??
+                                    0}
+                            </span>
+                        </button>
+                    </div>
+                </aside>
+
+                {/* Center Frosted Timetable Canvas */}
+                <main className={s.glassPane}>
+                    <div className={s.toolbar}>
+                        <SegmentedControl
+                            mode={cardMode}
+                            variant="glass"
+                            size="sm"
+                            value={perspective}
+                            onChange={(val) =>
+                                setPerspective(val as SchedulePerspective)
+                            }
+                            items={[
+                                { label: 'Lớp học', value: 'class' },
+                                { label: 'Giáo viên', value: 'teacher' },
+                                { label: 'Phòng học', value: 'room' },
+                            ]}
+                        />
+
+                        <div className={s.dateNav}>
+                            <button
+                                type="button"
+                                className={s.iconBtn}
+                                aria-label="Tuần trước"
+                                onClick={() =>
+                                    setCurrentDate((d) => subWeeks(d, 1))
+                                }
+                            >
+                                <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M15 18l-6-6 6-6" />
+                                </svg>
+                            </button>
+                            <span className={s.dateRangeLabel}>
+                                {format(startWeek, 'dd/MM')} –{' '}
+                                {format(endWeek, 'dd/MM/yyyy')}
+                            </span>
+                            <button
+                                type="button"
+                                className={s.iconBtn}
+                                aria-label="Tuần sau"
+                                onClick={() =>
+                                    setCurrentDate((d) => addWeeks(d, 1))
+                                }
+                            >
+                                <svg
+                                    width="14"
+                                    height="14"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M9 18l6-6-6-6" />
+                                </svg>
+                            </button>
+                            <ButtonGhost
+                                onClick={() => {
+                                    const now = new Date()
+                                    setCurrentDate(now)
+                                    setMiniMonth(now)
+                                }}
+                            >
+                                Hôm nay
+                            </ButtonGhost>
+                        </div>
+                    </div>
+
+                    <div className={s.toolbarRow}>
+                        <ViewModeSelector
+                            currentMode={viewMode}
+                            onModeChange={setViewMode}
+                        />
+                        <span className={s.pageSubtitle}>
+                            {filteredSessions.length} buổi học trong tuần
+                        </span>
+                    </div>
+
+                    {renderCenterContent()}
+                </main>
+
+                {/* Right Contextual Glass Drawer */}
+                {showDrawer && (
+                    <aside
+                        className={`${s.glassPane} ${s.drawerPane}`}
+                        aria-label={
+                            drawerMode === 'substitutions'
+                                ? 'Yêu cầu dạy thay chờ duyệt'
+                                : 'Quản lý lịch bận giáo viên'
+                        }
+                    >
+                        <div className={s.drawerHeader}>
+                            <h2 className={s.drawerTitle}>
+                                {drawerMode === 'substitutions'
+                                    ? `Yêu cầu dạy thay (${pendingRequests.length})`
+                                    : 'Lịch bận giáo viên'}
+                            </h2>
+                            <button
+                                type="button"
+                                className={s.iconBtn}
+                                aria-label="Đóng bảng phụ"
+                                onClick={() => setDrawerMode('closed')}
+                            >
+                                &times;
+                            </button>
+                        </div>
+
+                        {drawerMode === 'substitutions' && (
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 10,
+                                }}
+                            >
+                                {pendingRequests.length === 0 ? (
+                                    <p className={s.pageSubtitle}>
+                                        Không có yêu cầu dạy thay nào đang chờ
+                                        duyệt.
+                                    </p>
+                                ) : (
+                                    pendingRequests.map((req) => {
+                                        const isFlowB = req.status === 'PENDING'
+                                        return (
+                                            <div
+                                                key={req.id}
+                                                className={s.subReqCard}
+                                            >
+                                                <strong>
+                                                    {
+                                                        req.class_session
+                                                            ?.class_name
+                                                    }
+                                                </strong>
+                                                <span>
+                                                    GV gửi:{' '}
+                                                    {
+                                                        req.requesting_teacher_name
+                                                    }
+                                                </span>
+                                                <span>
+                                                    {
+                                                        req.class_session
+                                                            ?.session_date
+                                                    }{' '}
+                                                    ·{' '}
+                                                    {req.class_session?.start_time?.slice(
+                                                        0,
+                                                        5
+                                                    )}
+                                                    –
+                                                    {req.class_session?.end_time?.slice(
+                                                        0,
+                                                        5
+                                                    )}
+                                                </span>
+                                                {req.reason && (
+                                                    <span
+                                                        style={{
+                                                            color: 'var(--color-text-muted)',
+                                                        }}
+                                                    >
+                                                        {req.reason}
+                                                    </span>
+                                                )}
+                                                <input
+                                                    type="text"
+                                                    placeholder="Ghi chú admin..."
+                                                    value={
+                                                        adminNotes[req.id] || ''
+                                                    }
+                                                    onChange={(e) =>
+                                                        setAdminNotes({
+                                                            ...adminNotes,
+                                                            [req.id]:
+                                                                e.target.value,
+                                                        })
+                                                    }
+                                                    className={s.filterSelect}
+                                                />
+                                                {isFlowB && (
+                                                    <select
+                                                        value={
+                                                            selectedSubs[
+                                                                req.id
+                                                            ] || ''
+                                                        }
+                                                        onChange={(e) =>
+                                                            setSelectedSubs({
+                                                                ...selectedSubs,
+                                                                [req.id]:
+                                                                    e.target
+                                                                        .value,
+                                                            })
+                                                        }
+                                                        className={
+                                                            s.filterSelect
+                                                        }
+                                                    >
+                                                        <option value="">
+                                                            Chọn giáo viên dạy
+                                                            thế
+                                                        </option>
+                                                        {teacherOptions.map(
+                                                            (t) => (
+                                                                <option
+                                                                    key={
+                                                                        t.value
+                                                                    }
+                                                                    value={
+                                                                        t.value
+                                                                    }
+                                                                >
+                                                                    {t.label}
+                                                                </option>
+                                                            )
+                                                        )}
+                                                    </select>
+                                                )}
+                                                <div
+                                                    className={s.subReqActions}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            s.btnDangerOutline
+                                                        }
+                                                        disabled={
+                                                            rejectMutation.isPending
+                                                        }
+                                                        onClick={() =>
+                                                            rejectMutation.mutate(
+                                                                {
+                                                                    requestId:
+                                                                        req.id,
+                                                                    note: adminNotes[
+                                                                        req.id
+                                                                    ],
+                                                                }
+                                                            )
+                                                        }
+                                                    >
+                                                        Từ chối
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            s.btnPrimarySmall
+                                                        }
+                                                        disabled={
+                                                            approveMutation.isPending
+                                                        }
+                                                        onClick={() => {
+                                                            const targetSubId =
+                                                                isFlowB
+                                                                    ? selectedSubs[
+                                                                          req.id
+                                                                      ]
+                                                                    : req.target_substitute_id
+                                                            if (
+                                                                isFlowB &&
+                                                                !targetSubId
+                                                            ) {
+                                                                alert(
+                                                                    'Vui lòng chọn giáo viên dạy thế.'
+                                                                )
+                                                                return
+                                                            }
+                                                            approveMutation.mutate(
+                                                                {
+                                                                    requestId:
+                                                                        req.id,
+                                                                    targetSubId,
+                                                                    note: adminNotes[
+                                                                        req.id
+                                                                    ],
+                                                                }
+                                                            )
+                                                        }}
+                                                    >
+                                                        Duyệt
+                                                    </button>
+                                                </div>
+                                            </div>
+                                        )
+                                    })
+                                )}
+                            </div>
+                        )}
+
+                        {drawerMode === 'unavailability' && (
+                            <Suspense
+                                fallback={
+                                    <p className={s.pageSubtitle}>
+                                        Đang tải lịch bận giáo viên...
+                                    </p>
+                                }
+                            >
+                                <TeacherUnavailabilityTab />
+                            </Suspense>
+                        )}
+                    </aside>
+                )}
+            </div>
+
+            {/* Floating Frosted Session Detail Popover */}
+            {sessionPopover && (
+                <div
+                    className={s.popoverOverlay}
+                    onClick={() => setSessionPopover(null)}
+                >
+                    <div
+                        className={s.popoverCard}
+                        onClick={(e) => e.stopPropagation()}
+                        role="dialog"
+                        aria-modal="true"
+                        aria-label="Chi tiết buổi học"
+                    >
+                        <div className={s.drawerHeader}>
+                            <h3 className={s.drawerTitle}>
+                                {sessionPopover.class_name}
+                            </h3>
+                            <button
+                                type="button"
+                                className={s.iconBtn}
+                                aria-label="Đóng"
+                                onClick={() => setSessionPopover(null)}
+                            >
+                                &times;
+                            </button>
+                        </div>
+                        <div className={s.detailList}>
+                            <div className={s.detailItem}>
+                                <span className={s.detailKey}>Ngày học</span>
+                                <span className={s.detailVal}>
+                                    {sessionPopover.session_date}
+                                </span>
+                            </div>
+                            <div className={s.detailItem}>
+                                <span className={s.detailKey}>Khung giờ</span>
+                                <span className={s.detailVal}>
+                                    {sessionPopover.start_time.slice(0, 5)} –{' '}
+                                    {sessionPopover.end_time.slice(0, 5)}
+                                </span>
+                            </div>
+                            <div className={s.detailItem}>
+                                <span className={s.detailKey}>Giáo viên</span>
+                                <span className={s.detailVal}>
+                                    {sessionPopover.teacher_name}
+                                </span>
+                            </div>
+                            <div className={s.detailItem}>
+                                <span className={s.detailKey}>Phòng học</span>
+                                <span className={s.detailVal}>
+                                    {sessionPopover.room_name}
+                                </span>
+                            </div>
+                            {sessionPopover.status && (
+                                <div className={s.detailItem}>
+                                    <span className={s.detailKey}>
+                                        Trạng thái
+                                    </span>
+                                    <span className={s.detailVal}>
+                                        {formatSessionStatus(
+                                            sessionPopover.status
+                                        )}
+                                    </span>
+                                </div>
+                            )}
+                        </div>
+                        <div className={s.subReqActions}>
+                            <ButtonPrimary
+                                size="sm"
+                                onClick={() => setSessionPopover(null)}
+                            >
+                                Đóng
+                            </ButtonPrimary>
+                        </div>
+                    </div>
+                </div>
+            )}
+
+            <CreateSessionModal
+                isOpen={isCreateModalOpen}
+                onClose={() => setIsCreateModalOpen(false)}
+                classes={classOptions}
+                teachers={teacherOptions}
+                rooms={roomOptions}
+            />
+
+            <ProposalReviewModal
+                isOpen={!!reviewRunId}
+                onClose={() => setReviewRunId(null)}
+                runId={reviewRunId}
+                initialTab={reviewInitialTab}
+                savedRunIds={savedRunIds}
+                onSelectRunId={(id) => {
+                    setReviewInitialTab('calendar')
+                    setReviewRunId(id)
+                }}
+                onRemoveSavedRun={(id) => {
+                    setSavedRunIds((prev) => {
+                        const next = prev.filter((x) => x !== id)
+                        if (reviewRunId === id) {
+                            setReviewRunId(
+                                next.length > 0 ? next[next.length - 1] : null
+                            )
+                        }
+                        return next
+                    })
+                }}
+                onClearSavedRuns={() => {
+                    setSavedRunIds([])
+                    setReviewInitialTab('calendar')
+                }}
+                onBackToAlgorithmSelect={() => {
+                    setReviewRunId(null)
+                    handleOpenAutoSchedule()
+                }}
+                onAppliedSuccess={() => {
+                    queryClient.invalidateQueries({
+                        queryKey: ['calendar-schedule'],
+                    })
+                    queryClient.invalidateQueries({ queryKey: ['schedule'] })
+                }}
+            />
         </div>
     )
 }

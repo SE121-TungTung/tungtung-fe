@@ -15,6 +15,7 @@ import {
     type StudentAcademicSnapshot,
 } from '@/lib/analytics'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { Modal } from '@/components/core/Modal'
 import { useDialog } from '@/hooks/useDialog'
 import s from '../TeacherClassDetail.module.css'
 
@@ -1221,60 +1222,24 @@ export const ClassReportsTab: React.FC<ClassReportsTabProps> = ({
             )}
 
             {/* 360° Student Academic Modal */}
-            {selectedStudentSnapshot && (
-                <div
-                    onClick={() => setSelectedStudentId(null)}
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        background: 'rgba(15, 23, 42, 0.55)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 1200,
-                        padding: 16,
-                    }}
-                >
+            <Modal
+                isOpen={!!selectedStudentSnapshot}
+                onClose={() => setSelectedStudentId(null)}
+                size="md"
+                title={
+                    selectedStudentSnapshot
+                        ? `Hồ sơ học lực: ${selectedStudentSnapshot.student_name}`
+                        : ''
+                }
+            >
+                {selectedStudentSnapshot && (
                     <div
-                        onClick={(e) => e.stopPropagation()}
                         style={{
-                            width: '100%',
-                            maxWidth: 520,
-                            borderRadius: 18,
-                            background: '#fff',
-                            padding: 24,
                             display: 'flex',
                             flexDirection: 'column',
                             gap: 16,
                         }}
                     >
-                        <div
-                            style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                            }}
-                        >
-                            <h3 style={{ margin: 0, fontSize: 18 }}>
-                                Hồ sơ học lực:{' '}
-                                {selectedStudentSnapshot.student_name}
-                            </h3>
-                            <button
-                                type="button"
-                                onClick={() => setSelectedStudentId(null)}
-                                style={{
-                                    border: 'none',
-                                    background: 'transparent',
-                                    cursor: 'pointer',
-                                    fontSize: 14,
-                                    fontWeight: 600,
-                                    color: '#64748b',
-                                }}
-                            >
-                                Đóng
-                            </button>
-                        </div>
-
                         <div
                             style={{
                                 display: 'grid',
@@ -1388,8 +1353,8 @@ export const ClassReportsTab: React.FC<ClassReportsTabProps> = ({
                             </div>
                         </div>
                     </div>
-                </div>
-            )}
+                )}
+            </Modal>
         </div>
     )
 }

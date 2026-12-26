@@ -1,5 +1,6 @@
 import { useRef, useState, useCallback, useEffect } from 'react'
 import { Tooltip } from '@/components/core/Tooltip'
+import { speakWord } from '@/utils/speech'
 import styles from './AudioButton.module.css'
 
 interface AudioButtonProps {
@@ -24,16 +25,13 @@ export function AudioButton({
     const [hasFailed, setHasFailed] = useState(false)
 
     const speakWithTTS = useCallback(() => {
-        if (!('speechSynthesis' in window)) return
-        window.speechSynthesis.cancel()
-        const utterance = new SpeechSynthesisUtterance(word)
-        utterance.lang = 'en-US'
-        utterance.rate = 0.85
-        utterance.pitch = 1
-        utterance.onstart = () => setIsPlaying(true)
-        utterance.onend = () => setIsPlaying(false)
-        utterance.onerror = () => setIsPlaying(false)
-        window.speechSynthesis.speak(utterance)
+        speakWord(word, {
+            lang: 'en-US',
+            rate: 0.85,
+            pitch: 1,
+            onStart: () => setIsPlaying(true),
+            onEnd: () => setIsPlaying(false),
+        })
     }, [word])
 
     const playAudio = useCallback(() => {

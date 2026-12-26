@@ -166,6 +166,12 @@ const ClassManagementPage = lazy(
 const ScheduleManagementPage = lazy(
     () => import('@/pages/admin/schedule/ScheduleManagementPage')
 )
+const ScheduleRunsPage = lazy(
+    () => import('@/pages/admin/schedule/ScheduleRunsPage')
+)
+const ScheduleRunCreatePage = lazy(
+    () => import('@/pages/admin/schedule/ScheduleRunCreatePage')
+)
 const ScheduleGeneratorPage = lazy(
     () => import('@/pages/admin/schedule/ScheduleGeneratorPage')
 )
@@ -864,6 +870,34 @@ export const router = createBrowserRouter([
                                 ]}
                             >
                                 <ScheduleManagementPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/schedule/auto',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'office_admin',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
+                                <ScheduleRunsPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/schedule/auto/new',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'office_admin',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
+                                <ScheduleRunCreatePage />
                             </ProtectedRoute>
                         ),
                     },

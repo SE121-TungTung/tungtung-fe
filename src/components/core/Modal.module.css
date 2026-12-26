@@ -49,6 +49,22 @@
     min-width: 320px;
 }
 
+.size-sm {
+    max-width: min(460px, calc(100vw - 32px));
+}
+
+.size-md {
+    max-width: min(680px, calc(100vw - 32px));
+}
+
+.size-lg {
+    max-width: min(860px, calc(100vw - 32px));
+}
+
+.size-xl {
+    max-width: min(1080px, calc(100vw - 32px));
+}
+
 :global([data-theme='dark']) .modal {
     background: linear-gradient(
         180deg,

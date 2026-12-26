@@ -124,7 +124,7 @@ export default function RoomManagementPage() {
     }
 
     const handleDeleteRoom = async (room: Room) => {
-        const ok = confirm(`Xóa phòng "${room.name}"?`)
+        const ok = await confirm(`Xóa phòng "${room.name}"?`)
         if (!ok) return
 
         try {

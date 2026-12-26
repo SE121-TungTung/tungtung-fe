@@ -72,6 +72,10 @@
 .icon {
     position: relative;
     z-index: 1;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 0;
     width: 28px;
     height: 28px;
     transform: rotate(-45deg);
@@ -94,10 +98,13 @@
     height: 28px;
 }
 
-.icon img {
+.icon > img,
+.icon > svg {
     width: 100%;
     height: 100%;
     display: block;
+    object-fit: contain;
+    flex-shrink: 0;
 }
 
 /* Icon color modes */
@@ -197,10 +204,13 @@
     -webkit-backdrop-filter: none;
 }
 .button-logo.flat .icon {
-    color: #000;
+    color: var(--icon-color);
 }
 .button-logo.flat .icon img {
     filter: none;
+}
+:global([data-theme='dark']) .button-logo.flat .icon img {
+    filter: invert(1) brightness(1.6);
 }
 .button-logo.flat::after {
     background: linear-gradient(
@@ -218,7 +228,8 @@
 }
 
 .dark,
-[data-theme='dark'] .button-logo {
+:global([data-theme='dark']) .button-logo {
+    --icon-color: #f5fafd;
     --bg: rgba(20, 20, 24, 0.55);
     --bg-hover: rgba(22, 22, 26, 0.65);
     --bg-active: rgba(18, 18, 22, 0.5);
@@ -230,14 +241,15 @@
 }
 
 .dark.glass,
-[data-theme='dark'] .button-logo.glass {
+:global([data-theme='dark']) .button-logo.glass {
     backdrop-filter: blur(14px) saturate(120%);
     -webkit-backdrop-filter: blur(14px) saturate(120%);
 }
 
 .light,
 .button-logo.light,
-[data-theme='light'] .button-logo {
+:global([data-theme='light']) .button-logo {
+    --icon-color: #051118;
     --bg: rgba(255, 255, 255, 0.45);
     --bg-hover: rgba(255, 255, 255, 0.65);
     --bg-active: rgba(255, 255, 255, 0.35);
@@ -250,9 +262,23 @@
     --shadow-active: 0 4px 16px 0 rgba(31, 38, 135, 0.08);
 }
 
+:global([data-theme='monochrome']) .button-logo {
+    --icon-color: #1d1d1d;
+    --bg: #f1f1f1;
+    --bg-hover: #e5e5e5;
+    --bg-active: #dadada;
+    --stroke: #cccccc;
+    --inner-hi: transparent;
+    --shadow: none;
+    --shadow-hover: none;
+    --shadow-active: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
 .button-logo.glass.light,
 .light.glass,
-[data-theme='light'] .button-logo.glass {
+:global([data-theme='light']) .button-logo.glass {
     background: linear-gradient(
         135deg,
         rgba(255, 255, 255, 0.55) 0%,
@@ -265,7 +291,7 @@
 
 .button-logo.glass.light:hover,
 .light.glass:hover,
-[data-theme='light'] .button-logo.glass:hover {
+:global([data-theme='light']) .button-logo.glass:hover {
     background: linear-gradient(
         135deg,
         rgba(255, 255, 255, 0.75) 0%,

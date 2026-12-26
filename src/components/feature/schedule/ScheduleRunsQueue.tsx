@@ -1,0 +1,460 @@
+import { useMemo, useState } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { formatDistanceToNow, parseISO } from 'date-fns'
+import { vi } from 'date-fns/locale'
+import { getScheduleRuns } from '@/lib/ga-schedule'
+import { useUIStore } from '@/stores/ui.store'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { ButtonGhost } from '@/components/common/button/ButtonGhost'
+import ProposalReviewModal, {
+    type ProposalReviewTab,
+} from './ProposalReviewModal'
+import {
+    ALGO_SHORT_LABEL,
+    getRunStatusInfo,
+    type RunStatusFilter,
+} from './scheduleColors'
+import s from './ScheduleRunsQueue.module.css'
+
+function formatShortTerm(start: string, end: string): string {
+    const sDate = start?.slice(5) || ''
+    const eDate = end?.slice(5) || ''
+    const fmt = (mmdd: string) => {
+        const [m, d] = mmdd.split('-')
+        return m && d ? `${d}/${m}` : mmdd
+    }
+    return `${fmt(sDate)} – ${fmt(eDate)}`
+}
+
+function formatRelative(iso: string): string {
+    try {
+        return formatDistanceToNow(parseISO(iso), {
+            addSuffix: true,
+            locale: vi,
+        })
+    } catch {
+        return 'Vừa xong'
+    }
+}
+
+export interface ScheduleRunsQueueProps {
+    onCreateNew: () => void
+    onBackToSchedule?: () => void
+    highlightRunId?: string | null
+    onAppliedSuccess?: () => void
+}
+
+export default function ScheduleRunsQueue({
+    onCreateNew,
+    onBackToSchedule,
+    highlightRunId = null,
+    onAppliedSuccess,
+}: ScheduleRunsQueueProps) {
+    const queryClient = useQueryClient()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
+
+    const [filter, setFilter] = useState<RunStatusFilter>('all')
+    const [compareIds, setCompareIds] = useState<string[]>([])
+    const [reviewRunId, setReviewRunId] = useState<string | null>(null)
+    const [reviewTab, setReviewTab] = useState<ProposalReviewTab>('calendar')
+
+    const { data: runsData, isLoading } = useQuery({
+        queryKey: ['schedule-runs', 'queue'],
+        queryFn: () => getScheduleRuns(1, 20),
+        refetchInterval: (query) => {
+            const list = query.state.data?.data ?? []
+            const hasActive = list.some(
+                (r) => r.status === 'pending' || r.status === 'running'
+            )
+            return hasActive ? 3000 : false
+        },
+        refetchIntervalInBackground: false,
+    })
+
+    const runs = useMemo(() => runsData?.data ?? [], [runsData?.data])
+
+    const counts = useMemo(() => {
+        const c = { running: 0, ready: 0, applied: 0, failed: 0 }
+        for (const r of runs) {
+            c[getRunStatusInfo(r).bucket] += 1
+        }
+        return c
+    }, [runs])
+
+    const filteredRuns = useMemo(() => {
+        if (filter === 'all') return runs
+        return runs.filter((r) => getRunStatusInfo(r).bucket === filter)
+    }, [runs, filter])
+
+    return (
+        <div className={s.pageShell}>
+            {/* Header */}
+            <header className={s.pageHeader}>
+                <div className={s.headerLeft}>
+                    {onBackToSchedule && (
+                        <button
+                            type="button"
+                            className={s.backLink}
+                            onClick={onBackToSchedule}
+                        >
+                            <svg
+                                width="14"
+                                height="14"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                aria-hidden="true"
+                            >
+                                <path d="M15 18l-6-6 6-6" />
+                            </svg>
+                            Thời khóa biểu
+                        </button>
+                    )}
+                    <h1 className={s.pageTitle}>Xếp lịch tự động</h1>
+                    <p className={s.pageSubtitle}>
+                        Theo dõi các lần chạy và duyệt kết quả khi hoàn tất.
+                    </p>
+                </div>
+
+                <ButtonPrimary onClick={onCreateNew}>
+                    <span className={s.btnContent}>
+                        <svg
+                            width="15"
+                            height="15"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            aria-hidden="true"
+                        >
+                            <path d="M12 5v14M5 12h14" />
+                        </svg>
+                        Tạo lần chạy mới
+                    </span>
+                </ButtonPrimary>
+            </header>
+
+            {/* 4 opaque inset stat cards */}
+            <div className={s.statsGrid}>
+                <div className={s.statCard}>
+                    <span className={s.statLabel}>Đang chạy</span>
+                    <span className={`${s.statValue} ${s.statValueBrand}`}>
+                        {counts.running}
+                    </span>
+                </div>
+                <div className={s.statCard}>
+                    <span className={s.statLabel}>Chờ duyệt</span>
+                    <span className={s.statValue}>{counts.ready}</span>
+                </div>
+                <div className={s.statCard}>
+                    <span className={s.statLabel}>Đã áp dụng</span>
+                    <span className={s.statValue}>{counts.applied}</span>
+                </div>
+                <div className={s.statCard}>
+                    <span className={s.statLabel}>Không thành công</span>
+                    <span
+                        className={`${s.statValue} ${counts.failed > 0 ? s.statValueDanger : ''}`}
+                    >
+                        {counts.failed}
+                    </span>
+                </div>
+            </div>
+
+            {/* Single glass pane wrapping toolbar + opaque inset list */}
+            <section className={s.glassPane} aria-label="Hàng đợi lần chạy">
+                <div className={s.toolbar}>
+                    <SegmentedControl
+                        mode={cardMode}
+                        variant="glass"
+                        size="sm"
+                        value={filter}
+                        onChange={(val) => setFilter(val as RunStatusFilter)}
+                        items={[
+                            { label: `Tất cả (${runs.length})`, value: 'all' },
+                            { label: 'Đang chạy', value: 'running' },
+                            { label: 'Chờ duyệt', value: 'ready' },
+                            { label: 'Đã áp dụng', value: 'applied' },
+                            { label: 'Không thành công', value: 'failed' },
+                        ]}
+                    />
+
+                    <div className={s.toolbarActions}>
+                        {compareIds.length >= 2 && (
+                            <ButtonPrimary
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                    setReviewTab('compare')
+                                    setReviewRunId(compareIds[0])
+                                }}
+                            >
+                                So sánh ({compareIds.length})
+                            </ButtonPrimary>
+                        )}
+                        <ButtonGhost
+                            onClick={() =>
+                                queryClient.invalidateQueries({
+                                    queryKey: ['schedule-runs'],
+                                })
+                            }
+                        >
+                            Làm mới
+                        </ButtonGhost>
+                    </div>
+                </div>
+
+                <div className={s.listSurface}>
+                    {isLoading ? (
+                        <div className={s.emptyState}>
+                            <span
+                                className={s.miniSpinner}
+                                aria-hidden="true"
+                            />
+                            <p className={s.emptyDesc}>
+                                Đang tải danh sách các lần chạy...
+                            </p>
+                        </div>
+                    ) : filteredRuns.length === 0 ? (
+                        <div className={s.emptyState}>
+                            <svg
+                                width="38"
+                                height="38"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="1.5"
+                                aria-hidden="true"
+                            >
+                                <rect
+                                    x="3"
+                                    y="4"
+                                    width="18"
+                                    height="16"
+                                    rx="3"
+                                />
+                                <path d="M8 9h8M8 13h5" />
+                            </svg>
+                            <p className={s.emptyTitle}>
+                                {runs.length === 0
+                                    ? 'Chưa có lần chạy xếp lịch nào'
+                                    : 'Không có lần chạy nào khớp bộ lọc'}
+                            </p>
+                            <p className={s.emptyDesc}>
+                                {runs.length === 0
+                                    ? 'Khởi tạo một lần chạy mới để hệ thống tự động tìm phương án lịch học tối ưu.'
+                                    : 'Hãy thử chọn trạng thái khác để xem toàn bộ lịch sử.'}
+                            </p>
+                            {runs.length === 0 && (
+                                <ButtonPrimary onClick={onCreateNew}>
+                                    Tạo lần chạy đầu tiên
+                                </ButtonPrimary>
+                            )}
+                        </div>
+                    ) : (
+                        <>
+                            <div className={s.listHeader}>
+                                <span />
+                                <span>Trạng thái</span>
+                                <span>Phương án</span>
+                                <span>Kỳ lập lịch</span>
+                                <span>Thời điểm</span>
+                                <span>Xử lý</span>
+                                <span>Xung đột</span>
+                                <span>Dùng phòng</span>
+                                <span style={{ textAlign: 'right' }}>
+                                    Thao tác
+                                </span>
+                            </div>
+
+                            {filteredRuns.map((run) => {
+                                const info = getRunStatusInfo(run)
+                                const isRunning = info.tone === 'running'
+                                const isApplied = info.tone === 'applied'
+                                const isChecked = compareIds.includes(
+                                    run.run_id
+                                )
+                                const isHighlighted =
+                                    Boolean(highlightRunId) &&
+                                    run.run_id === highlightRunId
+                                const shortId = run.run_id.slice(-6)
+                                const conflicts = run.hard_violations
+
+                                return (
+                                    <div
+                                        key={run.run_id}
+                                        className={`${s.runRow} ${isHighlighted ? s.runRowHighlight : ''}`}
+                                    >
+                                        <div className={s.checkCell}>
+                                            <input
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                aria-label={`Chọn so sánh ${run.run_id}`}
+                                                onChange={(e) => {
+                                                    if (e.target.checked) {
+                                                        setCompareIds((prev) =>
+                                                            prev.includes(
+                                                                run.run_id
+                                                            )
+                                                                ? prev
+                                                                : [
+                                                                      ...prev,
+                                                                      run.run_id,
+                                                                  ]
+                                                        )
+                                                    } else {
+                                                        setCompareIds((prev) =>
+                                                            prev.filter(
+                                                                (id) =>
+                                                                    id !==
+                                                                    run.run_id
+                                                            )
+                                                        )
+                                                    }
+                                                }}
+                                            />
+                                        </div>
+
+                                        <div className={s.statusCell}>
+                                            <span
+                                                className={`${s.statusBadge} ${
+                                                    info.tone === 'applied'
+                                                        ? s.statusApplied
+                                                        : info.tone === 'danger'
+                                                          ? s.statusDanger
+                                                          : ''
+                                                }`}
+                                            >
+                                                {isRunning ? (
+                                                    <span
+                                                        className={
+                                                            s.miniSpinner
+                                                        }
+                                                        aria-hidden="true"
+                                                    />
+                                                ) : (
+                                                    <span
+                                                        className={s.statusDot}
+                                                        aria-hidden="true"
+                                                    />
+                                                )}
+                                                {info.label}
+                                            </span>
+                                        </div>
+
+                                        <div className={s.algoCell}>
+                                            <span className={s.algoTitleRow}>
+                                                <span className={s.algoName}>
+                                                    {ALGO_SHORT_LABEL[
+                                                        run.algorithm_type ?? ''
+                                                    ] ||
+                                                        run.algorithm_type ||
+                                                        'Thuật toán'}
+                                                </span>
+                                                {isHighlighted && (
+                                                    <span className={s.newChip}>
+                                                        Mới
+                                                    </span>
+                                                )}
+                                            </span>
+                                            <span className={s.shortId}>
+                                                #{shortId}
+                                            </span>
+                                        </div>
+
+                                        <div className={s.mobileMeta}>
+                                            <span className={s.cellMuted}>
+                                                {formatShortTerm(
+                                                    run.start_date,
+                                                    run.end_date
+                                                )}
+                                            </span>
+                                            <span className={s.cellMuted}>
+                                                {formatRelative(run.created_at)}
+                                            </span>
+                                            <span className={s.cellNum}>
+                                                {run.runtime != null
+                                                    ? `${run.runtime.toFixed(1)}s`
+                                                    : '—'}
+                                            </span>
+                                            <span
+                                                className={`${s.cellNum} ${(conflicts ?? 0) > 0 ? s.cellDanger : ''}`}
+                                            >
+                                                {conflicts ?? '—'}
+                                            </span>
+                                            <span className={s.cellNum}>
+                                                {run.room_metrics?.u_room !=
+                                                null
+                                                    ? `${(run.room_metrics.u_room * 100).toFixed(1)}%`
+                                                    : '—'}
+                                            </span>
+                                        </div>
+
+                                        <div className={s.actionCell}>
+                                            {isApplied ? (
+                                                <ButtonGhost
+                                                    onClick={() => {
+                                                        setReviewTab('calendar')
+                                                        setReviewRunId(
+                                                            run.run_id
+                                                        )
+                                                    }}
+                                                >
+                                                    Xem lại
+                                                </ButtonGhost>
+                                            ) : (
+                                                <ButtonPrimary
+                                                    size="sm"
+                                                    disabled={isRunning}
+                                                    onClick={() => {
+                                                        setReviewTab('calendar')
+                                                        setReviewRunId(
+                                                            run.run_id
+                                                        )
+                                                    }}
+                                                >
+                                                    {isRunning
+                                                        ? 'Đang xử lý'
+                                                        : 'Xem & Duyệt'}
+                                                </ButtonPrimary>
+                                            )}
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </>
+                    )}
+                </div>
+            </section>
+
+            <ProposalReviewModal
+                isOpen={Boolean(reviewRunId)}
+                onClose={() => setReviewRunId(null)}
+                runId={reviewRunId}
+                initialTab={reviewTab}
+                savedRunIds={compareIds}
+                onSelectRunId={(id) => {
+                    setReviewTab('calendar')
+                    setReviewRunId(id)
+                }}
+                onRemoveSavedRun={(id) =>
+                    setCompareIds((prev) => prev.filter((item) => item !== id))
+                }
+                onClearSavedRuns={() => setCompareIds([])}
+                onBackToAlgorithmSelect={() => {
+                    setReviewRunId(null)
+                    onCreateNew()
+                }}
+                onAppliedSuccess={() => {
+                    queryClient.invalidateQueries({
+                        queryKey: ['schedule-runs'],
+                    })
+                    onAppliedSuccess?.()
+                }}
+            />
+        </div>
+    )
+}

@@ -1,16 +1,9 @@
 import { api } from '@/lib/api'
 
 export type RoomType =
-    | 'classroom'
-    | 'computer_lab'
-    | 'meeting_room'
-    | 'auditorium'
-    | 'library'
+    'classroom' | 'computer_lab' | 'meeting_room' | 'auditorium' | 'library'
 export type RoomStatus =
-    | 'available'
-    | 'maintenance'
-    | 'unavailable'
-    | 'reserved'
+    'available' | 'maintenance' | 'unavailable' | 'reserved'
 
 export type Equipment = Record<string, any> | null
 
@@ -18,6 +11,15 @@ export type EquipmentItem = {
     name: string
     quantity?: number
     status?: string // "working" | "broken" | ...
+}
+
+export type RoomUnavailableSlot = {
+    day?: string
+    date?: string
+    slots?: number[]
+    start_minute?: number
+    end_minute?: number
+    reason?: string
 }
 
 export type BackendRoom = {
@@ -28,6 +30,8 @@ export type BackendRoom = {
     equipment?: Equipment
     room_type: RoomType
     status: RoomStatus
+    changeover_buffer_minutes?: number
+    unavailable_slots?: RoomUnavailableSlot[] | null
     notes?: string | null
     created_at: string
     updated_at: string
@@ -41,13 +45,15 @@ export type Room = {
     equipment: Equipment
     roomType: RoomType
     status: RoomStatus
+    changeoverBufferMinutes: number
+    unavailableSlots: RoomUnavailableSlot[]
     notes?: string | null
     createdAt: string
     updatedAt: string
     deletedAt: string | null
 }
 
-function mapRoom(b: any): Room {
+function mapRoom(b: BackendRoom & { deleted_at?: string | null }): Room {
     return {
         id: b.id,
         name: b.name,
@@ -56,6 +62,10 @@ function mapRoom(b: any): Room {
         equipment: b.equipment ?? {},
         roomType: b.room_type ?? 'classroom',
         status: b.status ?? 'available',
+        changeoverBufferMinutes: b.changeover_buffer_minutes ?? 0,
+        unavailableSlots: Array.isArray(b.unavailable_slots)
+            ? b.unavailable_slots
+            : [],
         notes: b.notes ?? '',
         createdAt: b.created_at,
         updatedAt: b.updated_at,
@@ -106,9 +116,9 @@ export async function listRooms(
     const url = `/api/v1/rooms/${qs.toString() ? `?${qs.toString()}` : ''}`
     const res = await api<any>(url, { method: 'GET' })
 
-    const raw =
+    const raw: BackendRoom[] =
         res.data ?? res.items ?? res.rooms ?? (Array.isArray(res) ? res : [])
-    let items = raw.map(mapRoom)
+    let items: Room[] = raw.map(mapRoom)
 
     if (status) {
         items = items.filter((r: Room) => r.status === status)
@@ -149,6 +159,8 @@ export type CreateRoomDto = {
     equipment?: Equipment
     room_type: RoomType
     status?: RoomStatus
+    changeover_buffer_minutes?: number
+    unavailable_slots?: RoomUnavailableSlot[]
     notes?: string | null
 }
 

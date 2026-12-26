@@ -17,7 +17,7 @@
     box-shadow: inset 0 0 0 1px var(--avatar-border, rgba(214, 40, 57, 0.18));
 }
 
-[data-theme='dark'] .avatarRoot {
+:global([data-theme='dark']) .avatarRoot {
     background: var(
         --avatar-gradient-dark,
         linear-gradient(
@@ -51,66 +51,123 @@
     align-items: center;
     justify-content: center;
     flex-shrink: 0;
+    overflow: visible;
 }
 
 .hasStreakFrame {
     width: 100% !important;
     height: 100% !important;
+    position: relative;
+    z-index: 1;
 }
 
+/* Base ambient halos complementing sculpted SVG overlays */
 .frame_cyan_ring {
-    box-shadow:
-        0 0 0 2.5px var(--streak-frame-color, #4ba3c3),
-        0 0 10px rgba(75, 163, 195, 0.35);
+    box-shadow: 0 0 12px rgba(75, 163, 195, 0.38);
 }
 
 .frame_crimson_flame {
-    box-shadow:
-        0 0 0 2.5px var(--streak-frame-color, #d62839),
-        0 0 12px rgba(214, 40, 57, 0.4);
+    box-shadow: 0 0 14px rgba(214, 40, 57, 0.42);
 }
 
 .frame_aurora_prism {
     box-shadow:
-        0 0 0 2.5px var(--streak-frame-color, #2484b5),
-        0 0 0 4.5px rgba(75, 163, 195, 0.25),
-        0 0 14px rgba(36, 132, 181, 0.38);
+        0 0 14px rgba(75, 163, 195, 0.34),
+        0 0 22px rgba(186, 50, 79, 0.22);
 }
 
 .frame_gold_laurel {
-    box-shadow:
-        0 0 0 2.5px var(--streak-frame-color, #f59e0b),
-        0 0 14px rgba(245, 158, 11, 0.42);
+    box-shadow: 0 0 16px rgba(245, 158, 11, 0.4);
 }
 
 .frame_royal_crest {
     box-shadow:
-        0 0 0 2.5px var(--streak-frame-color, #d62839),
-        0 0 0 5px rgba(251, 191, 36, 0.55),
-        0 0 16px rgba(214, 40, 57, 0.45);
+        0 0 18px rgba(214, 40, 57, 0.38),
+        0 0 10px rgba(251, 191, 36, 0.36);
 }
 
-.laurelOverlay,
+.frameOverlay {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 138%;
+    height: 138%;
+    transform: translate(-50%, -50%);
+    pointer-events: none;
+    overflow: visible;
+    z-index: 2;
+}
+
 .customFrameOverlay {
     position: absolute;
-    inset: -4px;
-    width: calc(100% + 8px);
-    height: calc(100% + 8px);
+    top: 50%;
+    left: 50%;
+    width: 124%;
+    height: 124%;
+    transform: translate(-50%, -50%);
     pointer-events: none;
     object-fit: contain;
+    z-index: 2;
+}
+
+.auroraOrbit {
+    transform-origin: 50px 50px;
+    animation: auroraOrbit 18s linear infinite;
+}
+
+.frameSparkle {
+    animation: frameShimmer 2.8s ease-in-out infinite;
+}
+
+.frameSparkleDelayed {
+    animation: frameShimmer 2.8s ease-in-out 1.2s infinite;
+}
+
+@keyframes auroraOrbit {
+    from {
+        transform: rotate(0deg);
+    }
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+@keyframes frameShimmer {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.62;
+    }
+}
+
+:global([data-theme='monochrome']) .auroraOrbit,
+:global([data-theme='monochrome']) .frameSparkle,
+:global([data-theme='monochrome']) .frameSparkleDelayed {
+    animation: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .auroraOrbit,
+    .frameSparkle,
+    .frameSparkleDelayed {
+        animation: none;
+    }
 }
 
 .tierCornerBadge {
     position: absolute;
-    right: -3px;
-    bottom: -3px;
+    right: -5px;
+    bottom: -5px;
+    z-index: 3;
     border-radius: 50%;
     background: var(--color-surface-card, #ffffff);
     border: 1.5px solid var(--color-brand-secondary, #d62839);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.18);
+    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
     pointer-events: none;
 }
 

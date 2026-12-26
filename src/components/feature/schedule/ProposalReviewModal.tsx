@@ -7,8 +7,23 @@ import {
 } from '@tanstack/react-query'
 import { getScheduleRunDetail, applyScheduleRun } from '@/lib/ga-schedule'
 import { useDialog } from '@/hooks/useDialog'
+import { useUIStore } from '@/stores/ui.store'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import InfoHint from '@/components/common/tooltip/InfoHint'
+import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import ScheduleFullCalendar from './ScheduleFullCalendar'
+import ProposalAnalyticsPanel from './ProposalAnalyticsPanel'
+import ProposalEditPopover from './ProposalEditPopover'
+import { formatSolverStatus } from './scheduleColors'
+import type {
+    GASessionProposal,
+    StaleInputDiff,
+} from '@/types/ga-schedule.types'
 import s from './ProposalReviewModal.module.css'
+
+export type ProposalReviewTab = 'calendar' | 'list' | 'analytics' | 'compare'
 
 export interface ProposalReviewModalProps {
     isOpen: boolean
@@ -20,17 +35,30 @@ export interface ProposalReviewModalProps {
     onRemoveSavedRun?: (runId: string) => void
     onClearSavedRuns?: () => void
     onBackToAlgorithmSelect?: () => void
-    initialTab?: ViewTab
+    initialTab?: ProposalReviewTab
 }
-
-type ViewTab = 'calendar' | 'list' | 'compare'
 
 const ALGO_LABELS: Record<string, string> = {
     CP_SAT: 'Google OR-Tools CP-SAT',
     HYBRID: 'Hybrid GA–CP-SAT',
-    HYBRID_SEQ: 'Hybrid Sequential (HYBRID_SEQ)',
-    HYBRID_SEL: 'Hybrid Selective LNS (HYBRID_SEL)',
-    GA: 'Genetic Algorithm',
+    HYBRID_SEQ: 'Hybrid Sequential',
+    HYBRID_SEL: 'Hybrid Selective LNS',
+    GA: 'Genetic Algorithm (CSOP)',
+}
+
+interface StructuredApiError extends Error {
+    status?: number
+    code?: string
+    details?: unknown
+}
+
+function isRunning(status?: string): boolean {
+    return status === 'pending' || status === 'running'
+}
+
+function formatRuntime(sec?: number | null): string {
+    if (sec === undefined || sec === null) return '—'
+    return `${Number(sec).toFixed(2)}s`
 }
 
 export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
@@ -47,10 +75,17 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
 }) => {
     const queryClient = useQueryClient()
     const { alert } = useDialog()
-    const [activeTab, setActiveTab] = useState<ViewTab>('calendar')
+    const theme = useUIStore((st) => st.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
 
-    const isRunning = (status?: string) =>
-        status === 'pending' || status === 'running'
+    const [activeTab, setActiveTab] = useState<ProposalReviewTab>('calendar')
+    const [listFilter, setListFilter] = useState<'all' | 'valid' | 'conflict'>(
+        'all'
+    )
+    const [editingProposal, setEditingProposal] =
+        useState<GASessionProposal | null>(null)
+    const [staleDiff, setStaleDiff] = useState<StaleInputDiff | null>(null)
+    const [noticeText, setNoticeText] = useState<string | null>(null)
 
     const {
         data: runDetail,
@@ -60,15 +95,11 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
         queryKey: ['schedule-run', runId],
         queryFn: () => (runId ? getScheduleRunDetail(runId) : null),
         enabled: isOpen && !!runId,
-        // Auto-poll every 3s while the algorithm is still running/pending
-        refetchInterval: (query) => {
-            const status = query.state.data?.status
-            return isRunning(status) ? 3000 : false
-        },
+        refetchInterval: (query) =>
+            isRunning(query.state.data?.status) ? 3000 : false,
         refetchIntervalInBackground: false,
     })
 
-    // Fetch all saved candidate runs for side-by-side comparison
     const compareQueries = useQueries({
         queries: savedRunIds.map((id) => ({
             queryKey: ['schedule-run', id],
@@ -76,10 +107,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
             enabled: isOpen && savedRunIds.length > 0,
             refetchInterval: (query: {
                 state: { data?: { status?: string } }
-            }) => {
-                const status = query.state.data?.status
-                return isRunning(status) ? 3000 : false
-            },
+            }) => (isRunning(query.state.data?.status) ? 3000 : false),
             refetchIntervalInBackground: false,
         })),
     })
@@ -101,33 +129,40 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
         return bestId
     }, [compareQueries, savedRunIds])
 
-    // Reset tab when modal opens or runId changes
     useEffect(() => {
-        if (isOpen && runId) setActiveTab(initialTab)
+        if (isOpen && runId) {
+            setActiveTab(initialTab)
+            setStaleDiff(null)
+            setNoticeText(null)
+        }
     }, [isOpen, runId, initialTab])
 
     const applyMutation = useMutation({
         mutationFn: (id: string) => applyScheduleRun(id),
         onSuccess: (res) => {
-            const skipMsg = res.skipped_count
-                ? ` (Bỏ qua ${res.skipped_count} buổi trùng lịch)`
-                : ''
+            setStaleDiff(null)
             alert(
-                res.message
-                    ? `${res.message}`
-                    : `Đã phê duyệt và lưu ${res.created_count} buổi học vào CSDL thành công!${skipMsg}`,
+                res.message ||
+                    `Đã phê duyệt và lưu ${res.created_count} buổi học thành công.`,
                 'Thành công'
             )
             queryClient.invalidateQueries({ queryKey: ['calendar-schedule'] })
             queryClient.invalidateQueries({ queryKey: ['schedule'] })
             queryClient.invalidateQueries({ queryKey: ['schedule-run'] })
             queryClient.invalidateQueries({ queryKey: ['schedule-runs'] })
-            if (onAppliedSuccess) {
-                onAppliedSuccess()
-            }
+            onAppliedSuccess?.()
             onClose()
         },
         onError: (err: unknown) => {
+            const typed = err as StructuredApiError
+            if (typed?.status === 409 && typed?.code === 'STALE_INPUT') {
+                const diff =
+                    typed.details && typeof typed.details === 'object'
+                        ? (typed.details as StaleInputDiff)
+                        : {}
+                setStaleDiff(diff)
+                return
+            }
             alert(
                 err instanceof Error
                     ? err.message
@@ -137,7 +172,14 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
         },
     })
 
-    // Map GA proposal sessions → CalendarSession-compatible format for FullCalendar
+    const proposalById = useMemo(() => {
+        const map = new Map<string, GASessionProposal>()
+        for (const p of runDetail?.sessions ?? []) {
+            map.set(p.id, p)
+        }
+        return map
+    }, [runDetail?.sessions])
+
     const calendarSessions = useMemo(() => {
         if (!runDetail?.sessions) return []
         return runDetail.sessions.map((sess) => ({
@@ -158,267 +200,318 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
         }))
     }, [runDetail?.sessions])
 
-    // Keep all hooks above the conditional return so hook order stays stable
-    // when the modal opens or closes.
-    if (!isOpen || !runId) return null
+    const filteredList = useMemo(() => {
+        const all = runDetail?.sessions ?? []
+        if (listFilter === 'valid') return all.filter((x) => !x.is_conflict)
+        if (listFilter === 'conflict') return all.filter((x) => x.is_conflict)
+        return all
+    }, [runDetail?.sessions, listFilter])
 
-    const handleApply = () => {
-        if (!runId) return
-        applyMutation.mutate(runId)
-    }
+    if (!isOpen || !runId) return null
 
     const isApplied =
         runDetail?.review_status === 'applied' ||
         runDetail?.status === 'applied'
+    const canEditProposals = runDetail?.status === 'completed' && !isApplied
     const hardViolations = runDetail?.hard_violations
     const canApply =
-        runDetail &&
+        Boolean(runDetail) &&
         !isApplied &&
         hardViolations === 0 &&
-        runDetail.status === 'completed'
+        runDetail?.status === 'completed'
     const isAlgoRunning = isRunning(runDetail?.status)
 
-    const formatRuntime = (sec?: number | null) => {
-        if (sec === undefined || sec === null) return 'N/A'
-        return `${Number(sec).toFixed(2)}s`
-    }
-
     const conflictCount =
-        runDetail?.sessions?.filter((s) => s.is_conflict).length ?? 0
-    const cleanCount = (runDetail?.sessions?.length ?? 0) - conflictCount
+        runDetail?.sessions?.filter((item) => item.is_conflict).length ?? 0
+
+    const tabItems = [
+        { label: 'Lưới lịch', value: 'calendar' },
+        {
+            label: `Danh sách (${runDetail?.sessions?.length ?? 0})`,
+            value: 'list',
+        },
+        { label: 'Phân tích & Hội tụ', value: 'analytics' },
+        ...(savedRunIds.length > 0
+            ? [
+                  {
+                      label: `So sánh (${savedRunIds.length})`,
+                      value: 'compare',
+                  },
+              ]
+            : []),
+    ]
 
     return (
         <div className={s.overlay} onClick={onClose}>
-            <div className={s.modal} onClick={(e) => e.stopPropagation()}>
-                {/* Header */}
+            <div
+                className={s.modal}
+                onClick={(e) => e.stopPropagation()}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Duyệt đề xuất lịch học"
+            >
                 <div className={s.header}>
                     <div className={s.titleArea}>
-                        <h2 className={s.title}>Duyệt Đề Xuất Lịch Học</h2>
+                        <h2 className={s.title}>Duyệt đề xuất lịch học</h2>
                         {runDetail?.algorithm_type && (
                             <span className={s.algorithmBadge}>
-                                ⚡{' '}
                                 {ALGO_LABELS[runDetail.algorithm_type] ??
                                     runDetail.algorithm_type}
                             </span>
                         )}
                     </div>
                     <button
+                        type="button"
                         className={s.closeButton}
                         onClick={onClose}
-                        aria-label="Close"
+                        aria-label="Đóng"
                     >
                         &times;
                     </button>
                 </div>
 
-                {/* Content */}
                 <div className={s.content}>
                     {isLoading ? (
-                        <div
-                            style={{
-                                textAlign: 'center',
-                                padding: '40px 0',
-                                color: '#64748b',
-                            }}
-                        >
-                            Đang tải kết quả tính toán và đề xuất...
+                        <div className={s.emptyCenter}>
+                            Đang tải kết quả đề xuất...
                         </div>
                     ) : error ? (
-                        <div
-                            style={{
-                                color: '#ef4444',
-                                padding: '20px',
-                                background: '#fee2e2',
-                                borderRadius: '8px',
-                            }}
-                        >
+                        <div className={s.errorBanner} role="alert">
                             Lỗi tải chi tiết: {(error as Error).message}
                         </div>
                     ) : runDetail ? (
                         <>
-                            {/* Running state banner */}
                             {isAlgoRunning && (
                                 <div className={s.runningBanner}>
-                                    <div className={s.runningSpinner} />
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 10,
+                                        }}
+                                    >
+                                        <div
+                                            className={s.runningSpinner}
+                                            aria-hidden="true"
+                                        />
+                                        <span>
+                                            Đang giải bằng{' '}
+                                            {ALGO_LABELS[
+                                                runDetail.algorithm_type ?? ''
+                                            ] ?? runDetail.algorithm_type}
+                                            . Tự động cập nhật mỗi 3 giây.
+                                        </span>
+                                    </div>
+                                </div>
+                            )}
+
+                            {(runDetail.status === 'failed' ||
+                                runDetail.status === 'no_feasible') && (
+                                <div className={s.errorBanner} role="alert">
                                     <span>
-                                        {runDetail.algorithm_type === 'CP_SAT'
-                                            ? 'CP-SAT đang tìm lịch thỏa ràng buộc cứng và giảm điểm phạt mềm.'
-                                            : `${ALGO_LABELS[runDetail.algorithm_type ?? ''] ?? 'Thuật toán'} đang chạy.`}{' '}
-                                        Trạng thái: {runDetail.status}. Tự cập
-                                        nhật mỗi 3 giây.
+                                        {runDetail.error_message ||
+                                            'Không tìm được lịch khả thi thỏa ràng buộc cứng HC1–HC9.'}
                                     </span>
                                 </div>
                             )}
 
-                            {/* Failed / No-Feasible banner */}
-                            {(runDetail.status === 'failed' ||
-                                runDetail.status === 'no_feasible') && (
-                                <div
-                                    style={{
-                                        color: '#b91c1c',
-                                        padding: '12px 16px',
-                                        background: '#fee2e2',
-                                        borderRadius: '8px',
-                                        marginBottom: '12px',
-                                        fontSize: '14px',
-                                    }}
-                                >
-                                    ⚠{' '}
-                                    {runDetail.error_message ||
-                                        'Không tìm được lịch khả thi thỏa ràng buộc cứng.'}
+                            {staleDiff && (
+                                <div className={s.staleBanner} role="alert">
+                                    <div className={s.staleDetails}>
+                                        <strong>
+                                            Dữ liệu đầu vào đã thay đổi sau khi
+                                            chạy đề xuất (STALE_INPUT)
+                                        </strong>
+                                        {staleDiff.changed_classes &&
+                                            staleDiff.changed_classes.length >
+                                                0 && (
+                                                <span>
+                                                    Số lớp thay đổi:{' '}
+                                                    {
+                                                        staleDiff
+                                                            .changed_classes
+                                                            .length
+                                                    }
+                                                </span>
+                                            )}
+                                        {staleDiff.changed_rooms &&
+                                            staleDiff.changed_rooms.length >
+                                                0 && (
+                                                <span>
+                                                    Số phòng thay đổi:{' '}
+                                                    {
+                                                        staleDiff.changed_rooms
+                                                            .length
+                                                    }
+                                                </span>
+                                            )}
+                                        {staleDiff.teacher_unavailability_changed && (
+                                            <span>
+                                                Lịch bận giáo viên đã được cập
+                                                nhật.
+                                            </span>
+                                        )}
+                                    </div>
+                                    {onBackToAlgorithmSelect && (
+                                        <ButtonPrimary
+                                            size="sm"
+                                            onClick={() => {
+                                                onClose()
+                                                onBackToAlgorithmSelect()
+                                            }}
+                                        >
+                                            Chạy lại với dữ liệu mới
+                                        </ButtonPrimary>
+                                    )}
                                 </div>
                             )}
 
-                            {/* Metrics Grid */}
+                            {noticeText && (
+                                <div className={s.runningBanner}>
+                                    <span>{noticeText}</span>
+                                    <ButtonGhost
+                                        onClick={() => setNoticeText(null)}
+                                    >
+                                        Ẩn
+                                    </ButtonGhost>
+                                </div>
+                            )}
+
+                            {/* Top KPI Cards */}
                             <div className={s.metricsGrid}>
                                 <div className={s.metricCard}>
-                                    <div className={s.metricLabel}>
-                                        Thời gian giải (Runtime)
-                                    </div>
-                                    <div className={s.metricValue}>
+                                    <span className={s.metricLabelRow}>
+                                        <span className={s.metricLabel}>
+                                            Thời gian xử lý
+                                        </span>
+                                        <InfoHint text="Tổng thời gian bộ giải hoàn tất việc xếp lịch." />
+                                    </span>
+                                    <span className={s.metricValue}>
                                         {formatRuntime(runDetail.runtime)}
-                                    </div>
-                                    <div className={s.metricSubtext}>
-                                        {runDetail.runtime_ga != null ||
-                                        runDetail.runtime_cpsat != null
-                                            ? `GA: ${formatRuntime(runDetail.runtime_ga)} · CP-SAT: ${formatRuntime(runDetail.runtime_cpsat)}`
-                                            : 'Tốc độ hội tụ thuật toán'}
-                                        {runDetail.solver_status
-                                            ? ` · ${runDetail.solver_status}`
-                                            : ''}
-                                    </div>
+                                    </span>
+                                    <span className={s.metricSubtext}>
+                                        GA:{' '}
+                                        {formatRuntime(runDetail.runtime_ga)} ·
+                                        CP-SAT:{' '}
+                                        {formatRuntime(runDetail.runtime_cpsat)}
+                                    </span>
                                 </div>
 
                                 <div className={s.metricCard}>
-                                    <div className={s.metricLabel}>
-                                        Vi phạm cứng (Hard)
-                                    </div>
-                                    <div
+                                    <span className={s.metricLabelRow}>
+                                        <span className={s.metricLabel}>
+                                            Xung đột bắt buộc
+                                        </span>
+                                        <InfoHint text="Số lỗi vi phạm quy tắc cứng như trùng giáo viên, trùng phòng, vượt sức chứa hoặc thiếu buổi yêu cầu (HC1–HC9). Bắt buộc phải bằng 0 trước khi áp dụng." />
+                                    </span>
+                                    <span
                                         className={`${s.metricValue} ${hardViolations === 0 ? s.metricSuccess : s.metricDanger}`}
                                     >
                                         {hardViolations === 0
                                             ? '0 (Đạt chuẩn)'
                                             : hardViolations == null
-                                              ? 'Chưa có dữ liệu'
+                                              ? '—'
                                               : `${hardViolations} lỗi`}
-                                    </div>
-                                    <div className={s.metricSubtext}>
-                                        {hardViolations === 0
-                                            ? 'Không vi phạm ràng buộc cứng'
-                                            : 'Cần kiểm tra lại'}
-                                    </div>
+                                    </span>
+                                    <span className={s.metricSubtext}>
+                                        {canEditProposals
+                                            ? 'Nhấn vào buổi học để chỉnh tay'
+                                            : formatSolverStatus(
+                                                  runDetail.solver_status
+                                              )}
+                                    </span>
                                 </div>
 
                                 <div className={s.metricCard}>
-                                    <div className={s.metricLabel}>
-                                        Phạt mềm (Soft Penalty)
-                                    </div>
-                                    <div
-                                        className={`${s.metricValue} ${runDetail.soft_score !== null && runDetail.soft_score <= 20 ? s.metricSuccess : s.metricWarning}`}
+                                    <span className={s.metricLabelRow}>
+                                        <span className={s.metricLabel}>
+                                            Điểm phạt chất lượng
+                                        </span>
+                                        <InfoHint text="Tổng hợp các yếu tố chưa hoàn hảo (khoảng trống, dạy liên tiếp, lệch giờ ưu tiên). Điểm càng thấp nghĩa là lịch càng đẹp (mã kỹ thuật: Z_core)." />
+                                    </span>
+                                    <span
+                                        className={`${s.metricValue} ${s.metricSuccess}`}
                                     >
-                                        {runDetail.soft_score !== null
-                                            ? `${runDetail.soft_score} pts`
-                                            : 'N/A'}
-                                    </div>
-                                    <div className={s.metricSubtext}>
-                                        {runDetail.penalty_breakdown
-                                            ? `Z_core=${Number(runDetail.penalty_breakdown.z_core ?? 0).toFixed(2)} (consec=${Number(runDetail.penalty_breakdown.p_consec ?? 0).toFixed(2)}, compact=${Number(runDetail.penalty_breakdown.p_compact ?? 0).toFixed(2)})`
-                                            : 'Điểm tối ưu ca dạy & dồn lịch'}
-                                    </div>
+                                        {runDetail.penalty_breakdown?.z_core !=
+                                        null
+                                            ? Number(
+                                                  runDetail.penalty_breakdown
+                                                      .z_core
+                                              ).toFixed(2)
+                                            : runDetail.soft_score != null
+                                              ? `${runDetail.soft_score}`
+                                              : '—'}
+                                    </span>
+                                    <span className={s.metricSubtext}>
+                                        Dùng phòng:{' '}
+                                        {runDetail.room_metrics?.u_room != null
+                                            ? `${(runDetail.room_metrics.u_room * 100).toFixed(1)}%`
+                                            : '—'}
+                                    </span>
                                 </div>
 
                                 <div className={s.metricCard}>
-                                    <div className={s.metricLabel}>
-                                        Buổi học đề xuất
-                                    </div>
-                                    <div className={s.metricValue}>
-                                        {runDetail.sessions?.length || 0}
-                                    </div>
-                                    <div className={s.metricSubtext}>
-                                        {conflictCount > 0 ? (
-                                            <span style={{ color: '#dc2626' }}>
-                                                {cleanCount} hợp lệ · ⚠{' '}
-                                                {conflictCount} xung đột
-                                            </span>
-                                        ) : (
-                                            <span>
-                                                {runDetail.start_date} →{' '}
-                                                {runDetail.end_date}
-                                            </span>
-                                        )}
-                                    </div>
+                                    <span className={s.metricLabelRow}>
+                                        <span className={s.metricLabel}>
+                                            Buổi học đề xuất
+                                        </span>
+                                        <InfoHint text="Tổng số buổi học sẽ được tạo vào thời khóa biểu chính thức nếu bạn nhấn Áp dụng." />
+                                    </span>
+                                    <span className={s.metricValue}>
+                                        {runDetail.sessions?.length ?? 0}
+                                    </span>
+                                    <span className={s.metricSubtext}>
+                                        {conflictCount > 0
+                                            ? `${conflictCount} buổi cần lưu ý`
+                                            : `${runDetail.start_date} – ${runDetail.end_date}`}
+                                    </span>
                                 </div>
                             </div>
 
-                            {/* Tab bar */}
-                            <div className={s.tabBar}>
-                                <button
-                                    className={`${s.tabBtn} ${activeTab === 'calendar' ? s.tabBtnActive : ''}`}
-                                    onClick={() => setActiveTab('calendar')}
-                                >
-                                    Xem Lịch
-                                </button>
-                                <button
-                                    className={`${s.tabBtn} ${activeTab === 'list' ? s.tabBtnActive : ''}`}
-                                    onClick={() => setActiveTab('list')}
-                                >
-                                    Danh sách
-                                    {(runDetail.sessions?.length ?? 0) > 0 && (
-                                        <span className={s.tabBadge}>
-                                            {runDetail.sessions?.length}
-                                        </span>
-                                    )}
-                                    {conflictCount > 0 && (
-                                        <span className={s.tabBadgeConflict}>
-                                            {conflictCount}
-                                        </span>
-                                    )}
-                                </button>
-                                {savedRunIds.length > 0 && (
-                                    <button
-                                        className={`${s.tabBtn} ${activeTab === 'compare' ? s.tabBtnActive : ''}`}
-                                        onClick={() => setActiveTab('compare')}
-                                    >
-                                        So sánh kết quả
-                                        <span className={s.tabBadge}>
-                                            {savedRunIds.length}
-                                        </span>
-                                    </button>
-                                )}
+                            {/* Tabs */}
+                            <div className={s.tabRow}>
+                                <SegmentedControl
+                                    mode={cardMode}
+                                    variant="glass"
+                                    size="sm"
+                                    value={activeTab}
+                                    onChange={(val) =>
+                                        setActiveTab(val as ProposalReviewTab)
+                                    }
+                                    items={tabItems}
+                                />
 
-                                {/* Legend */}
                                 <div className={s.tabLegend}>
-                                    <span
-                                        className={s.legendDot}
-                                        style={{ background: '#f59e0b' }}
-                                    />
-                                    <span>Đề xuất</span>
+                                    <span className={s.legendItem}>
+                                        <span
+                                            className={s.legendDot}
+                                            style={{
+                                                background:
+                                                    'var(--color-brand-accent)',
+                                            }}
+                                        />
+                                        Đề xuất
+                                    </span>
                                     {conflictCount > 0 && (
-                                        <>
+                                        <span className={s.legendItem}>
                                             <span
                                                 className={s.legendDot}
                                                 style={{
-                                                    background: '#ef4444',
+                                                    background:
+                                                        'var(--color-brand-secondary)',
                                                 }}
                                             />
-                                            <span>Xung đột</span>
-                                        </>
+                                            Xung đột
+                                        </span>
                                     )}
                                 </div>
                             </div>
 
-                            {/* Tab content */}
                             {activeTab === 'calendar' && (
                                 <div className={s.calendarPreviewWrapper}>
                                     {calendarSessions.length === 0 &&
                                     !isAlgoRunning ? (
-                                        <div
-                                            style={{
-                                                textAlign: 'center',
-                                                padding: '40px 0',
-                                                color: '#94a3b8',
-                                            }}
-                                        >
+                                        <div className={s.emptyCenter}>
                                             Chưa có buổi học nào trong đề xuất
                                             này.
                                         </div>
@@ -428,30 +521,53 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                             currentView="timeGridWeek"
                                             isProposalPreview={true}
                                             isLoading={isAlgoRunning}
+                                            onEventClick={(ev) => {
+                                                if (!canEditProposals) return
+                                                const match = proposalById.get(
+                                                    ev.session_id
+                                                )
+                                                if (match)
+                                                    setEditingProposal(match)
+                                            }}
                                         />
                                     )}
                                 </div>
                             )}
 
                             {activeTab === 'list' && (
-                                <div>
-                                    <div className={s.sectionTitle}>
-                                        <span>
-                                            Danh sách các buổi học đề xuất
-                                        </span>
-                                        <span
-                                            style={{
-                                                fontSize: '0.85rem',
-                                                fontWeight: 500,
-                                                color: '#64748b',
-                                            }}
-                                        >
-                                            Tổng:{' '}
-                                            {runDetail.sessions?.length || 0}{' '}
-                                            buổi
-                                        </span>
-                                    </div>
-
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: 10,
+                                    }}
+                                >
+                                    <SegmentedControl
+                                        mode={cardMode}
+                                        variant="glass"
+                                        size="xs"
+                                        value={listFilter}
+                                        onChange={(val) =>
+                                            setListFilter(
+                                                val as
+                                                    'all' | 'valid' | 'conflict'
+                                            )
+                                        }
+                                        items={[
+                                            {
+                                                label: `Tất cả (${runDetail.sessions?.length ?? 0})`,
+                                                value: 'all',
+                                            },
+                                            {
+                                                label: `Hợp lệ (${(runDetail.sessions?.length ?? 0) - conflictCount})`,
+                                                value: 'valid',
+                                            },
+                                            {
+                                                label: `Xung đột (${conflictCount})`,
+                                                value: 'conflict',
+                                            },
+                                        ]}
+                                    />
                                     <div className={s.tableWrapper}>
                                         <table className={s.table}>
                                             <thead>
@@ -462,10 +578,13 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                     <th>Giáo viên</th>
                                                     <th>Phòng học</th>
                                                     <th>Trạng thái</th>
+                                                    {canEditProposals && (
+                                                        <th>Thao tác</th>
+                                                    )}
                                                 </tr>
                                             </thead>
                                             <tbody>
-                                                {runDetail.sessions?.map(
+                                                {filteredList.map(
                                                     (sess, idx) => (
                                                         <tr
                                                             key={sess.id || idx}
@@ -485,95 +604,94 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                                     0,
                                                                     5
                                                                 )}{' '}
-                                                                -{' '}
+                                                                –{' '}
                                                                 {sess.end_time?.slice(
                                                                     0,
                                                                     5
                                                                 )}
                                                             </td>
                                                             <td>
-                                                                <strong>
-                                                                    {
-                                                                        sess.class_name
-                                                                    }
-                                                                </strong>
+                                                                {
+                                                                    sess.class_name
+                                                                }
                                                             </td>
                                                             <td>
-                                                                👨‍🏫{' '}
                                                                 {
                                                                     sess.teacher_name
                                                                 }
                                                             </td>
                                                             <td>
-                                                                🚪{' '}
                                                                 {sess.room_name ||
                                                                     'Chưa xếp phòng'}
                                                             </td>
                                                             <td>
-                                                                {sess.is_conflict ? (
-                                                                    <span
-                                                                        style={{
-                                                                            color: '#dc2626',
-                                                                            fontWeight: 600,
-                                                                            display:
-                                                                                'flex',
-                                                                            alignItems:
-                                                                                'center',
-                                                                            gap: 4,
-                                                                        }}
-                                                                    >
-                                                                        Xung đột
-                                                                        {typeof sess
-                                                                            .conflict_details
-                                                                            ?.reason ===
-                                                                            'string' && (
+                                                                {(() => {
+                                                                    const details =
+                                                                        sess.conflict_details
+                                                                    const reason =
+                                                                        typeof details?.reason ===
+                                                                        'string'
+                                                                            ? details.reason
+                                                                            : typeof details?.message ===
+                                                                                'string'
+                                                                              ? details.message
+                                                                              : undefined
+                                                                    return (
+                                                                        <StyledTooltip
+                                                                            content={
+                                                                                reason ||
+                                                                                ''
+                                                                            }
+                                                                            disabled={
+                                                                                !reason
+                                                                            }
+                                                                        >
                                                                             <span
-                                                                                style={{
-                                                                                    fontSize:
-                                                                                        '0.7rem',
-                                                                                    color: '#ef4444',
-                                                                                    fontWeight: 400,
-                                                                                }}
-                                                                                title={
-                                                                                    sess
-                                                                                        .conflict_details
-                                                                                        .reason
-                                                                                }
+                                                                                className={`${s.statusPill} ${sess.is_conflict ? s.statusPillDanger : ''}`}
                                                                             >
-                                                                                ℹ️
+                                                                                {sess.is_conflict
+                                                                                    ? 'Xung đột'
+                                                                                    : 'Hợp lệ'}
                                                                             </span>
-                                                                        )}
-                                                                    </span>
-                                                                ) : (
-                                                                    <span
-                                                                        style={{
-                                                                            color: '#16a34a',
-                                                                            fontWeight: 600,
-                                                                        }}
-                                                                    >
-                                                                        Hợp lệ
-                                                                    </span>
-                                                                )}
+                                                                        </StyledTooltip>
+                                                                    )
+                                                                })()}
                                                             </td>
+                                                            {canEditProposals && (
+                                                                <td>
+                                                                    <button
+                                                                        type="button"
+                                                                        className={
+                                                                            s.cancelBtn
+                                                                        }
+                                                                        onClick={() =>
+                                                                            setEditingProposal(
+                                                                                sess
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Chỉnh
+                                                                        sửa
+                                                                    </button>
+                                                                </td>
+                                                            )}
                                                         </tr>
                                                     )
                                                 )}
-                                                {(!runDetail.sessions ||
-                                                    runDetail.sessions
-                                                        .length === 0) && (
+                                                {filteredList.length === 0 && (
                                                     <tr>
                                                         <td
-                                                            colSpan={6}
-                                                            style={{
-                                                                textAlign:
-                                                                    'center',
-                                                                padding: 24,
-                                                                color: '#94a3b8',
-                                                            }}
+                                                            colSpan={
+                                                                canEditProposals
+                                                                    ? 7
+                                                                    : 6
+                                                            }
+                                                            className={
+                                                                s.emptyCenter
+                                                            }
                                                         >
                                                             Không có buổi học
-                                                            nào trong đề xuất
-                                                            này.
+                                                            phù hợp bộ lọc.
                                                         </td>
                                                     </tr>
                                                 )}
@@ -583,54 +701,69 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                 </div>
                             )}
 
+                            {activeTab === 'analytics' && (
+                                <ProposalAnalyticsPanel runDetail={runDetail} />
+                            )}
+
                             {activeTab === 'compare' && (
-                                <div className={s.listContainer}>
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            justifyContent: 'space-between',
-                                            alignItems: 'center',
-                                            padding: '12px 16px',
-                                            borderBottom: '1px solid #e2e8f0',
-                                            background: '#f8fafc',
-                                        }}
-                                    >
-                                        <span
-                                            style={{
-                                                fontSize: 13,
-                                                color: '#475569',
-                                            }}
-                                        >
-                                            So sánh các kết quả tạm đã chạy
-                                            trong phiên này. Chọn{' '}
-                                            <strong>Xem lịch</strong> để kiểm
-                                            tra hoặc <strong>Áp dụng</strong>{' '}
-                                            một phương án.
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: 10,
+                                    }}
+                                >
+                                    <div className={s.tabRow}>
+                                        <span className={s.metricSubtext}>
+                                            So sánh các phương án đã chạy.
+                                            Phương án có 0 xung đột và điểm phạt
+                                            thấp nhất được đánh dấu tốt nhất.
                                         </span>
                                         {onClearSavedRuns && (
-                                            <button
-                                                type="button"
-                                                className={s.cancelBtn}
-                                                style={{
-                                                    padding: '4px 10px',
-                                                    fontSize: 12,
-                                                }}
+                                            <ButtonGhost
                                                 onClick={onClearSavedRuns}
                                             >
                                                 Xóa danh sách
-                                            </button>
+                                            </ButtonGhost>
                                         )}
                                     </div>
-                                    <div className={s.tableScroll}>
-                                        <table className={s.sessionTable}>
+                                    <div className={s.tableWrapper}>
+                                        <table className={s.table}>
                                             <thead>
                                                 <tr>
-                                                    <th>Thuật toán</th>
+                                                    <th>Phương án</th>
                                                     <th>Trạng thái</th>
-                                                    <th>Vi phạm cứng</th>
-                                                    <th>Phạt mềm (Z_core)</th>
-                                                    <th>Runtime</th>
-                                                    <th>Số buổi</th>
+                                                    <th>
+                                                        <span
+                                                            className={
+                                                                s.metricLabelRow
+                                                            }
+                                                        >
+                                                            Xung đột
+                                                            <InfoHint text="Số vi phạm ràng buộc cứng (phải bằng 0 mới áp dụng được)." />
+                                                        </span>
+                                                    </th>
+                                                    <th>
+                                                        <span
+                                                            className={
+                                                                s.metricLabelRow
+                                                            }
+                                                        >
+                                                            Điểm phạt
+                                                            <InfoHint text="Điểm tối ưu chất lượng lịch (Z_core) — càng thấp càng tốt." />
+                                                        </span>
+                                                    </th>
+                                                    <th>
+                                                        <span
+                                                            className={
+                                                                s.metricLabelRow
+                                                            }
+                                                        >
+                                                            Dùng phòng
+                                                            <InfoHint text="Tỷ lệ lấp đầy thời gian phòng học (U_room) — càng cao càng hiệu quả." />
+                                                        </span>
+                                                    </th>
+                                                    <th>Thời gian</th>
                                                     <th>Thao tác</th>
                                                 </tr>
                                             </thead>
@@ -639,76 +772,46 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                     const q =
                                                         compareQueries[idx]
                                                     const d = q?.data
-                                                    const isCurrent =
-                                                        cid === runId
                                                     const isBest =
                                                         cid === bestCompareId
-                                                    const isCandidateApplied =
-                                                        d?.review_status ===
-                                                            'applied' ||
-                                                        d?.status === 'applied'
                                                     const canApplyCandidate =
                                                         Boolean(d) &&
-                                                        !isCandidateApplied &&
                                                         d?.status ===
                                                             'completed' &&
                                                         d?.hard_violations === 0
 
                                                     return (
-                                                        <tr
-                                                            key={cid}
-                                                            style={
-                                                                isCurrent
-                                                                    ? {
-                                                                          background:
-                                                                              '#eff6ff',
-                                                                      }
-                                                                    : undefined
-                                                            }
-                                                        >
+                                                        <tr key={cid}>
                                                             <td>
-                                                                <strong>
-                                                                    {ALGO_LABELS[
-                                                                        d?.algorithm_type ??
-                                                                            ''
-                                                                    ] ??
-                                                                        d?.algorithm_type ??
-                                                                        '...'}
-                                                                </strong>
-                                                                {isCurrent && (
-                                                                    <span
-                                                                        className={
-                                                                            s.tabBadge
-                                                                        }
-                                                                        style={{
-                                                                            marginLeft: 6,
-                                                                        }}
-                                                                    >
-                                                                        Đang xem
-                                                                    </span>
-                                                                )}
+                                                                {ALGO_LABELS[
+                                                                    d?.algorithm_type ??
+                                                                        ''
+                                                                ] ??
+                                                                    d?.algorithm_type ??
+                                                                    '...'}
                                                                 {isBest && (
                                                                     <span
                                                                         className={
-                                                                            s.tabBadge
+                                                                            s.bestBadge
                                                                         }
-                                                                        style={{
-                                                                            marginLeft: 6,
-                                                                            background:
-                                                                                '#dcfce7',
-                                                                            color: '#166534',
-                                                                        }}
                                                                     >
                                                                         Tốt nhất
                                                                     </span>
                                                                 )}
                                                             </td>
                                                             <td>
-                                                                {q?.isLoading
-                                                                    ? 'Đang tải...'
-                                                                    : d?.solver_status ||
-                                                                      d?.status ||
-                                                                      'N/A'}
+                                                                <span
+                                                                    className={
+                                                                        s.statusPill
+                                                                    }
+                                                                >
+                                                                    {q?.isLoading
+                                                                        ? 'Đang tải'
+                                                                        : formatSolverStatus(
+                                                                              d?.solver_status ||
+                                                                                  d?.status
+                                                                          )}
+                                                                </span>
                                                             </td>
                                                             <td>
                                                                 {d?.hard_violations ??
@@ -732,23 +835,22 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                                       : '—'}
                                                             </td>
                                                             <td>
+                                                                {d?.room_metrics
+                                                                    ?.u_room !=
+                                                                null
+                                                                    ? `${(d.room_metrics.u_room * 100).toFixed(1)}%`
+                                                                    : '—'}
+                                                            </td>
+                                                            <td>
                                                                 {formatRuntime(
                                                                     d?.runtime
                                                                 )}
                                                             </td>
                                                             <td>
-                                                                {d?.sessions
-                                                                    ?.length ??
-                                                                    d?.total_sessions ??
-                                                                    '—'}
-                                                            </td>
-                                                            <td>
                                                                 <div
-                                                                    style={{
-                                                                        display:
-                                                                            'flex',
-                                                                        gap: 6,
-                                                                    }}
+                                                                    className={
+                                                                        s.buttonGroup
+                                                                    }
                                                                 >
                                                                     {onSelectRunId && (
                                                                         <button
@@ -756,11 +858,6 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                                             className={
                                                                                 s.cancelBtn
                                                                             }
-                                                                            style={{
-                                                                                padding:
-                                                                                    '4px 10px',
-                                                                                fontSize: 12,
-                                                                            }}
                                                                             onClick={() => {
                                                                                 onSelectRunId(
                                                                                     cid
@@ -771,7 +868,6 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                                             }}
                                                                         >
                                                                             Xem
-                                                                            lịch
                                                                         </button>
                                                                     )}
                                                                     <button
@@ -779,11 +875,6 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                                         className={
                                                                             s.applyBtn
                                                                         }
-                                                                        style={{
-                                                                            padding:
-                                                                                '4px 10px',
-                                                                            fontSize: 12,
-                                                                        }}
                                                                         disabled={
                                                                             !canApplyCandidate ||
                                                                             applyMutation.isPending
@@ -794,9 +885,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                                             )
                                                                         }
                                                                     >
-                                                                        {isCandidateApplied
-                                                                            ? 'Đã áp dụng'
-                                                                            : 'Áp dụng'}
+                                                                        Áp dụng
                                                                     </button>
                                                                     {onRemoveSavedRun && (
                                                                         <button
@@ -804,18 +893,13 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                                             className={
                                                                                 s.cancelBtn
                                                                             }
-                                                                            style={{
-                                                                                padding:
-                                                                                    '4px 8px',
-                                                                                fontSize: 12,
-                                                                            }}
                                                                             onClick={() =>
                                                                                 onRemoveSavedRun(
                                                                                     cid
                                                                                 )
                                                                             }
                                                                         >
-                                                                            Bỏ
+                                                                            Gỡ
                                                                         </button>
                                                                     )}
                                                                 </div>
@@ -832,60 +916,48 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                     ) : null}
                 </div>
 
-                {/* Footer */}
+                {/* Sticky Footer */}
                 <div className={s.footer}>
                     <div className={s.footerInfo}>
-                        {isAlgoRunning ? (
-                            <span style={{ color: '#2563eb', fontWeight: 600 }}>
-                                Thuật toán đang chạy, vui lòng chờ...
-                            </span>
-                        ) : isApplied ? (
-                            <span style={{ color: '#16a34a', fontWeight: 600 }}>
-                                Đề xuất này đã được phê duyệt và lưu vào hệ
-                                thống.
-                            </span>
-                        ) : hardViolations != null && hardViolations > 0 ? (
-                            <span style={{ color: '#dc2626', fontWeight: 600 }}>
-                                Còn {hardViolations} vi phạm ràng buộc cứng,
-                                không thể áp dụng lịch.
-                            </span>
-                        ) : (
-                            <span>
-                                Nhấn nút bên phải để ghi nhận các buổi học vào
-                                bảng <code>class_sessions</code>.
-                            </span>
-                        )}
+                        {isApplied
+                            ? 'Phương án này đã được áp dụng vào lịch chính thức.'
+                            : canApply
+                              ? 'Đã đạt 0 vi phạm cứng. Sẵn sàng áp dụng nguyên tử vào class_sessions.'
+                              : 'Cần 0 vi phạm cứng để phê duyệt & áp dụng.'}
                     </div>
-
                     <div className={s.buttonGroup}>
                         {onBackToAlgorithmSelect && (
-                            <button
-                                type="button"
-                                className={s.cancelBtn}
-                                onClick={onBackToAlgorithmSelect}
-                            >
-                                Thử thuật toán khác
-                            </button>
+                            <ButtonGhost onClick={onBackToAlgorithmSelect}>
+                                Chạy bộ giải khác
+                            </ButtonGhost>
                         )}
-                        <button className={s.cancelBtn} onClick={onClose}>
+                        <button
+                            type="button"
+                            className={s.cancelBtn}
+                            onClick={onClose}
+                        >
                             Đóng
                         </button>
                         <button
+                            type="button"
                             className={s.applyBtn}
-                            onClick={handleApply}
                             disabled={!canApply || applyMutation.isPending}
+                            onClick={() => runId && applyMutation.mutate(runId)}
                         >
-                            {applyMutation.isPending ? (
-                                <>Đang lưu vào CSDL...</>
-                            ) : isApplied ? (
-                                <>Đã áp dụng</>
-                            ) : (
-                                <>Phê duyệt &amp; Áp dụng lịch</>
-                            )}
+                            {applyMutation.isPending
+                                ? 'Đang áp dụng...'
+                                : 'Phê duyệt & Áp dụng'}
                         </button>
                     </div>
                 </div>
             </div>
+
+            <ProposalEditPopover
+                runId={runId}
+                proposal={editingProposal}
+                onClose={() => setEditingProposal(null)}
+                onUpdated={(msg) => setNoticeText(msg)}
+            />
         </div>
     )
 }

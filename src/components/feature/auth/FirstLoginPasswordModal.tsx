@@ -9,6 +9,8 @@ import { useSession } from '@/stores/session.store'
 import InputField from '@/components/common/input/InputField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import FieldMessage from '@/components/common/typography/FieldMessage'
+import PasswordStrengthIndicator from '@/components/common/password/PasswordStrengthIndicator'
+import PasswordRequirements from '@/components/common/password/PasswordRequirement'
 
 const schema = z
     .object({
@@ -88,27 +90,6 @@ export default function FirstLoginPasswordModal({
             document.body.style.overflow = 'unset'
         }
     }, [])
-
-    // Password strength indicator
-    const getPasswordStrength = (pwd: string) => {
-        if (!pwd) return { label: '', percent: 0, color: '' }
-
-        let strength = 0
-        if (pwd.length >= 8) strength += 25
-        if (/[A-Z]/.test(pwd)) strength += 25
-        if (/[a-z]/.test(pwd)) strength += 25
-        if (/[0-9]/.test(pwd)) strength += 25
-
-        if (strength <= 25)
-            return { label: 'Yếu', percent: 25, color: '#ff4d4f' }
-        if (strength <= 50)
-            return { label: 'Trung bình', percent: 50, color: '#faad14' }
-        if (strength <= 75)
-            return { label: 'Khá', percent: 75, color: '#52c41a' }
-        return { label: 'Mạnh', percent: 100, color: '#52c41a' }
-    }
-
-    const strength = getPasswordStrength(newPassword)
 
     return (
         <div
@@ -244,54 +225,15 @@ export default function FirstLoginPasswordModal({
                             {...register('newPassword')}
                         />
 
-                        {/* Password Strength */}
-                        {newPassword && (
-                            <div style={{ marginTop: 8 }}>
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        marginBottom: 4,
-                                    }}
-                                >
-                                    <span
-                                        style={{
-                                            fontSize: 11,
-                                            color: 'var(--color-text-muted)',
-                                        }}
-                                    >
-                                        Độ mạnh:
-                                    </span>
-                                    <span
-                                        style={{
-                                            fontSize: 11,
-                                            color: strength.color,
-                                            fontWeight: 600,
-                                        }}
-                                    >
-                                        {strength.label}
-                                    </span>
-                                </div>
-                                <div
-                                    style={{
-                                        width: '100%',
-                                        height: 3,
-                                        background: 'var(--color-border-soft)',
-                                        borderRadius: 2,
-                                        overflow: 'hidden',
-                                    }}
-                                >
-                                    <div
-                                        style={{
-                                            width: `${strength.percent}%`,
-                                            height: '100%',
-                                            background: strength.color,
-                                            transition: 'all 0.3s ease',
-                                        }}
-                                    />
-                                </div>
-                            </div>
-                        )}
+                        {/* Password Strength & Requirements */}
+                        <div style={{ marginTop: 8 }}>
+                            <PasswordStrengthIndicator
+                                password={newPassword || ''}
+                            />
+                            <PasswordRequirements
+                                password={newPassword || ''}
+                            />
+                        </div>
 
                         {errors.newPassword && (
                             <FieldMessage tone="error" variant="chip">

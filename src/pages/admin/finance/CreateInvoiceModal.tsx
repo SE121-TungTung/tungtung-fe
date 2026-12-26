@@ -1,10 +1,10 @@
 import React, { useState, useEffect } from 'react'
-import Card from '@/components/common/card/Card'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
 import InputField from '@/components/common/input/InputField'
 import { useCreateInvoice } from '@/hooks/domain/useFinance'
 import { api } from '@/lib/api'
-import { createPortal } from 'react-dom'
+import { Modal } from '@/components/core/Modal'
 
 interface EnrollmentItem {
     id: string
@@ -111,280 +111,239 @@ export function CreateInvoiceModal({ isOpen, onClose, onSuccess }: Props) {
         onClose()
     }
 
-    return createPortal(
-        <div
-            style={{
-                position: 'fixed',
-                inset: 0,
-                backgroundColor: 'rgba(0, 0, 0, 0.45)',
-                backdropFilter: 'blur(4px)',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                zIndex: 9999,
-            }}
-            onClick={handleClose}
+    return (
+        <Modal
+            isOpen={isOpen}
+            onClose={handleClose}
+            size="md"
+            title="Tạo Hóa Đơn Mới"
         >
-            <div
-                onClick={(e) => e.stopPropagation()}
-                style={{ width: '520px', maxHeight: '90vh', overflow: 'auto' }}
+            <form
+                onSubmit={handleSubmit}
+                style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '16px',
+                }}
             >
-                <Card variant="glass" style={{ padding: '28px' }}>
-                    <h2
+                {/* Enrollment picker */}
+                <div>
+                    <label
                         style={{
-                            marginTop: 0,
-                            marginBottom: '20px',
-                            fontSize: '20px',
-                            fontWeight: 700,
+                            display: 'block',
+                            marginBottom: '6px',
+                            fontWeight: 600,
+                            fontSize: '14px',
                         }}
                     >
-                        Tạo Hóa Đơn Mới
-                    </h2>
-
-                    <form
-                        onSubmit={handleSubmit}
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '16px',
-                        }}
-                    >
-                        {/* Enrollment picker */}
-                        <div>
-                            <label
-                                style={{
-                                    display: 'block',
-                                    marginBottom: '6px',
-                                    fontWeight: 600,
-                                    fontSize: '14px',
-                                }}
-                            >
-                                Chọn đăng ký lớp học{' '}
-                                <span
-                                    style={{
-                                        color: 'var(--color-status-danger)',
-                                    }}
-                                >
-                                    *
-                                </span>
-                            </label>
-
-                            {/* Search box */}
-                            <input
-                                type="text"
-                                placeholder="Tìm theo tên học viên, lớp, hoặc ID..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                                style={{
-                                    width: '100%',
-                                    padding: '10px 14px',
-                                    borderRadius: '8px',
-                                    border: '1px solid var(--color-border-soft)',
-                                    background: 'var(--input-bg, transparent)',
-                                    color: 'var(--input-text, inherit)',
-                                    marginBottom: '8px',
-                                    fontSize: '14px',
-                                    boxSizing: 'border-box',
-                                }}
-                            />
-
-                            {/* Enrollment list */}
-                            <div
-                                style={{
-                                    maxHeight: '200px',
-                                    overflowY: 'auto',
-                                    border: '1px solid var(--color-border-soft)',
-                                    borderRadius: '8px',
-                                    background:
-                                        'var(--color-bg-secondary, #f8fafc)',
-                                }}
-                            >
-                                {loadingEnrollments ? (
-                                    <div
-                                        style={{
-                                            padding: '16px',
-                                            textAlign: 'center',
-                                            color: 'var(--color-text-muted)',
-                                        }}
-                                    >
-                                        Đang tải danh sách...
-                                    </div>
-                                ) : filteredEnrollments.length === 0 ? (
-                                    <div
-                                        style={{
-                                            padding: '16px',
-                                            textAlign: 'center',
-                                            color: 'var(--color-text-muted)',
-                                        }}
-                                    >
-                                        Không tìm thấy đăng ký nào.
-                                    </div>
-                                ) : (
-                                    filteredEnrollments.map((enr) => {
-                                        const isSelected =
-                                            enr.id === selectedEnrollmentId
-                                        return (
-                                            <div
-                                                key={enr.id}
-                                                onClick={() =>
-                                                    setSelectedEnrollmentId(
-                                                        enr.id
-                                                    )
-                                                }
-                                                style={{
-                                                    padding: '10px 14px',
-                                                    cursor: 'pointer',
-                                                    borderBottom:
-                                                        '1px solid var(--color-border-soft)',
-                                                    background: isSelected
-                                                        ? 'var(--color-brand-primary-light, rgba(59, 130, 246, 0.1))'
-                                                        : 'transparent',
-                                                    transition:
-                                                        'background 0.15s',
-                                                    display: 'flex',
-                                                    justifyContent:
-                                                        'space-between',
-                                                    alignItems: 'center',
-                                                }}
-                                            >
-                                                <div
-                                                    style={{ fontSize: '13px' }}
-                                                >
-                                                    <div
-                                                        style={{
-                                                            fontWeight: 600,
-                                                        }}
-                                                    >
-                                                        {enr.student_name ||
-                                                            `Student: ${enr.student_id?.slice(0, 8)}...`}
-                                                    </div>
-                                                    <div
-                                                        style={{
-                                                            color: 'var(--color-text-muted)',
-                                                            fontSize: '12px',
-                                                        }}
-                                                    >
-                                                        {enr.class_name ||
-                                                            `Class: ${enr.class_id?.slice(0, 8)}...`}
-                                                        {' · '}
-                                                        <span
-                                                            style={{
-                                                                textTransform:
-                                                                    'uppercase',
-                                                            }}
-                                                        >
-                                                            {enr.status}
-                                                        </span>
-                                                    </div>
-                                                </div>
-                                                {isSelected && (
-                                                    <svg
-                                                        width="18"
-                                                        height="18"
-                                                        viewBox="0 0 24 24"
-                                                        fill="none"
-                                                        stroke="var(--color-brand-primary)"
-                                                        strokeWidth="3"
-                                                        strokeLinecap="round"
-                                                        strokeLinejoin="round"
-                                                    >
-                                                        <polyline points="20 6 9 17 4 12" />
-                                                    </svg>
-                                                )}
-                                            </div>
-                                        )
-                                    })
-                                )}
-                            </div>
-
-                            {selectedEnrollment && (
-                                <div
-                                    style={{
-                                        marginTop: '8px',
-                                        padding: '8px 12px',
-                                        borderRadius: '6px',
-                                        background:
-                                            'var(--color-brand-primary-light, rgba(59, 130, 246, 0.08))',
-                                        fontSize: '13px',
-                                        color: 'var(--color-brand-primary)',
-                                        fontWeight: 500,
-                                    }}
-                                >
-                                    Đã chọn:{' '}
-                                    {selectedEnrollment.student_name ||
-                                        selectedEnrollment.student_id}{' '}
-                                    —{' '}
-                                    {selectedEnrollment.class_name ||
-                                        selectedEnrollment.class_id}
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Discount Amount */}
-                        <InputField
-                            label="Giảm giá (VNĐ, tùy chọn)"
-                            type="number"
-                            value={discountAmount}
-                            onChange={(
-                                e: React.ChangeEvent<HTMLInputElement>
-                            ) => setDiscountAmount(e.target.value)}
-                            placeholder="VD: 500000"
-                        />
-
-                        {/* Note */}
-                        <InputField
-                            label="Ghi chú (tùy chọn)"
-                            value={note}
-                            onChange={(
-                                e: React.ChangeEvent<HTMLInputElement>
-                            ) => setNote(e.target.value)}
-                            placeholder="VD: Học phí tháng 5/2026"
-                        />
-
-                        {error && (
-                            <div
-                                style={{
-                                    color: 'var(--color-status-danger)',
-                                    fontSize: '14px',
-                                    padding: '8px 12px',
-                                    borderRadius: '6px',
-                                    background: 'rgba(239, 68, 68, 0.08)',
-                                }}
-                            >
-                                {error}
-                            </div>
-                        )}
-
-                        <div
+                        Chọn đăng ký lớp học{' '}
+                        <span
                             style={{
-                                display: 'flex',
-                                justifyContent: 'flex-end',
-                                gap: '12px',
-                                marginTop: '8px',
+                                color: 'var(--color-status-danger)',
                             }}
                         >
-                            <ButtonPrimary
-                                type="button"
-                                onClick={handleClose}
+                            *
+                        </span>
+                    </label>
+
+                    {/* Search box */}
+                    <input
+                        type="text"
+                        placeholder="Tìm theo tên học viên, lớp, hoặc ID..."
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        style={{
+                            width: '100%',
+                            padding: '10px 14px',
+                            borderRadius: '8px',
+                            border: '1px solid var(--color-border-soft)',
+                            background: 'var(--input-bg, transparent)',
+                            color: 'var(--input-text, inherit)',
+                            marginBottom: '8px',
+                            fontSize: '14px',
+                            boxSizing: 'border-box',
+                        }}
+                    />
+
+                    {/* Enrollment list */}
+                    <div
+                        style={{
+                            maxHeight: '200px',
+                            overflowY: 'auto',
+                            border: '1px solid var(--color-border-soft)',
+                            borderRadius: '8px',
+                            background: 'var(--color-bg-secondary, #f8fafc)',
+                        }}
+                    >
+                        {loadingEnrollments ? (
+                            <div
                                 style={{
-                                    background: 'transparent',
-                                    color: 'var(--color-text-secondary)',
-                                    border: '1px solid var(--color-border-soft)',
+                                    padding: '16px',
+                                    textAlign: 'center',
+                                    color: 'var(--color-text-muted)',
                                 }}
                             >
-                                Hủy
-                            </ButtonPrimary>
-                            <ButtonPrimary
-                                type="submit"
-                                disabled={isPending || !selectedEnrollmentId}
+                                Đang tải danh sách...
+                            </div>
+                        ) : filteredEnrollments.length === 0 ? (
+                            <div
+                                style={{
+                                    padding: '16px',
+                                    textAlign: 'center',
+                                    color: 'var(--color-text-muted)',
+                                }}
                             >
-                                {isPending ? 'Đang tạo...' : 'Tạo hóa đơn'}
-                            </ButtonPrimary>
+                                Không tìm thấy đăng ký nào.
+                            </div>
+                        ) : (
+                            filteredEnrollments.map((enr) => {
+                                const isSelected =
+                                    enr.id === selectedEnrollmentId
+                                return (
+                                    <div
+                                        key={enr.id}
+                                        onClick={() =>
+                                            setSelectedEnrollmentId(enr.id)
+                                        }
+                                        style={{
+                                            padding: '10px 14px',
+                                            cursor: 'pointer',
+                                            borderBottom:
+                                                '1px solid var(--color-border-soft)',
+                                            background: isSelected
+                                                ? 'var(--color-brand-primary-light, rgba(59, 130, 246, 0.1))'
+                                                : 'transparent',
+                                            transition: 'background 0.15s',
+                                            display: 'flex',
+                                            justifyContent: 'space-between',
+                                            alignItems: 'center',
+                                        }}
+                                    >
+                                        <div style={{ fontSize: '13px' }}>
+                                            <div
+                                                style={{
+                                                    fontWeight: 600,
+                                                }}
+                                            >
+                                                {enr.student_name ||
+                                                    `Student: ${enr.student_id?.slice(0, 8)}...`}
+                                            </div>
+                                            <div
+                                                style={{
+                                                    color: 'var(--color-text-muted)',
+                                                    fontSize: '12px',
+                                                }}
+                                            >
+                                                {enr.class_name ||
+                                                    `Class: ${enr.class_id?.slice(0, 8)}...`}
+                                                {' · '}
+                                                <span
+                                                    style={{
+                                                        textTransform:
+                                                            'uppercase',
+                                                    }}
+                                                >
+                                                    {enr.status}
+                                                </span>
+                                            </div>
+                                        </div>
+                                        {isSelected && (
+                                            <svg
+                                                width="18"
+                                                height="18"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="var(--color-brand-primary)"
+                                                strokeWidth="3"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                            >
+                                                <polyline points="20 6 9 17 4 12" />
+                                            </svg>
+                                        )}
+                                    </div>
+                                )
+                            })
+                        )}
+                    </div>
+
+                    {selectedEnrollment && (
+                        <div
+                            style={{
+                                marginTop: '8px',
+                                padding: '8px 12px',
+                                borderRadius: '6px',
+                                background:
+                                    'var(--color-brand-primary-light, rgba(59, 130, 246, 0.08))',
+                                fontSize: '13px',
+                                color: 'var(--color-brand-primary)',
+                                fontWeight: 500,
+                            }}
+                        >
+                            Đã chọn:{' '}
+                            {selectedEnrollment.student_name ||
+                                selectedEnrollment.student_id}{' '}
+                            —{' '}
+                            {selectedEnrollment.class_name ||
+                                selectedEnrollment.class_id}
                         </div>
-                    </form>
-                </Card>
-            </div>
-        </div>,
-        document.body
+                    )}
+                </div>
+
+                {/* Discount Amount */}
+                <InputField
+                    label="Giảm giá (VNĐ, tùy chọn)"
+                    type="number"
+                    value={discountAmount}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setDiscountAmount(e.target.value)
+                    }
+                    placeholder="VD: 500000"
+                />
+
+                {/* Note */}
+                <InputField
+                    label="Ghi chú (tùy chọn)"
+                    value={note}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setNote(e.target.value)
+                    }
+                    placeholder="VD: Học phí tháng 5/2026"
+                />
+
+                {error && (
+                    <div
+                        style={{
+                            color: 'var(--color-status-danger)',
+                            fontSize: '14px',
+                            padding: '8px 12px',
+                            borderRadius: '6px',
+                            background: 'rgba(239, 68, 68, 0.08)',
+                        }}
+                    >
+                        {error}
+                    </div>
+                )}
+
+                <div
+                    style={{
+                        display: 'flex',
+                        justifyContent: 'flex-end',
+                        gap: '12px',
+                        marginTop: '8px',
+                    }}
+                >
+                    <ButtonGhost type="button" onClick={handleClose}>
+                        Hủy
+                    </ButtonGhost>
+                    <ButtonPrimary
+                        type="submit"
+                        disabled={isPending || !selectedEnrollmentId}
+                    >
+                        {isPending ? 'Đang tạo...' : 'Tạo hóa đơn'}
+                    </ButtonPrimary>
+                </div>
+            </form>
+        </Modal>
     )
 }

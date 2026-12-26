@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query'
 import s from './AdminDashboard.module.css'
 
 import Card from '@/components/common/card/Card'
+import StatCard from '@/components/common/card/StatCard'
 import { TextHorizontal } from '@/components/common/text/TextHorizontal'
 import TextType from '@/components/common/text/TextType'
 import Skeleton from '@/components/effect/Skeleton'
@@ -120,84 +121,6 @@ const UserDistributionChart = ({
     )
 }
 
-interface KpiGlassCardProps {
-    label: string
-    value: string | number
-    unit?: string
-    footText: string
-    trendText: string
-    trendTone: 'primary' | 'secondary' | 'cyan'
-    icon: string
-    mode: 'light' | 'dark'
-    onClick: () => void
-    loading?: boolean
-}
-
-const KpiGlassCard = ({
-    label,
-    value,
-    unit,
-    footText,
-    trendText,
-    trendTone,
-    icon,
-    mode,
-    onClick,
-    loading,
-}: KpiGlassCardProps) => {
-    const trendClass =
-        trendTone === 'secondary'
-            ? s.trendSecondary
-            : trendTone === 'cyan'
-              ? s.trendCyan
-              : s.trendPrimary
-
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            onClick()
-        }
-    }
-
-    return (
-        <div
-            role="button"
-            tabIndex={0}
-            onClick={onClick}
-            onKeyDown={handleKeyDown}
-            className={s.clickableCard}
-            style={{ borderRadius: 20 }}
-        >
-            <Card variant="glass" mode={mode} className={s.summaryCard}>
-                {loading ? (
-                    <Skeleton height={92} variant="rect" />
-                ) : (
-                    <div className={s.kpiCardInner}>
-                        <div className={s.kpiTopRow}>
-                            <span className={s.sectionLabel}>{label}</span>
-                            <img
-                                src={icon}
-                                alt=""
-                                className={s.kpiHeaderIcon}
-                            />
-                        </div>
-                        <div className={s.kpiValue}>
-                            {value}
-                            {unit && <span className={s.kpiUnit}>{unit}</span>}
-                        </div>
-                        <div className={s.kpiFootRow}>
-                            <span className={s.kpiFootText}>{footText}</span>
-                            <span className={`${s.kpiTrend} ${trendClass}`}>
-                                {trendText}
-                            </span>
-                        </div>
-                    </div>
-                )}
-            </Card>
-        </div>
-    )
-}
-
 // ============================================
 // MAIN COMPONENT
 // ============================================
@@ -278,26 +201,25 @@ export default function AdminDashboard() {
                     className={s.topSummaryRow}
                     aria-label="Chỉ số hệ thống"
                 >
-                    <KpiGlassCard
-                        label="TỔNG TÀI KHOẢN"
+                    <StatCard
+                        title="TỔNG TÀI KHOẢN"
                         value={sysData?.total_users ?? 0}
-                        footText="Phân quyền hệ thống"
-                        trendText={`${roleCount} vai trò`}
+                        subtitle="Phân quyền hệ thống"
+                        trend={`${roleCount} vai trò`}
                         trendTone="primary"
                         icon={UserIcon}
-                        mode={cardMode}
                         loading={statsLoading}
                         onClick={() => navigate('/admin/users')}
                     />
-                    <KpiGlassCard
-                        label="DỊCH VỤ & AI"
+                    <StatCard
+                        title="DỊCH VỤ & AI"
                         value={
                             healthData
                                 ? `${healthyServicesCount}/${totalServicesCount}`
                                 : '—'
                         }
-                        footText="Trạng thái hạ tầng"
-                        trendText={
+                        subtitle="Trạng thái hạ tầng"
+                        trend={
                             !healthData
                                 ? 'Đang kiểm tra'
                                 : isHealthy
@@ -306,29 +228,26 @@ export default function AdminDashboard() {
                         }
                         trendTone={isHealthy ? 'cyan' : 'secondary'}
                         icon={RobotIcon}
-                        mode={cardMode}
                         loading={healthLoading}
                         onClick={() => navigate('/admin/system/health')}
                     />
-                    <KpiGlassCard
-                        label="LỚP ĐANG VẬN HÀNH"
+                    <StatCard
+                        title="LỚP ĐANG VẬN HÀNH"
                         value={sysData?.total_active_classes ?? 0}
-                        footText="Chương trình đào tạo"
-                        trendText={`${sysData?.total_courses ?? 0} khóa học`}
+                        subtitle="Chương trình đào tạo"
+                        trend={`${sysData?.total_courses ?? 0} khóa học`}
                         trendTone="primary"
                         icon={BookOpenIcon}
-                        mode={cardMode}
                         loading={statsLoading}
                         onClick={() => navigate('/admin/classes')}
                     />
-                    <KpiGlassCard
-                        label="KIỂM TOÁN & CẤU HÌNH"
+                    <StatCard
+                        title="KIỂM TOÁN & CẤU HÌNH"
                         value="RBAC"
-                        footText="Nhật ký bảo mật"
-                        trendText="Audit Logs"
+                        subtitle="Nhật ký bảo mật"
+                        trend="Audit Logs"
                         trendTone="cyan"
                         icon={SettingsIcon}
-                        mode={cardMode}
                         loading={false}
                         onClick={() => navigate('/admin/audit-logs')}
                     />
@@ -354,48 +273,44 @@ export default function AdminDashboard() {
                 className={s.topSummaryRow}
                 aria-label="Tổng quan vận hành"
             >
-                <KpiGlassCard
-                    label="HỌC VIÊN ĐANG HỌC"
+                <StatCard
+                    title="HỌC VIÊN ĐANG HỌC"
                     value={activeStudents}
-                    footText="Tỷ lệ tham gia tuần"
-                    trendText={`${participationRate}%`}
+                    subtitle="Tỷ lệ tham gia tuần"
+                    trend={`${participationRate}%`}
                     trendTone="primary"
                     icon={UserIcon}
-                    mode={cardMode}
                     loading={kpiLoading}
                     onClick={() => navigate('/admin/analytics')}
                 />
-                <KpiGlassCard
-                    label="LỚP VẬN HÀNH"
+                <StatCard
+                    title="LỚP VẬN HÀNH"
                     value={activeClasses}
-                    footText="Đội ngũ giảng viên"
-                    trendText={`${adminData?.total_teachers ?? 0} GV`}
+                    subtitle="Đội ngũ giảng viên"
+                    trend={`${adminData?.total_teachers ?? 0} GV`}
                     trendTone="cyan"
                     icon={BookOpenIcon}
-                    mode={cardMode}
                     loading={kpiLoading}
                     onClick={() => navigate('/admin/classes')}
                 />
-                <KpiGlassCard
-                    label="CHUYÊN CẦN TRUNG BÌNH"
+                <StatCard
+                    title="CHUYÊN CẦN TRUNG BÌNH"
                     value={avgAttendance}
                     unit="%"
-                    footText="Học viên cần hỗ trợ"
-                    trendText={`${atRiskCount} At-Risk`}
+                    subtitle="Học viên cần hỗ trợ"
+                    trend={`${atRiskCount} At-Risk`}
                     trendTone={atRiskCount > 0 ? 'secondary' : 'primary'}
                     icon={CheckBadgeIcon}
-                    mode={cardMode}
                     loading={kpiLoading}
                     onClick={() => navigate('/admin/analytics')}
                 />
-                <KpiGlassCard
-                    label="VIỆC CHỜ PHÊ DUYỆT"
+                <StatCard
+                    title="VIỆC CHỜ PHÊ DUYỆT"
                     value={totalPending}
-                    footText="Lịch dạy hôm nay"
-                    trendText={`${sessionsToday} buổi`}
+                    subtitle="Lịch dạy hôm nay"
+                    trend={`${sessionsToday} buổi`}
                     trendTone={totalPending > 0 ? 'secondary' : 'cyan'}
                     icon={ChartBarIcon}
-                    mode={cardMode}
                     loading={statsLoading || approvalsLoading}
                     onClick={() => navigate('/admin/leads')}
                 />

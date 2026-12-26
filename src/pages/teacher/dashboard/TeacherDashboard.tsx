@@ -5,6 +5,7 @@ import { format } from 'date-fns'
 import s from './TeacherDashboard.module.css'
 
 import Card from '@/components/common/card/Card'
+import StatCard from '@/components/common/card/StatCard'
 import ScheduleTodayCard from '@/components/common/card/ScheduleToday'
 import { TextHorizontal } from '@/components/common/text/TextHorizontal'
 import TextType from '@/components/common/text/TextType'
@@ -37,79 +38,6 @@ function formatCompactVnd(amount: number): string {
         return `${Math.round(amount / 1_000).toLocaleString('vi-VN')}k đ`
     }
     return `${amount.toLocaleString('vi-VN')} đ`
-}
-
-interface TeacherKpiCardProps {
-    label: string
-    value: string | number
-    footText: string
-    trendText: string
-    trendTone: 'primary' | 'secondary' | 'cyan'
-    icon: string
-    mode: 'light' | 'dark'
-    onClick: () => void
-    loading?: boolean
-}
-
-const TeacherKpiCard = ({
-    label,
-    value,
-    footText,
-    trendText,
-    trendTone,
-    icon,
-    mode,
-    onClick,
-    loading,
-}: TeacherKpiCardProps) => {
-    const trendClass =
-        trendTone === 'secondary'
-            ? s.trendSecondary
-            : trendTone === 'cyan'
-              ? s.trendCyan
-              : s.trendPrimary
-
-    const handleKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-            e.preventDefault()
-            onClick()
-        }
-    }
-
-    return (
-        <div
-            role="button"
-            tabIndex={0}
-            onClick={onClick}
-            onKeyDown={handleKeyDown}
-            className={s.clickableCard}
-            style={{ borderRadius: 20 }}
-        >
-            <Card variant="glass" mode={mode} className={s.summaryCard}>
-                {loading ? (
-                    <Skeleton height={92} variant="rect" />
-                ) : (
-                    <div className={s.kpiCardInner}>
-                        <div className={s.kpiTopRow}>
-                            <span className={s.sectionLabel}>{label}</span>
-                            <img
-                                src={icon}
-                                alt=""
-                                className={s.kpiHeaderIcon}
-                            />
-                        </div>
-                        <div className={s.kpiValue}>{value}</div>
-                        <div className={s.kpiFootRow}>
-                            <span className={s.kpiFootText}>{footText}</span>
-                            <span className={`${s.kpiTrend} ${trendClass}`}>
-                                {trendText}
-                            </span>
-                        </div>
-                    </div>
-                )}
-            </Card>
-        </div>
-    )
 }
 
 export default function TeacherDashboard() {
@@ -145,7 +73,7 @@ export default function TeacherDashboard() {
         queryFn: getSubstitutionRequests,
         enabled: Boolean(
             userData?.id &&
-                (userData.role === 'teacher' || userData.role === 'ta')
+            (userData.role === 'teacher' || userData.role === 'ta')
         ),
     })
 
@@ -259,56 +187,51 @@ export default function TeacherDashboard() {
                     className={s.topSummaryRow}
                     aria-label="Tổng quan giảng dạy"
                 >
-                    <TeacherKpiCard
-                        label="LỚP PHỤ TRÁCH"
+                    <StatCard
+                        title="LỚP PHỤ TRÁCH"
                         value={overviewData?.active_classes ?? 0}
-                        footText={`${overviewData?.total_students ?? 0} học viên đang học`}
-                        trendText="Xem lớp"
+                        subtitle={`${overviewData?.total_students ?? 0} học viên đang học`}
+                        trend="Xem lớp"
                         trendTone="primary"
                         icon={BookOpenIcon}
-                        mode={cardMode}
                         loading={statsLoading}
                         onClick={() => navigate('/teacher/classes')}
                     />
-                    <TeacherKpiCard
-                        label="BUỔI DẠY HÔM NAY"
+                    <StatCard
+                        title="BUỔI DẠY HÔM NAY"
                         value={
                             overviewData?.sessions_today ?? todayLessons.length
                         }
-                        footText="Yêu cầu dạy thay"
-                        trendText={`${pendingSubCount} chờ`}
+                        subtitle="Yêu cầu dạy thay"
+                        trend={`${pendingSubCount} chờ`}
                         trendTone={pendingSubCount > 0 ? 'secondary' : 'cyan'}
                         icon={ChartBarIcon}
-                        mode={cardMode}
                         loading={statsLoading && todayScheduleLoading}
                         onClick={() => navigate('/teacher/schedule')}
                     />
-                    <TeacherKpiCard
-                        label="BÀI CHỜ CHẤM"
+                    <StatCard
+                        title="BÀI CHỜ CHẤM"
                         value={pendingGradingCount}
-                        footText="Hàng đợi chấm bài"
-                        trendText={
-                            pendingGradingCount > 0 ? 'Cần chấm' : 'Đã xong'
-                        }
+                        subtitle="Hàng đợi chấm bài"
+                        trend={pendingGradingCount > 0 ? 'Cần chấm' : 'Đã xong'}
                         trendTone={
                             pendingGradingCount > 0 ? 'secondary' : 'primary'
                         }
                         icon={DocumentIcon}
-                        mode={cardMode}
                         loading={statsLoading}
                         onClick={() => navigate('/teacher/grading')}
                     />
-                    <TeacherKpiCard
-                        label="KPI KỲ GẦN NHẤT"
+                    <StatCard
+                        title="KPI KỲ GẦN NHẤT"
                         value={
                             overviewData?.latest_kpi_score != null
                                 ? `${overviewData.latest_kpi_score}%`
                                 : '—'
                         }
-                        footText={
+                        subtitle={
                             overviewData?.latest_kpi_period || 'Chưa có kỳ KPI'
                         }
-                        trendText={kpiStatusLabel}
+                        trend={kpiStatusLabel}
                         trendTone={
                             overviewData?.latest_kpi_status?.toUpperCase() ===
                             'REJECTED'
@@ -316,12 +239,11 @@ export default function TeacherDashboard() {
                                 : 'cyan'
                         }
                         icon={UserIcon}
-                        mode={cardMode}
                         loading={statsLoading}
                         onClick={() => navigate('/teacher/kpi')}
                     />
-                    <TeacherKpiCard
-                        label="LƯƠNG GẦN NHẤT"
+                    <StatCard
+                        title="LƯƠNG GẦN NHẤT"
                         value={
                             overviewData?.latest_salary_net != null
                                 ? formatCompactVnd(
@@ -329,15 +251,14 @@ export default function TeacherDashboard() {
                                   )
                                 : '—'
                         }
-                        footText={
+                        subtitle={
                             overviewData?.latest_salary_period
                                 ? `Kỳ ${overviewData.latest_salary_period}`
                                 : 'Chưa có phiếu lương'
                         }
-                        trendText={salaryStatusLabel}
+                        trend={salaryStatusLabel}
                         trendTone="primary"
                         icon={SettingsIcon}
-                        mode={cardMode}
                         loading={statsLoading}
                         onClick={() => navigate('/teacher/salary')}
                     />

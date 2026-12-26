@@ -61,23 +61,10 @@ const FSRS_STATE_LABEL: Record<string, string> = {
     [FSRSState.REVIEW]: 'Đã thuộc',
 }
 
+import { speakWord } from '@/utils/speech'
+
 function speakText(text: string, rate = 0.9, onEnd?: () => void) {
-    if (
-        typeof window === 'undefined' ||
-        !('speechSynthesis' in window) ||
-        !text.trim()
-    ) {
-        return
-    }
-    window.speechSynthesis.cancel()
-    const utterance = new SpeechSynthesisUtterance(text)
-    utterance.lang = 'en-US'
-    utterance.rate = rate
-    if (onEnd) {
-        utterance.onend = onEnd
-        utterance.onerror = onEnd
-    }
-    window.speechSynthesis.speak(utterance)
+    speakWord(text, { lang: 'en-US', rate, onEnd })
 }
 
 function highlightTargetWord(sentence: string, word: string) {
