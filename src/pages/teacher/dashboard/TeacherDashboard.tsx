@@ -25,9 +25,23 @@ import { getSubstitutionRequests } from '@/lib/substitutions'
 import type { TeacherOverviewStats } from '@/types/user.types'
 import type { Lesson } from '@/components/common/typography/LessonItem'
 
+function formatCompactVnd(amount: number): string {
+    const abs = Math.abs(amount)
+    if (abs >= 1_000_000) {
+        const millions = amount / 1_000_000
+        return `${millions.toLocaleString('vi-VN', {
+            maximumFractionDigits: 1,
+        })} tr`
+    }
+    if (abs >= 1_000) {
+        return `${Math.round(amount / 1_000).toLocaleString('vi-VN')}k đ`
+    }
+    return `${amount.toLocaleString('vi-VN')} đ`
+}
+
 interface TeacherKpiCardProps {
     label: string
-    value: number
+    value: string | number
     footText: string
     trendText: string
     trendTone: 'primary' | 'secondary' | 'cyan'
@@ -173,6 +187,23 @@ export default function TeacherDashboard() {
 
     const pendingGradingCount = overviewData?.pending_grading_count ?? 0
 
+    const kpiStatusLabel = (() => {
+        const st = overviewData?.latest_kpi_status?.toUpperCase()
+        if (st === 'APPROVED') return 'Đã duyệt'
+        if (st === 'SUBMITTED') return 'Chờ duyệt'
+        if (st === 'REJECTED') return 'Cần sửa'
+        if (st === 'DRAFT') return 'Nháp'
+        return 'Xem KPI'
+    })()
+
+    const salaryStatusLabel = (() => {
+        const st = overviewData?.latest_salary_status?.toUpperCase()
+        if (st === 'PAID') return 'Đã chi'
+        if (st === 'APPROVED') return 'Đã duyệt'
+        if (st === 'DRAFT') return 'Nháp'
+        return 'Phiếu lương'
+    })()
+
     return (
         <div className={s.dashboard}>
             <div className={s.ambientBackdrop} aria-hidden="true">
@@ -231,21 +262,10 @@ export default function TeacherDashboard() {
                     <TeacherKpiCard
                         label="LỚP PHỤ TRÁCH"
                         value={overviewData?.active_classes ?? 0}
-                        footText="Lớp đang giảng dạy"
+                        footText={`${overviewData?.total_students ?? 0} học viên đang học`}
                         trendText="Xem lớp"
                         trendTone="primary"
                         icon={BookOpenIcon}
-                        mode={cardMode}
-                        loading={statsLoading}
-                        onClick={() => navigate('/teacher/classes')}
-                    />
-                    <TeacherKpiCard
-                        label="TỔNG HỌC VIÊN"
-                        value={overviewData?.total_students ?? 0}
-                        footText="Trong các lớp phụ trách"
-                        trendText="Báo cáo"
-                        trendTone="cyan"
-                        icon={UserIcon}
                         mode={cardMode}
                         loading={statsLoading}
                         onClick={() => navigate('/teacher/classes')}
@@ -278,6 +298,49 @@ export default function TeacherDashboard() {
                         loading={statsLoading}
                         onClick={() => navigate('/teacher/grading')}
                     />
+                    <TeacherKpiCard
+                        label="KPI KỲ GẦN NHẤT"
+                        value={
+                            overviewData?.latest_kpi_score != null
+                                ? `${overviewData.latest_kpi_score}%`
+                                : '—'
+                        }
+                        footText={
+                            overviewData?.latest_kpi_period || 'Chưa có kỳ KPI'
+                        }
+                        trendText={kpiStatusLabel}
+                        trendTone={
+                            overviewData?.latest_kpi_status?.toUpperCase() ===
+                            'REJECTED'
+                                ? 'secondary'
+                                : 'cyan'
+                        }
+                        icon={UserIcon}
+                        mode={cardMode}
+                        loading={statsLoading}
+                        onClick={() => navigate('/teacher/kpi')}
+                    />
+                    <TeacherKpiCard
+                        label="LƯƠNG GẦN NHẤT"
+                        value={
+                            overviewData?.latest_salary_net != null
+                                ? formatCompactVnd(
+                                      overviewData.latest_salary_net
+                                  )
+                                : '—'
+                        }
+                        footText={
+                            overviewData?.latest_salary_period
+                                ? `Kỳ ${overviewData.latest_salary_period}`
+                                : 'Chưa có phiếu lương'
+                        }
+                        trendText={salaryStatusLabel}
+                        trendTone="primary"
+                        icon={SettingsIcon}
+                        mode={cardMode}
+                        loading={statsLoading}
+                        onClick={() => navigate('/teacher/salary')}
+                    />
                 </section>
 
                 <div className={s.dashboardLayout}>
@@ -287,6 +350,7 @@ export default function TeacherDashboard() {
                             sessions={todayLessons}
                             mode={cardMode}
                             isLoading={todayScheduleLoading}
+                            emptyText="Hôm nay bạn không có lịch dạy."
                             onCheckIn={() => navigate('/teacher/classes')}
                         />
                     </div>

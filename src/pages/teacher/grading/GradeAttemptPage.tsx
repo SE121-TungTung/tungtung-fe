@@ -1,32 +1,45 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { testApi } from '@/lib/test'
-import { AttemptStatus } from '@/types/test.types'
+import {
+    AttemptStatus,
+    type BackendAttemptDetailResponse,
+    type BackendQuestionResultDetail,
+    type RubricScoresMap,
+} from '@/types/test.types'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
 import ErrorState from '@/components/common/state/ErrorState'
 import { useDialog } from '@/hooks/useDialog'
 import { useUIStore } from '@/stores/ui.store'
-import GradingQuestionCard from '@/components/feature/exams/grading/GradingQuestionCard'
+import GradingQuestionCard, {
+    type GradeEntryValue,
+} from '@/components/feature/exams/grading/GradingQuestionCard'
 import GradingSummaryPanel from '@/components/feature/exams/grading/GradingSummaryPanel'
 import InputField from '@/components/common/input/InputField'
 import s from './GradeAttemptPage.module.css'
 
-interface GradeEntry {
-    teacher_points_earned: number
-    teacher_band_score?: number | null
-    teacher_rubric_scores?: Record<string, number>
-    teacher_feedback?: string
-}
+type GradeData = Record<string, GradeEntryValue>
 
-interface GradeData {
-    [questionId: string]: GradeEntry
+interface LocalGradingDraft {
+    gradeData?: GradeData
+    reviewedIds?: Record<string, boolean>
+    overallFeedback?: string
+    savedAt?: string
 }
 
 function toSafeNum(val: unknown): number {
     const num = Number(val)
     return Number.isNaN(num) ? 0 : num
+}
+
+function isSubjectiveQuestionType(qType: string): boolean {
+    return (
+        qType === 'writing_task_1' ||
+        qType === 'writing_task_2' ||
+        qType.startsWith('speaking_part_')
+    )
 }
 
 export default function GradeAttemptPage() {
@@ -39,9 +52,13 @@ export default function GradeAttemptPage() {
     const theme = useUIStore((state) => state.theme)
     const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
-    const [attempt, setAttempt] = useState<any>(null)
+    const [attempt, setAttempt] = useState<BackendAttemptDetailResponse | null>(
+        null
+    )
     const [loading, setLoading] = useState(true)
     const [submitting, setSubmitting] = useState(false)
+    const [retryingAi, setRetryingAi] = useState(false)
+    const [editingGraded, setEditingGraded] = useState(false)
     const [gradeData, setGradeData] = useState<GradeData>({})
     const [reviewedIds, setReviewedIds] = useState<Record<string, boolean>>({})
     const [overallFeedback, setOverallFeedback] = useState('')
@@ -49,87 +66,177 @@ export default function GradeAttemptPage() {
     const [draftSavedAt, setDraftSavedAt] = useState<string | null>(null)
     const draftKey = attemptId ? `grading_draft_${attemptId}` : ''
 
-    const loadAttempt = useCallback(async () => {
-        if (!attemptId) return
+    const loadAttempt = useCallback(
+        async (preserveTeacherEdits = false) => {
+            if (!attemptId) return
 
-        setLoading(true)
-        try {
-            const data = await testApi.getAttemptDetailForTeacher(attemptId)
-            setAttempt(data)
+            if (!preserveTeacherEdits) setLoading(true)
+            try {
+                const data = await testApi.getAttemptDetailForTeacher(attemptId)
+                setAttempt(data)
 
-            const isAlreadyGraded = data.status === AttemptStatus.GRADED
-            const initialGrades: GradeData = {}
-            const initialReviewed: Record<string, boolean> = {}
-            ;(data.details || []).forEach((detail: any) => {
-                const hasTeacherScore =
-                    detail.teacher_points_earned !== null &&
-                    detail.teacher_points_earned !== undefined
-                initialGrades[detail.question_id] = {
-                    teacher_points_earned: toSafeNum(
-                        detail.teacher_points_earned ??
-                            detail.ai_points_earned ??
-                            0
-                    ),
-                    teacher_band_score:
-                        detail.teacher_band_score ??
-                        detail.ai_band_score ??
-                        null,
-                    teacher_rubric_scores:
-                        detail.teacher_rubric_scores || detail.ai_rubric_scores,
-                    teacher_feedback: detail.teacher_feedback || '',
-                }
-                if (isAlreadyGraded || hasTeacherScore || detail.auto_graded) {
-                    initialReviewed[detail.question_id] = true
-                }
-            })
-            setGradeData(initialGrades)
-            setReviewedIds(initialReviewed)
-            setOverallFeedback(data.teacher_feedback || '')
+                if (preserveTeacherEdits) return
 
-            // Restore local unsaved draft if attempt is still awaiting grading
-            if (!isAlreadyGraded && draftKey) {
-                try {
-                    const rawDraft = localStorage.getItem(draftKey)
-                    if (rawDraft) {
-                        const parsed = JSON.parse(rawDraft)
-                        if (parsed?.gradeData) {
-                            setGradeData((prev) => ({
-                                ...prev,
-                                ...parsed.gradeData,
-                            }))
+                const isAlreadyGraded = data.status === AttemptStatus.GRADED
+                const initialGrades: GradeData = {}
+                const initialReviewed: Record<string, boolean> = {}
+                ;(data.details || []).forEach(
+                    (detail: BackendQuestionResultDetail) => {
+                        const hasTeacherScore =
+                            detail.teacher_points_earned !== null &&
+                            detail.teacher_points_earned !== undefined
+                        const initialRubric: RubricScoresMap | undefined =
+                            detail.teacher_rubric_scores ??
+                            detail.ai_rubric_scores ??
+                            undefined
+                        initialGrades[detail.question_id] = {
+                            teacher_points_earned: toSafeNum(
+                                detail.teacher_points_earned ??
+                                    detail.ai_points_earned ??
+                                    0
+                            ),
+                            teacher_band_score:
+                                detail.teacher_band_score ??
+                                detail.ai_band_score ??
+                                null,
+                            teacher_rubric_scores: initialRubric
+                                ? { ...initialRubric }
+                                : undefined,
+                            teacher_feedback: detail.teacher_feedback || '',
                         }
-                        if (parsed?.reviewedIds) {
-                            setReviewedIds((prev) => ({
-                                ...prev,
-                                ...parsed.reviewedIds,
-                            }))
-                        }
-                        if (typeof parsed?.overallFeedback === 'string') {
-                            setOverallFeedback(parsed.overallFeedback)
-                        }
-                        if (typeof parsed?.savedAt === 'string') {
-                            setDraftSavedAt(parsed.savedAt)
+                        if (
+                            isAlreadyGraded ||
+                            hasTeacherScore ||
+                            detail.auto_graded
+                        ) {
+                            initialReviewed[detail.question_id] = true
                         }
                     }
-                } catch {
-                    // Ignore malformed draft
+                )
+                setGradeData(initialGrades)
+                setReviewedIds(initialReviewed)
+                setOverallFeedback(data.teacher_feedback || '')
+
+                if (!isAlreadyGraded && draftKey) {
+                    try {
+                        const rawDraft = localStorage.getItem(draftKey)
+                        if (rawDraft) {
+                            const parsed = JSON.parse(
+                                rawDraft
+                            ) as LocalGradingDraft
+                            if (parsed?.gradeData) {
+                                setGradeData((prev) => ({
+                                    ...prev,
+                                    ...parsed.gradeData,
+                                }))
+                            }
+                            if (parsed?.reviewedIds) {
+                                setReviewedIds((prev) => ({
+                                    ...prev,
+                                    ...parsed.reviewedIds,
+                                }))
+                            }
+                            if (typeof parsed?.overallFeedback === 'string') {
+                                setOverallFeedback(parsed.overallFeedback)
+                            }
+                            if (typeof parsed?.savedAt === 'string') {
+                                setDraftSavedAt(parsed.savedAt)
+                            }
+                        }
+                    } catch {
+                        // Ignore malformed draft
+                    }
                 }
+            } catch (err: unknown) {
+                const msg =
+                    err instanceof Error ? err.message : 'Không thể tải bài làm'
+                await alert(msg)
+                navigate('/teacher/grading')
+            } finally {
+                if (!preserveTeacherEdits) setLoading(false)
             }
-        } catch (err: any) {
-            await alert(err.message || 'Không thể tải bài làm')
-            navigate('/teacher/grading')
-        } finally {
-            setLoading(false)
-        }
-    }, [attemptId, alert, navigate, draftKey])
+        },
+        [attemptId, alert, navigate, draftKey]
+    )
 
     useEffect(() => {
-        void loadAttempt()
+        void loadAttempt(false)
     }, [attemptId, loadAttempt])
+
+    // Poll async AI grading status while queued/grading without wiping teacher edits
+    useEffect(() => {
+        if (!attemptId || !attempt) return
+        const st = attempt.ai_grading_status
+        if (st !== 'queued' && st !== 'grading') return
+
+        let cancelled = false
+        const timer = window.setInterval(async () => {
+            try {
+                const statusRes =
+                    await testApi.getAttemptGradingStatus(attemptId)
+                if (cancelled) return
+                setAttempt((prev) =>
+                    prev
+                        ? {
+                              ...prev,
+                              ai_grading_status: statusRes.ai_grading_status,
+                              ai_grading_error: statusRes.ai_grading_error,
+                              ai_grading_progress:
+                                  statusRes.ai_grading_progress,
+                          }
+                        : prev
+                )
+                if (
+                    statusRes.ai_grading_status === 'completed' ||
+                    statusRes.ai_grading_status === 'partial' ||
+                    statusRes.ai_grading_status === 'failed'
+                ) {
+                    window.clearInterval(timer)
+                    await loadAttempt(true)
+                }
+            } catch {
+                // Keep polling silently
+            }
+        }, 3000)
+
+        return () => {
+            cancelled = true
+            window.clearInterval(timer)
+        }
+    }, [attemptId, attempt?.ai_grading_status, loadAttempt])
+
+    const handleRetryAiGrading = async (force = false) => {
+        if (!attemptId || retryingAi) return
+        setRetryingAi(true)
+        try {
+            const statusRes = await testApi.retryAttemptAiGrading(
+                attemptId,
+                force
+            )
+            setAttempt((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          ai_grading_status: statusRes.ai_grading_status,
+                          ai_grading_error: statusRes.ai_grading_error,
+                          ai_grading_progress: statusRes.ai_grading_progress,
+                      }
+                    : prev
+            )
+        } catch (err: unknown) {
+            await alert(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể kích hoạt chấm lại bằng AI.'
+            )
+        } finally {
+            setRetryingAi(false)
+        }
+    }
 
     const updateQuestionGrade = (
         questionId: string,
-        updates: Partial<GradeEntry>
+        updates: Partial<GradeEntryValue>
     ) => {
         setGradeData((prev) => ({
             ...prev,
@@ -158,7 +265,7 @@ export default function GradeAttemptPage() {
             !draftKey ||
             loading ||
             !attempt ||
-            attempt.status === AttemptStatus.GRADED
+            (attempt.status === AttemptStatus.GRADED && !editingGraded)
         ) {
             return
         }
@@ -183,7 +290,15 @@ export default function GradeAttemptPage() {
             }
         }, 600)
         return () => window.clearTimeout(timer)
-    }, [draftKey, loading, attempt, gradeData, reviewedIds, overallFeedback])
+    }, [
+        draftKey,
+        loading,
+        attempt,
+        editingGraded,
+        gradeData,
+        reviewedIds,
+        overallFeedback,
+    ])
 
     // Keyboard shortcuts J / K to move between questions
     useEffect(() => {
@@ -215,21 +330,21 @@ export default function GradeAttemptPage() {
     }, [attempt?.details, activeQuestionNum, handleJumpToQuestion])
 
     const handleApplyAllAiScores = async () => {
-        const list = Array.isArray(attempt?.details) ? attempt.details : []
+        const list = attempt?.details ?? []
         const aiItems = list.filter(
-            (d: any) =>
+            (d) =>
                 d.ai_points_earned !== null && d.ai_points_earned !== undefined
         )
         if (aiItems.length === 0) return
 
         const ok = await confirm(
-            `Áp dụng điểm gợi ý từ AI cho ${aiItems.length} câu hỏi? Bạn vẫn có thể chỉnh lại trước khi chốt điểm.`
+            `Áp dụng điểm gợi ý từ AI cho ${aiItems.length} câu hỏi? Bạn vẫn có thể chỉnh lại từng tiêu chí trước khi chốt điểm.`
         )
         if (!ok) return
 
         setGradeData((prev) => {
             const next = { ...prev }
-            aiItems.forEach((d: any) => {
+            aiItems.forEach((d) => {
                 next[d.question_id] = {
                     ...next[d.question_id],
                     teacher_points_earned: toSafeNum(d.ai_points_earned),
@@ -238,16 +353,16 @@ export default function GradeAttemptPage() {
                         d.ai_band_score !== undefined
                             ? toSafeNum(d.ai_band_score)
                             : next[d.question_id]?.teacher_band_score,
-                    teacher_rubric_scores:
-                        d.ai_rubric_scores ||
-                        next[d.question_id]?.teacher_rubric_scores,
+                    teacher_rubric_scores: d.ai_rubric_scores
+                        ? { ...d.ai_rubric_scores }
+                        : next[d.question_id]?.teacher_rubric_scores,
                 }
             })
             return next
         })
         setReviewedIds((prev) => {
             const next = { ...prev }
-            aiItems.forEach((d: any) => {
+            aiItems.forEach((d) => {
                 next[d.question_id] = true
             })
             return next
@@ -255,8 +370,8 @@ export default function GradeAttemptPage() {
     }
 
     const handleSubmitGrading = async () => {
-        const details = attempt?.details || []
-        const allGraded = details.every((d: any) => {
+        const list = attempt?.details ?? []
+        const allGraded = list.every((d) => {
             const grade = gradeData[d.question_id]
             return grade && grade.teacher_points_earned !== undefined
         })
@@ -267,14 +382,16 @@ export default function GradeAttemptPage() {
         }
 
         const confirmed = await confirm(
-            'Xác nhận hoàn tất chấm điểm? Điểm sẽ được gửi đến học sinh.'
+            editingGraded
+                ? 'Xác nhận cập nhật lại điểm số đã chấm?'
+                : 'Xác nhận hoàn tất chấm điểm? Điểm sẽ được gửi đến học sinh.'
         )
         if (!confirmed) return
 
         setSubmitting(true)
         try {
             const payload = {
-                questions: details.map((d: any) => ({
+                questions: list.map((d) => ({
                     question_id: d.question_id,
                     ...gradeData[d.question_id],
                 })),
@@ -289,31 +406,63 @@ export default function GradeAttemptPage() {
                     // ignore
                 }
             }
+            setEditingGraded(false)
             await alert('Đã chấm điểm thành công!')
             navigate('/teacher/grading')
-        } catch (err: any) {
-            await alert(
-                'Chấm điểm thất bại: ' + (err.message || 'Vui lòng thử lại')
-            )
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Vui lòng thử lại'
+            await alert('Chấm điểm thất bại: ' + msg)
         } finally {
             setSubmitting(false)
         }
     }
 
-    const details = useMemo(
+    const details = useMemo<BackendQuestionResultDetail[]>(
         () => (Array.isArray(attempt?.details) ? attempt.details : []),
         [attempt?.details]
     )
 
     const summaryQuestions = useMemo(
         () =>
-            details.map((d: any, index: number) => ({
+            details.map((d, index) => ({
                 questionId: d.question_id,
                 number: index + 1,
                 reviewed: Boolean(reviewedIds[d.question_id]),
             })),
         [details, reviewedIds]
     )
+
+    const { aiBandAvg, teacherBandAvg, hasSubjectiveQuestions } =
+        useMemo(() => {
+            const subj = details.filter((d) =>
+                isSubjectiveQuestionType(String(d.question_type || ''))
+            )
+            const aiBands = subj
+                .map((d) => d.ai_band_score)
+                .filter((b): b is number => b !== null && b !== undefined)
+            const tBands = subj
+                .map((d) => gradeData[d.question_id]?.teacher_band_score)
+                .filter((b): b is number => b !== null && b !== undefined)
+            return {
+                hasSubjectiveQuestions: subj.length > 0,
+                aiBandAvg:
+                    aiBands.length > 0
+                        ? Math.round(
+                              (aiBands.reduce((a, b) => a + b, 0) /
+                                  aiBands.length) *
+                                  2
+                          ) / 2
+                        : null,
+                teacherBandAvg:
+                    tBands.length > 0
+                        ? Math.round(
+                              (tBands.reduce((a, b) => a + b, 0) /
+                                  tBands.length) *
+                                  2
+                          ) / 2
+                        : null,
+            }
+        }, [details, gradeData])
 
     if (loading) {
         return (
@@ -350,9 +499,10 @@ export default function GradeAttemptPage() {
         )
     }
 
-    const isReadOnly = attempt.status === AttemptStatus.GRADED
+    const isAlreadyGraded = attempt.status === AttemptStatus.GRADED
+    const isReadOnly = isAlreadyGraded && !editingGraded
     const totalPoints = details.reduce(
-        (sum: number, d: any) => sum + toSafeNum(d.max_points),
+        (sum, d) => sum + toSafeNum(d.max_points),
         0
     )
     const currentTotal = Object.values(gradeData).reduce(
@@ -360,11 +510,14 @@ export default function GradeAttemptPage() {
         0
     )
     const reviewedCount = details.filter(
-        (d: any) => reviewedIds[d.question_id]
+        (d) => reviewedIds[d.question_id]
     ).length
     const submittedText = attempt.submitted_at
         ? new Date(attempt.submitted_at).toLocaleString('vi-VN')
         : '—'
+    const aiRunning =
+        attempt.ai_grading_status === 'queued' ||
+        attempt.ai_grading_status === 'grading'
 
     return (
         <div className={s.container}>
@@ -388,16 +541,20 @@ export default function GradeAttemptPage() {
                                     <h1 className={s.title}>
                                         {isReadOnly
                                             ? 'Kết quả chấm điểm'
-                                            : 'Chấm điểm bài thi'}
+                                            : isAlreadyGraded
+                                              ? 'Chỉnh sửa điểm đã chấm'
+                                              : 'Chấm điểm bài thi'}
                                     </h1>
                                     <span
                                         className={`${s.statusBadge} ${
-                                            isReadOnly
+                                            isAlreadyGraded
                                                 ? s.badgeGraded
                                                 : s.badgePending
                                         }`}
                                     >
-                                        {isReadOnly ? 'Đã chấm' : 'Chờ chấm'}
+                                        {isAlreadyGraded
+                                            ? 'Đã chấm'
+                                            : 'Chờ chấm'}
                                     </span>
                                 </div>
                                 {attempt.test_title && (
@@ -415,41 +572,78 @@ export default function GradeAttemptPage() {
                                     Thời gian nộp: {submittedText}
                                 </p>
                             </div>
-                            <ButtonGhost
-                                size="sm"
-                                leftIcon={
-                                    <svg
-                                        width="14"
-                                        height="14"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        aria-hidden="true"
-                                    >
-                                        <path d="M19 12H5" />
-                                        <path d="m12 19-7-7 7-7" />
-                                    </svg>
-                                }
-                                onClick={() => navigate('/teacher/grading')}
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 8,
+                                    flexWrap: 'wrap',
+                                }}
                             >
-                                Về hàng đợi chấm bài
-                            </ButtonGhost>
+                                {hasSubjectiveQuestions && (
+                                    <ButtonGhost
+                                        size="sm"
+                                        loading={retryingAi || aiRunning}
+                                        loadingText="AI đang chấm..."
+                                        onClick={() =>
+                                            void handleRetryAiGrading(true)
+                                        }
+                                    >
+                                        Chấm lại bằng AI
+                                    </ButtonGhost>
+                                )}
+                                {isAlreadyGraded && (
+                                    <ButtonGhost
+                                        size="sm"
+                                        onClick={() =>
+                                            setEditingGraded((prev) => !prev)
+                                        }
+                                    >
+                                        {editingGraded
+                                            ? 'Hủy chỉnh sửa'
+                                            : 'Chỉnh sửa điểm'}
+                                    </ButtonGhost>
+                                )}
+                                <ButtonGhost
+                                    size="sm"
+                                    leftIcon={
+                                        <svg
+                                            width="14"
+                                            height="14"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <path d="M19 12H5" />
+                                            <path d="m12 19-7-7 7-7" />
+                                        </svg>
+                                    }
+                                    onClick={() => navigate('/teacher/grading')}
+                                >
+                                    Về hàng đợi chấm bài
+                                </ButtonGhost>
+                            </div>
                         </div>
                     </Card>
 
                     {/* Questions */}
                     <div className={s.questionsList}>
-                        {details.map((detail: any, index: number) => (
+                        {details.map((detail, index) => (
                             <GradingQuestionCard
                                 key={detail.question_id}
                                 id={`grading-q-${index + 1}`}
                                 questionNumber={index + 1}
                                 detail={detail}
-                                grade={gradeData[detail.question_id]}
-                                onUpdate={(updates: any) =>
+                                grade={
+                                    gradeData[detail.question_id] ?? {
+                                        teacher_points_earned: 0,
+                                    }
+                                }
+                                onUpdate={(updates) =>
                                     updateQuestionGrade(
                                         detail.question_id,
                                         updates
@@ -495,7 +689,9 @@ export default function GradeAttemptPage() {
                                 size="md"
                                 variant="solid"
                             >
-                                Hoàn tất chấm điểm
+                                {isAlreadyGraded
+                                    ? 'Lưu cập nhật điểm'
+                                    : 'Hoàn tất chấm điểm'}
                             </ButtonPrimary>
                         </div>
                     )}
@@ -510,10 +706,12 @@ export default function GradeAttemptPage() {
                     questions={summaryQuestions}
                     activeQuestionNumber={activeQuestionNum}
                     hasAiSuggestions={details.some(
-                        (d: any) =>
+                        (d) =>
                             d.ai_points_earned !== null &&
                             d.ai_points_earned !== undefined
                     )}
+                    aiBandAvg={aiBandAvg}
+                    teacherBandAvg={teacherBandAvg}
                     draftSavedAt={draftSavedAt}
                     mode={cardMode}
                     readOnly={isReadOnly}

@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { leadsApi, type Lead, type PaginationResponse } from '@/lib/leads'
 import s from './AdminLeadsPage.module.css'
 import { useDialog } from '@/hooks/useDialog'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 
 const AlertCircleIcon = () => (
     <svg
@@ -37,6 +38,13 @@ const ChatBubbleIcon = () => (
         <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
     </svg>
 )
+
+const LEAD_STATUS_LABELS: Record<string, string> = {
+    new: 'Mới',
+    contacted: 'Đã liên hệ',
+    converted: 'Đã chuyển đổi',
+    lost: 'Bỏ lỡ',
+}
 
 export function AdminLeadsPage() {
     const navigate = useNavigate()
@@ -111,6 +119,7 @@ export function AdminLeadsPage() {
                     <div className={s.filters}>
                         <input
                             type="text"
+                            aria-label="Tìm kiếm lead theo tên, email hoặc số điện thoại"
                             placeholder="Tìm theo tên, email, sđt..."
                             value={searchTerm}
                             onChange={(e) => {
@@ -120,6 +129,7 @@ export function AdminLeadsPage() {
                             className={s.searchInput}
                         />
                         <select
+                            aria-label="Lọc lead theo trạng thái"
                             value={statusFilter}
                             onChange={(e) => {
                                 setStatusFilter(e.target.value)
@@ -141,7 +151,11 @@ export function AdminLeadsPage() {
 
                     <div className={s.tableContainer}>
                         {loading && !leadsData ? (
-                            <div className={s.loading}>Đang tải dữ liệu...</div>
+                            <AdminLoadingSkeleton
+                                variant="table"
+                                rows={6}
+                                bare
+                            />
                         ) : (
                             <table className={s.table}>
                                 <thead>
@@ -190,15 +204,12 @@ export function AdminLeadsPage() {
                                                 <td>
                                                     <div>{lead.email}</div>
                                                     <div
-                                                        style={{
-                                                            fontSize: '0.8rem',
-                                                            color: 'var(--color-text-secondary)',
-                                                        }}
+                                                        className={s.phoneCell}
                                                     >
                                                         {lead.phone || 'N/A'}
                                                     </div>
                                                 </td>
-                                                <td>
+                                                <td className={s.dateCell}>
                                                     {formatDate(
                                                         lead.created_at
                                                     )}
@@ -208,7 +219,9 @@ export function AdminLeadsPage() {
                                                     <span
                                                         className={`${s.statusBadge} ${s[`status_${lead.status}`]}`}
                                                     >
-                                                        {lead.status}
+                                                        {LEAD_STATUS_LABELS[
+                                                            lead.status
+                                                        ] || lead.status}
                                                     </span>
                                                 </td>
                                                 <td>
@@ -216,6 +229,7 @@ export function AdminLeadsPage() {
                                                         className={s.actionCell}
                                                     >
                                                         <select
+                                                            aria-label={`Cập nhật trạng thái cho ${lead.full_name}`}
                                                             value={lead.status}
                                                             onChange={(e) =>
                                                                 handleStatusChange(

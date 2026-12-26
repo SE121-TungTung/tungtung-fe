@@ -238,3 +238,14 @@
         border-bottom: 1px solid var(--glass-panel-border);
     }
 }
+
+.body[data-theme='light'] {
+    background: #f5fafd;
+    color: #051118;
+}
+
+:global([data-theme='monochrome']) .overlay,
+:global([data-theme='monochrome']) .topBar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}

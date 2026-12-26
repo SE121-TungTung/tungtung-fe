@@ -13,6 +13,7 @@ import { EmptyState } from '@/components/common/state/EmptyState'
 import { useDialog } from '@/hooks/useDialog'
 import { useForm } from 'react-hook-form'
 import InputField from '@/components/common/input/InputField'
+import PageSkeleton from '@/components/core/PageSkeleton'
 import { SelectField } from '@/components/common/input/SelectField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
@@ -73,8 +74,7 @@ export default function AdminSalaryDetailPage() {
         )
     }
 
-    if (isLoading)
-        return <div style={{ padding: '24px' }}>Đang tải dữ liệu...</div>
+    if (isLoading) return <PageSkeleton />
     if (!salary)
         return (
             <div className={s.pageWrapperWithoutHeader}>

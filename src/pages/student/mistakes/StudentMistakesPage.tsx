@@ -222,7 +222,24 @@ export default function StudentMistakesPage() {
         return (
             <main className={styles.summary}>
                 <div>
-                    <span>🎯</span>
+                    <svg
+                        width="40"
+                        height="40"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.8"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                        style={{
+                            color: 'var(--color-brand-primary)',
+                            marginBottom: 8,
+                        }}
+                    >
+                        <circle cx="12" cy="12" r="10" />
+                        <path d="M9 12l2 2 4-4" />
+                    </svg>
                     <h1>Hoàn thành phiên luyện</h1>
                     <p>
                         Bạn vừa khắc phục <strong>{corrected}</strong> câu sai.

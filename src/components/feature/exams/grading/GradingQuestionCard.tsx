@@ -1,15 +1,95 @@
 import { useState } from 'react'
-import type { QuestionType } from '@/types/test.types'
 import ReactMarkdown from 'react-markdown'
 import Card from '@/components/common/card/Card'
 import InputField from '@/components/common/input/InputField'
 import { getQuestionTypeLabel } from '@/lib/test'
+import type {
+    BackendQuestionResultDetail,
+    PronunciationWordDetail,
+    QuestionType,
+    RubricScoresMap,
+} from '@/types/test.types'
 import s from './GradingQuestionCard.module.css'
 
 function toNum(val: unknown): number | null {
     if (val === null || val === undefined || val === '') return null
     const num = Number(val)
     return Number.isNaN(num) ? null : num
+}
+
+function roundIeltsBand(score: number): number {
+    const clamped = Math.max(0, Math.min(9, score))
+    return Math.floor(clamped * 2 + 0.5) / 2
+}
+
+interface CriterionSpec {
+    snake: string
+    camel: string
+    label: string
+    shortCode: string
+}
+
+const WRITING_CRITERIA: CriterionSpec[] = [
+    {
+        snake: 'task_response',
+        camel: 'taskResponse',
+        label: 'Task Achievement / Response',
+        shortCode: 'TA/TR',
+    },
+    {
+        snake: 'coherence_cohesion',
+        camel: 'coherenceCohesion',
+        label: 'Coherence & Cohesion',
+        shortCode: 'CC',
+    },
+    {
+        snake: 'lexical_resource',
+        camel: 'lexicalResource',
+        label: 'Lexical Resource',
+        shortCode: 'LR',
+    },
+    {
+        snake: 'grammatical_range',
+        camel: 'grammaticalRange',
+        label: 'Grammatical Range & Accuracy',
+        shortCode: 'GRA',
+    },
+]
+
+const SPEAKING_CRITERIA: CriterionSpec[] = [
+    {
+        snake: 'fluency_coherence',
+        camel: 'fluencyCoherence',
+        label: 'Fluency & Coherence',
+        shortCode: 'FC',
+    },
+    {
+        snake: 'lexical_resource',
+        camel: 'lexicalResource',
+        label: 'Lexical Resource',
+        shortCode: 'LR',
+    },
+    {
+        snake: 'grammatical_range',
+        camel: 'grammaticalRange',
+        label: 'Grammatical Range & Accuracy',
+        shortCode: 'GRA',
+    },
+    {
+        snake: 'pronunciation',
+        camel: 'pronunciation',
+        label: 'Pronunciation',
+        shortCode: 'PR',
+    },
+]
+
+function readCriterionValue(
+    map: RubricScoresMap | null | undefined,
+    spec: CriterionSpec
+): number | null {
+    if (!map) return null
+    const raw = map[spec.snake] ?? map[spec.camel]
+    return toNum(raw)
 }
 
 interface RubricBarProps {
@@ -40,7 +120,11 @@ function RubricBar({ label, score, max = 9 }: RubricBarProps) {
     )
 }
 
-function PronunciationWordComponent({ word }: { word: any }) {
+function PronunciationWordComponent({
+    word,
+}: {
+    word: PronunciationWordDetail
+}) {
     const [active, setActive] = useState(false)
     const isCorrect = word.is_correct
     const hasError = word.error_type
@@ -81,31 +165,40 @@ function PronunciationWordComponent({ word }: { word: any }) {
     )
 }
 
-function PronunciationBreakdown({ breakdown }: { breakdown: any[] }) {
+function PronunciationBreakdown({
+    breakdown,
+}: {
+    breakdown: PronunciationWordDetail[]
+}) {
     if (!breakdown || breakdown.length === 0) return null
     return (
         <div className={s.pronContainer}>
             <h5 className={s.pronTitle}>Phát âm chi tiết (IPA theo từng từ)</h5>
             <div className={s.pronList}>
                 {breakdown.map((w, idx) => (
-                    <PronunciationWordComponent key={idx} word={w} />
+                    <PronunciationWordComponent
+                        key={`${w.word}-${idx}`}
+                        word={w}
+                    />
                 ))}
             </div>
         </div>
     )
 }
 
+export interface GradeEntryValue {
+    teacher_points_earned: number
+    teacher_band_score?: number | null
+    teacher_rubric_scores?: RubricScoresMap
+    teacher_feedback?: string
+}
+
 interface GradingQuestionCardProps {
     id?: string
     questionNumber: number
-    detail: any
-    grade: {
-        teacher_points_earned: number
-        teacher_band_score?: number | null
-        teacher_rubric_scores?: Record<string, number>
-        teacher_feedback?: string
-    }
-    onUpdate: (updates: any) => void
+    detail: BackendQuestionResultDetail
+    grade: GradeEntryValue
+    onUpdate: (updates: Partial<GradeEntryValue>) => void
     readOnly?: boolean
     isReviewed?: boolean
     mode?: 'light' | 'dark'
@@ -128,49 +221,81 @@ export default function GradingQuestionCard({
     const qType = String(detail.question_type || '')
     const isWriting = qType === 'writing_task_1' || qType === 'writing_task_2'
     const isSpeaking = qType.startsWith('speaking_part_')
+    const isSubjective = isWriting || isSpeaking
 
     const aiPoints = toNum(detail.ai_points_earned)
     const aiBand = toNum(detail.ai_band_score)
     const maxPoints = toNum(detail.max_points) ?? 0
     const hasAIGrade = aiPoints !== null || aiBand !== null
+    const teacherBand = toNum(grade?.teacher_band_score)
+    const deltaBand =
+        aiBand !== null && teacherBand !== null
+            ? Math.round((teacherBand - aiBand) * 10) / 10
+            : null
 
-    const getWritingRubricBars = (scores: any) => {
+    const criteriaSpecs = isSpeaking ? SPEAKING_CRITERIA : WRITING_CRITERIA
+    const feedbackSource =
+        typeof detail.response_data?.feedback_source === 'string'
+            ? detail.response_data.feedback_source
+            : null
+
+    const handleCriterionChange = (spec: CriterionSpec, rawValue: string) => {
+        const parsed = rawValue === '' ? null : parseFloat(rawValue)
+        const nextRubric: RubricScoresMap = {
+            ...(grade?.teacher_rubric_scores ?? {}),
+        }
+
+        if (parsed === null || Number.isNaN(parsed)) {
+            delete nextRubric[spec.snake]
+            delete nextRubric[spec.camel]
+        } else {
+            const clamped = roundIeltsBand(parsed)
+            nextRubric[spec.snake] = clamped
+            nextRubric[spec.camel] = clamped
+        }
+
+        const values = criteriaSpecs
+            .map((cs) => readCriterionValue(nextRubric, cs))
+            .filter((v): v is number => v !== null)
+
+        const computedBand =
+            values.length > 0
+                ? roundIeltsBand(
+                      values.reduce((a, b) => a + b, 0) / values.length
+                  )
+                : (grade?.teacher_band_score ?? null)
+
+        const updates: Partial<GradeEntryValue> = {
+            teacher_rubric_scores: nextRubric,
+            teacher_band_score: computedBand,
+        }
+        if (computedBand !== null && maxPoints > 0) {
+            updates.teacher_points_earned =
+                Math.round((computedBand / 9) * maxPoints * 2) / 2
+        }
+        onUpdate(updates)
+    }
+
+    const renderAiRubricBars = (scores: RubricScoresMap | null) => {
         if (!scores) return null
-        const tr = toNum(scores.task_response ?? scores.taskResponse) ?? 0
-        const cc =
-            toNum(scores.coherence_cohesion ?? scores.coherenceCohesion) ?? 0
-        const lr = toNum(scores.lexical_resource ?? scores.lexicalResource) ?? 0
-        const gr =
-            toNum(scores.grammatical_range ?? scores.grammaticalRange) ?? 0
-
         return (
             <div className={s.rubricGrid}>
-                <RubricBar label="Task Achievement" score={tr} />
-                <RubricBar label="Coherence & Cohesion" score={cc} />
-                <RubricBar label="Lexical Resource" score={lr} />
-                <RubricBar label="Grammatical Range" score={gr} />
+                {criteriaSpecs.map((spec) => (
+                    <RubricBar
+                        key={spec.snake}
+                        label={spec.label}
+                        score={readCriterionValue(scores, spec) ?? 0}
+                    />
+                ))}
             </div>
         )
     }
 
-    const getSpeakingRubricBars = (scores: any) => {
-        if (!scores) return null
-        const fc =
-            toNum(scores.fluency_coherence ?? scores.fluencyCoherence) ?? 0
-        const lr = toNum(scores.lexical_resource ?? scores.lexicalResource) ?? 0
-        const gr =
-            toNum(scores.grammatical_range ?? scores.grammaticalRange) ?? 0
-        const pr = toNum(scores.pronunciation) ?? 0
-
-        return (
-            <div className={s.rubricGrid}>
-                <RubricBar label="Fluency & Coherence" score={fc} />
-                <RubricBar label="Lexical Resource" score={lr} />
-                <RubricBar label="Grammatical Range" score={gr} />
-                <RubricBar label="Pronunciation" score={pr} />
-            </div>
-        )
-    }
+    const pronBreakdown = Array.isArray(
+        detail.response_data?.pronunciation_breakdown
+    )
+        ? detail.response_data.pronunciation_breakdown
+        : []
 
     return (
         <div id={id}>
@@ -191,6 +316,22 @@ export default function GradingQuestionCard({
                                 }
                             >
                                 {isReviewed ? 'Đã xác nhận' : 'Chưa chấm'}
+                            </span>
+                        )}
+                        {isSubjective && deltaBand !== null && (
+                            <span
+                                className={`${s.deltaPill} ${
+                                    Math.abs(deltaBand) <= 0.5
+                                        ? s.deltaPillOk
+                                        : s.deltaPillWarn
+                                }`}
+                                title="Độ lệch giữa điểm Giáo viên và điểm AI (GV - AI)"
+                            >
+                                AI {aiBand!.toFixed(1)} · GV{' '}
+                                {teacherBand!.toFixed(1)} · Δ{' '}
+                                {deltaBand > 0
+                                    ? `+${deltaBand.toFixed(1)}`
+                                    : deltaBand.toFixed(1)}
                             </span>
                         )}
                     </div>
@@ -237,14 +378,9 @@ export default function GradingQuestionCard({
                 )}
 
                 {/* Pronunciation breakdown */}
-                {isSpeaking &&
-                    detail.response_data?.pronunciation_breakdown && (
-                        <PronunciationBreakdown
-                            breakdown={
-                                detail.response_data.pronunciation_breakdown
-                            }
-                        />
-                    )}
+                {isSpeaking && pronBreakdown.length > 0 && (
+                    <PronunciationBreakdown breakdown={pronBreakdown} />
+                )}
 
                 {/* AI Refined & Upgraded Suggestions */}
                 {(detail.response_data?.refined_transcript ||
@@ -276,22 +412,29 @@ export default function GradingQuestionCard({
                 {/* AI Grading (if available) */}
                 {hasAIGrade && (
                     <div className={s.aiSection}>
-                        <div
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                flexWrap: 'wrap',
-                                gap: 8,
-                                marginBottom: 10,
-                            }}
-                        >
-                            <h4
-                                className={s.sectionTitle}
-                                style={{ margin: 0 }}
-                            >
-                                Gợi ý từ AI
-                            </h4>
+                        <div className={s.aiSectionHeader}>
+                            <div className={s.aiHeaderLeft}>
+                                <h4
+                                    className={s.sectionTitle}
+                                    style={{ margin: 0 }}
+                                >
+                                    Gợi ý từ AI
+                                </h4>
+                                {feedbackSource && (
+                                    <span className={s.sourceTag}>
+                                        {feedbackSource ===
+                                        'gemini_fallback_grader'
+                                            ? 'Gemini Fallback'
+                                            : feedbackSource ===
+                                                'gemini_enriched'
+                                              ? 'RoBERTa + Gemini'
+                                              : feedbackSource ===
+                                                  'rule_fallback'
+                                                ? 'Rule Fallback'
+                                                : feedbackSource}
+                                    </span>
+                                )}
+                            </div>
                             {!readOnly && (
                                 <button
                                     type="button"
@@ -312,8 +455,9 @@ export default function GradingQuestionCard({
                                                 : {}),
                                             ...(detail.ai_rubric_scores
                                                 ? {
-                                                      teacher_rubric_scores:
-                                                          detail.ai_rubric_scores,
+                                                      teacher_rubric_scores: {
+                                                          ...detail.ai_rubric_scores,
+                                                      },
                                                   }
                                                 : {}),
                                         })
@@ -335,7 +479,7 @@ export default function GradingQuestionCard({
                             {aiBand !== null && (
                                 <div className={s.aiItem}>
                                     <span className={s.aiLabel}>
-                                        Band Score
+                                        Band Score AI
                                     </span>
                                     <span className={s.aiValue}>
                                         {aiBand.toFixed(1)}
@@ -344,12 +488,8 @@ export default function GradingQuestionCard({
                             )}
                         </div>
 
-                        {isWriting &&
-                            detail.ai_rubric_scores &&
-                            getWritingRubricBars(detail.ai_rubric_scores)}
-                        {isSpeaking &&
-                            detail.ai_rubric_scores &&
-                            getSpeakingRubricBars(detail.ai_rubric_scores)}
+                        {isSubjective &&
+                            renderAiRubricBars(detail.ai_rubric_scores)}
 
                         {detail.ai_feedback && (
                             <div className={s.aiFeedback}>
@@ -367,6 +507,97 @@ export default function GradingQuestionCard({
                 {/* Teacher Grading */}
                 <div className={s.gradingSection}>
                     <h4 className={s.sectionTitle}>Chấm điểm của giáo viên</h4>
+
+                    {isSubjective && (
+                        <div className={s.teacherRubricEditor}>
+                            <div className={s.teacherRubricHint}>
+                                Nhập điểm từng tiêu chí (0–9, bước 0.5) để tự
+                                động tính Band Score và đối chiếu độ lệch với
+                                AI:
+                            </div>
+                            <div className={s.teacherRubricGrid}>
+                                {criteriaSpecs.map((spec) => {
+                                    const aiCrit = readCriterionValue(
+                                        detail.ai_rubric_scores,
+                                        spec
+                                    )
+                                    const tCrit = readCriterionValue(
+                                        grade?.teacher_rubric_scores,
+                                        spec
+                                    )
+                                    const critDelta =
+                                        aiCrit !== null && tCrit !== null
+                                            ? Math.round(
+                                                  (tCrit - aiCrit) * 10
+                                              ) / 10
+                                            : null
+                                    return (
+                                        <div
+                                            key={spec.snake}
+                                            className={s.teacherCriterionCard}
+                                        >
+                                            <div className={s.criterionTop}>
+                                                <span
+                                                    className={s.criterionCode}
+                                                >
+                                                    {spec.shortCode}
+                                                </span>
+                                                <span
+                                                    className={s.criterionName}
+                                                >
+                                                    {spec.label}
+                                                </span>
+                                            </div>
+                                            <input
+                                                type="number"
+                                                min={0}
+                                                max={9}
+                                                step={0.5}
+                                                disabled={readOnly}
+                                                className={s.criterionInput}
+                                                aria-label={`Điểm giáo viên ${spec.label}`}
+                                                placeholder="0–9"
+                                                value={tCrit ?? ''}
+                                                onChange={(e) =>
+                                                    handleCriterionChange(
+                                                        spec,
+                                                        e.target.value
+                                                    )
+                                                }
+                                            />
+                                            {aiCrit !== null && (
+                                                <div
+                                                    className={s.criterionMeta}
+                                                >
+                                                    <span>
+                                                        AI: {aiCrit.toFixed(1)}
+                                                    </span>
+                                                    {critDelta !== null && (
+                                                        <span
+                                                            className={
+                                                                Math.abs(
+                                                                    critDelta
+                                                                ) <= 0.5
+                                                                    ? s.deltaOkText
+                                                                    : s.deltaWarnText
+                                                            }
+                                                        >
+                                                            Δ{' '}
+                                                            {critDelta > 0
+                                                                ? `+${critDelta.toFixed(1)}`
+                                                                : critDelta.toFixed(
+                                                                      1
+                                                                  )}
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            )}
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        </div>
+                    )}
 
                     <div className={s.gradingInputs}>
                         <InputField
@@ -386,7 +617,7 @@ export default function GradingQuestionCard({
                             required
                         />
 
-                        {(isWriting || isSpeaking) && (
+                        {isSubjective && (
                             <InputField
                                 label="Band Score (0–9)"
                                 type="number"

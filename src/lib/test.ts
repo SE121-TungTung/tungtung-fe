@@ -71,6 +71,9 @@ import {
     type TestAttemptHistoryResponse,
     type DetailedQuestionExplanation,
     type TeacherGenerateExplanationPayload,
+    type AttemptGradingStatusResponse,
+    type AiTeacherCalibrationResponse,
+    type AiReviewMeta,
 } from '@/types/test.types'
 
 const BASE_URL = '/api/v1/tests'
@@ -717,9 +720,15 @@ function mapAttemptDetail(dto: BackendAttemptDetailResponse): AttemptDetail {
         totalScore: dto.total_score,
         percentageScore: dto.percentage_score,
         bandScore: dto.band_score,
+        aiBandScore: dto.ai_band_score ?? null,
+        teacherBandScore: dto.teacher_band_score ?? null,
+        skillBands: dto.skill_bands ?? null,
         passed: dto.passed,
         status:
             parseEnum(AttemptStatus, dto.status) || AttemptStatus.IN_PROGRESS,
+        aiGradingStatus: dto.ai_grading_status ?? 'none',
+        aiGradingError: dto.ai_grading_error ?? null,
+        aiGradingProgress: dto.ai_grading_progress ?? null,
 
         gradedBy: dto.graded_by,
         gradedAt: dto.graded_at,
@@ -768,6 +777,7 @@ export interface ImportedQuestionDraft {
     difficulty_level?: string
     order_index?: number
     metadata_json?: { explanation?: string } | null
+    ai_review_meta?: AiReviewMeta | null
 }
 
 export interface ImportedQuestionGroupDraft {
@@ -775,6 +785,7 @@ export interface ImportedQuestionGroupDraft {
     instructions?: string
     question_type: string
     order_index?: number
+    group_metadata?: Record<string, unknown> | null
     questions: ImportedQuestionDraft[]
 }
 
@@ -804,7 +815,51 @@ export interface ImportedImageAsset {
     height: number
     source: 'docx_embedded' | 'pdf_embedded' | 'image_crop' | 'uploaded_image'
     page_number?: number | null
-    data_url: string
+    url?: string
+    data_url?: string
+}
+
+export interface ImportReviewDetail {
+    code:
+        | 'MISSING_ANSWER'
+        | 'MISSING_VISUAL'
+        | 'MISSING_OPTIONS'
+        | 'TYPE_UNCERTAIN'
+        | 'LOW_CONFIDENCE'
+        | 'NUMBERING_GAP'
+        | 'MISSING_AUDIO'
+        | 'MISSING_TRANSCRIPT'
+        | 'MISSING_TASK1_VISUAL'
+    severity: 'error' | 'warning' | 'info'
+    section_index: number
+    part_index: number
+    group_index: number | null
+    question_number: number | null
+    location_label: string
+    message: string
+    evidence?: string | null
+}
+
+export interface TranscribeAudioResponse {
+    transcript: string
+    speakers: string[]
+    duration_hint?: string | null
+}
+
+export interface GenerateSampleAnswerPayload {
+    question_type: string
+    question_text: string
+    prompt_text?: string | null
+    image_url?: string | null
+    target_band?: number
+}
+
+export interface GenerateSampleAnswerResponse {
+    sample_answer: string
+    band: number
+    outline: string[]
+    key_vocabulary: string[]
+    word_count: number
 }
 
 export interface ImportedTestDraft {
@@ -819,8 +874,38 @@ export interface ImportedTestDraft {
         questions_count: number
         missing_answers_count: number
         images_count?: number
+        missing_visuals_count?: number
+        low_confidence_count?: number
+        uncertain_type_count?: number
+        needs_review_count?: number
+        review_details_count?: number
+        ai_suggested_count?: number
+        pages_total?: number
     }
     warnings: string[]
+    review_details?: ImportReviewDetail[]
+}
+
+export interface ImportJobSnapshot {
+    job_id: string
+    owner_id?: string
+    file_name: string
+    status: 'queued' | 'running' | 'completed' | 'failed'
+    stage:
+        | 'queued'
+        | 'extracting_media'
+        | 'parsing_structure'
+        | 'inferring_answers'
+        | 'completed'
+        | 'failed'
+    stage_label: string
+    progress_percent: number
+    pages_total: number
+    pages_processed: number
+    images_extracted: number
+    questions_detected: number
+    error: string | null
+    result: ImportedTestDraft | null
 }
 
 export interface AiAnswerSuggestion {
@@ -1410,6 +1495,83 @@ export const testApi = {
         })
     },
 
+    startImportTestJob: async (
+        file: File,
+        options?: {
+            skillHint?: string
+            autoExplanations?: boolean
+            autoSuggestAnswers?: boolean
+            signal?: AbortSignal
+        }
+    ): Promise<ImportJobSnapshot> => {
+        const formData = new FormData()
+        formData.append('file', file)
+        if (options?.skillHint) {
+            formData.append('skill_hint', options.skillHint)
+        }
+        formData.append(
+            'auto_explanations',
+            String(options?.autoExplanations ?? true)
+        )
+        formData.append(
+            'auto_suggest_answers',
+            String(options?.autoSuggestAnswers ?? true)
+        )
+        const res = await api<{ data?: ImportJobSnapshot }>(
+            `${BASE_URL}/ai/import-jobs`,
+            {
+                method: 'POST',
+                body: formData,
+                signal: options?.signal,
+            }
+        )
+        return (res?.data ?? res) as ImportJobSnapshot
+    },
+
+    getImportTestJob: async (
+        jobId: string,
+        signal?: AbortSignal
+    ): Promise<ImportJobSnapshot> => {
+        const res = await api<{ data?: ImportJobSnapshot }>(
+            `${BASE_URL}/ai/import-jobs/${encodeURIComponent(jobId)}`,
+            {
+                method: 'GET',
+                signal,
+            }
+        )
+        return (res?.data ?? res) as ImportJobSnapshot
+    },
+
+    transcribeListeningAudio: async (
+        input: { file: File } | { audioUrl: string }
+    ): Promise<TranscribeAudioResponse> => {
+        const formData = new FormData()
+        if ('file' in input) {
+            formData.append('audio', input.file)
+        } else {
+            formData.append('audio_url', input.audioUrl)
+        }
+        return await api<TranscribeAudioResponse>(
+            `${BASE_URL}/ai/transcribe-audio`,
+            {
+                method: 'POST',
+                body: formData,
+            }
+        )
+    },
+
+    generateSampleAnswer: async (
+        payload: GenerateSampleAnswerPayload
+    ): Promise<GenerateSampleAnswerResponse> => {
+        return await api<GenerateSampleAnswerResponse>(
+            `${BASE_URL}/ai/generate-sample-answer`,
+            {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            }
+        )
+    },
+
     suggestAnswers: async (
         payload: SuggestAnswersPayload
     ): Promise<AiAnswerSuggestion[]> => {
@@ -1722,6 +1884,47 @@ export const testApi = {
                 method: 'POST',
             }
         )
+    },
+
+    getAttemptGradingStatus: async (
+        attemptId: string
+    ): Promise<AttemptGradingStatusResponse> => {
+        const res = await api<{ data?: AttemptGradingStatusResponse }>(
+            `${BASE_URL}/attempts/${attemptId}/grading-status`,
+            { method: 'GET' }
+        )
+        return (res?.data ?? res) as AttemptGradingStatusResponse
+    },
+
+    retryAttemptAiGrading: async (
+        attemptId: string,
+        force = false
+    ): Promise<AttemptGradingStatusResponse> => {
+        const qs = force ? '?force=true' : ''
+        const res = await api<{ data?: AttemptGradingStatusResponse }>(
+            `${BASE_URL}/attempts/${attemptId}/ai-grade/retry${qs}`,
+            { method: 'POST' }
+        )
+        return (res?.data ?? res) as AttemptGradingStatusResponse
+    },
+
+    getAiTeacherCalibration: async (params?: {
+        skill?: 'writing' | 'speaking'
+        test_id?: string
+        class_id?: string
+    }): Promise<AiTeacherCalibrationResponse> => {
+        const query = new URLSearchParams()
+        if (params?.skill) query.append('skill', params.skill)
+        if (params?.test_id) query.append('test_id', params.test_id)
+        if (params?.class_id) query.append('class_id', params.class_id)
+        const qs = query.toString()
+        const url = qs
+            ? `${BASE_URL}/analytics/ai-teacher-calibration?${qs}`
+            : `${BASE_URL}/analytics/ai-teacher-calibration`
+        const res = await api<{ data?: AiTeacherCalibrationResponse }>(url, {
+            method: 'GET',
+        })
+        return (res?.data ?? res) as AiTeacherCalibrationResponse
     },
 }
 

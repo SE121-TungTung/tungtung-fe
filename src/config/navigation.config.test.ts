@@ -1,7 +1,13 @@
 import { describe, expect, it, vi } from 'vitest'
 import type React from 'react'
 import type { NavigateFunction } from 'react-router-dom'
-import { getNavItems, getUserMenuItems } from './navigation.config'
+import {
+    getAdminPageTitle,
+    getAdminSidebarGroups,
+    getNavItems,
+    getUserMenuItems,
+    isAdminRole,
+} from './navigation.config'
 
 describe('navigation.config guest_student & guest', () => {
     it('returns guest_student nav items including Tin nhắn Trung tâm and study tools', () => {
@@ -201,5 +207,152 @@ describe('navigation.config teacher, ta, and admin roles', () => {
         expect(supportIds).toContain('classes')
         expect(supportIds).toContain('kpi')
         expect(supportIds).toContain('invoices')
+    })
+})
+
+describe('navigation.config admin sidebar groups', () => {
+    it('identifies admin roles accurately', () => {
+        expect(isAdminRole('office_admin')).toBe(true)
+        expect(isAdminRole('center_admin')).toBe(true)
+        expect(isAdminRole('system_admin')).toBe(true)
+        expect(isAdminRole('teacher')).toBe(false)
+        expect(isAdminRole('student')).toBe(false)
+    })
+
+    it('groups management and schedule submenus and filters by office_admin vs center_admin', () => {
+        const officeGroups = getAdminSidebarGroups(
+            'office_admin',
+            '/admin/schedule',
+            ''
+        )
+        expect(officeGroups.map((g) => g.id)).toEqual([
+            'overview',
+            'academic',
+            'operations',
+        ])
+
+        const officeAcademic = officeGroups.find((g) => g.id === 'academic')
+        const officeMgmt = officeAcademic?.items.find(
+            (i) => i.id === 'management'
+        )
+        expect(officeMgmt?.subItems?.map((s) => s.id)).toContain('leads')
+        expect(officeMgmt?.subItems?.map((s) => s.id)).not.toContain(
+            'flashcards'
+        )
+
+        const officeSchedule = officeAcademic?.items.find(
+            (i) => i.id === 'schedule-group'
+        )
+        expect(officeSchedule?.subItems?.map((s) => s.id)).toEqual([
+            'schedules',
+            'schedule-auto',
+        ])
+        expect(
+            officeSchedule?.subItems?.find((s) => s.id === 'schedules')?.active
+        ).toBe(true)
+        expect(
+            officeSchedule?.subItems?.find((s) => s.id === 'schedule-auto')
+                ?.active
+        ).toBe(false)
+        expect(getAdminPageTitle(officeGroups)).toEqual({
+            section: 'Lịch học & Xếp lịch',
+            title: 'Quản lý lịch học',
+        })
+
+        const officeOps = officeGroups.find((g) => g.id === 'operations')
+        expect(
+            officeOps?.items
+                .find((i) => i.id === 'kpi-payroll')
+                ?.subItems?.map((s) => s.id)
+        ).not.toContain('kpi-templates')
+        expect(
+            officeOps?.items
+                .find((i) => i.id === 'finance')
+                ?.subItems?.map((s) => s.id)
+        ).not.toContain('finance-reports')
+
+        // Auto schedule query active matching is mutually exclusive
+        const centerAutoGroups = getAdminSidebarGroups(
+            'center_admin',
+            '/admin/schedule',
+            '?run=auto'
+        )
+        expect(centerAutoGroups.map((g) => g.id)).toEqual([
+            'overview',
+            'academic',
+            'operations',
+            'system',
+        ])
+        const centerSchedule = centerAutoGroups
+            .find((g) => g.id === 'academic')
+            ?.items.find((i) => i.id === 'schedule-group')
+        expect(
+            centerSchedule?.subItems?.find((s) => s.id === 'schedules')?.active
+        ).toBe(false)
+        expect(
+            centerSchedule?.subItems?.find((s) => s.id === 'schedule-auto')
+                ?.active
+        ).toBe(true)
+        expect(getAdminPageTitle(centerAutoGroups)).toEqual({
+            section: 'Lịch học & Xếp lịch',
+            title: 'Chạy xếp lịch tự động',
+        })
+
+        const centerMgmt = centerAutoGroups
+            .find((g) => g.id === 'academic')
+            ?.items.find((i) => i.id === 'management')
+        expect(centerMgmt?.subItems?.map((s) => s.id)).toContain('flashcards')
+    })
+
+    it('builds distinct sidebar groups for system_admin', () => {
+        const sysGroups = getAdminSidebarGroups(
+            'system_admin',
+            '/admin/system/health',
+            ''
+        )
+        expect(sysGroups.map((g) => g.id)).toEqual([
+            'overview',
+            'access-system',
+            'support-ops',
+        ])
+        expect(
+            sysGroups
+                .find((g) => g.id === 'access-system')
+                ?.items.find((i) => i.id === 'system-health')?.active
+        ).toBe(true)
+        expect(
+            sysGroups
+                .find((g) => g.id === 'support-ops')
+                ?.items.find((i) => i.id === 'schedule-group')
+                ?.subItems?.map((s) => s.id)
+        ).toEqual(['schedules', 'schedule-auto'])
+    })
+
+    it('uses longest-prefix match so parent routes are not highlighted on child routes', () => {
+        const chatbotGroups = getAdminSidebarGroups(
+            'center_admin',
+            '/admin/system/chatbot-documents',
+            ''
+        )
+        const systemGroup = chatbotGroups.find((g) => g.id === 'system')
+        expect(
+            systemGroup?.items.find((i) => i.id === 'chatbot-documents')?.active
+        ).toBe(true)
+        expect(
+            systemGroup?.items.find((i) => i.id === 'system-settings')?.active
+        ).toBe(false)
+
+        const kpiTemplateGroups = getAdminSidebarGroups(
+            'center_admin',
+            '/admin/kpi/templates',
+            ''
+        )
+        const kpiSubItems = kpiTemplateGroups
+            .find((g) => g.id === 'operations')
+            ?.items.find((i) => i.id === 'kpi-payroll')?.subItems
+        expect(kpiSubItems?.find((s) => s.id === 'kpi-templates')?.active).toBe(
+            true
+        )
+        expect(kpiSubItems?.find((s) => s.id === 'kpi')?.active).toBe(false)
     })
 })

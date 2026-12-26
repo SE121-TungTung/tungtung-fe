@@ -13,6 +13,7 @@ import type {
     SessionProposal,
 } from '@/types/schedule.types'
 import { listUsers } from '@/lib/users'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import ConflictMatrix from '@/components/feature/schedule/ConflictMatrix'
 import { Modal } from '@/components/core/Modal'
 import { listRooms } from '@/lib/rooms'
@@ -298,7 +299,13 @@ export default function ScheduleGeneratorPage() {
                                     }}
                                 >
                                     {isLoadingClasses ? (
-                                        <div>Loading...</div>
+                                        <div style={{ gridColumn: '1 / -1' }}>
+                                            <AdminLoadingSkeleton
+                                                variant="form"
+                                                rows={3}
+                                                bare
+                                            />
+                                        </div>
                                     ) : (
                                         classesData?.items.map((cls: any) => (
                                             <label

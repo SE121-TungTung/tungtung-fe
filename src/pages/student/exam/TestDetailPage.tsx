@@ -1,10 +1,16 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import s from './TestDetailPage.module.css'
 
 import Card from '@/components/common/card/Card'
 import CollapsibleCard from '@/components/common/card/CollapsibleCard'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
 
 import {
     testApi,
@@ -16,7 +22,12 @@ import type {
     TestAttemptSummaryResponse,
     TestTeacher,
 } from '@/types/test.types'
-import { TestStatus, QuestionType } from '@/types/test.types'
+import {
+    TestStatus,
+    QuestionType,
+    type SkillArea,
+    type DifficultyLevel,
+} from '@/types/test.types'
 import Skeleton from '@/components/effect/Skeleton'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ShareToClassModal } from '@/components/feature/classes/ShareToClassModal'
@@ -41,11 +52,10 @@ export default function TestDetailPage() {
     const [isPublishing, setIsPublishing] = useState(false)
     const [isShareModalOpen, setIsShareModalOpen] = useState(false)
     const handlePublish = async () => {
-        if (
-            !confirm(
-                'Bạn có chắc muốn xuất bản bài thi này? Học sinh sẽ có thể thấy và làm bài.'
-            )
-        ) {
+        const confirmed = await confirm(
+            'Bạn có chắc muốn xuất bản bài thi này? Học sinh sẽ có thể thấy và làm bài.'
+        )
+        if (!confirmed) {
             return
         }
 
@@ -54,9 +64,11 @@ export default function TestDetailPage() {
             await testApi.publishTest(testId!)
             alert('Đã xuất bản bài thi thành công!')
             await loadTest()
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to publish test:', error)
-            alert('Xuất bản thất bại: ' + (error.message || 'Vui lòng thử lại'))
+            const msg =
+                error instanceof Error ? error.message : 'Vui lòng thử lại'
+            alert('Xuất bản thất bại: ' + msg)
         } finally {
             setIsPublishing(false)
         }
@@ -74,9 +86,11 @@ export default function TestDetailPage() {
         try {
             const data = await testApi.getTestTeacher(testId)
             setTest(data)
-        } catch (err: any) {
+        } catch (err: unknown) {
             console.error('Failed to load test:', err)
-            setError(err.message || 'Không thể tải bài thi')
+            setError(
+                err instanceof Error ? err.message : 'Không thể tải bài thi'
+            )
         } finally {
             setLoading(false)
         }
@@ -89,7 +103,7 @@ export default function TestDetailPage() {
             setLoadingAttempts(true)
             const data = await testApi.listTestAttemptsForTeacher(testId)
             setAttempts(data)
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to load attempts:', error)
         } finally {
             setLoadingAttempts(false)
@@ -104,47 +118,46 @@ export default function TestDetailPage() {
     }, [testId, loadTest, loadAttempts])
 
     const getStatusBadge = (status: TestStatus) => {
-        const statusConfig = {
+        const statusConfig: Record<
+            TestStatus,
+            { label: string; variant: StatusBadgeVariant }
+        > = {
             [TestStatus.DRAFT]: {
                 label: 'Nháp',
-                color: 'var(--status-neutral-500-light)',
+                variant: 'neutral',
             },
             [TestStatus.PUBLISHED]: {
                 label: 'Đã xuất bản',
-                color: 'var(--status-success-500-dark)',
+                variant: 'success',
             },
             [TestStatus.ACTIVE]: {
                 label: 'Đang hoạt động',
-                color: 'var(--status-info-500-light)',
+                variant: 'success',
             },
             [TestStatus.CLOSED]: {
                 label: 'Đã đóng',
-                color: 'var(--status-warning-500-light)',
+                variant: 'warning',
             },
             [TestStatus.ARCHIVED]: {
                 label: 'Đã lưu trữ',
-                color: 'var(--text-secondary-light)',
+                variant: 'neutral',
             },
         }
         const config = statusConfig[status] || statusConfig[TestStatus.DRAFT]
-        return (
-            <span className={s.badge} style={{ background: config.color }}>
-                {config.label}
-            </span>
-        )
+        return <StatusBadge variant={config.variant} label={config.label} />
     }
 
     const getSkillBadge = (skill: string) => {
         return (
             <span className={s.skillBadge}>
-                {getSkillAreaLabel(skill as any)}
+                {getSkillAreaLabel(skill as SkillArea)}
             </span>
         )
     }
 
     const getDifficultyBadge = (difficulty: string | null) => {
         if (!difficulty) return null
-        const info = getDifficultyInfo(difficulty as any)
+        const info = getDifficultyInfo(difficulty as DifficultyLevel)
         return (
             <span
                 className={s.difficultyBadge}
@@ -198,10 +211,32 @@ export default function TestDetailPage() {
 
     if (error || !test) {
         return (
-            <div className={s.pageWrapperuWithoutHeader}>
+            <div className={s.pageWrapperWithoutHeader}>
                 <div className={s.errorContainer}>
-                    <p className={s.errorMessage}>
-                        ❌ {error || 'Không tìm thấy bài thi'}
+                    <p
+                        className={s.errorMessage}
+                        style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 8,
+                        }}
+                    >
+                        <svg
+                            width="18"
+                            height="18"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            aria-hidden="true"
+                        >
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="15" y1="9" x2="9" y2="15" />
+                            <line x1="9" y1="9" x2="15" y2="15" />
+                        </svg>
+                        <span>{error || 'Không tìm thấy bài thi'}</span>
                     </p>
                     <ButtonGhost onClick={() => navigate('/teacher/tests')}>
                         Quay lại danh sách
@@ -314,7 +349,7 @@ export default function TestDetailPage() {
 
                 {/* ATTEMPTS STATS CARD */}
                 {!loadingAttempts && totalCount > 0 && (
-                    <Card title="📊 Thống kê bài làm" variant="outline">
+                    <Card title="Thống kê bài làm" variant="outline">
                         <div className={s.statsGrid}>
                             <div className={s.statCard}>
                                 <span className={s.statValue}>
@@ -359,7 +394,24 @@ export default function TestDetailPage() {
 
                         {pendingCount > 0 && (
                             <div className={s.pendingAlert}>
-                                <span className={s.alertIcon}>🔔</span>
+                                <span
+                                    className={s.alertIcon}
+                                    aria-hidden="true"
+                                >
+                                    <svg
+                                        width="16"
+                                        height="16"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    >
+                                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9" />
+                                        <path d="M13.73 21a2 2 0 0 1-3.46 0" />
+                                    </svg>
+                                </span>
                                 <span className={s.alertText}>
                                     Có <strong>{pendingCount}</strong> bài đang
                                     chờ chấm điểm
@@ -467,7 +519,9 @@ export default function TestDetailPage() {
                                 Hướng dẫn chung
                             </h3>
                             <div className={s.instructionsContent}>
-                                {test.instructions}
+                                <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                    {test.instructions}
+                                </ReactMarkdown>
                             </div>
                         </div>
                     )}
@@ -487,16 +541,39 @@ export default function TestDetailPage() {
                                 {section.skillArea &&
                                     getSkillBadge(section.skillArea)}
                                 {section.timeLimitMinutes && (
-                                    <span className={s.timeBadge}>
-                                        ⏱️ {section.timeLimitMinutes} phút
+                                    <span
+                                        className={s.timeBadge}
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            gap: 4,
+                                        }}
+                                    >
+                                        <svg
+                                            width="13"
+                                            height="13"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <circle cx="12" cy="12" r="10" />
+                                            <polyline points="12 6 12 12 16 14" />
+                                        </svg>
+                                        {section.timeLimitMinutes} phút
                                     </span>
                                 )}
                             </div>
 
                             {section.instructions && (
                                 <div className={s.sectionInstructions}>
-                                    <strong>Hướng dẫn:</strong>{' '}
-                                    {section.instructions}
+                                    <strong>Hướng dẫn:</strong>
+                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                        {section.instructions}
+                                    </ReactMarkdown>
                                 </div>
                             )}
 
@@ -511,8 +588,29 @@ export default function TestDetailPage() {
                                     {/* PASSAGE */}
                                     {part.passage && (
                                         <div className={s.passageSection}>
-                                            <h4 className={s.passageTitle}>
-                                                📄 {part.passage.title}
+                                            <h4
+                                                className={s.passageTitle}
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: 6,
+                                                }}
+                                            >
+                                                <svg
+                                                    width="15"
+                                                    height="15"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="2"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    aria-hidden="true"
+                                                >
+                                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                                    <polyline points="14 2 14 8 20 8" />
+                                                </svg>
+                                                {part.passage.title}
                                             </h4>
                                             {part.passage.audioUrl && (
                                                 <div className={s.audioPlayer}>
@@ -536,7 +634,16 @@ export default function TestDetailPage() {
                                                 <div
                                                     className={s.passageContent}
                                                 >
-                                                    {part.passage.textContent}
+                                                    <ReactMarkdown
+                                                        remarkPlugins={[
+                                                            remarkGfm,
+                                                        ]}
+                                                    >
+                                                        {
+                                                            part.passage
+                                                                .textContent
+                                                        }
+                                                    </ReactMarkdown>
                                                 </div>
                                             )}
                                         </div>
@@ -544,8 +651,12 @@ export default function TestDetailPage() {
 
                                     {part.instructions && (
                                         <div className={s.partInstructions}>
-                                            <strong>Hướng dẫn:</strong>{' '}
-                                            {part.instructions}
+                                            <strong>Hướng dẫn:</strong>
+                                            <ReactMarkdown
+                                                remarkPlugins={[remarkGfm]}
+                                            >
+                                                {part.instructions}
+                                            </ReactMarkdown>
                                         </div>
                                     )}
 
@@ -575,7 +686,13 @@ export default function TestDetailPage() {
                                                         s.groupInstructions
                                                     }
                                                 >
-                                                    {group.instructions}
+                                                    <ReactMarkdown
+                                                        remarkPlugins={[
+                                                            remarkGfm,
+                                                        ]}
+                                                    >
+                                                        {group.instructions}
+                                                    </ReactMarkdown>
                                                 </div>
                                             )}
 
@@ -732,10 +849,16 @@ export default function TestDetailPage() {
                                                                     <strong>
                                                                         Giải
                                                                         thích:
-                                                                    </strong>{' '}
-                                                                    {
-                                                                        q.explanation
-                                                                    }
+                                                                    </strong>
+                                                                    <ReactMarkdown
+                                                                        remarkPlugins={[
+                                                                            remarkGfm,
+                                                                        ]}
+                                                                    >
+                                                                        {
+                                                                            q.explanation
+                                                                        }
+                                                                    </ReactMarkdown>
                                                                 </div>
                                                             )}
 

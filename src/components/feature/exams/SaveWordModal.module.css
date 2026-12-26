@@ -1,10 +1,10 @@
-﻿.overlay {
+.overlay {
     position: fixed;
     top: 0;
     left: 0;
     width: 100vw;
     height: 100vh;
-    background: rgba(0, 0, 0, 0.4);
+    background: rgba(15, 23, 42, 0.48);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -12,11 +12,13 @@
 }
 
 .modal {
-    background: white;
+    background: var(--color-surface-primary);
+    color: var(--color-text-primary);
+    border: 1px solid var(--color-border-primary);
     width: 100%;
     max-width: 480px;
-    border-radius: 8px;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.15);
+    border-radius: 12px;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -27,13 +29,14 @@
     justify-content: space-between;
     align-items: center;
     padding: 1rem 1.5rem;
-    border-bottom: 1px solid #e5e7eb;
+    border-bottom: 1px solid var(--color-border-primary);
 }
 
 .header h3 {
     margin: 0;
     font-size: 1.125rem;
     font-weight: 600;
+    color: var(--color-text-primary);
 }
 
 .closeBtn {
@@ -41,11 +44,11 @@
     border: none;
     font-size: 1.5rem;
     cursor: pointer;
-    color: #6b7280;
+    color: var(--color-text-secondary);
 }
 
 .closeBtn:hover {
-    color: #111827;
+    color: var(--color-text-primary);
 }
 
 .form {
@@ -73,36 +76,39 @@
 .field label {
     font-size: 0.875rem;
     font-weight: 500;
-    color: #374151;
+    color: var(--color-text-secondary);
 }
 
 .field input,
 .field textarea,
 .field select {
     padding: 0.5rem 0.75rem;
-    border: 1px solid #d1d5db;
-    border-radius: 4px;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 8px;
     font-size: 0.875rem;
     font-family: inherit;
+    background: var(--color-surface-primary);
+    color: var(--color-text-primary);
 }
 
 .field input:focus,
 .field textarea:focus,
 .field select:focus {
     outline: none;
-    border-color: #3b82f6;
-    box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.2);
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 2px
+        color-mix(in oklab, var(--color-brand-primary) 22%, transparent);
 }
 
 .loadingText {
     font-size: 0.75rem;
-    color: #3b82f6;
+    color: var(--color-brand-primary);
     font-style: italic;
     margin: -0.5rem 0 0 0;
 }
 
 .error {
-    color: #ef4444;
+    color: var(--color-brand-secondary);
     font-size: 0.875rem;
     margin: 0;
 }
@@ -116,26 +122,31 @@
 
 .cancelBtn {
     padding: 0.5rem 1rem;
-    border: 1px solid #d1d5db;
-    background: white;
-    border-radius: 4px;
+    border: 1px solid var(--color-border-primary);
+    background: var(--color-surface-primary);
+    color: var(--color-text-primary);
+    border-radius: 8px;
     cursor: pointer;
     font-size: 0.875rem;
+}
+
+.cancelBtn:hover {
+    border-color: var(--color-brand-primary);
 }
 
 .submitBtn {
     padding: 0.5rem 1rem;
     border: none;
-    background: #3b82f6;
-    color: white;
-    border-radius: 4px;
+    background: var(--color-brand-primary);
+    color: #fff;
+    border-radius: 8px;
     cursor: pointer;
     font-size: 0.875rem;
     font-weight: 500;
 }
 
 .submitBtn:disabled {
-    background: #9ca3af;
+    opacity: 0.55;
     cursor: not-allowed;
 }
 
@@ -151,21 +162,38 @@
 
 .lookupBtn {
     padding: 8px 12px;
-    border: none;
-    border-radius: 6px;
-    background: #e2e8f0;
-    color: #475569;
+    border: 1px solid var(--color-border-primary);
+    border-radius: 8px;
+    background: var(--color-surface-secondary, var(--color-surface-primary));
+    color: var(--color-text-primary);
     font-size: 0.9rem;
     font-weight: 500;
     cursor: pointer;
-    transition: all 0.2s;
+    transition:
+        border-color 0.2s,
+        background-color 0.2s;
 }
 
 .lookupBtn:hover:not(:disabled) {
-    background: #cbd5e1;
+    border-color: var(--color-brand-primary);
 }
 
 .lookupBtn:disabled {
     opacity: 0.6;
     cursor: not-allowed;
+}
+
+:global([data-theme='dark']) .modal {
+    box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+:global([data-theme='monochrome']) .modal {
+    box-shadow: none;
+    background: var(--color-surface-primary);
+    border: 1px solid var(--color-border-primary);
+}
+
+:global([data-theme='monochrome']) .submitBtn {
+    background: var(--color-text-primary);
+    color: var(--color-surface-primary);
 }

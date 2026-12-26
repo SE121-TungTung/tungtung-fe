@@ -1,10 +1,25 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { testApi } from '@/lib/test'
 import { TestStatus, type TestCreatePayload } from '@/types/test.types'
 import { useEditTest } from '@/hooks/useEditTest'
 import { useDialog } from '@/hooks/useDialog'
+import {
+    clearBuilderDraftSnapshot,
+    getBuilderDraftKey,
+    loadBuilderDraftSnapshot,
+    saveBuilderDraftSnapshot,
+    useBuilderSaveGuard,
+} from '@/hooks/useBuilderSaveGuard'
 import type { TestBasicInfo } from './builder/types'
+import {
+    applyImportedDraftImages,
+    applyImportedPartAssets,
+    mapImportedSections,
+} from './builder/importMapper'
+import ImportFromFileModal, {
+    type ImportApplyPayload,
+} from './builder/ImportFromFileModal'
 import TestPreviewModal from './builder/TestPreviewModal'
 import TestBuilderForm from './builder/TestBuilderForm'
 import {
@@ -19,7 +34,9 @@ export default function EditTestPage() {
 
     const {
         sections,
+        setSections,
         uploadedFiles,
+        setUploadedFiles,
         loading: loadingTest,
         error: loadError,
         originalTest,
@@ -79,9 +96,14 @@ export default function EditTestPage() {
     const [submittingStatus, setSubmittingStatus] = useState<
         'idle' | 'saving' | 'publishing'
     >('idle')
+    const [savingLabel, setSavingLabel] = useState<string | null>(null)
+    const draftKey = getBuilderDraftKey(testId)
+    const checkedRestoreRef = useRef(false)
+    useBuilderSaveGuard(submittingStatus !== 'idle')
     const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>(
         []
     )
+    const [importModalOpen, setImportModalOpen] = useState(false)
     const [previewOpen, setPreviewOpen] = useState(false)
 
     const [basicInfo, setBasicInfo] = useState<TestBasicInfo>({
@@ -121,8 +143,32 @@ export default function EditTestPage() {
                 startTime: originalTest.startTime || '',
                 endTime: originalTest.endTime || '',
             })
+            if (!checkedRestoreRef.current) {
+                checkedRestoreRef.current = true
+                const saved = loadBuilderDraftSnapshot(draftKey)
+                const serverUpdated = originalTest.updatedAt
+                    ? new Date(originalTest.updatedAt).getTime()
+                    : 0
+                if (
+                    saved &&
+                    (!serverUpdated ||
+                        new Date(saved.savedAt).getTime() > serverUpdated)
+                ) {
+                    void (async () => {
+                        const restore = await confirm(
+                            'Phát hiện bản nháp chưa lưu mới hơn dữ liệu trên máy chủ. Khôi phục bản nháp?'
+                        )
+                        if (restore) {
+                            setBasicInfo(saved.basicInfo)
+                            setSections(saved.sections)
+                        } else {
+                            clearBuilderDraftSnapshot(draftKey)
+                        }
+                    })()
+                }
+            }
         }
-    }, [originalTest])
+    }, [originalTest, confirm, draftKey, setSections])
 
     const handleBasicInfoChange = (data: Partial<TestBasicInfo>) => {
         setBasicInfo((prev) => ({ ...prev, ...data }))
@@ -134,6 +180,48 @@ export default function EditTestPage() {
     }
 
     const isDraft = originalTest?.status === TestStatus.DRAFT
+
+    const buildSavePayload = () => {
+        const activeKeys = new Set<string>()
+        sections.forEach((sec) =>
+            sec.parts.forEach((p) => {
+                if (p.passage?.audio_url?.startsWith('file:'))
+                    activeKeys.add(p.passage.audio_url.replace('file:', ''))
+                if (p.passage?.image_url?.startsWith('file:'))
+                    activeKeys.add(p.passage.image_url.replace('file:', ''))
+                p.question_groups.forEach((g) => {
+                    if (g.image_url?.startsWith('file:'))
+                        activeKeys.add(g.image_url.replace('file:', ''))
+                })
+            })
+        )
+
+        const finalFiles: Record<string, File> = {}
+        Object.entries(uploadedFiles).forEach(([key, file]) => {
+            if (activeKeys.has(key)) {
+                finalFiles[key] = file
+            }
+        })
+
+        const payload: TestCreatePayload = {
+            title: basicInfo.title,
+            description: basicInfo.description || undefined,
+            instructions: basicInfo.instructions || undefined,
+            test_type: basicInfo.testType || undefined,
+            time_limit_minutes: basicInfo.timeLimitMinutes || undefined,
+            passing_score: basicInfo.passingScore,
+            max_attempts: basicInfo.maxAttempts,
+            randomize_questions: basicInfo.randomizeQuestions,
+            show_results_immediately: basicInfo.showResultsImmediately,
+            ai_grading_enabled: basicInfo.aiGradingEnabled,
+            start_time: basicInfo.startTime || undefined,
+            end_time: basicInfo.endTime || undefined,
+            status: originalTest?.status || TestStatus.DRAFT,
+            sections,
+        }
+
+        return { payload, finalFiles }
+    }
 
     const handleUpdate = async () => {
         const validationMode = isDraft ? 'draft' : 'publish'
@@ -149,61 +237,30 @@ export default function EditTestPage() {
         }
         setValidationIssues([])
 
+        saveBuilderDraftSnapshot(draftKey, basicInfo, sections)
         setSubmittingStatus('saving')
         try {
-            const activeKeys = new Set<string>()
-            sections.forEach((s) =>
-                s.parts.forEach((p) => {
-                    if (p.passage?.audio_url?.startsWith('file:'))
-                        activeKeys.add(p.passage.audio_url.replace('file:', ''))
-                    if (p.passage?.image_url?.startsWith('file:'))
-                        activeKeys.add(p.passage.image_url.replace('file:', ''))
-                })
+            const { payload, finalFiles } = buildSavePayload()
+            const fileCount = Object.keys(finalFiles).length
+            setSavingLabel(
+                fileCount > 0
+                    ? `Đang tải ${fileCount} tệp lên...`
+                    : 'Đang lưu cấu trúc đề...'
             )
-
-            const finalFiles: Record<string, File> = {}
-            Object.entries(uploadedFiles).forEach(([key, file]) => {
-                if (activeKeys.has(key)) {
-                    finalFiles[key] = file
-                }
-            })
-
-            const payload: TestCreatePayload = {
-                title: basicInfo.title,
-                description: basicInfo.description || undefined,
-                instructions: basicInfo.instructions || undefined,
-                test_type: basicInfo.testType || undefined,
-                time_limit_minutes: basicInfo.timeLimitMinutes || undefined,
-                passing_score: basicInfo.passingScore,
-                max_attempts: basicInfo.maxAttempts,
-                randomize_questions: basicInfo.randomizeQuestions,
-                show_results_immediately: basicInfo.showResultsImmediately,
-                ai_grading_enabled: basicInfo.aiGradingEnabled,
-                start_time: basicInfo.startTime || undefined,
-                end_time: basicInfo.endTime || undefined,
-                status: originalTest?.status || TestStatus.DRAFT,
-                sections,
-            }
-
             await testApi.updateTest(testId!, payload, finalFiles)
+            clearBuilderDraftSnapshot(draftKey)
+            setSavingLabel('Đã lưu')
             alert('Cập nhật bài thi thành công!')
             navigate(`/teacher/tests/${testId}/view`)
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to update test:', error)
-            if (error.response?.data?.detail) {
-                const detail = error.response.data.detail
-                if (Array.isArray(detail)) {
-                    const messages = detail
-                        .map((err) => `${err.loc.join('.')}: ${err.msg}`)
-                        .join('\n')
-                    alert(`Validation errors:\n${messages}`)
-                } else {
-                    alert(`Error: ${detail}`)
-                }
-            } else {
-                alert(error.message || 'Cập nhật bài thi thất bại')
-            }
+            alert(
+                error instanceof Error
+                    ? error.message
+                    : 'Cập nhật bài thi thất bại'
+            )
         } finally {
+            setSavingLabel(null)
             setSubmittingStatus('idle')
         }
     }
@@ -222,23 +279,80 @@ export default function EditTestPage() {
         setValidationIssues([])
 
         const confirmed = await confirm(
-            'Bạn có chắc muốn xuất bản bài thi này?'
+            'Hệ thống sẽ lưu các thay đổi mới nhất rồi xuất bản bài thi. Tiếp tục?'
         )
         if (!confirmed) {
             return
         }
 
+        saveBuilderDraftSnapshot(draftKey, basicInfo, sections)
         setSubmittingStatus('publishing')
         try {
+            // Save pending form edits first so nothing is lost on publish
+            const { payload, finalFiles } = buildSavePayload()
+            const fileCount = Object.keys(finalFiles).length
+            setSavingLabel(
+                fileCount > 0
+                    ? `Đang tải ${fileCount} tệp lên...`
+                    : 'Đang lưu cấu trúc đề...'
+            )
+            await testApi.updateTest(testId!, payload, finalFiles)
+            setSavingLabel('Đang xuất bản...')
             await testApi.publishTest(testId!)
-            alert('Đã xuất bản bài thi!')
+            clearBuilderDraftSnapshot(draftKey)
+            setSavingLabel('Đã lưu')
+            alert('Đã lưu và xuất bản bài thi!')
             navigate(`/teacher/tests/${testId}/view`)
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to publish test:', error)
-            alert(error.message || 'Xuất bản thất bại')
+            alert(error instanceof Error ? error.message : 'Xuất bản thất bại')
         } finally {
+            setSavingLabel(null)
             setSubmittingStatus('idle')
         }
+    }
+
+    const handleApplyImport = async ({
+        draft,
+        mode,
+        imageAssignments,
+        partAssets,
+    }: ImportApplyPayload) => {
+        const mapped = mapImportedSections(draft.sections ?? [])
+        const imageFiles = await applyImportedDraftImages(
+            draft,
+            mapped,
+            imageAssignments,
+            getFileKey
+        )
+        const partAssetFiles = applyImportedPartAssets(
+            mapped,
+            partAssets ?? {},
+            getFileKey
+        )
+        const newFiles = { ...imageFiles, ...partAssetFiles }
+
+        if (mode === 'replace') {
+            setSections(mapped)
+            setUploadedFiles(newFiles)
+            setBasicInfo((prev) => ({
+                ...prev,
+                title: draft.title || prev.title,
+                description: draft.description || prev.description,
+                instructions: draft.instructions || prev.instructions,
+                timeLimitMinutes:
+                    draft.time_limit_minutes ?? prev.timeLimitMinutes,
+            }))
+        } else {
+            setSections((prev) =>
+                [...prev, ...mapped].map((sec, idx) => ({
+                    ...sec,
+                    order_number: idx + 1,
+                }))
+            )
+            setUploadedFiles((prev) => ({ ...prev, ...newFiles }))
+        }
+        setValidationIssues([])
     }
 
     if (!testId) {
@@ -256,8 +370,10 @@ export default function EditTestPage() {
                 uploadedFiles={uploadedFiles}
                 actions={actions}
                 submittingStatus={submittingStatus}
+                savingLabel={savingLabel}
                 onSubmitSave={() => void handleUpdate()}
                 onSubmitPublish={() => void handlePublish()}
+                onOpenImportModal={() => setImportModalOpen(true)}
                 onOpenPreview={() => setPreviewOpen(true)}
                 onCancel={() => navigate(`/teacher/tests/${testId}/view`)}
                 validationIssues={validationIssues}
@@ -265,6 +381,12 @@ export default function EditTestPage() {
                 isDraft={isDraft}
                 loading={loadingTest}
                 loadError={loadError}
+            />
+
+            <ImportFromFileModal
+                isOpen={importModalOpen}
+                onClose={() => setImportModalOpen(false)}
+                onApply={(payload) => void handleApplyImport(payload)}
             />
 
             <TestPreviewModal

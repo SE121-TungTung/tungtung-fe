@@ -9,6 +9,7 @@ interface TestNavigatorProps {
     sections: TestSectionCreatePayload[]
     activeTarget?: string
     errorTargetIds?: Set<string>
+    warningTargetIds?: Set<string>
     allExpanded?: boolean
     onToggleAll?: (expand: boolean) => void
     onNavigate: (
@@ -22,6 +23,7 @@ export default function TestNavigator({
     sections,
     activeTarget,
     errorTargetIds,
+    warningTargetIds,
     allExpanded = false,
     onToggleAll,
     onNavigate,
@@ -54,6 +56,24 @@ export default function TestNavigator({
         if (!errorTargetIds || errorTargetIds.size === 0) return false
         const prefix = `section-${sIndex}-part-${pIndex}`
         for (const id of errorTargetIds) {
+            if (id === prefix || id.startsWith(`${prefix}-`)) return true
+        }
+        return false
+    }
+
+    const sectionHasWarning = (sIndex: number) => {
+        if (!warningTargetIds || warningTargetIds.size === 0) return false
+        const prefix = `section-${sIndex}`
+        for (const id of warningTargetIds) {
+            if (id === prefix || id.startsWith(`${prefix}-`)) return true
+        }
+        return false
+    }
+
+    const partHasWarning = (sIndex: number, pIndex: number) => {
+        if (!warningTargetIds || warningTargetIds.size === 0) return false
+        const prefix = `section-${sIndex}-part-${pIndex}`
+        for (const id of warningTargetIds) {
             if (id === prefix || id.startsWith(`${prefix}-`)) return true
         }
         return false
@@ -93,6 +113,8 @@ export default function TestNavigator({
                             const sId = `section-${sIndex}`
                             const isSecActive = activeTarget === sId
                             const sHasErr = sectionHasError(sIndex)
+                            const sHasWarn =
+                                !sHasErr && sectionHasWarning(sIndex)
                             const sCount = countSectionQuestions(section)
 
                             return (
@@ -118,6 +140,12 @@ export default function TestNavigator({
                                                 title="Có lỗi cần sửa"
                                             />
                                         )}
+                                        {sHasWarn && (
+                                            <span
+                                                className={s.warningDot}
+                                                title="Có mục cần rà soát"
+                                            />
+                                        )}
                                         <span className={s.countPill}>
                                             {sCount}
                                         </span>
@@ -132,6 +160,12 @@ export default function TestNavigator({
                                                         activeTarget === pId
                                                     const pHasErr =
                                                         partHasError(
+                                                            sIndex,
+                                                            pIndex
+                                                        )
+                                                    const pHasWarn =
+                                                        !pHasErr &&
+                                                        partHasWarning(
                                                             sIndex,
                                                             pIndex
                                                         )
@@ -172,6 +206,14 @@ export default function TestNavigator({
                                                                         s.errorDot
                                                                     }
                                                                     title="Có lỗi cần sửa"
+                                                                />
+                                                            )}
+                                                            {pHasWarn && (
+                                                                <span
+                                                                    className={
+                                                                        s.warningDot
+                                                                    }
+                                                                    title="Có mục cần rà soát"
                                                                 />
                                                             )}
                                                             <span

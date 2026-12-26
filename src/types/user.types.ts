@@ -149,9 +149,18 @@ export interface StudentOverviewStats {
 export interface TeacherOverviewStats {
     role: 'teacher'
     active_classes: number
+    upcoming_classes?: number
+    completed_classes?: number
     total_students: number
     sessions_today: number
     pending_grading_count: number
+    latest_kpi_score?: number | null
+    latest_kpi_status?: string | null
+    latest_kpi_period?: string | null
+    latest_kpi_bonus?: number | null
+    latest_salary_net?: number | null
+    latest_salary_status?: string | null
+    latest_salary_period?: string | null
 }
 
 export interface AdminOverviewStats {
@@ -199,6 +208,7 @@ export interface MyClass {
     start_date: string
     end_date: string
     status: string
+    effective_status?: string | null
     max_students: number
     current_students: number
     teacher?: MyClassUser

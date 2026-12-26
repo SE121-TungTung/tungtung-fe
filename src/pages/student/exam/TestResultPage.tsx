@@ -45,6 +45,7 @@ export default function TestResultPage() {
     const [result, setResult] = useState<AttemptDetail | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
+    const [retryingAi, setRetryingAi] = useState(false)
 
     const [selectedSkill, setSelectedSkill] = useState<ResultSkill | null>(null)
     const [questionIndexBySkill, setQuestionIndexBySkill] = useState<
@@ -85,6 +86,73 @@ export default function TestResultPage() {
         }
         loadResults()
     }, [attemptId, loadResults])
+
+    // Auto-poll async AI grading status every 3s while queued or grading
+    useEffect(() => {
+        if (!attemptId || !result) return
+        const aiStatus = result.aiGradingStatus
+        if (aiStatus !== 'queued' && aiStatus !== 'grading') return
+
+        let cancelled = false
+        const interval = window.setInterval(async () => {
+            try {
+                const statusRes =
+                    await testApi.getAttemptGradingStatus(attemptId)
+                if (cancelled) return
+                setResult((prev) =>
+                    prev
+                        ? {
+                              ...prev,
+                              aiGradingStatus: statusRes.ai_grading_status,
+                              aiGradingError: statusRes.ai_grading_error,
+                              aiGradingProgress: statusRes.ai_grading_progress,
+                          }
+                        : prev
+                )
+                if (
+                    statusRes.ai_grading_status === 'completed' ||
+                    statusRes.ai_grading_status === 'partial' ||
+                    statusRes.ai_grading_status === 'failed'
+                ) {
+                    window.clearInterval(interval)
+                    await loadResults()
+                }
+            } catch {
+                // Keep polling silently on transient network glitches
+            }
+        }, 3000)
+
+        return () => {
+            cancelled = true
+            window.clearInterval(interval)
+        }
+    }, [attemptId, result?.aiGradingStatus, loadResults])
+
+    const handleRetryAiGrading = useCallback(async () => {
+        if (!attemptId || retryingAi) return
+        setRetryingAi(true)
+        try {
+            const statusRes = await testApi.retryAttemptAiGrading(attemptId)
+            setResult((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          aiGradingStatus: statusRes.ai_grading_status,
+                          aiGradingError: statusRes.ai_grading_error,
+                          aiGradingProgress: statusRes.ai_grading_progress,
+                      }
+                    : prev
+            )
+        } catch (err: unknown) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể kích hoạt chấm lại bằng AI.'
+            )
+        } finally {
+            setRetryingAi(false)
+        }
+    }, [attemptId, retryingAi])
 
     const groupedBySkill = useMemo(() => {
         return groupDetailsBySkill(result?.details ?? [])
@@ -463,16 +531,85 @@ export default function TestResultPage() {
                     </div>
                 )}
 
-                {isPending && !isAutoGraded && (
-                    <div className={s.pendingGlassBanner}>
+                {(result.aiGradingStatus === 'queued' ||
+                    result.aiGradingStatus === 'grading') && (
+                    <div
+                        className={s.pendingGlassBanner}
+                        role="status"
+                        aria-live="polite"
+                    >
                         <ClockIcon size={18} />
-                        <p>
-                            Bài thi của bạn đã được nộp và đang chờ giảng viên
-                            thẩm định điểm chính thức. Điểm AI bên dưới mang
-                            tính tham khảo sơ bộ.
-                        </p>
+                        <div style={{ flex: 1 }}>
+                            <p style={{ margin: 0, fontWeight: 500 }}>
+                                AI đang chấm phân tích 4 tiêu chí &amp; nhận xét
+                                chi tiết
+                                {result.aiGradingProgress &&
+                                result.aiGradingProgress.total > 0
+                                    ? ` (${result.aiGradingProgress.completed}/${result.aiGradingProgress.total} câu đã xong)`
+                                    : '...'}
+                            </p>
+                            <p
+                                style={{
+                                    margin: '4px 0 0',
+                                    fontSize: 12.5,
+                                    opacity: 0.85,
+                                }}
+                            >
+                                Trang sẽ tự động cập nhật ngay khi có kết quả,
+                                bạn không cần tải lại trang.
+                            </p>
+                        </div>
                     </div>
                 )}
+
+                {(result.aiGradingStatus === 'failed' ||
+                    result.aiGradingStatus === 'partial') && (
+                    <div className={s.pendingGlassBanner} role="alert">
+                        <AlertCircleIcon size={18} />
+                        <div style={{ flex: 1 }}>
+                            <p style={{ margin: 0, fontWeight: 500 }}>
+                                {result.aiGradingStatus === 'partial'
+                                    ? 'Một số câu hỏi chưa hoàn tất chấm AI.'
+                                    : 'Hệ thống chấm AI tạm thời gián đoạn.'}
+                            </p>
+                            {result.aiGradingError && (
+                                <p
+                                    style={{
+                                        margin: '4px 0 0',
+                                        fontSize: 12.5,
+                                        opacity: 0.85,
+                                    }}
+                                >
+                                    {result.aiGradingError}
+                                </p>
+                            )}
+                        </div>
+                        <ButtonPrimary
+                            size="sm"
+                            loading={retryingAi}
+                            loadingText="Đang xếp hàng..."
+                            onClick={() => void handleRetryAiGrading()}
+                        >
+                            Chấm lại bằng AI
+                        </ButtonPrimary>
+                    </div>
+                )}
+
+                {isPending &&
+                    !isAutoGraded &&
+                    result.aiGradingStatus !== 'queued' &&
+                    result.aiGradingStatus !== 'grading' &&
+                    result.aiGradingStatus !== 'failed' &&
+                    result.aiGradingStatus !== 'partial' && (
+                        <div className={s.pendingGlassBanner}>
+                            <ClockIcon size={18} />
+                            <p>
+                                Bài thi của bạn đã được nộp và đang chờ giảng
+                                viên thẩm định điểm chính thức. Điểm AI bên dưới
+                                mang tính tham khảo sơ bộ.
+                            </p>
+                        </div>
+                    )}
 
                 {result.teacherFeedback &&
                     (activeSkill === 'reading' ||

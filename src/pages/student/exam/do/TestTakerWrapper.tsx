@@ -104,6 +104,7 @@ export default function TestTakerWrapper() {
             if (attemptId) {
                 localStorage.removeItem(`speakingResults_${attemptId}`)
                 localStorage.removeItem(`speakingUploads_${attemptId}`)
+                localStorage.removeItem(`listeningFinished_${attemptId}`)
             }
             markNavigationAllowed()
             setTestFinished(true)
@@ -111,13 +112,70 @@ export default function TestTakerWrapper() {
         },
     })
 
+    const handleTimeoutSubmit = useCallback(async () => {
+        saveAnswersNow()
+        const hasSpeaking = sections.some(
+            (sec) => sec.skillArea === SkillArea.SPEAKING
+        )
+        if (hasSpeaking && !speakingResults && attemptId) {
+            try {
+                const rawUploads = localStorage.getItem(
+                    `speakingUploads_${attemptId}`
+                )
+                if (rawUploads) {
+                    const parsed = JSON.parse(rawUploads) as Record<
+                        string,
+                        {
+                            status?: string
+                            file?: {
+                                fileUploadId?: string
+                                durationSeconds?: number
+                            }
+                        }
+                    >
+                    const responses = Object.entries(parsed)
+                        .filter(
+                            ([, entry]) =>
+                                entry?.status === 'uploaded' &&
+                                entry?.file?.fileUploadId
+                        )
+                        .map(([questionId, entry]) => ({
+                            questionId,
+                            fileUploadId: entry.file!.fileUploadId!,
+                            durationSeconds: entry.file?.durationSeconds,
+                            flaggedForReview: false,
+                        }))
+                    if (responses.length > 0) {
+                        await testApi.batchSubmitSpeaking(attemptId, {
+                            responses,
+                        })
+                    }
+                }
+            } catch (err) {
+                console.error(
+                    'Failed to auto-submit speaking recordings on timeout:',
+                    err
+                )
+            }
+        }
+        markNavigationAllowed()
+        setTestFinished(true)
+        await submit(answers)
+    }, [
+        answers,
+        attemptId,
+        markNavigationAllowed,
+        saveAnswersNow,
+        sections,
+        speakingResults,
+        submit,
+    ])
+
     const { timeLeft, formattedTime, isLowTime } = useTestTimer({
         startTime,
         timeLimitMinutes: test?.timeLimitMinutes || null,
         onTimeout: () => {
-            markNavigationAllowed()
-            setTestFinished(true)
-            submit(answers)
+            void handleTimeoutSubmit()
         },
         enabled: !!startTime && !testFinished && !isSubmitting,
     })
@@ -353,6 +411,7 @@ export default function TestTakerWrapper() {
                         {...commonProps}
                         clearHighlightsRef={clearHighlightsRef}
                         partIndex={currentPartIndex}
+                        isExamMode={isStrictExam}
                     />
                 )
 

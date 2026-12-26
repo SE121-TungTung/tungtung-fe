@@ -70,6 +70,102 @@ export enum AttemptStatus {
     EXPIRED = 'expired',
 }
 
+export type AIGradingStatus =
+    | 'none'
+    | 'queued'
+    | 'grading'
+    | 'completed'
+    | 'partial'
+    | 'failed'
+
+export interface AIGradingProgress {
+    total: number
+    completed: number
+    failed: number
+    stage: string
+}
+
+export interface AttemptSkillBands {
+    reading?: number | null
+    listening?: number | null
+    writing_ai?: number | null
+    writing_teacher?: number | null
+    speaking_ai?: number | null
+    speaking_teacher?: number | null
+    [key: string]: number | null | undefined
+}
+
+export interface AttemptGradingStatusResponse {
+    attempt_id: string
+    status: string
+    ai_grading_status: AIGradingStatus
+    ai_grading_error: string | null
+    ai_grading_progress: AIGradingProgress | null
+    band_score: number | null
+    ai_band_score: number | null
+    teacher_band_score: number | null
+    skill_bands: AttemptSkillBands | null
+    graded_at: string | null
+}
+
+export interface CalibrationPairMetrics {
+    sample_count: number
+    ai_mean: number | null
+    teacher_mean: number | null
+    mae: number | null
+    rmse: number | null
+    mean_signed_bias: number | null
+    exact_agreement_rate: number | null
+    within_half_band_rate: number | null
+    within_one_band_rate: number | null
+    pearson_r: number | null
+    qwk: number | null
+}
+
+export interface CalibrationCriterionMetric extends CalibrationPairMetrics {
+    criterion_key: string
+    label: string
+}
+
+export interface CalibrationDeltaBucket {
+    bucket: string
+    count: number
+}
+
+export interface CalibrationOutlierItem {
+    attempt_id: string
+    test_id: string
+    test_title: string
+    question_id: string
+    student_name: string
+    skill: 'writing' | 'speaking'
+    question_type: string
+    ai_band: number
+    teacher_band: number
+    delta: number
+    graded_at: string | null
+}
+
+export interface CalibrationRecordItem extends CalibrationOutlierItem {
+    ai_rubric: Record<string, number>
+    teacher_rubric: Record<string, number>
+}
+
+export interface AiTeacherCalibrationResponse {
+    overall: CalibrationPairMetrics
+    by_skill: {
+        writing: CalibrationPairMetrics
+        speaking: CalibrationPairMetrics
+    }
+    by_criterion: {
+        writing: CalibrationCriterionMetric[]
+        speaking: CalibrationCriterionMetric[]
+    }
+    delta_distribution: CalibrationDeltaBucket[]
+    outliers: CalibrationOutlierItem[]
+    records: CalibrationRecordItem[]
+}
+
 export enum ContentStatus {
     DRAFT = 'draft',
     ACTIVE = 'active',
@@ -427,10 +523,39 @@ export interface QuestionGroupMetadata {
     [key: string]: unknown
 }
 
+export type AiReviewFlag =
+    | 'MISSING_ANSWER'
+    | 'MISSING_VISUAL'
+    | 'MISSING_OPTIONS'
+    | 'TYPE_UNCERTAIN'
+    | 'LOW_CONFIDENCE'
+    | 'NUMBERING_GAP'
+
+export interface SampleAnswerMetadata {
+    text: string
+    band?: number | null
+    outline?: string[]
+    key_vocabulary?: string[]
+    word_count?: number | null
+    generated_at?: string | null
+}
+
+export interface AiReviewMeta {
+    confidence?: number | null
+    answer_source?: 'from_document' | 'ai_inferred' | 'missing' | 'subjective'
+    review_flags?: AiReviewFlag[]
+    flag_details?: string[]
+    suggested_answer?: string | null
+    evidence_quote?: string | null
+    reasoning?: string | null
+    reviewed?: boolean
+}
+
 export interface QuestionExtraMetadata {
     structured_explanation?: DetailedQuestionExplanation | null
+    ai_review_meta?: AiReviewMeta | null
     word_limit?: string
-    sample_answer?: string
+    sample_answer?: string | SampleAnswerMetadata | null
     sample_notes?: string
     writing_prompt_type?: string
     min_words?: number
@@ -554,8 +679,14 @@ export interface BackendAttemptDetailResponse {
     total_score: number | null
     percentage_score: number | null
     band_score: number | null
+    ai_band_score?: number | null
+    teacher_band_score?: number | null
+    skill_bands?: AttemptSkillBands | null
     passed: boolean | null
     status: string
+    ai_grading_status?: AIGradingStatus
+    ai_grading_error?: string | null
+    ai_grading_progress?: AIGradingProgress | null
 
     graded_by: string | null
     graded_at: string | null
@@ -998,8 +1129,14 @@ export interface AttemptDetail {
     totalScore: number | null
     percentageScore: number | null
     bandScore: number | null
+    aiBandScore?: number | null
+    teacherBandScore?: number | null
+    skillBands?: AttemptSkillBands | null
     passed: boolean | null
     status: AttemptStatus
+    aiGradingStatus?: AIGradingStatus
+    aiGradingError?: string | null
+    aiGradingProgress?: AIGradingProgress | null
 
     gradedBy: string | null
     gradedAt: string | null

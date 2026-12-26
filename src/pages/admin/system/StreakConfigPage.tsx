@@ -13,6 +13,7 @@ import Card from '@/components/common/card/Card'
 import TabMenu, { type TabItem } from '@/components/common/menu/TabMenu'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import { Modal } from '@/components/core/Modal'
 import { UserAvatar } from '@/components/common/avatar'
 import { StatusBadge } from '@/components/common/typography/StatusBadge'
@@ -306,7 +307,11 @@ export default function StreakConfigPage() {
                         </div>
 
                         {configLoading ? (
-                            <p className={s.mutedText}>Đang tải cấu hình...</p>
+                            <AdminLoadingSkeleton
+                                variant="form"
+                                rows={4}
+                                bare
+                            />
                         ) : (
                             <div className={s.rulesList}>
                                 {rules.map((rule, idx) => (
@@ -482,7 +487,7 @@ export default function StreakConfigPage() {
                     </div>
 
                     {tiersLoading ? (
-                        <p className={s.mutedText}>Đang tải danh sách...</p>
+                        <AdminLoadingSkeleton variant="cards" rows={4} />
                     ) : (
                         <div className={s.tiersGrid}>
                             {tiers.map((tier) => (
@@ -568,9 +573,7 @@ export default function StreakConfigPage() {
             {activeTab === 'overview' && (
                 <div className={s.tabBody}>
                     {overviewLoading || !overviewData ? (
-                        <p className={s.mutedText}>
-                            Đang tổng hợp dữ liệu toàn trung tâm...
-                        </p>
+                        <AdminLoadingSkeleton variant="cards" rows={4} />
                     ) : (
                         <>
                             <div className={s.kpiGrid}>

@@ -13,6 +13,7 @@ import {
     useUpdateKpiTemplate,
 } from '@/hooks/domain/useKpi'
 import { Modal } from '@/components/core/Modal'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import type {
     KPITemplateListItem,
     KPITemplateCreate,
@@ -183,7 +184,7 @@ export default function AdminKpiTemplatePage() {
                 </div>
 
                 {isLoading ? (
-                    <div>Đang tải...</div>
+                    <AdminLoadingSkeleton variant="cards" rows={4} />
                 ) : !templates || templates.length === 0 ? (
                     <EmptyState
                         title="Chưa có template"

@@ -11,6 +11,8 @@ import {
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import { PassageViewer } from '@/components/feature/exams/MediaViewers/PassageViewer'
 import { AudioPlayer } from '@/components/feature/exams/AudioPlayer'
+import TableCompletionGroup from '@/components/feature/exams/TableCompletionGroup'
+import { parseMarkdownTableInstructions } from '@/components/feature/exams/tableCompletionParser'
 import {
     UniversalQuestionRenderer,
     type EnhancedQuestionGroup,
@@ -152,8 +154,8 @@ export default function TestPreviewModal({
     const isListening = currentSection?.skill_area === SkillArea.LISTENING
     const hasLeftPane = Boolean(
         previewPassage?.textContent ||
-        previewPassage?.audioUrl ||
-        previewPassage?.imageUrl
+            previewPassage?.audioUrl ||
+            previewPassage?.imageUrl
     )
 
     return (
@@ -232,6 +234,7 @@ export default function TestPreviewModal({
                 </div>
             ) : (
                 <div
+                    data-theme="light"
                     className={`${s.body} ${!hasLeftPane ? s.bodySingle : ''}`}
                 >
                     {hasLeftPane && (
@@ -283,20 +286,27 @@ export default function TestPreviewModal({
                                         QuestionType.SPEAKING_PART_2 ||
                                     grp.questionType ===
                                         QuestionType.SPEAKING_PART_3
+                                const parsedTable =
+                                    parseMarkdownTableInstructions(
+                                        grp.instructions
+                                    )
+                                const displayedInstructions = parsedTable
+                                    ? parsedTable.proseInstructions
+                                    : grp.instructions
 
                                 return (
                                     <div key={grp.id} className={s.groupCard}>
                                         <h3 className={s.groupTitle}>
                                             {grp.name}
                                         </h3>
-                                        {grp.instructions && (
+                                        {displayedInstructions && (
                                             <div
                                                 className={s.groupInstructions}
                                             >
                                                 <ReactMarkdown
                                                     remarkPlugins={[remarkGfm]}
                                                 >
-                                                    {grp.instructions}
+                                                    {displayedInstructions}
                                                 </ReactMarkdown>
                                             </div>
                                         )}
@@ -308,18 +318,33 @@ export default function TestPreviewModal({
                                             />
                                         )}
 
-                                        <UniversalQuestionRenderer
-                                            group={grp}
-                                            answers={answers}
-                                            onAnswerChange={(qid, val) =>
-                                                setAnswers((prev) => ({
-                                                    ...prev,
-                                                    [qid]: val,
-                                                }))
-                                            }
-                                            registerRef={() => {}}
-                                            attemptId="preview"
-                                        />
+                                        {parsedTable ? (
+                                            <TableCompletionGroup
+                                                table={parsedTable}
+                                                group={grp}
+                                                answers={answers}
+                                                onAnswerChange={(qid, val) =>
+                                                    setAnswers((prev) => ({
+                                                        ...prev,
+                                                        [qid]: val,
+                                                    }))
+                                                }
+                                                registerRef={() => {}}
+                                            />
+                                        ) : (
+                                            <UniversalQuestionRenderer
+                                                group={grp}
+                                                answers={answers}
+                                                onAnswerChange={(qid, val) =>
+                                                    setAnswers((prev) => ({
+                                                        ...prev,
+                                                        [qid]: val,
+                                                    }))
+                                                }
+                                                registerRef={() => {}}
+                                                attemptId="preview"
+                                            />
+                                        )}
 
                                         {showAnswers &&
                                             !isSubjective &&
