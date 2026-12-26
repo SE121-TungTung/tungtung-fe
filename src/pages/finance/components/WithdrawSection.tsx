@@ -64,8 +64,10 @@ export function WithdrawSection({ balance }: WithdrawSectionProps) {
                     setBankAccount('')
                     setBankAccountName('')
                 },
-                onError: (err: any) => {
-                    alert(err.message || 'Có lỗi xảy ra', 'Lỗi')
+                onError: (err: unknown) => {
+                    const msg =
+                        err instanceof Error ? err.message : 'Có lỗi xảy ra'
+                    alert(msg, 'Lỗi')
                 },
             }
         )

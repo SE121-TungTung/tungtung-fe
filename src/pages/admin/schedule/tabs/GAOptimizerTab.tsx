@@ -8,6 +8,7 @@ import RoomGridView from '@/components/feature/schedule/views/RoomGridView'
 import ScheduleListView from '@/components/feature/schedule/views/ScheduleListView'
 import Card from '@/components/common/card/Card'
 import InputField from '@/components/common/input/InputField'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -889,12 +890,12 @@ export default function GAOptimizerTab() {
                                 }}
                             >
                                 {loadingClasses ? (
-                                    <div
-                                        style={{
-                                            color: 'var(--color-text-muted)',
-                                        }}
-                                    >
-                                        Đang tải...
+                                    <div style={{ gridColumn: '1 / -1' }}>
+                                        <AdminLoadingSkeleton
+                                            variant="form"
+                                            rows={3}
+                                            bare
+                                        />
                                     </div>
                                 ) : (
                                     classesData?.items?.map((cls: any) => (
@@ -1381,7 +1382,8 @@ export default function GAOptimizerTab() {
                                 }}
                             >
                                 <strong>
-                                    ⚠ {runDetail.data.conflicts.length} xung đột
+                                    ⚠ {runDetail.data.conflicts.length} xung
+                                    đột
                                 </strong>
                                 <div style={{ fontSize: 13, marginTop: 4 }}>
                                     Hệ thống phát hiện{' '}

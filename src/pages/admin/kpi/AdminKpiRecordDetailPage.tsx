@@ -3,6 +3,7 @@ import s from '../users/UserManagementPage.module.css'
 import kpiS from './AdminKpiOverviewPage.module.css'
 import { useParams, useNavigate } from 'react-router-dom'
 import { KpiBreakdownCard } from '@/components/common/card/KpiBreakdownCard'
+import PageSkeleton from '@/components/core/PageSkeleton'
 import {
     useKpiRecordDetail,
     useCalculateRecord,
@@ -115,7 +116,7 @@ export default function AdminKpiRecordDetailPage() {
                 </div>
 
                 {isLoading ? (
-                    <div>Đang tải thông tin KPI...</div>
+                    <PageSkeleton />
                 ) : record ? (
                     <div
                         style={{

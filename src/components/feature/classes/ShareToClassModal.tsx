@@ -55,6 +55,13 @@ export function ShareToClassModal({
         enabled: isOpen,
     })
 
+    const shareableClasses = myClasses.filter((cls) => {
+        const st = String(
+            cls.effective_status ?? cls.status ?? ''
+        ).toLowerCase()
+        return st !== 'completed' && st !== 'cancelled'
+    })
+
     if (!isOpen) return null
 
     const toggleClass = (classId: string) => {
@@ -143,12 +150,13 @@ export function ShareToClassModal({
                             <div className={s.emptyText}>
                                 Đang tải danh sách lớp...
                             </div>
-                        ) : myClasses.length === 0 ? (
+                        ) : shareableClasses.length === 0 ? (
                             <div className={s.emptyText}>
-                                Bạn chưa phụ trách lớp học nào.
+                                Không có lớp đang dạy hoặc sắp diễn ra để chia
+                                sẻ.
                             </div>
                         ) : (
-                            myClasses.map((cls) => (
+                            shareableClasses.map((cls) => (
                                 <label key={cls.id} className={s.classOption}>
                                     <input
                                         type="checkbox"

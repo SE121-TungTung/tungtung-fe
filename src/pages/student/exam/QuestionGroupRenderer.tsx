@@ -33,10 +33,8 @@ export interface EnhancedQuestion extends Question {
     globalNumber: number
 }
 
-export interface EnhancedQuestionGroup extends Omit<
-    QuestionGroup,
-    'questions'
-> {
+export interface EnhancedQuestionGroup
+    extends Omit<QuestionGroup, 'questions'> {
     questions: EnhancedQuestion[]
 }
 
@@ -180,6 +178,7 @@ export const UniversalQuestionRenderer =
                             (opts2[idx]?.key || String.fromCharCode(65 + idx))
                     )
                 const isChooseTwoPrompt =
+                    Boolean(group.metadata?.allow_multiple) ||
                     /choose\s+two/i.test(group.instructions || '') ||
                     /\((?:first|second)\s+choice/i.test(
                         firstQ.questionText || ''

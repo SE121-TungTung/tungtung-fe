@@ -14,6 +14,7 @@ export interface ScheduleTodayCardProps {
     mode?: 'light' | 'dark'
     controls?: React.ReactNode
     isLoading?: boolean
+    emptyText?: string
 }
 
 export default function ScheduleTodayCard({
@@ -23,6 +24,7 @@ export default function ScheduleTodayCard({
     mode = 'light',
     controls,
     isLoading = false,
+    emptyText = 'Hôm nay bạn không có lịch học.',
 }: ScheduleTodayCardProps) {
     const hasSessions = sessions.length > 0
     const isAllCheckedIn =
@@ -70,9 +72,7 @@ export default function ScheduleTodayCard({
                         />
                     </div>
                 ) : sessions.length === 0 ? (
-                    <div className={s.empty}>
-                        Hôm nay bạn không có lịch học.
-                    </div>
+                    <div className={s.empty}>{emptyText}</div>
                 ) : (
                     <div className={s.grid}>
                         {sessions.map((x) => (

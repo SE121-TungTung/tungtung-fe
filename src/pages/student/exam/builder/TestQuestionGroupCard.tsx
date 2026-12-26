@@ -630,6 +630,7 @@ export default function TestQuestionGroupCard({
                         skillArea={skillArea}
                         passageTitle={passageTitle}
                         passageContent={passageContent}
+                        partImageUrl={partImageUrl}
                         selectedPassageSnippet={selectedPassageSnippet}
                         mode={mode}
                         groupOptions={groupOptions}

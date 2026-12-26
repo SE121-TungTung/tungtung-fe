@@ -2,8 +2,10 @@ import { useEffect, useState, type SyntheticEvent } from 'react'
 import CollapsibleCard from '@/components/common/card/CollapsibleCard'
 import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import { useDialog } from '@/hooks/useDialog'
+import { testApi } from '@/lib/test'
 import {
     SkillArea,
     DifficultyLevel,
@@ -65,6 +67,12 @@ export default function TestPartCard({
         useState<SelectedPassageSnippet | null>(null)
     const [audioPreviewUrl, setAudioPreviewUrl] = useState<string | null>(null)
     const [imagePreviewUrl, setImagePreviewUrl] = useState<string | null>(null)
+    const [transcribing, setTranscribing] = useState(false)
+    const [suggestingTranscript, setSuggestingTranscript] = useState(false)
+    const [listeningNotice, setListeningNotice] = useState<string | null>(null)
+
+    const isObjectiveSkill =
+        skillArea === SkillArea.READING || skillArea === SkillArea.LISTENING
 
     const partId = `section-${sIndex}-part-${pIndex}`
     const audioKey = actions.getFileKey(part.id ?? '', 'audio')
@@ -128,6 +136,103 @@ export default function TestPartCard({
         )
         if (snippet) {
             setSelectedSnippet(snippet)
+        }
+    }
+
+    const handleTranscribeAudio = async () => {
+        const audioUrl = (part.passage?.audio_url || '').trim()
+        if (!audioFile && !audioUrl.startsWith('http')) {
+            setListeningNotice(
+                'Vui lòng chọn file audio hoặc nhập URL âm thanh http(s) trước.'
+            )
+            return
+        }
+        setListeningNotice(null)
+        setTranscribing(true)
+        try {
+            const res = audioFile
+                ? await testApi.transcribeListeningAudio({ file: audioFile })
+                : await testApi.transcribeListeningAudio({ audioUrl })
+            actions.updatePartPassage(sIndex, pIndex, {
+                text_content: res.transcript,
+            })
+            setListeningNotice('Đã tạo transcript từ audio thành công.')
+        } catch (err) {
+            setListeningNotice(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tạo transcript từ audio.'
+            )
+        } finally {
+            setTranscribing(false)
+        }
+    }
+
+    const handleSuggestFromTranscript = async () => {
+        const transcript = (part.passage?.text_content || '').trim()
+        if (!transcript) {
+            setListeningNotice(
+                'Vui lòng nhập hoặc tạo transcript trước khi gợi ý đáp án.'
+            )
+            return
+        }
+        setListeningNotice(null)
+        setSuggestingTranscript(true)
+        try {
+            let appliedCount = 0
+            for (let gIdx = 0; gIdx < part.question_groups.length; gIdx += 1) {
+                const group = part.question_groups[gIdx]
+                const missingQs = group.questions
+                    .map((q, qIdx) => ({ q, qIdx }))
+                    .filter(({ q }) => !(q.correct_answer || '').trim())
+                if (missingQs.length === 0) continue
+
+                const suggestions = await testApi.suggestAnswers({
+                    questions: missingQs.map(({ q, qIdx }) => ({
+                        question_id: q.id || String(qIdx),
+                        question_type: q.question_type,
+                        question_text: q.question_text,
+                        options: q.options ?? [],
+                    })),
+                    passage_title: passageTitle,
+                    passage_content: transcript,
+                    group_instructions: group.instructions,
+                })
+                const byId = new Map(
+                    suggestions.map((sg) => [String(sg.question_id), sg])
+                )
+                missingQs.forEach(({ q, qIdx }) => {
+                    const sg = byId.get(q.id || String(qIdx))
+                    if (!sg?.correct_answer) return
+                    appliedCount += 1
+                    actions.updateQuestion(sIndex, pIndex, gIdx, qIdx, {
+                        extra_metadata: {
+                            ...(q.extra_metadata ?? {}),
+                            ai_review_meta: {
+                                ...(q.extra_metadata?.ai_review_meta ?? {}),
+                                suggested_answer: sg.correct_answer,
+                                confidence: sg.confidence,
+                                evidence_quote: sg.evidence_quote || null,
+                                reasoning: sg.reasoning || null,
+                                answer_source: 'ai_inferred',
+                            },
+                        },
+                    })
+                })
+            }
+            setListeningNotice(
+                appliedCount > 0
+                    ? `Đã gắn gợi ý đáp án từ transcript cho ${appliedCount} câu hỏi.`
+                    : 'Không tìm thấy câu nào thiếu đáp án hoặc AI chưa đủ dẫn chứng.'
+            )
+        } catch (err) {
+            setListeningNotice(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể gợi ý đáp án từ transcript.'
+            )
+        } finally {
+            setSuggestingTranscript(false)
         }
     }
 
@@ -294,7 +399,7 @@ export default function TestPartCard({
                     placeholder={partCopy.contentPlaceholder}
                 />
 
-                {selectedSnippet && (
+                {isObjectiveSkill && selectedSnippet && (
                     <div
                         className={`${s.fullWidth} ${s.selectionSnippetBanner}`}
                     >
@@ -303,8 +408,9 @@ export default function TestPartCard({
                                 {selectedSnippet.location || 'Đoạn vừa chọn'}
                             </span>
                             <span className={s.snippetHintText}>
-                                Đã ghim từ bài đọc — bấm “Lấy đoạn bôi đen” ở
-                                câu hỏi bên dưới để gắn làm dẫn chứng
+                                Đoạn trích đã chọn từ bài đọc. Ở câu hỏi tương
+                                ứng bên dưới, bấm “Gắn đoạn trích làm dẫn chứng”
+                                để dùng làm dẫn chứng trong lời giải.
                             </span>
                             <button
                                 type="button"
@@ -393,6 +499,53 @@ export default function TestPartCard({
                                 })
                             }
                         />
+
+                        <div
+                            style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: 8,
+                                marginTop: 8,
+                            }}
+                        >
+                            <ButtonGhost
+                                size="xs"
+                                loading={transcribing}
+                                disabled={
+                                    !audioFile &&
+                                    !(part.passage?.audio_url || '')
+                                        .trim()
+                                        .startsWith('http')
+                                }
+                                onClick={() => void handleTranscribeAudio()}
+                            >
+                                Tạo transcript từ audio
+                            </ButtonGhost>
+                            <ButtonPrimary
+                                size="xs"
+                                loading={suggestingTranscript}
+                                disabled={
+                                    !(part.passage?.text_content || '').trim()
+                                }
+                                onClick={() =>
+                                    void handleSuggestFromTranscript()
+                                }
+                            >
+                                Gợi ý đáp án từ transcript
+                            </ButtonPrimary>
+                        </div>
+
+                        {listeningNotice && (
+                            <p
+                                style={{
+                                    margin: '6px 0 0',
+                                    fontSize: 12.5,
+                                    color: 'var(--color-text-secondary)',
+                                }}
+                            >
+                                {listeningNotice}
+                            </p>
+                        )}
                     </div>
                 )}
 

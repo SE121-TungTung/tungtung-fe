@@ -2288,8 +2288,9 @@
 .evidenceBlockquote {
     margin: 0;
     padding: 8px 12px;
-    border-left: 3px solid var(--color-brand-primary);
-    border-radius: 4px 10px 10px 4px;
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary) 24%, transparent);
+    border-radius: 10px;
     background: color-mix(in oklab, var(--color-brand-accent) 8%, transparent);
     font-size: 0.9rem;
     line-height: 1.55;

@@ -6,6 +6,7 @@ import { StatusBadge } from '@/components/common/typography/StatusBadge'
 import { EmptyState } from '@/components/common/state/EmptyState'
 import { usePayrollRunDetail, useSalaries } from '@/hooks/domain/useKpi'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import PageSkeleton from '@/components/core/PageSkeleton'
 
 export default function AdminPayrollRunDetailPage() {
     const { runId } = useParams<{ runId: string }>()
@@ -29,15 +30,7 @@ export default function AdminPayrollRunDetailPage() {
     }
 
     if (isLoading) {
-        return (
-            <div className={s.pageWrapperWithoutHeader}>
-                <main className={s.mainContent}>
-                    <div style={{ padding: '24px' }}>
-                        Đang tải dữ liệu đợt chạy lương...
-                    </div>
-                </main>
-            </div>
-        )
+        return <PageSkeleton />
     }
 
     if (!run) {

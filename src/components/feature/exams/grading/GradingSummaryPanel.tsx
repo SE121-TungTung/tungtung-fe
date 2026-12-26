@@ -17,6 +17,8 @@ interface GradingSummaryPanelProps {
     questions?: GradingSummaryQuestion[]
     activeQuestionNumber?: number
     hasAiSuggestions?: boolean
+    aiBandAvg?: number | null
+    teacherBandAvg?: number | null
     draftSavedAt?: string | null
     mode?: 'light' | 'dark'
     readOnly?: boolean
@@ -34,6 +36,8 @@ export default function GradingSummaryPanel({
     questions = [],
     activeQuestionNumber,
     hasAiSuggestions = false,
+    aiBandAvg = null,
+    teacherBandAvg = null,
     draftSavedAt = null,
     mode = 'light',
     readOnly = false,
@@ -66,6 +70,61 @@ export default function GradingSummaryPanel({
                         </div>
                         <div className={s.percentage}>{percentage}%</div>
                     </div>
+
+                    {(aiBandAvg !== null || teacherBandAvg !== null) && (
+                        <div
+                            style={{
+                                display: 'grid',
+                                gridTemplateColumns: '1fr 1fr',
+                                gap: 8,
+                                padding: '10px 12px',
+                                borderRadius: 12,
+                                border: '1px solid var(--glass-panel-border)',
+                                background: 'var(--glass-subcard-bg)',
+                                fontSize: 12,
+                                textAlign: 'center',
+                            }}
+                        >
+                            <div>
+                                <div
+                                    style={{
+                                        color: 'var(--color-text-secondary)',
+                                    }}
+                                >
+                                    AI Band TB
+                                </div>
+                                <strong
+                                    style={{
+                                        fontSize: 16,
+                                        color: 'var(--color-brand-primary)',
+                                    }}
+                                >
+                                    {aiBandAvg !== null
+                                        ? aiBandAvg.toFixed(1)
+                                        : '—'}
+                                </strong>
+                            </div>
+                            <div>
+                                <div
+                                    style={{
+                                        color: 'var(--color-text-secondary)',
+                                    }}
+                                >
+                                    GV Band TB
+                                </div>
+                                <strong
+                                    style={{
+                                        fontSize: 16,
+                                        color: 'var(--color-brand-secondary)',
+                                    }}
+                                >
+                                    {teacherBandAvg !== null
+                                        ? teacherBandAvg.toFixed(1)
+                                        : '—'}
+                                </strong>
+                            </div>
+                        </div>
+                    )}
 
                     <div className={s.progressSection}>
                         <div className={s.progressHeader}>

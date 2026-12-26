@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef } from 'react'
 
 const STORAGE_PREFIX = 'testAnswers_'
 const AUTO_SAVE_INTERVAL = 15000
+const DEBOUNCE_SAVE_MS = 500
 
 export type AnswerValue = unknown
 
@@ -16,6 +17,7 @@ export function useAnswerManager({
 }: UseAnswerManagerOptions) {
     const [answers, setAnswers] = useState<Record<string, AnswerValue>>({})
     const latestAnswersRef = useRef<Record<string, AnswerValue>>({})
+    const debounceTimerRef = useRef<number | null>(null)
 
     useEffect(() => {
         latestAnswersRef.current = answers
@@ -50,7 +52,7 @@ export function useAnswerManager({
         }
     }, [attemptId, enabled])
 
-    // Auto-save answers periodically and flush immediately on unmount
+    // Auto-save answers periodically, flush on unload/pagehide and unmount
     useEffect(() => {
         if (!attemptId || !enabled) return
 
@@ -58,8 +60,17 @@ export function useAnswerManager({
             saveAnswersNow()
         }, AUTO_SAVE_INTERVAL)
 
+        window.addEventListener('beforeunload', saveAnswersNow)
+        window.addEventListener('pagehide', saveAnswersNow)
+
         return () => {
             clearInterval(interval)
+            if (debounceTimerRef.current !== null) {
+                window.clearTimeout(debounceTimerRef.current)
+                debounceTimerRef.current = null
+            }
+            window.removeEventListener('beforeunload', saveAnswersNow)
+            window.removeEventListener('pagehide', saveAnswersNow)
             saveAnswersNow()
         }
     }, [attemptId, enabled, saveAnswersNow])
@@ -74,8 +85,17 @@ export function useAnswerManager({
                 latestAnswersRef.current = next
                 return next
             })
+            if (attemptId && enabled && typeof window !== 'undefined') {
+                if (debounceTimerRef.current !== null) {
+                    window.clearTimeout(debounceTimerRef.current)
+                }
+                debounceTimerRef.current = window.setTimeout(() => {
+                    debounceTimerRef.current = null
+                    saveAnswersNow()
+                }, DEBOUNCE_SAVE_MS)
+            }
         },
-        []
+        [attemptId, enabled, saveAnswersNow]
     )
 
     const clearAnswers = useCallback(() => {

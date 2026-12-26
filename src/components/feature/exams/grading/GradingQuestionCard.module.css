@@ -540,3 +540,161 @@
     color: var(--color-text-primary);
     white-space: pre-wrap;
 }
+
+.aiSectionHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.aiHeaderLeft {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+.sourceTag {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: var(--primitive-font-medium);
+    border: 1px solid rgba(23, 86, 118, 0.2);
+    background: var(--glass-subcard-bg);
+    color: var(--color-text-secondary);
+}
+
+.deltaPill {
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: var(--primitive-font-semibold);
+    border: 1px solid transparent;
+}
+
+.deltaPillOk {
+    background: rgba(75, 163, 195, 0.16);
+    border-color: rgba(75, 163, 195, 0.32);
+    color: var(--color-brand-primary);
+}
+
+.deltaPillWarn {
+    background: rgba(214, 40, 57, 0.12);
+    border-color: rgba(214, 40, 57, 0.3);
+    color: var(--color-brand-secondary);
+}
+
+:global([data-theme='dark']) .deltaPillOk {
+    color: var(--primitive-cyan-500);
+}
+
+:global([data-theme='dark']) .deltaPillWarn {
+    color: #fb7185;
+}
+
+.teacherRubricEditor {
+    margin-bottom: 16px;
+}
+
+.teacherRubricHint {
+    font-size: 12.5px;
+    color: var(--color-text-secondary);
+    margin-bottom: 10px;
+}
+
+.teacherRubricGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 10px;
+}
+
+.teacherCriterionCard {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 12px;
+    border-radius: 12px;
+    background: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
+.criterionTop {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.criterionCode {
+    padding: 2px 7px;
+    border-radius: 6px;
+    font-size: 11px;
+    font-weight: var(--primitive-font-semibold);
+    background: rgba(23, 86, 118, 0.12);
+    color: var(--color-brand-primary);
+    flex-shrink: 0;
+}
+
+:global([data-theme='dark']) .criterionCode {
+    background: rgba(75, 163, 195, 0.2);
+    color: var(--primitive-cyan-500);
+}
+
+.criterionName {
+    font-size: 12px;
+    font-weight: var(--primitive-font-medium);
+    color: var(--color-text-secondary);
+    line-height: 1.3;
+}
+
+.criterionInput {
+    width: 100%;
+    height: 36px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--color-border-medium);
+    background: var(--glass-subcard-bg);
+    color: var(--color-text-primary);
+    font-family: var(--primitive-font-sans);
+    font-size: 14px;
+    font-weight: var(--primitive-font-semibold);
+    box-sizing: border-box;
+}
+
+.criterionInput:focus {
+    outline: none;
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px rgba(75, 163, 195, 0.2);
+}
+
+.criterionMeta {
+    display: flex;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.deltaOkText {
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-brand-primary);
+}
+
+.deltaWarnText {
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-brand-secondary);
+}
+
+:global([data-theme='dark']) .deltaOkText {
+    color: var(--primitive-cyan-500);
+}
+
+:global([data-theme='dark']) .deltaWarnText {
+    color: #fb7185;
+}
+
+:global([data-theme='monochrome']) .questionCard {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}

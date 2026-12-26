@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import Card from '@/components/common/card/Card'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import { useDialog } from '@/hooks/useDialog'
 import {
     useRevenueReport,
@@ -107,7 +108,13 @@ function RevenueTab({
 }) {
     const { data: revRes, isLoading } = useRevenueReport(dateFrom, dateTo, true)
 
-    if (isLoading) return <div>Đang tải...</div>
+    if (isLoading)
+        return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <AdminLoadingSkeleton variant="cards" rows={3} />
+                <AdminLoadingSkeleton variant="table" rows={5} />
+            </div>
+        )
     const rev = revRes
     if (!rev)
         return <EmptyState title="Lỗi" description="Không lấy được bao cáo" />
@@ -218,7 +225,13 @@ function ExpenseTab({
         dateTo,
         'ALL'
     )
-    if (isLoading) return <div>Đang tải...</div>
+    if (isLoading)
+        return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <AdminLoadingSkeleton variant="cards" rows={3} />
+                <AdminLoadingSkeleton variant="table" rows={5} />
+            </div>
+        )
     const exp = expRes
     if (!exp)
         return <EmptyState title="Lỗi" description="Không lấy được báo cáo" />
@@ -358,7 +371,13 @@ function ExpenseTab({
 
 function ProfitTab({ dateFrom, dateTo }: { dateFrom: string; dateTo: string }) {
     const { data: profRes, isLoading } = useProfitReport(dateFrom, dateTo)
-    if (isLoading) return <div>Đang tải...</div>
+    if (isLoading)
+        return (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <AdminLoadingSkeleton variant="cards" rows={3} />
+                <AdminLoadingSkeleton variant="table" rows={4} />
+            </div>
+        )
     const prof = profRes
     if (!prof) return null
 
@@ -450,7 +469,7 @@ function ProfitTab({ dateFrom, dateTo }: { dateFrom: string; dateTo: string }) {
 
 function DebtTab() {
     const { data: debtsRes, isLoading } = useDebtsReport(1, 50)
-    if (isLoading) return <div>Đang tải...</div>
+    if (isLoading) return <AdminLoadingSkeleton variant="table" rows={6} />
     const debts = debtsRes?.data || []
 
     return (

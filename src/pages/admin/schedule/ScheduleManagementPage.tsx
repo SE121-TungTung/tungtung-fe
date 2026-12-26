@@ -12,6 +12,7 @@ import {
 } from '@/lib/substitutions'
 import { startOfWeek, format, addWeeks, subWeeks } from 'date-fns'
 import type { WeeklySession } from '@/types/schedule.types'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 
 // New components
 import ViewModeSelector, {
@@ -341,17 +342,7 @@ export default function ScheduleManagementPage() {
     // Render view based on mode
     const renderView = () => {
         if (isLoading) {
-            return (
-                <div
-                    style={{
-                        padding: 40,
-                        textAlign: 'center',
-                        color: '#666',
-                    }}
-                >
-                    Đang tải dữ liệu...
-                </div>
-            )
+            return <AdminLoadingSkeleton variant="table" rows={6} />
         }
 
         if (error) {

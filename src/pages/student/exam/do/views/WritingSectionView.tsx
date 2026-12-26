@@ -8,8 +8,8 @@ import type { EnhancedSection } from '../../QuestionGroupRenderer'
 
 interface WritingSectionViewProps {
     section: EnhancedSection
-    answers: { [key: string]: any }
-    onAnswerChange: (id: string, val: any) => void
+    answers: Record<string, unknown>
+    onAnswerChange: (id: string, val: unknown) => void
     registerRef: (id: string, el: HTMLElement | null) => void
     attemptId?: string
     partIndex?: number
@@ -216,8 +216,12 @@ const WritingSectionView: React.FC<WritingSectionViewProps> = ({
                             questionId={question.id}
                             questionNumber={question.globalNumber}
                             questionText=""
-                            value={answers[question.id] || ''}
-                            onChange={(v: any) =>
+                            value={
+                                typeof answers[question.id] === 'string'
+                                    ? (answers[question.id] as string)
+                                    : ''
+                            }
+                            onChange={(v: string) =>
                                 onAnswerChange(question.id, v)
                             }
                             registerRef={registerRef}

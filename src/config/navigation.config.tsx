@@ -1,3 +1,4 @@
+import type React from 'react'
 import type { NavItem } from '@/components/common/menu/NavigationMenu'
 import type { SideMenuItem } from '@/components/common/menu/SideMenuSet'
 import type { Role } from '@/types/auth.ts'
@@ -5,6 +6,560 @@ import type { NavigateFunction } from 'react-router-dom'
 import IconLogout from '@/assets/Action Dislike.svg'
 import { UnreadBadge } from '@/components/feature/messages/UnreadBadge'
 import { ThemeSwitcher } from '@/components/common/theme/ThemeSwitcher'
+
+export type AdminNavIconKey =
+    | 'dashboard'
+    | 'analytics'
+    | 'messages'
+    | 'management'
+    | 'schedule'
+    | 'kpi'
+    | 'finance'
+    | 'system'
+    | 'users'
+    | 'shield'
+    | 'health'
+    | 'audit'
+    | 'settings'
+
+export interface AdminSidebarSubItem {
+    id: string
+    label: string
+    href: string
+    active?: boolean
+}
+
+export interface AdminSidebarItem {
+    id: string
+    label: string
+    icon: AdminNavIconKey
+    href?: string
+    badge?: React.ReactNode
+    active?: boolean
+    subItems?: AdminSidebarSubItem[]
+}
+
+export interface AdminSidebarGroup {
+    id: string
+    label?: string
+    items: AdminSidebarItem[]
+}
+
+export const isAdminRole = (role: Role): boolean =>
+    role === 'office_admin' ||
+    role === 'center_admin' ||
+    role === 'system_admin'
+
+type RawAdminSubItem = {
+    id: string
+    label: string
+    href: string
+    allowedRoles?: Role[]
+}
+
+type RawAdminItem = {
+    id: string
+    label: string
+    icon: AdminNavIconKey
+    href?: string
+    badge?: React.ReactNode
+    allowedRoles?: Role[]
+    subItems?: RawAdminSubItem[]
+}
+
+type RawAdminGroup = {
+    id: string
+    label?: string
+    allowedRoles?: Role[]
+    items: RawAdminItem[]
+}
+
+const isHrefActive = (
+    href: string,
+    pathname: string,
+    search: string,
+    allHrefs: string[] = []
+): boolean => {
+    const queryIndex = href.indexOf('?')
+    if (queryIndex >= 0) {
+        const basePath = href.slice(0, queryIndex)
+        const targetParams = new URLSearchParams(href.slice(queryIndex + 1))
+        const currentParams = new URLSearchParams(search)
+        if (pathname !== basePath) return false
+        for (const [key, value] of targetParams.entries()) {
+            if (currentParams.get(key) !== value) return false
+        }
+        return true
+    }
+
+    if (href === '/admin/schedule') {
+        const currentParams = new URLSearchParams(search)
+        return pathname === '/admin/schedule' && !currentParams.get('run')
+    }
+
+    if (pathname === href) {
+        return true
+    }
+
+    if (href !== '/dashboard' && pathname.startsWith(`${href}/`)) {
+        // Longest-prefix match: do not mark a parent route active when a more specific sibling route matches
+        const hasMoreSpecificMatch = allHrefs.some((other) => {
+            if (other === href) return false
+            const otherBase = other.split('?')[0]
+            if (otherBase.length <= href.length) return false
+            return (
+                pathname === otherBase || pathname.startsWith(`${otherBase}/`)
+            )
+        })
+        return !hasMoreSpecificMatch
+    }
+
+    return false
+}
+
+const adminSidebarGroupsRaw: RawAdminGroup[] = [
+    {
+        id: 'overview',
+        items: [
+            {
+                id: 'dashboard',
+                label: 'Tổng quan',
+                icon: 'dashboard',
+                href: '/dashboard',
+            },
+            {
+                id: 'center-analytics',
+                label: 'Báo cáo Trung tâm',
+                icon: 'analytics',
+                href: '/admin/analytics',
+            },
+            {
+                id: 'messages',
+                label: 'Tin nhắn',
+                icon: 'messages',
+                href: '/messages',
+                badge: <UnreadBadge />,
+            },
+        ],
+    },
+    {
+        id: 'academic',
+        label: 'Quản lý đào tạo',
+        items: [
+            {
+                id: 'management',
+                label: 'Quản lý chung',
+                icon: 'management',
+                subItems: [
+                    {
+                        id: 'users',
+                        label: 'Người dùng',
+                        href: '/admin/users',
+                    },
+                    {
+                        id: 'leads',
+                        label: 'Khách hàng tiềm năng',
+                        href: '/admin/leads',
+                    },
+                    {
+                        id: 'rooms',
+                        label: 'Phòng học',
+                        href: '/admin/rooms',
+                    },
+                    {
+                        id: 'courses',
+                        label: 'Khóa học',
+                        href: '/admin/courses',
+                    },
+                    {
+                        id: 'classes',
+                        label: 'Lớp học',
+                        href: '/admin/classes',
+                    },
+                    {
+                        id: 'manage-tests',
+                        label: 'Đề thi',
+                        href: '/teacher/tests',
+                    },
+                    {
+                        id: 'cat-calibration',
+                        label: 'Hiệu chỉnh IRT (CAT)',
+                        href: '/admin/adaptive-quiz/calibration',
+                    },
+                    {
+                        id: 'flashcards',
+                        label: 'Flashcards',
+                        href: '/student/flashcards',
+                        allowedRoles: ['center_admin'],
+                    },
+                ],
+            },
+            {
+                id: 'schedule-group',
+                label: 'Lịch học & Xếp lịch',
+                icon: 'schedule',
+                subItems: [
+                    {
+                        id: 'schedules',
+                        label: 'Quản lý lịch học',
+                        href: '/admin/schedule',
+                    },
+                    {
+                        id: 'schedule-auto',
+                        label: 'Chạy xếp lịch tự động',
+                        href: '/admin/schedule?run=auto',
+                    },
+                ],
+            },
+        ],
+    },
+    {
+        id: 'operations',
+        label: 'Nhân sự & Tài chính',
+        items: [
+            {
+                id: 'kpi-payroll',
+                label: 'KPI & Lương',
+                icon: 'kpi',
+                subItems: [
+                    {
+                        id: 'kpi',
+                        label: 'Quản lý KPI',
+                        href: '/admin/kpi',
+                    },
+                    {
+                        id: 'kpi-templates',
+                        label: 'Template KPI',
+                        href: '/admin/kpi/templates',
+                        allowedRoles: ['center_admin'],
+                    },
+                    {
+                        id: 'kpi-support-calc',
+                        label: 'Hỗ trợ tính A1/A2',
+                        href: '/admin/kpi/support-calc',
+                    },
+                    {
+                        id: 'kpi-disputes',
+                        label: 'Khiếu nại KPI',
+                        href: '/admin/kpi/disputes',
+                    },
+                    {
+                        id: 'salary',
+                        label: 'Quản lý Lương',
+                        href: '/admin/payroll',
+                    },
+                ],
+            },
+            {
+                id: 'finance',
+                label: 'Tài chính',
+                icon: 'finance',
+                subItems: [
+                    {
+                        id: 'invoices',
+                        label: 'Quản lý Tài chính',
+                        href: '/admin/finance/invoices',
+                    },
+                    {
+                        id: 'finance-reports',
+                        label: 'Báo cáo Tài chính',
+                        href: '/admin/finance/reports',
+                        allowedRoles: ['center_admin'],
+                    },
+                    {
+                        id: 'wallet-admin',
+                        label: 'Duyệt Ví điện tử',
+                        href: '/finance/wallet',
+                    },
+                ],
+            },
+        ],
+    },
+    {
+        id: 'system',
+        label: 'Hệ thống',
+        allowedRoles: ['center_admin'],
+        items: [
+            {
+                id: 'system-settings',
+                label: 'Cấu hình hệ thống',
+                icon: 'settings',
+                href: '/admin/system',
+                allowedRoles: ['center_admin'],
+            },
+            {
+                id: 'streak-settings',
+                label: 'Chuỗi học tập',
+                icon: 'system',
+                href: '/admin/system/streak',
+                allowedRoles: ['center_admin'],
+            },
+            {
+                id: 'chatbot-documents',
+                label: 'Tài liệu Chatbot',
+                icon: 'system',
+                href: '/admin/system/chatbot-documents',
+                allowedRoles: ['center_admin'],
+            },
+        ],
+    },
+]
+
+const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
+    {
+        id: 'overview',
+        items: [
+            {
+                id: 'dashboard',
+                label: 'Tổng quan Hệ thống',
+                icon: 'dashboard',
+                href: '/dashboard',
+            },
+            {
+                id: 'audit',
+                label: 'Nhật ký hệ thống',
+                icon: 'audit',
+                href: '/admin/audit-logs',
+            },
+        ],
+    },
+    {
+        id: 'access-system',
+        label: 'Tài khoản & Hệ thống',
+        items: [
+            {
+                id: 'users',
+                label: 'Quản lý người dùng',
+                icon: 'users',
+                href: '/admin/users',
+            },
+            {
+                id: 'rbac-matrix',
+                label: 'Ma trận phân quyền',
+                icon: 'shield',
+                href: '/admin/system/roles',
+            },
+            {
+                id: 'system-health',
+                label: 'Sức khỏe Hệ thống & AI',
+                icon: 'health',
+                href: '/admin/system/health',
+            },
+            {
+                id: 'system-config',
+                label: 'Cấu hình & AI',
+                icon: 'system',
+                subItems: [
+                    {
+                        id: 'system-settings',
+                        label: 'Cấu hình hệ thống',
+                        href: '/admin/system',
+                    },
+                    {
+                        id: 'streak-settings',
+                        label: 'Chuỗi học tập',
+                        href: '/admin/system/streak',
+                    },
+                    {
+                        id: 'chatbot-documents',
+                        label: 'Tài liệu Chatbot',
+                        href: '/admin/system/chatbot-documents',
+                    },
+                    {
+                        id: 'cat-calibration',
+                        label: 'Hiệu chỉnh IRT (CAT)',
+                        href: '/admin/adaptive-quiz/calibration',
+                    },
+                ],
+            },
+        ],
+    },
+    {
+        id: 'support-ops',
+        label: 'Hỗ trợ vận hành',
+        items: [
+            {
+                id: 'center-analytics',
+                label: 'Báo cáo Trung tâm',
+                icon: 'analytics',
+                href: '/admin/analytics',
+            },
+            {
+                id: 'management',
+                label: 'Quản lý chung',
+                icon: 'management',
+                subItems: [
+                    {
+                        id: 'classes',
+                        label: 'Lớp học',
+                        href: '/admin/classes',
+                    },
+                    {
+                        id: 'manage-tests',
+                        label: 'Đề thi',
+                        href: '/teacher/tests',
+                    },
+                    {
+                        id: 'flashcards',
+                        label: 'Flashcards',
+                        href: '/student/flashcards',
+                    },
+                    {
+                        id: 'messages',
+                        label: 'Tin nhắn',
+                        href: '/messages',
+                    },
+                ],
+            },
+            {
+                id: 'schedule-group',
+                label: 'Lịch học & Xếp lịch',
+                icon: 'schedule',
+                subItems: [
+                    {
+                        id: 'schedules',
+                        label: 'Quản lý lịch học',
+                        href: '/admin/schedule',
+                    },
+                    {
+                        id: 'schedule-auto',
+                        label: 'Chạy xếp lịch tự động',
+                        href: '/admin/schedule?run=auto',
+                    },
+                ],
+            },
+            {
+                id: 'kpi-finance',
+                label: 'KPI & Tài chính',
+                icon: 'finance',
+                subItems: [
+                    {
+                        id: 'kpi',
+                        label: 'Quản lý KPI',
+                        href: '/admin/kpi',
+                    },
+                    {
+                        id: 'salary',
+                        label: 'Quản lý Lương',
+                        href: '/admin/payroll',
+                    },
+                    {
+                        id: 'invoices',
+                        label: 'Quản lý Tài chính',
+                        href: '/admin/finance/invoices',
+                    },
+                ],
+            },
+        ],
+    },
+]
+
+export const getAdminSidebarGroups = (
+    role: Role,
+    pathname: string,
+    search = ''
+): AdminSidebarGroup[] => {
+    const rawGroups =
+        role === 'system_admin'
+            ? systemAdminSidebarGroupsRaw
+            : role === 'office_admin' || role === 'center_admin'
+              ? adminSidebarGroupsRaw
+              : []
+
+    const filteredGroups = rawGroups
+        .filter(
+            (group) => !group.allowedRoles || group.allowedRoles.includes(role)
+        )
+        .map((group) => ({
+            ...group,
+            items: group.items
+                .filter(
+                    (item) =>
+                        !item.allowedRoles || item.allowedRoles.includes(role)
+                )
+                .map((item) => ({
+                    ...item,
+                    subItems: item.subItems?.filter(
+                        (sub) =>
+                            !sub.allowedRoles || sub.allowedRoles.includes(role)
+                    ),
+                })),
+        }))
+        .filter((group) => group.items.length > 0)
+
+    const allHrefs: string[] = []
+    for (const group of filteredGroups) {
+        for (const item of group.items) {
+            if (item.href) allHrefs.push(item.href)
+            if (item.subItems) {
+                for (const sub of item.subItems) {
+                    allHrefs.push(sub.href)
+                }
+            }
+        }
+    }
+
+    return filteredGroups.map((group): AdminSidebarGroup => {
+        const items = group.items.map((item): AdminSidebarItem => {
+            const mappedSubItems = item.subItems?.map(
+                (sub): AdminSidebarSubItem => ({
+                    id: sub.id,
+                    label: sub.label,
+                    href: sub.href,
+                    active: isHrefActive(sub.href, pathname, search, allHrefs),
+                })
+            )
+
+            const isSelfActive = item.href
+                ? isHrefActive(item.href, pathname, search, allHrefs)
+                : false
+            const isChildActive = Boolean(
+                mappedSubItems?.some((sub) => sub.active)
+            )
+
+            return {
+                id: item.id,
+                label: item.label,
+                icon: item.icon,
+                href: item.href,
+                badge: item.badge,
+                active: isSelfActive || isChildActive,
+                ...(mappedSubItems ? { subItems: mappedSubItems } : {}),
+            }
+        })
+
+        return {
+            id: group.id,
+            label: group.label,
+            items,
+        }
+    })
+}
+
+export const getAdminPageTitle = (
+    groups: AdminSidebarGroup[]
+): { section?: string; title: string } => {
+    for (const group of groups) {
+        for (const item of group.items) {
+            if (item.subItems) {
+                const activeSub = item.subItems.find((sub) => sub.active)
+                if (activeSub) {
+                    return {
+                        section: item.label,
+                        title: activeSub.label,
+                    }
+                }
+            }
+            if (item.active) {
+                return {
+                    section: group.label,
+                    title: item.label,
+                }
+            }
+        }
+    }
+    return { title: 'Quản trị hệ thống' }
+}
 
 type ExtendedSideMenuItem = Omit<SideMenuItem, 'subItems'> & {
     allowedRoles?: Role[]

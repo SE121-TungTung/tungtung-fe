@@ -1,16 +1,180 @@
 import { useState, useRef, useEffect, useCallback, useMemo } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
 import { chatbotApi } from '@/lib/chatbot'
-import type { ChatbotDocument, DocumentAudience } from '@/lib/chatbot'
+import type {
+    ChatbotDocument,
+    ChatbotDocumentPreview,
+    DocumentAudience,
+} from '@/lib/chatbot'
 
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 
 import s from './ChatbotUploadPage.module.css'
 import UploadIcon from '@/assets/File Add.svg'
 import FileIcon from '@/assets/File.svg'
 import { useDialog } from '@/hooks/useDialog'
+
+const formatFileSize = (bytes?: number | null): string => {
+    if (!bytes || bytes <= 0) return 'Không rõ dung lượng'
+    if (bytes < 1024) return `${bytes} B`
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`
+    return `${(bytes / 1024 / 1024).toFixed(2)} MB`
+}
+
+const getFileExt = (filename: string): string => {
+    const idx = filename.lastIndexOf('.')
+    return idx >= 0 ? filename.slice(idx + 1).toLowerCase() : ''
+}
+
+const PreviewCloseIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <line x1="18" y1="6" x2="6" y2="18" />
+        <line x1="6" y1="6" x2="18" y2="18" />
+    </svg>
+)
+
+const WarningTriangleIcon = () => (
+    <svg
+        width="18"
+        height="18"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+    </svg>
+)
+
+const CheckCircleIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+        <polyline points="22 4 12 14.01 9 11.01" />
+    </svg>
+)
+
+const EyeIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+        <circle cx="12" cy="12" r="3" />
+    </svg>
+)
+
+const ShieldUsersIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <circle cx="12" cy="10" r="2.5" />
+        <path d="M8.5 16c.8-1.4 2.1-2 3.5-2s2.7.6 3.5 2" />
+    </svg>
+)
+
+const ReplaceFileIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <polyline points="1 4 1 10 7 10" />
+        <polyline points="23 20 23 14 17 14" />
+        <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15" />
+    </svg>
+)
+
+const TrashIcon = () => (
+    <svg
+        width="16"
+        height="16"
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+    >
+        <polyline points="3 6 5 6 21 6" />
+        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+        <path d="M10 11v6" />
+        <path d="M14 11v6" />
+        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
+    </svg>
+)
+
+const LARGE_FILE_THRESHOLD_BYTES = 25 * 1024 * 1024
+
+interface FileCheckState {
+    status: 'idle' | 'checking' | 'ok' | 'warning' | 'error'
+    isScannedPdf: boolean
+    pageCount: number | null
+    extractedChars: number
+    warningMessage: string | null
+    isLargeFile: boolean
+}
+
+const INITIAL_FILE_CHECK_STATE: FileCheckState = {
+    status: 'idle',
+    isScannedPdf: false,
+    pageCount: null,
+    extractedChars: 0,
+    warningMessage: null,
+    isLargeFile: false,
+}
 
 const AUDIENCE_OPTIONS: ReadonlyArray<{
     value: DocumentAudience
@@ -44,11 +208,116 @@ export default function ChatbotUploadPage() {
 
     // Upload state
     const [selectedFile, setSelectedFile] = useState<File | null>(null)
+    const [fileCheckState, setFileCheckState] = useState<FileCheckState>(
+        INITIAL_FILE_CHECK_STATE
+    )
     const [docCategory, setDocCategory] = useState<string>('business')
     const [uploadAudiences, setUploadAudiences] =
         useState<DocumentAudience[]>(DEFAULT_AUDIENCES)
     const [isDragOver, setIsDragOver] = useState(false)
     const fileInputRef = useRef<HTMLInputElement>(null)
+
+    useEffect(() => {
+        if (!selectedFile) {
+            setFileCheckState(INITIAL_FILE_CHECK_STATE)
+            return
+        }
+
+        let cancelled = false
+        const ext = getFileExt(selectedFile.name)
+        const isLargeFile = selectedFile.size > LARGE_FILE_THRESHOLD_BYTES
+
+        if (ext === 'pdf' || ext === 'doc') {
+            setFileCheckState({
+                status: 'checking',
+                isScannedPdf: false,
+                pageCount: null,
+                extractedChars: 0,
+                warningMessage: null,
+                isLargeFile,
+            })
+
+            chatbotApi
+                .previewLocalFile(selectedFile, { inspectOnly: true })
+                .then((res) => {
+                    if (cancelled) return
+                    const isScannedPdf = Boolean(res.is_scanned_pdf)
+                    const warningMessage = res.warning_message ?? null
+                    const hasWarning =
+                        isScannedPdf || Boolean(warningMessage) || isLargeFile
+                    setFileCheckState({
+                        status: hasWarning ? 'warning' : 'ok',
+                        isScannedPdf,
+                        pageCount: res.page_count ?? null,
+                        extractedChars: res.extracted_chars ?? 0,
+                        warningMessage,
+                        isLargeFile,
+                    })
+                })
+                .catch(() => {
+                    if (cancelled) return
+                    setFileCheckState({
+                        status: isLargeFile ? 'warning' : 'error',
+                        isScannedPdf: false,
+                        pageCount: null,
+                        extractedChars: 0,
+                        warningMessage: null,
+                        isLargeFile,
+                    })
+                })
+        } else if (ext === 'txt' || ext === 'md' || ext === 'markdown') {
+            selectedFile
+                .text()
+                .then((text) => {
+                    if (cancelled) return
+                    const trimmed = text.trim()
+                    if (!trimmed) {
+                        setFileCheckState({
+                            status: 'warning',
+                            isScannedPdf: false,
+                            pageCount: null,
+                            extractedChars: 0,
+                            warningMessage:
+                                'Tài liệu đang rỗng, không có nội dung văn bản để Chatbot học.',
+                            isLargeFile,
+                        })
+                    } else {
+                        setFileCheckState({
+                            status: isLargeFile ? 'warning' : 'ok',
+                            isScannedPdf: false,
+                            pageCount: null,
+                            extractedChars: trimmed.length,
+                            warningMessage: null,
+                            isLargeFile,
+                        })
+                    }
+                })
+                .catch(() => {
+                    if (cancelled) return
+                    setFileCheckState({
+                        status: isLargeFile ? 'warning' : 'error',
+                        isScannedPdf: false,
+                        pageCount: null,
+                        extractedChars: 0,
+                        warningMessage: null,
+                        isLargeFile,
+                    })
+                })
+        } else {
+            setFileCheckState({
+                status: isLargeFile ? 'warning' : 'idle',
+                isScannedPdf: false,
+                pageCount: null,
+                extractedChars: 0,
+                warningMessage: null,
+                isLargeFile,
+            })
+        }
+
+        return () => {
+            cancelled = true
+        }
+    }, [selectedFile])
 
     // File replace state
     const replaceInputRef = useRef<HTMLInputElement>(null)
@@ -75,15 +344,199 @@ export default function ChatbotUploadPage() {
         new Set()
     )
 
+    // Document preview modal state (used both before and after submit to RAG)
+    const [previewState, setPreviewState] = useState<{
+        open: boolean
+        source: 'local' | 'saved'
+        filename: string
+        loading: boolean
+        error: string | null
+        data: ChatbotDocumentPreview | null
+        pdfUrl: string | null
+        viewMode: 'formatted' | 'raw'
+        docMeta?: ChatbotDocument | null
+    }>({
+        open: false,
+        source: 'local',
+        filename: '',
+        loading: false,
+        error: null,
+        data: null,
+        pdfUrl: null,
+        viewMode: 'raw',
+        docMeta: null,
+    })
+
+    const closePreviewModal = useCallback(() => {
+        setPreviewState((prev) => {
+            if (prev.pdfUrl) {
+                URL.revokeObjectURL(prev.pdfUrl)
+            }
+            return {
+                open: false,
+                source: 'local',
+                filename: '',
+                loading: false,
+                error: null,
+                data: null,
+                pdfUrl: null,
+                viewMode: 'raw',
+                docMeta: null,
+            }
+        })
+    }, [])
+
+    useEffect(() => {
+        if (!previewState.open) return
+        const handleKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') closePreviewModal()
+        }
+        window.addEventListener('keydown', handleKeyDown)
+        return () => window.removeEventListener('keydown', handleKeyDown)
+    }, [previewState.open, closePreviewModal])
+
+    useEffect(() => {
+        return () => {
+            if (previewState.pdfUrl) {
+                URL.revokeObjectURL(previewState.pdfUrl)
+            }
+        }
+    }, [previewState.pdfUrl])
+
+    const handlePreviewLocalFile = async (file: File) => {
+        const ext = getFileExt(file.name)
+        if (ext === 'pdf') {
+            const pdfUrl = URL.createObjectURL(file)
+            setPreviewState({
+                open: true,
+                source: 'local',
+                filename: file.name,
+                loading: false,
+                error: null,
+                data: {
+                    filename: file.name,
+                    file_size: file.size,
+                    mime_type: file.type || 'application/pdf',
+                    has_preview: true,
+                    truncated: false,
+                },
+                pdfUrl,
+                viewMode: 'raw',
+                docMeta: null,
+            })
+            return
+        }
+
+        if (ext === 'md' || ext === 'markdown' || ext === 'txt') {
+            setPreviewState({
+                open: true,
+                source: 'local',
+                filename: file.name,
+                loading: true,
+                error: null,
+                data: null,
+                pdfUrl: null,
+                viewMode: ext === 'txt' ? 'raw' : 'formatted',
+                docMeta: null,
+            })
+            try {
+                const text = await file.text()
+                setPreviewState((prev) => ({
+                    ...prev,
+                    loading: false,
+                    data: {
+                        filename: file.name,
+                        file_size: file.size,
+                        mime_type: file.type || 'text/plain',
+                        content_preview: text,
+                        has_preview: Boolean(text.trim()),
+                        truncated: false,
+                    },
+                }))
+            } catch (err) {
+                setPreviewState((prev) => ({
+                    ...prev,
+                    loading: false,
+                    error: getErrorMessage(err),
+                }))
+            }
+            return
+        }
+
+        // .docx / .doc -> extract preview via backend without saving or sending to RAG
+        setPreviewState({
+            open: true,
+            source: 'local',
+            filename: file.name,
+            loading: true,
+            error: null,
+            data: null,
+            pdfUrl: null,
+            viewMode: 'raw',
+            docMeta: null,
+        })
+        try {
+            const res = await chatbotApi.previewLocalFile(file)
+            setPreviewState((prev) => ({
+                ...prev,
+                loading: false,
+                data: res,
+            }))
+        } catch (err) {
+            setPreviewState((prev) => ({
+                ...prev,
+                loading: false,
+                error: getErrorMessage(err),
+            }))
+        }
+    }
+
+    const handlePreviewSavedDocument = async (doc: ChatbotDocument) => {
+        const ext = getFileExt(doc.filename)
+        setPreviewState({
+            open: true,
+            source: 'saved',
+            filename: doc.filename,
+            loading: true,
+            error: null,
+            data: null,
+            pdfUrl: null,
+            viewMode: ext === 'md' || ext === 'markdown' ? 'formatted' : 'raw',
+            docMeta: doc,
+        })
+        try {
+            const res = await chatbotApi.getDocumentPreview(doc.id)
+            setPreviewState((prev) => ({
+                ...prev,
+                loading: false,
+                data: res,
+            }))
+        } catch (err) {
+            setPreviewState((prev) => ({
+                ...prev,
+                loading: false,
+                error: getErrorMessage(err),
+            }))
+        }
+    }
+
     // Fetch documents
-    const { data: documentsData, isLoading } = useQuery({
+    const {
+        data: documentsData,
+        isLoading,
+        isError,
+        error: loadError,
+        refetch,
+    } = useQuery({
         queryKey: ['chatbotDocuments'],
         queryFn: () => chatbotApi.getDocuments({ limit: 100 }),
     })
-    const documents = useMemo(
-        () => documentsData?.data || [],
-        [documentsData?.data]
-    )
+    const documents = useMemo<ChatbotDocument[]>(() => {
+        if (Array.isArray(documentsData)) {
+            return documentsData
+        }
+        return documentsData?.data ?? []
+    }, [documentsData])
 
     const unreviewedDocs = useMemo(
         () =>
@@ -359,7 +812,7 @@ export default function ChatbotUploadPage() {
         }
     }
 
-    const handleUpload = () => {
+    const handleUpload = async () => {
         if (!selectedFile) return
         if (uploadAudiences.length === 0) {
             showAlert(
@@ -367,6 +820,17 @@ export default function ChatbotUploadPage() {
                 'Thiếu thông tin phân quyền'
             )
             return
+        }
+        if (fileCheckState.isScannedPdf) {
+            const ok = await confirm({
+                title: 'Phát hiện PDF scan không có văn bản',
+                message:
+                    'File PDF này không có lớp văn bản (PDF scan dạng ảnh). Chatbot RAG có thể không đọc được nội dung và bản xem trước sau khi tải lên sẽ không khả dụng. Bạn vẫn muốn tiếp tục tải lên?',
+                type: 'warning',
+                confirmText: 'Vẫn tải lên',
+                cancelText: 'Hủy',
+            })
+            if (!ok) return
         }
         uploadMutation.mutate(selectedFile)
     }
@@ -471,49 +935,122 @@ export default function ChatbotUploadPage() {
 
     const renderRowActions = (doc: ChatbotDocument) => {
         if (doc.status === 'processing') {
-            return <span className={s.mutedStatusText}>Đang xử lý...</span>
+            return (
+                <div className={s.tableActions}>
+                    <button
+                        type="button"
+                        className={s.iconActionBtn}
+                        onClick={() => void handlePreviewSavedDocument(doc)}
+                        data-tooltip="Xem tài liệu"
+                        title="Xem tài liệu"
+                        aria-label="Xem tài liệu"
+                    >
+                        <EyeIcon />
+                    </button>
+                    <span
+                        className={s.processingActionHint}
+                        title="Đang xử lý trên AI Server..."
+                        aria-label="Đang xử lý trên AI Server"
+                    >
+                        <span className={s.spinner} />
+                    </span>
+                </div>
+            )
         }
 
         if (doc.status === 'failed') {
             return (
                 <div className={s.tableActions}>
                     <button
-                        className={`${s.btnText} ${s.btnTextDanger}`}
+                        type="button"
+                        className={s.iconActionBtn}
+                        onClick={() => void handlePreviewSavedDocument(doc)}
+                        data-tooltip="Xem tài liệu"
+                        title="Xem tài liệu"
+                        aria-label="Xem tài liệu"
+                    >
+                        <EyeIcon />
+                    </button>
+                    <button
+                        type="button"
+                        className={`${s.iconActionBtn} ${s.iconActionBtnDanger}`}
                         onClick={() => handleDelete(doc)}
                         disabled={isPending}
+                        data-tooltip="Xóa tài liệu"
+                        title="Xóa tài liệu"
+                        aria-label="Xóa tài liệu"
                     >
-                        Xóa
+                        <TrashIcon />
                     </button>
                 </div>
             )
         }
 
+        const isReplacingThis =
+            updateMutation.isPending && editingDocId === doc.doc_id
+
         return (
             <div className={s.tableActions}>
                 <button
-                    className={s.btnText}
+                    type="button"
+                    className={s.iconActionBtn}
+                    onClick={() => void handlePreviewSavedDocument(doc)}
+                    data-tooltip="Xem tài liệu"
+                    title="Xem tài liệu"
+                    aria-label="Xem tài liệu"
+                >
+                    <EyeIcon />
+                </button>
+                <button
+                    type="button"
+                    className={s.iconActionBtn}
                     onClick={() => openSingleAudienceModal(doc)}
                     disabled={isPending}
+                    data-tooltip="Phân quyền truy cập"
+                    title="Phân quyền truy cập"
+                    aria-label="Phân quyền truy cập"
                 >
-                    Phân quyền
+                    <ShieldUsersIcon />
                 </button>
                 {doc.doc_id && (
                     <button
-                        className={s.btnText}
+                        type="button"
+                        className={s.iconActionBtn}
                         onClick={() => triggerReplace(doc.doc_id!)}
                         disabled={isPending}
+                        data-tooltip={
+                            isReplacingThis
+                                ? 'Đang thay thế...'
+                                : 'Thay thế file'
+                        }
+                        title={
+                            isReplacingThis
+                                ? 'Đang thay thế...'
+                                : 'Thay thế file'
+                        }
+                        aria-label={
+                            isReplacingThis
+                                ? 'Đang thay thế file'
+                                : 'Thay thế file'
+                        }
                     >
-                        {updateMutation.isPending && editingDocId === doc.doc_id
-                            ? 'Đang tải...'
-                            : 'Thay thế'}
+                        {isReplacingThis ? (
+                            <span className={s.spinner} />
+                        ) : (
+                            <ReplaceFileIcon />
+                        )}
                     </button>
                 )}
                 <button
-                    className={`${s.btnText} ${s.btnTextDanger}`}
+                    type="button"
+                    className={`${s.iconActionBtn} ${s.iconActionBtnDanger}`}
                     onClick={() => handleDelete(doc)}
                     disabled={isPending}
+                    data-tooltip="Xóa tài liệu"
+                    title="Xóa tài liệu"
+                    aria-label="Xóa tài liệu"
                 >
-                    Xóa
+                    <TrashIcon />
                 </button>
             </div>
         )
@@ -601,13 +1138,82 @@ export default function ChatbotUploadPage() {
                                     </div>
                                 </div>
                             </div>
-                            <button
-                                className={s.removeBtn}
-                                onClick={() => setSelectedFile(null)}
-                                disabled={isPending}
-                            >
-                                Xóa
-                            </button>
+                            <div className={s.fileActions}>
+                                <button
+                                    type="button"
+                                    className={s.previewBtn}
+                                    onClick={() =>
+                                        void handlePreviewLocalFile(
+                                            selectedFile
+                                        )
+                                    }
+                                    disabled={isPending}
+                                >
+                                    Xem trước
+                                </button>
+                                <button
+                                    type="button"
+                                    className={s.removeBtn}
+                                    onClick={() => setSelectedFile(null)}
+                                    disabled={isPending}
+                                >
+                                    Xóa
+                                </button>
+                            </div>
+                        </div>
+                    )}
+
+                    {selectedFile && fileCheckState.status === 'checking' && (
+                        <div className={s.fileCheckStatus} role="status">
+                            <span className={s.spinner} />
+                            <span>
+                                Đang kiểm tra lớp văn bản của tài liệu...
+                            </span>
+                        </div>
+                    )}
+
+                    {selectedFile &&
+                        fileCheckState.status === 'ok' &&
+                        getFileExt(selectedFile.name) === 'pdf' && (
+                            <div className={s.fileCheckOk} role="status">
+                                <CheckCircleIcon />
+                                <span>
+                                    PDF có lớp văn bản hợp lệ
+                                    {fileCheckState.pageCount
+                                        ? ` (${fileCheckState.pageCount} trang)`
+                                        : ''}
+                                    .
+                                </span>
+                            </div>
+                        )}
+
+                    {selectedFile && fileCheckState.status === 'warning' && (
+                        <div className={s.fileCheckWarning} role="alert">
+                            <div className={s.fileCheckWarningHeader}>
+                                <WarningTriangleIcon />
+                                <span>
+                                    {fileCheckState.isScannedPdf
+                                        ? `Phát hiện PDF scan (không có lớp văn bản)${
+                                              fileCheckState.pageCount
+                                                  ? ` (${fileCheckState.pageCount} trang)`
+                                                  : ''
+                                          }`
+                                        : 'Cảnh báo tài liệu tải lên'}
+                                </span>
+                            </div>
+                            {fileCheckState.warningMessage && (
+                                <p className={s.fileCheckWarningBody}>
+                                    {fileCheckState.warningMessage}
+                                </p>
+                            )}
+                            {fileCheckState.isLargeFile && (
+                                <p className={s.fileCheckWarningMeta}>
+                                    Dung lượng file{' '}
+                                    {formatFileSize(selectedFile.size)} lớn hơn
+                                    25 MB — quá trình gửi sang AI Server có thể
+                                    bị chậm hoặc quá thời gian chờ (timeout).
+                                </p>
+                            )}
                         </div>
                     )}
 
@@ -751,8 +1357,24 @@ export default function ChatbotUploadPage() {
 
                     <div className={s.tableContainer}>
                         {isLoading ? (
-                            <div className={s.emptyState}>
-                                Đang tải danh sách...
+                            <AdminLoadingSkeleton
+                                variant="table"
+                                rows={5}
+                                bare
+                            />
+                        ) : isError ? (
+                            <div className={s.emptyState} role="alert">
+                                <p>
+                                    Không thể tải danh sách tài liệu:{' '}
+                                    {getErrorMessage(loadError)}
+                                </p>
+                                <button
+                                    type="button"
+                                    className={s.btnText}
+                                    onClick={() => void refetch()}
+                                >
+                                    Thử lại
+                                </button>
                             </div>
                         ) : documents.length === 0 ? (
                             <div className={s.emptyState}>
@@ -926,6 +1548,180 @@ export default function ChatbotUploadPage() {
                                         ? 'Đang lưu...'
                                         : 'Lưu phân quyền'}
                                 </ButtonPrimary>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {previewState.open && (
+                    <div className={s.modalOverlay} onClick={closePreviewModal}>
+                        <div
+                            className={s.previewModalContent}
+                            onClick={(e) => e.stopPropagation()}
+                            role="dialog"
+                            aria-modal="true"
+                            aria-labelledby="doc-preview-title"
+                        >
+                            <div className={s.previewHeader}>
+                                <div className={s.previewHeaderInfo}>
+                                    <h3
+                                        id="doc-preview-title"
+                                        className={s.modalTitle}
+                                    >
+                                        {previewState.filename}
+                                    </h3>
+                                    <div className={s.previewMetaRow}>
+                                        <span
+                                            className={`${s.tag} ${previewState.source === 'local' ? s.tagProcessing : s.tagBusiness}`}
+                                        >
+                                            {previewState.source === 'local'
+                                                ? 'Xem trước (chưa gửi RAG)'
+                                                : 'Tài liệu đã lưu RAG'}
+                                        </span>
+                                        {previewState.data?.file_size ? (
+                                            <span>
+                                                {formatFileSize(
+                                                    previewState.data.file_size
+                                                )}
+                                            </span>
+                                        ) : null}
+                                        {previewState.docMeta &&
+                                            renderStatusBadge(
+                                                previewState.docMeta
+                                            )}
+                                    </div>
+                                    {previewState.docMeta &&
+                                        renderAudienceBadges(
+                                            previewState.docMeta
+                                        )}
+                                </div>
+                                <button
+                                    type="button"
+                                    className={s.previewCloseBtn}
+                                    onClick={closePreviewModal}
+                                    aria-label="Đóng xem trước"
+                                >
+                                    <PreviewCloseIcon />
+                                </button>
+                            </div>
+
+                            {!previewState.loading &&
+                                !previewState.error &&
+                                previewState.data?.content_preview &&
+                                (getFileExt(previewState.filename) === 'md' ||
+                                    getFileExt(previewState.filename) ===
+                                        'markdown') && (
+                                    <div className={s.previewToolbar}>
+                                        <div className={s.previewModeTabs}>
+                                            <button
+                                                type="button"
+                                                className={`${s.previewTabBtn} ${previewState.viewMode === 'formatted' ? s.previewTabBtnActive : ''}`}
+                                                onClick={() =>
+                                                    setPreviewState((prev) => ({
+                                                        ...prev,
+                                                        viewMode: 'formatted',
+                                                    }))
+                                                }
+                                            >
+                                                Markdown
+                                            </button>
+                                            <button
+                                                type="button"
+                                                className={`${s.previewTabBtn} ${previewState.viewMode === 'raw' ? s.previewTabBtnActive : ''}`}
+                                                onClick={() =>
+                                                    setPreviewState((prev) => ({
+                                                        ...prev,
+                                                        viewMode: 'raw',
+                                                    }))
+                                                }
+                                            >
+                                                Văn bản gốc
+                                            </button>
+                                        </div>
+                                    </div>
+                                )}
+
+                            {previewState.pdfUrl && (
+                                <div className={s.previewToolbar}>
+                                    <span className={s.secondaryMetaText}>
+                                        Xem trực tiếp file PDF gốc trên trình
+                                        duyệt
+                                    </span>
+                                    <a
+                                        href={previewState.pdfUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className={s.btnText}
+                                    >
+                                        Mở tab mới
+                                    </a>
+                                </div>
+                            )}
+
+                            <div className={s.previewBody}>
+                                {previewState.loading ? (
+                                    <AdminLoadingSkeleton
+                                        variant="detail"
+                                        rows={8}
+                                        bare
+                                        label="Đang trích xuất nội dung tài liệu..."
+                                    />
+                                ) : previewState.error ? (
+                                    <div className={s.emptyState} role="alert">
+                                        Không thể xem trước tài liệu:{' '}
+                                        {previewState.error}
+                                    </div>
+                                ) : previewState.pdfUrl ? (
+                                    <iframe
+                                        src={previewState.pdfUrl}
+                                        title={previewState.filename}
+                                        className={s.previewFrame}
+                                    />
+                                ) : previewState.data?.content_preview ? (
+                                    previewState.viewMode === 'formatted' &&
+                                    (getFileExt(previewState.filename) ===
+                                        'md' ||
+                                        getFileExt(previewState.filename) ===
+                                            'markdown') ? (
+                                        <div className={s.previewMarkdown}>
+                                            <ReactMarkdown
+                                                remarkPlugins={[remarkGfm]}
+                                            >
+                                                {
+                                                    previewState.data
+                                                        .content_preview
+                                                }
+                                            </ReactMarkdown>
+                                        </div>
+                                    ) : (
+                                        <pre className={s.previewPre}>
+                                            {previewState.data.content_preview}
+                                        </pre>
+                                    )
+                                ) : (
+                                    <div className={s.emptyState}>
+                                        {previewState.data?.warning_message
+                                            ? previewState.data.warning_message
+                                            : previewState.source === 'saved'
+                                              ? 'Tài liệu này chưa có bản xem trước đã lưu (được tải lên trước khi hỗ trợ tính năng xem trước hoặc là file nhị phân không trích xuất được văn bản).'
+                                              : 'Không trích xuất được nội dung văn bản đọc được từ file này (ví dụ file .doc cũ hoặc PDF scan ảnh).'}
+                                    </div>
+                                )}
+                            </div>
+
+                            {previewState.data?.truncated && (
+                                <div className={s.previewNotice}>
+                                    Nội dung tài liệu khá dài — bản xem trước
+                                    đang hiển thị 100.000 ký tự đầu tiên. Toàn
+                                    bộ file gốc vẫn được gửi vào RAG khi tải
+                                    lên.
+                                </div>
+                            )}
+
+                            <div className={s.modalFooter}>
+                                <ButtonGhost onClick={closePreviewModal}>
+                                    Đóng
+                                </ButtonGhost>
                             </div>
                         </div>
                     </div>

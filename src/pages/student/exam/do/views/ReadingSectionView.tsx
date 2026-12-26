@@ -18,6 +18,7 @@ interface ReadingSectionViewProps {
     partIndex?: number
     reviewed?: Set<number>
     onToggleReview?: (num: number) => void
+    isExamMode?: boolean
 }
 
 const MIN_SPLIT_PERCENT = 34
@@ -34,6 +35,7 @@ const ReadingSectionView: React.FC<ReadingSectionViewProps> = ({
     partIndex = 0,
     reviewed,
     onToggleReview,
+    isExamMode = false,
 }) => {
     const internalClearRef = useRef<(() => void) | null>(null)
     const effectiveClearRef = clearHighlightsRef || internalClearRef
@@ -107,6 +109,7 @@ const ReadingSectionView: React.FC<ReadingSectionViewProps> = ({
                     sectionId={`${section.id}_part_${partIndex}`}
                     testId={testId}
                     clearHighlightsRef={effectiveClearRef}
+                    isExamMode={isExamMode}
                 />
             </div>
 

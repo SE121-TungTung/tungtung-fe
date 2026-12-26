@@ -7,9 +7,11 @@ import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Skeleton from '@/components/effect/Skeleton'
 import { testApi, type GradingQueueSortBy } from '@/lib/test'
 import { useUIStore } from '@/stores/ui.store'
+import AiTeacherCalibrationPanel from './AiTeacherCalibrationPanel'
 import s from './TeacherGradingQueuePage.module.css'
 
 type QueueFilter = 'all' | 'submitted' | 'graded'
+type PageTab = 'queue' | 'calibration'
 type SortOrder = 'asc' | 'desc'
 
 const SORT_PRESETS: {
@@ -87,6 +89,7 @@ export default function TeacherGradingQueuePage() {
     const theme = useUIStore((state) => state.theme)
     const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
+    const [activeTab, setActiveTab] = useState<PageTab>('queue')
     const [statusFilter, setStatusFilter] = useState<QueueFilter>('submitted')
     const [classFilter, setClassFilter] = useState('')
     const [testFilter, setTestFilter] = useState('')
@@ -147,11 +150,11 @@ export default function TeacherGradingQueuePage() {
 
     const hasActiveFilters = Boolean(
         classFilter ||
-        testFilter ||
-        search.trim() ||
-        includeAutoGraded ||
-        sortBy !== 'submitted_at' ||
-        sortOrder !== 'asc'
+            testFilter ||
+            search.trim() ||
+            includeAutoGraded ||
+            sortBy !== 'submitted_at' ||
+            sortOrder !== 'asc'
     )
 
     const handleResetFilters = () => {
@@ -217,538 +220,673 @@ export default function TeacherGradingQueuePage() {
                     </ButtonGhost>
                 </header>
 
-                <section className={s.statsGrid} aria-label="Thống kê bài nộp">
-                    <Card
-                        variant="glass"
-                        mode={cardMode}
-                        className={`${s.statCard} ${statusFilter === 'all' ? s.statCardActive : ''}`}
+                <div
+                    className={s.filterTabs}
+                    role="tablist"
+                    aria-label="Chế độ xem chấm bài"
+                >
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'queue'}
+                        className={`${s.filterBtn} ${activeTab === 'queue' ? s.filterBtnActive : ''}`}
+                        onClick={() => setActiveTab('queue')}
                     >
-                        <div
-                            className={s.statInner}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => {
-                                setStatusFilter('all')
-                                setPage(1)
-                            }}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault()
-                                    setStatusFilter('all')
-                                    setPage(1)
-                                }
-                            }}
-                        >
-                            <span className={s.statLabel}>Tổng bài đã nộp</span>
-                            <span className={s.statValue}>{summary.total}</span>
-                        </div>
-                    </Card>
-                    <Card
-                        variant="glass"
-                        mode={cardMode}
-                        className={`${s.statCard} ${statusFilter === 'submitted' ? s.statCardActive : ''}`}
+                        Hàng đợi chấm bài
+                    </button>
+                    <button
+                        type="button"
+                        role="tab"
+                        aria-selected={activeTab === 'calibration'}
+                        className={`${s.filterBtn} ${activeTab === 'calibration' ? s.filterBtnActive : ''}`}
+                        onClick={() => setActiveTab('calibration')}
                     >
-                        <div
-                            className={s.statInner}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => {
-                                setStatusFilter('submitted')
-                                setPage(1)
-                            }}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault()
-                                    setStatusFilter('submitted')
-                                    setPage(1)
-                                }
-                            }}
-                        >
-                            <span className={s.statLabel}>Đang chờ chấm</span>
-                            <span className={`${s.statValue} ${s.statPending}`}>
-                                {summary.pending_count}
-                            </span>
-                        </div>
-                    </Card>
-                    <Card
-                        variant="glass"
-                        mode={cardMode}
-                        className={`${s.statCard} ${statusFilter === 'graded' ? s.statCardActive : ''}`}
-                    >
-                        <div
-                            className={s.statInner}
-                            role="button"
-                            tabIndex={0}
-                            onClick={() => {
-                                setStatusFilter('graded')
-                                setPage(1)
-                            }}
-                            onKeyDown={(e) => {
-                                if (e.key === 'Enter' || e.key === ' ') {
-                                    e.preventDefault()
-                                    setStatusFilter('graded')
-                                    setPage(1)
-                                }
-                            }}
-                        >
-                            <span className={s.statLabel}>Đã chấm xong</span>
-                            <span className={`${s.statValue} ${s.statGraded}`}>
-                                {summary.graded_count}
-                            </span>
-                        </div>
-                    </Card>
-                </section>
+                        Đối chiếu AI vs. Giáo viên
+                    </button>
+                </div>
 
-                <Card variant="glass" mode={cardMode} className={s.mainCard}>
-                    <div className={s.toolbar}>
-                        <div className={s.toolbarTop}>
-                            <div className={s.filterTabs} role="tablist">
-                                {(
-                                    [
-                                        [
-                                            'submitted',
-                                            `Chờ chấm (${summary.pending_count})`,
-                                        ],
-                                        [
-                                            'graded',
-                                            `Đã chấm (${summary.graded_count})`,
-                                        ],
-                                        ['all', `Tất cả (${summary.total})`],
-                                    ] as [QueueFilter, string][]
-                                ).map(([val, label]) => (
-                                    <button
-                                        key={val}
-                                        type="button"
-                                        role="tab"
-                                        aria-selected={statusFilter === val}
-                                        className={`${s.filterBtn} ${
-                                            statusFilter === val
-                                                ? s.filterBtnActive
-                                                : ''
-                                        }`}
-                                        onClick={() => {
-                                            setStatusFilter(val)
+                {activeTab === 'calibration' ? (
+                    <AiTeacherCalibrationPanel mode={cardMode} />
+                ) : (
+                    <>
+                        <section
+                            className={s.statsGrid}
+                            aria-label="Thống kê bài nộp"
+                        >
+                            <Card
+                                variant="glass"
+                                mode={cardMode}
+                                className={`${s.statCard} ${statusFilter === 'all' ? s.statCardActive : ''}`}
+                            >
+                                <div
+                                    className={s.statInner}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => {
+                                        setStatusFilter('all')
+                                        setPage(1)
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (
+                                            e.key === 'Enter' ||
+                                            e.key === ' '
+                                        ) {
+                                            e.preventDefault()
+                                            setStatusFilter('all')
+                                            setPage(1)
+                                        }
+                                    }}
+                                >
+                                    <span className={s.statLabel}>
+                                        Tổng bài đã nộp
+                                    </span>
+                                    <span className={s.statValue}>
+                                        {summary.total}
+                                    </span>
+                                </div>
+                            </Card>
+                            <Card
+                                variant="glass"
+                                mode={cardMode}
+                                className={`${s.statCard} ${statusFilter === 'submitted' ? s.statCardActive : ''}`}
+                            >
+                                <div
+                                    className={s.statInner}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => {
+                                        setStatusFilter('submitted')
+                                        setPage(1)
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (
+                                            e.key === 'Enter' ||
+                                            e.key === ' '
+                                        ) {
+                                            e.preventDefault()
+                                            setStatusFilter('submitted')
+                                            setPage(1)
+                                        }
+                                    }}
+                                >
+                                    <span className={s.statLabel}>
+                                        Đang chờ chấm
+                                    </span>
+                                    <span
+                                        className={`${s.statValue} ${s.statPending}`}
+                                    >
+                                        {summary.pending_count}
+                                    </span>
+                                </div>
+                            </Card>
+                            <Card
+                                variant="glass"
+                                mode={cardMode}
+                                className={`${s.statCard} ${statusFilter === 'graded' ? s.statCardActive : ''}`}
+                            >
+                                <div
+                                    className={s.statInner}
+                                    role="button"
+                                    tabIndex={0}
+                                    onClick={() => {
+                                        setStatusFilter('graded')
+                                        setPage(1)
+                                    }}
+                                    onKeyDown={(e) => {
+                                        if (
+                                            e.key === 'Enter' ||
+                                            e.key === ' '
+                                        ) {
+                                            e.preventDefault()
+                                            setStatusFilter('graded')
+                                            setPage(1)
+                                        }
+                                    }}
+                                >
+                                    <span className={s.statLabel}>
+                                        Đã chấm xong
+                                    </span>
+                                    <span
+                                        className={`${s.statValue} ${s.statGraded}`}
+                                    >
+                                        {summary.graded_count}
+                                    </span>
+                                </div>
+                            </Card>
+                        </section>
+
+                        <Card
+                            variant="glass"
+                            mode={cardMode}
+                            className={s.mainCard}
+                        >
+                            <div className={s.toolbar}>
+                                <div className={s.toolbarTop}>
+                                    <div
+                                        className={s.filterTabs}
+                                        role="tablist"
+                                    >
+                                        {(
+                                            [
+                                                [
+                                                    'submitted',
+                                                    `Chờ chấm (${summary.pending_count})`,
+                                                ],
+                                                [
+                                                    'graded',
+                                                    `Đã chấm (${summary.graded_count})`,
+                                                ],
+                                                [
+                                                    'all',
+                                                    `Tất cả (${summary.total})`,
+                                                ],
+                                            ] as [QueueFilter, string][]
+                                        ).map(([val, label]) => (
+                                            <button
+                                                key={val}
+                                                type="button"
+                                                role="tab"
+                                                aria-selected={
+                                                    statusFilter === val
+                                                }
+                                                className={`${s.filterBtn} ${
+                                                    statusFilter === val
+                                                        ? s.filterBtnActive
+                                                        : ''
+                                                }`}
+                                                onClick={() => {
+                                                    setStatusFilter(val)
+                                                    setPage(1)
+                                                }}
+                                            >
+                                                {label}
+                                            </button>
+                                        ))}
+                                    </div>
+
+                                    <input
+                                        type="text"
+                                        className={s.searchInput}
+                                        placeholder="Tìm theo học viên, email hoặc tên đề..."
+                                        value={search}
+                                        onChange={(e) => {
+                                            setSearch(e.target.value)
+                                            setPage(1)
+                                        }}
+                                    />
+                                </div>
+
+                                <div className={s.toolbarControls}>
+                                    <select
+                                        className={s.selectInput}
+                                        aria-label="Lọc theo lớp"
+                                        value={classFilter}
+                                        onChange={(e) => {
+                                            setClassFilter(e.target.value)
+                                            setTestFilter('')
                                             setPage(1)
                                         }}
                                     >
-                                        {label}
-                                    </button>
-                                ))}
-                            </div>
+                                        <option value="">Tất cả lớp học</option>
+                                        {classOptions.map((c) => (
+                                            <option key={c.id} value={c.id}>
+                                                {c.name}
+                                            </option>
+                                        ))}
+                                    </select>
 
-                            <input
-                                type="text"
-                                className={s.searchInput}
-                                placeholder="Tìm theo học viên, email hoặc tên đề..."
-                                value={search}
-                                onChange={(e) => {
-                                    setSearch(e.target.value)
-                                    setPage(1)
-                                }}
-                            />
-                        </div>
-
-                        <div className={s.toolbarControls}>
-                            <select
-                                className={s.selectInput}
-                                aria-label="Lọc theo lớp"
-                                value={classFilter}
-                                onChange={(e) => {
-                                    setClassFilter(e.target.value)
-                                    setTestFilter('')
-                                    setPage(1)
-                                }}
-                            >
-                                <option value="">Tất cả lớp học</option>
-                                {classOptions.map((c) => (
-                                    <option key={c.id} value={c.id}>
-                                        {c.name}
-                                    </option>
-                                ))}
-                            </select>
-
-                            <select
-                                className={s.selectInput}
-                                aria-label="Lọc theo đề thi"
-                                value={testFilter}
-                                onChange={(e) => {
-                                    setTestFilter(e.target.value)
-                                    setPage(1)
-                                }}
-                            >
-                                <option value="">Tất cả đề thi</option>
-                                {testOptions.map((t) => (
-                                    <option key={t.id} value={t.id}>
-                                        {t.title}
-                                    </option>
-                                ))}
-                            </select>
-
-                            <select
-                                className={s.selectInput}
-                                aria-label="Sắp xếp"
-                                value={sortPresetValue}
-                                onChange={(e) => {
-                                    const [sb, so] = e.target.value.split(':')
-                                    setSortBy(sb as GradingQueueSortBy)
-                                    setSortOrder((so as SortOrder) || 'asc')
-                                    setPage(1)
-                                }}
-                            >
-                                {SORT_PRESETS.map((preset) => (
-                                    <option
-                                        key={preset.value}
-                                        value={preset.value}
+                                    <select
+                                        className={s.selectInput}
+                                        aria-label="Lọc theo đề thi"
+                                        value={testFilter}
+                                        onChange={(e) => {
+                                            setTestFilter(e.target.value)
+                                            setPage(1)
+                                        }}
                                     >
-                                        Sắp xếp: {preset.label}
-                                    </option>
-                                ))}
-                                {!SORT_PRESETS.some(
-                                    (p) => p.value === sortPresetValue
-                                ) && (
-                                    <option value={sortPresetValue}>
-                                        Tùy chỉnh ({sortBy} · {sortOrder})
-                                    </option>
-                                )}
-                            </select>
+                                        <option value="">Tất cả đề thi</option>
+                                        {testOptions.map((t) => (
+                                            <option key={t.id} value={t.id}>
+                                                {t.title}
+                                            </option>
+                                        ))}
+                                    </select>
 
-                            <label className={s.toggleLabel}>
-                                <input
-                                    type="checkbox"
-                                    className={s.checkbox}
-                                    checked={includeAutoGraded}
-                                    onChange={(e) => {
-                                        setIncludeAutoGraded(e.target.checked)
-                                        setPage(1)
-                                    }}
-                                />
-                                <span>
-                                    Hiện cả bài tự động chấm (Reading/Listening)
-                                </span>
-                            </label>
-
-                            {hasActiveFilters && (
-                                <button
-                                    type="button"
-                                    className={s.resetBtn}
-                                    onClick={handleResetFilters}
-                                >
-                                    Đặt lại bộ lọc
-                                </button>
-                            )}
-                        </div>
-                    </div>
-
-                    {isLoading ? (
-                        <div style={{ marginTop: 16 }}>
-                            <Skeleton height={48} variant="rect" count={5} />
-                        </div>
-                    ) : isError ? (
-                        <div className={s.emptyState}>
-                            {error instanceof Error
-                                ? error.message
-                                : 'Không thể tải hàng đợi chấm bài.'}
-                        </div>
-                    ) : items.length === 0 ? (
-                        <div className={s.emptyState}>
-                            Không có bài nộp nào phù hợp với bộ lọc hiện tại.
-                        </div>
-                    ) : (
-                        <>
-                            <div className={s.tableWrap}>
-                                <table className={s.table}>
-                                    <thead>
-                                        <tr>
-                                            <th>
-                                                <button
-                                                    type="button"
-                                                    className={s.sortHeaderBtn}
-                                                    onClick={() =>
-                                                        handleColumnSort(
-                                                            'student_name'
-                                                        )
-                                                    }
-                                                >
-                                                    Học viên{' '}
-                                                    {renderSortIndicator(
-                                                        'student_name'
-                                                    )}
-                                                </button>
-                                            </th>
-                                            <th>
-                                                <button
-                                                    type="button"
-                                                    className={s.sortHeaderBtn}
-                                                    onClick={() =>
-                                                        handleColumnSort(
-                                                            'test_title'
-                                                        )
-                                                    }
-                                                >
-                                                    Đề thi / Lớp{' '}
-                                                    {renderSortIndicator(
-                                                        'test_title'
-                                                    )}
-                                                </button>
-                                            </th>
-                                            <th>
-                                                <button
-                                                    type="button"
-                                                    className={s.sortHeaderBtn}
-                                                    onClick={() =>
-                                                        handleColumnSort(
-                                                            'submitted_at'
-                                                        )
-                                                    }
-                                                >
-                                                    Thời gian nộp{' '}
-                                                    {renderSortIndicator(
-                                                        'submitted_at'
-                                                    )}
-                                                </button>
-                                            </th>
-                                            <th>
-                                                <button
-                                                    type="button"
-                                                    className={s.sortHeaderBtn}
-                                                    onClick={() =>
-                                                        handleColumnSort(
-                                                            'status'
-                                                        )
-                                                    }
-                                                >
-                                                    Trạng thái{' '}
-                                                    {renderSortIndicator(
-                                                        'status'
-                                                    )}
-                                                </button>
-                                            </th>
-                                            <th>
-                                                <button
-                                                    type="button"
-                                                    className={s.sortHeaderBtn}
-                                                    onClick={() =>
-                                                        handleColumnSort(
-                                                            'score'
-                                                        )
-                                                    }
-                                                >
-                                                    Điểm{' '}
-                                                    {renderSortIndicator(
-                                                        'score'
-                                                    )}
-                                                </button>
-                                            </th>
-                                            <th>Thao tác</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {items.map((item) => {
-                                            const isPending =
-                                                item.status === 'submitted'
-                                            const submittedText =
-                                                item.submitted_at
-                                                    ? new Date(
-                                                          item.submitted_at
-                                                      ).toLocaleString('vi-VN')
-                                                    : '—'
-                                            return (
-                                                <tr key={item.attempt_id}>
-                                                    <td>
-                                                        <div
-                                                            className={
-                                                                s.studentName
-                                                            }
-                                                        >
-                                                            {item.student_name}
-                                                        </div>
-                                                        <div
-                                                            className={
-                                                                s.studentEmail
-                                                            }
-                                                        >
-                                                            {item.student_email}
-                                                        </div>
-                                                    </td>
-                                                    <td>
-                                                        <div
-                                                            className={
-                                                                s.testTitle
-                                                            }
-                                                        >
-                                                            {item.test_title}
-                                                        </div>
-                                                        {item.class_name && (
-                                                            <span
-                                                                className={
-                                                                    s.classChip
-                                                                }
-                                                            >
-                                                                {
-                                                                    item.class_name
-                                                                }
-                                                            </span>
-                                                        )}
-                                                    </td>
-                                                    <td>{submittedText}</td>
-                                                    <td>
-                                                        {(() => {
-                                                            const mode =
-                                                                item.grading_mode ??
-                                                                (isPending
-                                                                    ? 'pending'
-                                                                    : 'manual')
-                                                            const badgeClass =
-                                                                mode ===
-                                                                'pending'
-                                                                    ? s.badgePending
-                                                                    : mode ===
-                                                                        'auto'
-                                                                      ? s.badgeAuto
-                                                                      : s.badgeGraded
-                                                            const label =
-                                                                mode ===
-                                                                'pending'
-                                                                    ? 'Chờ chấm'
-                                                                    : mode ===
-                                                                        'auto'
-                                                                      ? 'Tự động chấm'
-                                                                      : 'GV đã chấm'
-                                                            return (
-                                                                <span
-                                                                    className={`${s.statusBadge} ${badgeClass}`}
-                                                                >
-                                                                    {label}
-                                                                </span>
-                                                            )
-                                                        })()}
-                                                    </td>
-                                                    <td className={s.scoreCell}>
-                                                        {item.score !== null &&
-                                                        item.score !==
-                                                            undefined &&
-                                                        !Number.isNaN(
-                                                            Number(item.score)
-                                                        )
-                                                            ? Number(
-                                                                  item.score
-                                                              ).toFixed(1)
-                                                            : '—'}
-                                                    </td>
-                                                    <td>
-                                                        {isPending ? (
-                                                            <ButtonPrimary
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    navigate(
-                                                                        `/teacher/grading/${item.test_id}/attempts/${item.attempt_id}`
-                                                                    )
-                                                                }
-                                                            >
-                                                                Chấm điểm
-                                                            </ButtonPrimary>
-                                                        ) : (
-                                                            <ButtonGhost
-                                                                size="sm"
-                                                                onClick={() =>
-                                                                    navigate(
-                                                                        `/teacher/grading/${item.test_id}/attempts/${item.attempt_id}`
-                                                                    )
-                                                                }
-                                                            >
-                                                                Xem chi tiết
-                                                            </ButtonGhost>
-                                                        )}
-                                                    </td>
-                                                </tr>
+                                    <select
+                                        className={s.selectInput}
+                                        aria-label="Sắp xếp"
+                                        value={sortPresetValue}
+                                        onChange={(e) => {
+                                            const [sb, so] =
+                                                e.target.value.split(':')
+                                            setSortBy(sb as GradingQueueSortBy)
+                                            setSortOrder(
+                                                (so as SortOrder) || 'asc'
                                             )
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
+                                            setPage(1)
+                                        }}
+                                    >
+                                        {SORT_PRESETS.map((preset) => (
+                                            <option
+                                                key={preset.value}
+                                                value={preset.value}
+                                            >
+                                                Sắp xếp: {preset.label}
+                                            </option>
+                                        ))}
+                                        {!SORT_PRESETS.some(
+                                            (p) => p.value === sortPresetValue
+                                        ) && (
+                                            <option value={sortPresetValue}>
+                                                Tùy chỉnh ({sortBy} ·{' '}
+                                                {sortOrder})
+                                            </option>
+                                        )}
+                                    </select>
 
-                            <div className={s.paginationFooter}>
-                                <div className={s.paginationMeta}>
-                                    <span>
-                                        Hiển thị <strong>{startItem}</strong>–
-                                        <strong>{endItem}</strong> /{' '}
-                                        <strong>{total}</strong> bài nộp
-                                    </span>
-                                    <label className={s.pageSizeWrap}>
-                                        <span>Mỗi trang:</span>
-                                        <select
-                                            className={s.pageSizeSelect}
-                                            value={pageSize}
+                                    <label className={s.toggleLabel}>
+                                        <input
+                                            type="checkbox"
+                                            className={s.checkbox}
+                                            checked={includeAutoGraded}
                                             onChange={(e) => {
-                                                setPageSize(
-                                                    Number(e.target.value)
+                                                setIncludeAutoGraded(
+                                                    e.target.checked
                                                 )
                                                 setPage(1)
                                             }}
-                                        >
-                                            <option value={10}>10</option>
-                                            <option value={20}>20</option>
-                                            <option value={50}>50</option>
-                                        </select>
+                                        />
+                                        <span>
+                                            Hiện cả bài tự động chấm
+                                            (Reading/Listening)
+                                        </span>
                                     </label>
-                                </div>
 
-                                <div className={s.paginationButtons}>
-                                    <button
-                                        type="button"
-                                        className={s.pageBtn}
-                                        disabled={page <= 1}
-                                        onClick={() =>
-                                            setPage((p) => Math.max(1, p - 1))
-                                        }
-                                    >
-                                        Trước
-                                    </button>
-                                    {pageNumbers.map((entry, idx) =>
-                                        entry === 'ellipsis' ? (
-                                            <span
-                                                key={`el-${idx}`}
-                                                className={s.pageEllipsis}
-                                            >
-                                                ...
-                                            </span>
-                                        ) : (
-                                            <button
-                                                key={entry}
-                                                type="button"
-                                                aria-current={
-                                                    entry === page
-                                                        ? 'page'
-                                                        : undefined
-                                                }
-                                                className={`${s.pageBtn} ${
-                                                    entry === page
-                                                        ? s.pageBtnActive
-                                                        : ''
-                                                }`}
-                                                onClick={() => setPage(entry)}
-                                            >
-                                                {entry}
-                                            </button>
-                                        )
+                                    {hasActiveFilters && (
+                                        <button
+                                            type="button"
+                                            className={s.resetBtn}
+                                            onClick={handleResetFilters}
+                                        >
+                                            Đặt lại bộ lọc
+                                        </button>
                                     )}
-                                    <button
-                                        type="button"
-                                        className={s.pageBtn}
-                                        disabled={page >= totalPages}
-                                        onClick={() =>
-                                            setPage((p) =>
-                                                Math.min(totalPages, p + 1)
-                                            )
-                                        }
-                                    >
-                                        Sau
-                                    </button>
                                 </div>
                             </div>
-                        </>
-                    )}
-                </Card>
+
+                            {isLoading ? (
+                                <div style={{ marginTop: 16 }}>
+                                    <Skeleton
+                                        height={48}
+                                        variant="rect"
+                                        count={5}
+                                    />
+                                </div>
+                            ) : isError ? (
+                                <div className={s.emptyState}>
+                                    {error instanceof Error
+                                        ? error.message
+                                        : 'Không thể tải hàng đợi chấm bài.'}
+                                </div>
+                            ) : items.length === 0 ? (
+                                <div className={s.emptyState}>
+                                    Không có bài nộp nào phù hợp với bộ lọc hiện
+                                    tại.
+                                </div>
+                            ) : (
+                                <>
+                                    <div className={s.tableWrap}>
+                                        <table className={s.table}>
+                                            <thead>
+                                                <tr>
+                                                    <th>
+                                                        <button
+                                                            type="button"
+                                                            className={
+                                                                s.sortHeaderBtn
+                                                            }
+                                                            onClick={() =>
+                                                                handleColumnSort(
+                                                                    'student_name'
+                                                                )
+                                                            }
+                                                        >
+                                                            Học viên{' '}
+                                                            {renderSortIndicator(
+                                                                'student_name'
+                                                            )}
+                                                        </button>
+                                                    </th>
+                                                    <th>
+                                                        <button
+                                                            type="button"
+                                                            className={
+                                                                s.sortHeaderBtn
+                                                            }
+                                                            onClick={() =>
+                                                                handleColumnSort(
+                                                                    'test_title'
+                                                                )
+                                                            }
+                                                        >
+                                                            Đề thi / Lớp{' '}
+                                                            {renderSortIndicator(
+                                                                'test_title'
+                                                            )}
+                                                        </button>
+                                                    </th>
+                                                    <th>
+                                                        <button
+                                                            type="button"
+                                                            className={
+                                                                s.sortHeaderBtn
+                                                            }
+                                                            onClick={() =>
+                                                                handleColumnSort(
+                                                                    'submitted_at'
+                                                                )
+                                                            }
+                                                        >
+                                                            Thời gian nộp{' '}
+                                                            {renderSortIndicator(
+                                                                'submitted_at'
+                                                            )}
+                                                        </button>
+                                                    </th>
+                                                    <th>
+                                                        <button
+                                                            type="button"
+                                                            className={
+                                                                s.sortHeaderBtn
+                                                            }
+                                                            onClick={() =>
+                                                                handleColumnSort(
+                                                                    'status'
+                                                                )
+                                                            }
+                                                        >
+                                                            Trạng thái{' '}
+                                                            {renderSortIndicator(
+                                                                'status'
+                                                            )}
+                                                        </button>
+                                                    </th>
+                                                    <th>
+                                                        <button
+                                                            type="button"
+                                                            className={
+                                                                s.sortHeaderBtn
+                                                            }
+                                                            onClick={() =>
+                                                                handleColumnSort(
+                                                                    'score'
+                                                                )
+                                                            }
+                                                        >
+                                                            Điểm{' '}
+                                                            {renderSortIndicator(
+                                                                'score'
+                                                            )}
+                                                        </button>
+                                                    </th>
+                                                    <th>Thao tác</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {items.map((item) => {
+                                                    const isPending =
+                                                        item.status ===
+                                                        'submitted'
+                                                    const submittedText =
+                                                        item.submitted_at
+                                                            ? new Date(
+                                                                  item.submitted_at
+                                                              ).toLocaleString(
+                                                                  'vi-VN'
+                                                              )
+                                                            : '—'
+                                                    return (
+                                                        <tr
+                                                            key={
+                                                                item.attempt_id
+                                                            }
+                                                        >
+                                                            <td>
+                                                                <div
+                                                                    className={
+                                                                        s.studentName
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        item.student_name
+                                                                    }
+                                                                </div>
+                                                                <div
+                                                                    className={
+                                                                        s.studentEmail
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        item.student_email
+                                                                    }
+                                                                </div>
+                                                            </td>
+                                                            <td>
+                                                                <div
+                                                                    className={
+                                                                        s.testTitle
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        item.test_title
+                                                                    }
+                                                                </div>
+                                                                {item.class_name && (
+                                                                    <span
+                                                                        className={
+                                                                            s.classChip
+                                                                        }
+                                                                    >
+                                                                        {
+                                                                            item.class_name
+                                                                        }
+                                                                    </span>
+                                                                )}
+                                                            </td>
+                                                            <td>
+                                                                {submittedText}
+                                                            </td>
+                                                            <td>
+                                                                {(() => {
+                                                                    const mode =
+                                                                        item.grading_mode ??
+                                                                        (isPending
+                                                                            ? 'pending'
+                                                                            : 'manual')
+                                                                    const badgeClass =
+                                                                        mode ===
+                                                                        'pending'
+                                                                            ? s.badgePending
+                                                                            : mode ===
+                                                                                'auto'
+                                                                              ? s.badgeAuto
+                                                                              : s.badgeGraded
+                                                                    const label =
+                                                                        mode ===
+                                                                        'pending'
+                                                                            ? 'Chờ chấm'
+                                                                            : mode ===
+                                                                                'auto'
+                                                                              ? 'Tự động chấm'
+                                                                              : 'GV đã chấm'
+                                                                    return (
+                                                                        <span
+                                                                            className={`${s.statusBadge} ${badgeClass}`}
+                                                                        >
+                                                                            {
+                                                                                label
+                                                                            }
+                                                                        </span>
+                                                                    )
+                                                                })()}
+                                                            </td>
+                                                            <td
+                                                                className={
+                                                                    s.scoreCell
+                                                                }
+                                                            >
+                                                                {item.score !==
+                                                                    null &&
+                                                                item.score !==
+                                                                    undefined &&
+                                                                !Number.isNaN(
+                                                                    Number(
+                                                                        item.score
+                                                                    )
+                                                                )
+                                                                    ? Number(
+                                                                          item.score
+                                                                      ).toFixed(
+                                                                          1
+                                                                      )
+                                                                    : '—'}
+                                                            </td>
+                                                            <td>
+                                                                {isPending ? (
+                                                                    <ButtonPrimary
+                                                                        size="sm"
+                                                                        onClick={() =>
+                                                                            navigate(
+                                                                                `/teacher/grading/${item.test_id}/attempts/${item.attempt_id}`
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Chấm
+                                                                        điểm
+                                                                    </ButtonPrimary>
+                                                                ) : (
+                                                                    <ButtonGhost
+                                                                        size="sm"
+                                                                        onClick={() =>
+                                                                            navigate(
+                                                                                `/teacher/grading/${item.test_id}/attempts/${item.attempt_id}`
+                                                                            )
+                                                                        }
+                                                                    >
+                                                                        Xem chi
+                                                                        tiết
+                                                                    </ButtonGhost>
+                                                                )}
+                                                            </td>
+                                                        </tr>
+                                                    )
+                                                })}
+                                            </tbody>
+                                        </table>
+                                    </div>
+
+                                    <div className={s.paginationFooter}>
+                                        <div className={s.paginationMeta}>
+                                            <span>
+                                                Hiển thị{' '}
+                                                <strong>{startItem}</strong>–
+                                                <strong>{endItem}</strong> /{' '}
+                                                <strong>{total}</strong> bài nộp
+                                            </span>
+                                            <label className={s.pageSizeWrap}>
+                                                <span>Mỗi trang:</span>
+                                                <select
+                                                    className={s.pageSizeSelect}
+                                                    value={pageSize}
+                                                    onChange={(e) => {
+                                                        setPageSize(
+                                                            Number(
+                                                                e.target.value
+                                                            )
+                                                        )
+                                                        setPage(1)
+                                                    }}
+                                                >
+                                                    <option value={10}>
+                                                        10
+                                                    </option>
+                                                    <option value={20}>
+                                                        20
+                                                    </option>
+                                                    <option value={50}>
+                                                        50
+                                                    </option>
+                                                </select>
+                                            </label>
+                                        </div>
+
+                                        <div className={s.paginationButtons}>
+                                            <button
+                                                type="button"
+                                                className={s.pageBtn}
+                                                disabled={page <= 1}
+                                                onClick={() =>
+                                                    setPage((p) =>
+                                                        Math.max(1, p - 1)
+                                                    )
+                                                }
+                                            >
+                                                Trước
+                                            </button>
+                                            {pageNumbers.map((entry, idx) =>
+                                                entry === 'ellipsis' ? (
+                                                    <span
+                                                        key={`el-${idx}`}
+                                                        className={
+                                                            s.pageEllipsis
+                                                        }
+                                                    >
+                                                        ...
+                                                    </span>
+                                                ) : (
+                                                    <button
+                                                        key={entry}
+                                                        type="button"
+                                                        aria-current={
+                                                            entry === page
+                                                                ? 'page'
+                                                                : undefined
+                                                        }
+                                                        className={`${s.pageBtn} ${
+                                                            entry === page
+                                                                ? s.pageBtnActive
+                                                                : ''
+                                                        }`}
+                                                        onClick={() =>
+                                                            setPage(entry)
+                                                        }
+                                                    >
+                                                        {entry}
+                                                    </button>
+                                                )
+                                            )}
+                                            <button
+                                                type="button"
+                                                className={s.pageBtn}
+                                                disabled={page >= totalPages}
+                                                onClick={() =>
+                                                    setPage((p) =>
+                                                        Math.min(
+                                                            totalPages,
+                                                            p + 1
+                                                        )
+                                                    )
+                                                }
+                                            >
+                                                Sau
+                                            </button>
+                                        </div>
+                                    </div>
+                                </>
+                            )}
+                        </Card>
+                    </>
+                )}
             </div>
         </div>
     )

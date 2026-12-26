@@ -9,8 +9,8 @@ import {
 
 interface ListeningSectionViewProps {
     section: EnhancedSection
-    answers: { [key: string]: any }
-    onAnswerChange: (id: string, val: any) => void
+    answers: Record<string, unknown>
+    onAnswerChange: (id: string, val: unknown) => void
     registerRef: (id: string, el: HTMLElement | null) => void
     attemptId: string
     testId: string
@@ -88,6 +88,11 @@ const ListeningSectionView: React.FC<ListeningSectionViewProps> = ({
                             audioUrl={audioUrl}
                             mode={isExamMode ? 'exam' : 'practice'}
                             showTranscript={false}
+                            storageKey={
+                                attemptId
+                                    ? `listeningFinished_${attemptId}`
+                                    : undefined
+                            }
                         />
                     </div>
 

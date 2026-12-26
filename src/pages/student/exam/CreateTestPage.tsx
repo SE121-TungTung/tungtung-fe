@@ -1,17 +1,22 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { testApi, type ImportedSectionDraft } from '@/lib/test'
-import {
-    DifficultyLevel,
-    QuestionType,
-    SkillArea,
-    TestStatus,
-    type TestCreatePayload,
-    type TestSectionCreatePayload,
-} from '@/types/test.types'
+import { testApi } from '@/lib/test'
+import { TestStatus, type TestCreatePayload } from '@/types/test.types'
 import { useCreateTest } from '@/hooks/useCreateTest'
 import { useDialog } from '@/hooks/useDialog'
+import {
+    clearBuilderDraftSnapshot,
+    getBuilderDraftKey,
+    loadBuilderDraftSnapshot,
+    saveBuilderDraftSnapshot,
+    useBuilderSaveGuard,
+} from '@/hooks/useBuilderSaveGuard'
 import type { TestBasicInfo } from './builder/types'
+import {
+    applyImportedDraftImages,
+    applyImportedPartAssets,
+    mapImportedSections,
+} from './builder/importMapper'
 import ImportFromFileModal, {
     type ImportApplyPayload,
 } from './builder/ImportFromFileModal'
@@ -21,13 +26,6 @@ import {
     collectTestValidationIssues,
     type ValidationIssue,
 } from './builder/validateTestForm'
-
-const generateTempId = () =>
-    `ai-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
-
-const VALID_SKILLS = new Set<string>(Object.values(SkillArea))
-const VALID_Q_TYPES = new Set<string>(Object.values(QuestionType))
-const VALID_DIFFS = new Set<string>(Object.values(DifficultyLevel))
 
 const INITIAL_BASIC_INFO: TestBasicInfo = {
     title: '',
@@ -44,100 +42,16 @@ const INITIAL_BASIC_INFO: TestBasicInfo = {
     endTime: '',
 }
 
-async function dataUrlToFile(dataUrl: string, fileName: string, mime: string) {
-    const res = await fetch(dataUrl)
-    const blob = await res.blob()
-    return new File([blob], fileName, {
-        type: mime || blob.type || 'image/png',
-    })
-}
-
-function mapImportedSections(
-    imported: ImportedSectionDraft[]
-): TestSectionCreatePayload[] {
-    return imported.map((sec, sIdx) => {
-        const skillArea = VALID_SKILLS.has(sec.skill_area)
-            ? (sec.skill_area as SkillArea)
-            : SkillArea.READING
-        const contentType =
-            skillArea === SkillArea.LISTENING
-                ? 'listening_audio'
-                : skillArea === SkillArea.SPEAKING
-                  ? 'speaking_cue_card'
-                  : 'reading_passage'
-
-        return {
-            id: generateTempId(),
-            name: sec.name || `Section ${sIdx + 1}`,
-            order_number: sIdx + 1,
-            skill_area: skillArea,
-            time_limit_minutes: sec.time_limit_minutes ?? undefined,
-            instructions: sec.instructions || undefined,
-            parts: (sec.parts ?? []).map((part, pIdx) => ({
-                id: generateTempId(),
-                name: part.name || `Part ${pIdx + 1}`,
-                order_number: pIdx + 1,
-                instructions: part.instructions || undefined,
-                passage: part.passage
-                    ? {
-                          title: part.passage.title || `Part ${pIdx + 1}`,
-                          content_type: contentType,
-                          text_content: part.passage.content || '',
-                      }
-                    : {
-                          title: `Part ${pIdx + 1}`,
-                          content_type: contentType,
-                          text_content: '',
-                      },
-                question_groups: (part.question_groups ?? []).map(
-                    (grp, gIdx) => {
-                        const groupType = VALID_Q_TYPES.has(grp.question_type)
-                            ? (grp.question_type as QuestionType)
-                            : QuestionType.MULTIPLE_CHOICE
-                        return {
-                            id: generateTempId(),
-                            name: grp.name || `Group ${gIdx + 1}`,
-                            order_number: gIdx + 1,
-                            question_type: groupType,
-                            instructions: grp.instructions || undefined,
-                            questions: (grp.questions ?? []).map((q) => {
-                                const qType = VALID_Q_TYPES.has(q.question_type)
-                                    ? (q.question_type as QuestionType)
-                                    : groupType
-                                const diff =
-                                    q.difficulty_level &&
-                                    VALID_DIFFS.has(q.difficulty_level)
-                                        ? (q.difficulty_level as DifficultyLevel)
-                                        : DifficultyLevel.MEDIUM
-                                return {
-                                    id: generateTempId(),
-                                    title: `Câu ${q.question_number}`,
-                                    question_text: q.question_text,
-                                    question_type: qType,
-                                    skill_area: skillArea,
-                                    difficulty_level: diff,
-                                    options: q.options ?? undefined,
-                                    correct_answer: q.correct_answer ?? '',
-                                    explanation:
-                                        q.metadata_json?.explanation ||
-                                        undefined,
-                                    points: q.points ?? 1,
-                                }
-                            }),
-                        }
-                    }
-                ),
-            })),
-        }
-    })
-}
-
 export default function CreateTestPage() {
     const navigate = useNavigate()
     const { alert, confirm } = useDialog()
     const [submittingStatus, setSubmittingStatus] = useState<
         'idle' | 'draft' | 'published'
     >('idle')
+    const [savingLabel, setSavingLabel] = useState<string | null>(null)
+    const draftKey = getBuilderDraftKey()
+    const checkedRestoreRef = useRef(false)
+    useBuilderSaveGuard(submittingStatus !== 'idle')
     const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>(
         []
     )
@@ -215,6 +129,24 @@ export default function CreateTestPage() {
         updatePart,
     }
 
+    useEffect(() => {
+        if (checkedRestoreRef.current) return
+        checkedRestoreRef.current = true
+        const saved = loadBuilderDraftSnapshot(draftKey)
+        if (!saved) return
+        void (async () => {
+            const restore = await confirm(
+                'Khôi phục bản nháp chưa lưu từ lần soạn trước?'
+            )
+            if (restore) {
+                setBasicInfo(saved.basicInfo)
+                setSections(saved.sections)
+            } else {
+                clearBuilderDraftSnapshot(draftKey)
+            }
+        })()
+    }, [confirm, draftKey, setSections])
+
     const handleSubmit = async (status: TestStatus) => {
         const validationMode = status === TestStatus.DRAFT ? 'draft' : 'publish'
         const issues = collectTestValidationIssues(
@@ -229,6 +161,7 @@ export default function CreateTestPage() {
         }
         setValidationIssues([])
 
+        saveBuilderDraftSnapshot(draftKey, basicInfo, sections)
         setSubmittingStatus(status === TestStatus.DRAFT ? 'draft' : 'published')
         try {
             const activeKeys = new Set<string>()
@@ -238,6 +171,10 @@ export default function CreateTestPage() {
                         activeKeys.add(p.passage.audio_url.replace('file:', ''))
                     if (p.passage?.image_url?.startsWith('file:'))
                         activeKeys.add(p.passage.image_url.replace('file:', ''))
+                    p.question_groups.forEach((g) => {
+                        if (g.image_url?.startsWith('file:'))
+                            activeKeys.add(g.image_url.replace('file:', ''))
+                    })
                 })
             )
 
@@ -247,6 +184,13 @@ export default function CreateTestPage() {
                     finalFiles[key] = file
                 }
             })
+
+            const fileCount = Object.keys(finalFiles).length
+            setSavingLabel(
+                fileCount > 0
+                    ? `Đang tải ${fileCount} tệp lên...`
+                    : 'Đang lưu cấu trúc đề...'
+            )
 
             const payload: TestCreatePayload = {
                 title: basicInfo.title,
@@ -266,28 +210,21 @@ export default function CreateTestPage() {
             }
 
             const result = await testApi.createTest(payload, finalFiles)
+            clearBuilderDraftSnapshot(draftKey)
+            setSavingLabel('Đã lưu')
             alert(
                 status === TestStatus.DRAFT
                     ? 'Đã lưu bản nháp bài thi!'
                     : 'Tạo và xuất bản bài thi thành công!'
             )
             navigate(`/teacher/tests/${result.id}/view`)
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Failed to create test:', error)
-            if (error.response?.data?.detail) {
-                const detail = error.response.data.detail
-                if (Array.isArray(detail)) {
-                    const messages = detail
-                        .map((err) => `${err.loc.join('.')}: ${err.msg}`)
-                        .join('\n')
-                    alert(`Validation errors:\n${messages}`)
-                } else {
-                    alert(`Error: ${detail}`)
-                }
-            } else {
-                alert(error.message || 'Tạo bài thi thất bại')
-            }
+            alert(
+                error instanceof Error ? error.message : 'Tạo bài thi thất bại'
+            )
         } finally {
+            setSavingLabel(null)
             setSubmittingStatus('idle')
         }
     }
@@ -306,39 +243,21 @@ export default function CreateTestPage() {
         draft,
         mode,
         imageAssignments,
+        partAssets,
     }: ImportApplyPayload) => {
         const mapped = mapImportedSections(draft.sections ?? [])
-        const newFiles: Record<string, File> = {}
-
-        const extractedImages = draft.extracted_images ?? []
-        for (const img of extractedImages) {
-            const target = imageAssignments[img.id]
-            if (!target) continue
-            const [sStr, pStr] = target.split(':')
-            const sIdx = Number(sStr)
-            const pIdx = Number(pStr)
-            const targetPart = mapped[sIdx]?.parts[pIdx]
-            if (!targetPart?.id) continue
-            try {
-                const fileObj = await dataUrlToFile(
-                    img.data_url,
-                    img.name,
-                    img.mime_type
-                )
-                const key = getFileKey(targetPart.id, 'image')
-                newFiles[key] = fileObj
-                targetPart.passage = {
-                    ...(targetPart.passage ?? {
-                        title: targetPart.name,
-                        content_type: 'reading_passage',
-                        text_content: '',
-                    }),
-                    image_url: `file:${key}`,
-                }
-            } catch {
-                // Skip invalid data URL gracefully
-            }
-        }
+        const imageFiles = await applyImportedDraftImages(
+            draft,
+            mapped,
+            imageAssignments,
+            getFileKey
+        )
+        const partAssetFiles = applyImportedPartAssets(
+            mapped,
+            partAssets ?? {},
+            getFileKey
+        )
+        const newFiles = { ...imageFiles, ...partAssetFiles }
 
         if (mode === 'replace') {
             setSections(mapped)
@@ -375,6 +294,7 @@ export default function CreateTestPage() {
                 uploadedFiles={uploadedFiles}
                 actions={actions}
                 submittingStatus={submittingStatus}
+                savingLabel={savingLabel}
                 onSubmitPublish={() => void handleSubmit(TestStatus.PUBLISHED)}
                 onSubmitDraft={() => void handleSubmit(TestStatus.DRAFT)}
                 onResetAll={() => void handleResetForm()}

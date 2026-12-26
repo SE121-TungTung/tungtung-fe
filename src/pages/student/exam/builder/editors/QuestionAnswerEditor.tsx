@@ -383,16 +383,30 @@ export default function QuestionAnswerEditor({
                     </span>
                     <textarea
                         className={s.noteTextarea}
-                        value={question.extra_metadata?.sample_answer || ''}
+                        value={
+                            typeof question.extra_metadata?.sample_answer ===
+                            'string'
+                                ? question.extra_metadata.sample_answer
+                                : question.extra_metadata?.sample_answer
+                                      ?.text || ''
+                        }
                         placeholder="Nhập dàn ý, bài mẫu Band 7.5+ hoặc tiêu chí lưu ý riêng cho đề này..."
-                        onChange={(e) =>
+                        onChange={(e) => {
+                            const prev = question.extra_metadata?.sample_answer
+                            const nextVal = e.target.value
                             onUpdate({
                                 extra_metadata: {
                                     ...(question.extra_metadata ?? {}),
-                                    sample_answer: e.target.value || undefined,
+                                    sample_answer:
+                                        prev && typeof prev === 'object'
+                                            ? {
+                                                  ...prev,
+                                                  text: nextVal,
+                                              }
+                                            : nextVal || undefined,
                                 },
                             })
-                        }
+                        }}
                     />
                 </div>
             </div>

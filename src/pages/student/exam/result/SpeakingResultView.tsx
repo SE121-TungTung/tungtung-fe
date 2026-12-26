@@ -280,6 +280,54 @@ export const SpeakingResultView: React.FC<SpeakingResultViewProps> = ({
                         </span>
                     </div>
 
+                    {detail.aiBandScore != null &&
+                        detail.teacherBandScore != null && (
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 12,
+                                    flexWrap: 'wrap',
+                                    marginBottom: 14,
+                                    padding: '10px 14px',
+                                    borderRadius: 12,
+                                    border: '1px solid var(--glass-panel-border)',
+                                    background: 'var(--glass-subcard-bg)',
+                                    fontSize: 13,
+                                }}
+                            >
+                                <span>
+                                    AI đề xuất:{' '}
+                                    <strong>
+                                        {detail.aiBandScore.toFixed(1)}
+                                    </strong>
+                                </span>
+                                <span>·</span>
+                                <span>
+                                    Giảng viên:{' '}
+                                    <strong>
+                                        {detail.teacherBandScore.toFixed(1)}
+                                    </strong>
+                                </span>
+                                <span>·</span>
+                                <span>
+                                    Độ lệch:{' '}
+                                    <strong>
+                                        {detail.teacherBandScore -
+                                            detail.aiBandScore >
+                                        0
+                                            ? '+'
+                                            : ''}
+                                        {(
+                                            detail.teacherBandScore -
+                                            detail.aiBandScore
+                                        ).toFixed(1)}{' '}
+                                        Band
+                                    </strong>
+                                </span>
+                            </div>
+                        )}
+
                     <div className={s.rubricGrid}>
                         {rubricEntries.map((item) => (
                             <div key={item.key} className={s.rubricCard}>
@@ -308,6 +356,17 @@ export const SpeakingResultView: React.FC<SpeakingResultViewProps> = ({
                                         }}
                                     />
                                 </div>
+
+                                {item.aiScore != null &&
+                                    item.teacherScore != null && (
+                                        <p
+                                            className={s.rubricShortNote}
+                                            style={{ fontSize: 12 }}
+                                        >
+                                            AI: {item.aiScore.toFixed(1)} · GV:{' '}
+                                            {item.teacherScore.toFixed(1)}
+                                        </p>
+                                    )}
 
                                 {item.shortFeedback && (
                                     <p className={s.rubricShortNote}>

@@ -11,6 +11,7 @@ import {
 import Card from '@/components/common/card/Card'
 import InputField from '@/components/common/input/InputField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import s from '../Schedule.module.css'
 
 const DAYS_OF_WEEK = [
@@ -452,15 +453,7 @@ export default function TeacherUnavailabilityTab({
             {/* Table */}
             <Card mode="light">
                 {isLoading ? (
-                    <div
-                        style={{
-                            padding: 32,
-                            textAlign: 'center',
-                            color: 'var(--color-text-muted)',
-                        }}
-                    >
-                        Đang tải...
-                    </div>
+                    <AdminLoadingSkeleton variant="table" rows={4} bare />
                 ) : records.length === 0 ? (
                     <div
                         style={{

@@ -59,8 +59,10 @@ export default function TeacherClassTable({ classes, isLoading }: Props) {
                     </tr>
                 ) : (
                     classes.map((c) => {
+                        const displayStatus = c.effectiveStatus ?? c.status
                         const statusInfo =
-                            classStatusMap[c.status] || classStatusMap.cancelled
+                            classStatusMap[displayStatus] ||
+                            classStatusMap.cancelled
                         return (
                             <tr
                                 key={c.id}

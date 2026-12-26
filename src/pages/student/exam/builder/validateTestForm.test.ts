@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
     validateTestForm,
     collectTestValidationIssues,
+    collectTestReviewWarnings,
 } from './validateTestForm'
 import {
     SkillArea,
@@ -64,6 +65,7 @@ describe('validateTestForm', () => {
                                     QuestionType.TRUE_FALSE_NOT_GIVEN,
                                 skill_area: skill,
                                 options: [],
+                                correct_answer: 'TRUE',
                             },
                         ],
                     },
@@ -243,11 +245,73 @@ describe('validateTestForm', () => {
         expect(issues[0].targetId).toBe('basic-info')
     })
 
+    it('allows Listening publish without transcript text when audio URL is present', () => {
+        const alertFn = vi.fn()
+        const listeningSection = createValidSection(SkillArea.LISTENING)
+        listeningSection.parts[0].passage!.text_content = ''
+        const result = validateTestForm(
+            validBasicInfo,
+            [listeningSection],
+            alertFn,
+            'publish'
+        )
+        expect(result).toBe(true)
+        expect(alertFn).not.toHaveBeenCalled()
+    })
+
+    it('fails publish when objective question is missing correct_answer', () => {
+        const alertFn = vi.fn()
+        const section = createValidSection()
+        section.parts[0].question_groups[0].questions[0].correct_answer = ''
+        const issues = collectTestValidationIssues(
+            validBasicInfo,
+            [section],
+            'publish'
+        )
+        expect(issues.some((i) => i.id.endsWith('-no-answer'))).toBe(true)
+        expect(validateTestForm(validBasicInfo, [section], alertFn)).toBe(false)
+    })
+
+    it('fails publish when Writing Task 1 or Diagram Labeling is missing image', () => {
+        const section = createValidSection(SkillArea.WRITING)
+        section.parts[0].passage = {
+            title: 'Task 1',
+            content_type: 'reading_passage',
+            text_content: 'Describe the chart.',
+        }
+        section.parts[0].question_groups[0].question_type =
+            QuestionType.WRITING_TASK_1
+        section.parts[0].question_groups[0].questions[0].question_type =
+            QuestionType.WRITING_TASK_1
+        const issues = collectTestValidationIssues(
+            validBasicInfo,
+            [section],
+            'publish'
+        )
+        expect(issues.some((i) => i.id.endsWith('-no-image'))).toBe(true)
+    })
+
+    it('collects real-time review warnings including low confidence and type uncertainty', () => {
+        const section = createValidSection()
+        section.parts[0].question_groups[0].questions[0].correct_answer = ''
+        section.parts[0].question_groups[0].questions[0].extra_metadata = {
+            ai_review_meta: {
+                confidence: 0.45,
+                review_flags: ['TYPE_UNCERTAIN', 'LOW_CONFIDENCE'],
+            },
+        }
+        const warnings = collectTestReviewWarnings([section])
+        expect(warnings.some((w) => w.category === 'missing_answer')).toBe(true)
+        expect(warnings.some((w) => w.category === 'type_uncertain')).toBe(true)
+    })
+
     it('collects multiple publish issues with navigation targetIds', () => {
         const listeningSection = createValidSection(SkillArea.LISTENING)
         listeningSection.parts[0].passage!.text_content = ''
         listeningSection.parts[0].passage!.audio_url = ''
         listeningSection.parts[0].question_groups[0].questions[0].question_text =
+            ''
+        listeningSection.parts[0].question_groups[0].questions[0].correct_answer =
             ''
 
         const issues = collectTestValidationIssues(

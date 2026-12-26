@@ -21,6 +21,7 @@ export type BackendClass = {
     substitute_teacher_name?: string | null
     room_id: string
     status: ClassStatus
+    effective_status?: ClassStatus | null
     start_date: string
     end_date: string
     preferred_slots: any
@@ -48,6 +49,7 @@ export type Class = {
     room: { id: string; name: string }
     substituteTeacher?: { id: string; name: string } | null
     status: ClassStatus
+    effectiveStatus?: ClassStatus | null
     startDate: string
     endDate: string
     preferredSlots: any
@@ -74,6 +76,7 @@ const mapClass = (c: BackendClass): Class => ({
           }
         : null,
     status: c.status,
+    effectiveStatus: c.effective_status ?? null,
     startDate: c.start_date ? c.start_date.split('T')[0] : '',
     endDate: c.end_date ? c.end_date.split('T')[0] : '',
     preferredSlots: c.preferred_slots || [],
@@ -173,6 +176,7 @@ export type CreateClassDto = {
     substitute_teacher_id?: string | null
     room_id: string
     status: ClassStatus
+    effective_status?: ClassStatus | null
     start_date: string
     end_date: string
     preferred_slots: any
@@ -238,7 +242,12 @@ export interface ClassPostAttachment {
 
 /** Phân loại tài liệu học tập — map 1-1 với MaterialCategory enum phía BE */
 export type MaterialCategory =
-    'lecture_slide' | 'exercise' | 'reference' | 'audio' | 'video' | 'other'
+    | 'lecture_slide'
+    | 'exercise'
+    | 'reference'
+    | 'audio'
+    | 'video'
+    | 'other'
 
 export const MATERIAL_CATEGORY_LABELS: Record<MaterialCategory, string> = {
     lecture_slide: 'Slide bài giảng',

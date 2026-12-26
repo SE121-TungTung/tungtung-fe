@@ -644,3 +644,27 @@
     color: var(--color-text-secondary);
     line-height: 1.45;
 }
+
+:global([data-theme='monochrome']) .editorPanel,
+:global([data-theme='monochrome']) .modeSwitch,
+:global([data-theme='monochrome']) .chipActionBtn,
+:global([data-theme='monochrome']) .templateTextarea {
+    background: var(--color-surface-primary);
+    border-color: var(--color-border-primary);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    box-shadow: none;
+}
+
+:global([data-theme='monochrome']) .modeBtnActive,
+:global([data-theme='monochrome']) .chipActionBtn:hover:not(:disabled) {
+    background: var(--color-text-primary);
+    color: var(--color-surface-primary);
+    border-color: var(--color-text-primary);
+}
+
+:global([data-theme='monochrome']) .panelTitle,
+:global([data-theme='monochrome']) .chipActionBtn,
+:global([data-theme='monochrome']) .aiSuggestAnswer {
+    color: var(--color-text-primary);
+}

@@ -11,6 +11,7 @@ import { EmptyState } from '@/components/common/state/EmptyState'
 import { useTableParams } from '@/hooks/useTableParams'
 import TabMenu from '@/components/common/menu/TabMenu'
 import { usePayrollRuns } from '@/hooks/domain/useKpi'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 
 export default function AdminPayrollListPage() {
     const navigate = useNavigate()
@@ -102,9 +103,11 @@ export default function AdminPayrollListPage() {
                                 </div>
                             </div>
                             {isLoading ? (
-                                <div style={{ padding: '24px' }}>
-                                    Đang tải dữ liệu...
-                                </div>
+                                <AdminLoadingSkeleton
+                                    variant="table"
+                                    rows={6}
+                                    bare
+                                />
                             ) : items.length > 0 ? (
                                 <>
                                     <table
@@ -343,9 +346,11 @@ export default function AdminPayrollListPage() {
                     {activeTab === 'runs' && (
                         <>
                             {isRunsLoading ? (
-                                <div style={{ padding: '24px' }}>
-                                    Đang tải dữ liệu...
-                                </div>
+                                <AdminLoadingSkeleton
+                                    variant="table"
+                                    rows={5}
+                                    bare
+                                />
                             ) : runsItems.length > 0 ? (
                                 <table
                                     style={{

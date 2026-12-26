@@ -1,5 +1,6 @@
 import { Suspense, lazy, useState } from 'react'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import s from './Schedule.module.css'
 
 const GAOptimizerTab = lazy(() => import('./tabs/GAOptimizerTab'))
@@ -76,17 +77,7 @@ export default function GASchedulePage() {
 
                 {/* Tab content */}
                 <Suspense
-                    fallback={
-                        <div
-                            style={{
-                                padding: 40,
-                                textAlign: 'center',
-                                color: 'var(--color-text-muted)',
-                            }}
-                        >
-                            Đang tải...
-                        </div>
-                    }
+                    fallback={<AdminLoadingSkeleton variant="table" rows={5} />}
                 >
                     {activeTab === 'ga-optimizer' && <GAOptimizerTab />}
                     {activeTab === 'teacher-unavailability' && (

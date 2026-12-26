@@ -253,9 +253,30 @@ export interface ChatbotDocument {
     audience_reviewed: boolean
     status: DocStatus
     error_message: string | null
+    file_size?: number | null
+    mime_type?: string | null
+    has_preview?: boolean
     uploaded_by_name: string
     created_at: string
     updated_at: string
+}
+
+export interface ChatbotDocumentPreview {
+    id?: string | null
+    filename: string
+    category?: string | null
+    status?: string | null
+    mime_type?: string | null
+    file_size?: number | null
+    content_preview?: string | null
+    has_preview: boolean
+    truncated: boolean
+    page_count?: number | null
+    extracted_chars?: number
+    is_scanned_pdf?: boolean
+    warning_message?: string | null
+    created_at?: string | null
+    updated_at?: string | null
 }
 
 export interface RagasMetricsSummary {
@@ -355,6 +376,31 @@ export const chatbotApi = {
     getDocumentStatus: async (docDbId: string): Promise<ChatbotDocument> => {
         return api<ChatbotDocument>(
             `${BASE_URL}/admin/documents/${docDbId}/status`,
+            { method: 'GET' }
+        )
+    },
+
+    previewLocalFile: async (
+        file: File,
+        options?: { inspectOnly?: boolean }
+    ): Promise<ChatbotDocumentPreview> => {
+        const formData = new FormData()
+        formData.append('file', file)
+        const qs = options?.inspectOnly ? '?inspect_only=true' : ''
+        return api<ChatbotDocumentPreview>(
+            `${BASE_URL}/admin/preview-file${qs}`,
+            {
+                method: 'POST',
+                body: formData,
+            }
+        )
+    },
+
+    getDocumentPreview: async (
+        docDbId: string
+    ): Promise<ChatbotDocumentPreview> => {
+        return api<ChatbotDocumentPreview>(
+            `${BASE_URL}/admin/documents/${docDbId}/preview`,
             { method: 'GET' }
         )
     },

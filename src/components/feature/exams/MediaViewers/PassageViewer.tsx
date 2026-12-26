@@ -11,6 +11,7 @@ interface PassageViewerProps {
     sectionId: string
     testId: string
     clearHighlightsRef: React.RefObject<(() => void) | null>
+    isExamMode?: boolean
 }
 
 export const PassageViewer = React.memo(
@@ -19,6 +20,7 @@ export const PassageViewer = React.memo(
         sectionId,
         testId,
         clearHighlightsRef,
+        isExamMode = false,
     }: PassageViewerProps) => {
         const contentRef = useRef<HTMLDivElement | null>(null)
         const [wordToSave, setWordToSave] = useState<string | null>(null)
@@ -113,15 +115,19 @@ export const PassageViewer = React.memo(
                         onAdd={addHighlight}
                         onRecolor={recolorHighlight}
                         onRemove={removeHighlight}
-                        onSaveWord={(selected) => {
-                            if (!selected) return
-                            dismissToolbar()
-                            setWordToSave(selected)
-                        }}
+                        onSaveWord={
+                            isExamMode
+                                ? undefined
+                                : (selected) => {
+                                      if (!selected) return
+                                      dismissToolbar()
+                                      setWordToSave(selected)
+                                  }
+                        }
                     />
                 )}
 
-                {wordToSave !== null && (
+                {!isExamMode && wordToSave !== null && (
                     <SaveWordModal
                         initialWord={wordToSave}
                         onClose={() => setWordToSave(null)}

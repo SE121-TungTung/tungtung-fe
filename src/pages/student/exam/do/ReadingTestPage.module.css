@@ -69,7 +69,7 @@
 }
 
 .passageContent {
-    font-family: 'Times New Roman', Times, serif;
+    font-family: var(--font-family-primary, 'Inter', sans-serif);
     font-size: 15px;
     line-height: 1.7;
     color: var(--color-text-primary);

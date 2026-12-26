@@ -13,7 +13,10 @@ import Skeleton from '@/components/effect/Skeleton'
 import TestNavigator from '@/components/feature/exams/TestNavigator'
 import { useUIStore } from '@/stores/ui.store'
 import type { TestBasicInfo, TestBuilderActions } from './types'
-import type { ValidationIssue } from './validateTestForm'
+import {
+    collectTestReviewWarnings,
+    type ValidationIssue,
+} from './validateTestForm'
 import {
     IconAlertCircle,
     IconClose,
@@ -37,6 +40,7 @@ export interface TestBuilderFormProps {
     uploadedFiles: Record<string, File>
     actions: TestBuilderActions
     submittingStatus: 'idle' | 'draft' | 'published' | 'saving' | 'publishing'
+    savingLabel?: string | null
     onSubmitPublish?: () => void
     onSubmitDraft?: () => void
     onSubmitSave?: () => void
@@ -61,6 +65,7 @@ export default function TestBuilderForm({
     uploadedFiles,
     actions,
     submittingStatus,
+    savingLabel = null,
     onSubmitPublish,
     onSubmitDraft,
     onSubmitSave,
@@ -215,6 +220,38 @@ export default function TestBuilderForm({
         [validationIssues]
     )
 
+    const reviewWarnings = useMemo(
+        () => collectTestReviewWarnings(sections),
+        [sections]
+    )
+    const warningTargetIds = useMemo(
+        () => new Set(reviewWarnings.map((w) => w.targetId)),
+        [reviewWarnings]
+    )
+    const reviewCounts = useMemo(() => {
+        let missingAnswer = 0
+        let missingVisual = 0
+        let missingOptions = 0
+        let aiUncertain = 0
+        reviewWarnings.forEach((w) => {
+            if (w.category === 'missing_answer') missingAnswer += 1
+            else if (w.category === 'missing_visual') missingVisual += 1
+            else if (w.category === 'missing_options') missingOptions += 1
+            else aiUncertain += 1
+        })
+        return { missingAnswer, missingVisual, missingOptions, aiUncertain }
+    }, [reviewWarnings])
+
+    const [auditCursor, setAuditCursor] = useState(0)
+    const [auditExpanded, setAuditExpanded] = useState(false)
+    const handleJumpNextWarning = useCallback(() => {
+        if (reviewWarnings.length === 0) return
+        const idx = auditCursor % reviewWarnings.length
+        const target = reviewWarnings[idx]
+        handleJumpToIssue(target)
+        setAuditCursor((idx + 1) % reviewWarnings.length)
+    }, [auditCursor, reviewWarnings, handleJumpToIssue])
+
     const isBusy = submittingStatus !== 'idle'
 
     if (loading) {
@@ -348,7 +385,9 @@ export default function TestBuilderForm({
                                     variant="outline"
                                     leftIcon={<IconSave size={14} />}
                                     loading={submittingStatus === 'draft'}
-                                    loadingText="Đang lưu nháp..."
+                                    loadingText={
+                                        savingLabel || 'Đang lưu nháp...'
+                                    }
                                     disabled={isBusy}
                                     onClick={onSubmitDraft}
                                 >
@@ -358,7 +397,9 @@ export default function TestBuilderForm({
                                     size="sm"
                                     leftIcon={<IconSend size={14} />}
                                     loading={submittingStatus === 'published'}
-                                    loadingText="Đang xuất bản..."
+                                    loadingText={
+                                        savingLabel || 'Đang xuất bản...'
+                                    }
                                     disabled={isBusy}
                                     onClick={onSubmitPublish}
                                 >
@@ -373,7 +414,7 @@ export default function TestBuilderForm({
                                     size="sm"
                                     leftIcon={<IconSave size={14} />}
                                     loading={submittingStatus === 'saving'}
-                                    loadingText="Đang lưu..."
+                                    loadingText={savingLabel || 'Đang lưu...'}
                                     disabled={isBusy}
                                     onClick={onSubmitSave}
                                 >
@@ -388,7 +429,9 @@ export default function TestBuilderForm({
                                         loading={
                                             submittingStatus === 'publishing'
                                         }
-                                        loadingText="Đang xuất bản..."
+                                        loadingText={
+                                            savingLabel || 'Đang xuất bản...'
+                                        }
                                         disabled={isBusy}
                                         onClick={onSubmitPublish}
                                     >
@@ -409,11 +452,140 @@ export default function TestBuilderForm({
                         sections={sections}
                         activeTarget={activeTarget}
                         errorTargetIds={errorTargetIds}
+                        warningTargetIds={warningTargetIds}
                         allExpanded={allExpanded}
                         onToggleAll={handleToggleAll}
                         onNavigate={handleNavigate}
                     />
                     <div className={s.content}>
+                        {reviewWarnings.length > 0 && (
+                            <div
+                                className={s.batchNoticeBanner}
+                                style={{
+                                    position: 'sticky',
+                                    top: 76,
+                                    zIndex: 18,
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 8,
+                                    marginBottom: 14,
+                                    background:
+                                        'var(--color-surface-primary, #ffffff)',
+                                    border: '1px solid var(--color-border-primary, #cbd5e1)',
+                                    boxShadow:
+                                        '0 6px 20px rgba(15, 23, 42, 0.08)',
+                                }}
+                                role="status"
+                                aria-live="polite"
+                            >
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        gap: 12,
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: 10,
+                                            flexWrap: 'wrap',
+                                            fontSize: 13,
+                                        }}
+                                    >
+                                        <strong>
+                                            Cần rà soát ({reviewWarnings.length}
+                                            ):
+                                        </strong>
+                                        {reviewCounts.missingAnswer > 0 && (
+                                            <span>
+                                                Thiếu đáp án:{' '}
+                                                {reviewCounts.missingAnswer}
+                                            </span>
+                                        )}
+                                        {reviewCounts.missingVisual > 0 && (
+                                            <span>
+                                                Thiếu ảnh:{' '}
+                                                {reviewCounts.missingVisual}
+                                            </span>
+                                        )}
+                                        {reviewCounts.missingOptions > 0 && (
+                                            <span>
+                                                Thiếu lựa chọn:{' '}
+                                                {reviewCounts.missingOptions}
+                                            </span>
+                                        )}
+                                        {reviewCounts.aiUncertain > 0 && (
+                                            <span>
+                                                AI chưa chắc:{' '}
+                                                {reviewCounts.aiUncertain}
+                                            </span>
+                                        )}
+                                    </div>
+                                    <div style={{ display: 'flex', gap: 6 }}>
+                                        <ButtonGhost
+                                            size="xs"
+                                            onClick={() =>
+                                                setAuditExpanded(
+                                                    (prev) => !prev
+                                                )
+                                            }
+                                        >
+                                            {auditExpanded
+                                                ? 'Thu gọn danh sách'
+                                                : 'Xem danh sách'}
+                                        </ButtonGhost>
+                                        <ButtonGhost
+                                            size="xs"
+                                            onClick={handleJumpNextWarning}
+                                        >
+                                            Mục cần sửa tiếp theo
+                                        </ButtonGhost>
+                                    </div>
+                                </div>
+                                {auditExpanded && (
+                                    <div
+                                        style={{
+                                            maxHeight: 200,
+                                            overflowY: 'auto',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            gap: 4,
+                                            borderTop:
+                                                '1px solid var(--color-border-primary, #e2e8f0)',
+                                            paddingTop: 8,
+                                        }}
+                                    >
+                                        {reviewWarnings.map((w, idx) => (
+                                            <button
+                                                key={`${w.targetId}-${idx}`}
+                                                type="button"
+                                                onClick={() =>
+                                                    handleJumpToIssue(w)
+                                                }
+                                                style={{
+                                                    textAlign: 'left',
+                                                    border: '1px solid var(--color-border-primary, #e2e8f0)',
+                                                    background:
+                                                        'var(--color-surface-secondary, #f8fafc)',
+                                                    color: 'var(--color-text-primary)',
+                                                    borderRadius: 6,
+                                                    padding: '6px 10px',
+                                                    fontSize: 12,
+                                                    cursor: 'pointer',
+                                                    fontFamily: 'inherit',
+                                                }}
+                                            >
+                                                {w.message}
+                                            </button>
+                                        ))}
+                                    </div>
+                                )}
+                            </div>
+                        )}
                         {validationIssues.length > 0 && (
                             <div
                                 className={s.validationBanner}

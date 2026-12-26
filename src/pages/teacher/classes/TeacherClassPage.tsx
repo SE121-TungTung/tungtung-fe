@@ -32,16 +32,35 @@ export default function TeacherClassPage() {
     const { data: classes = [], isLoading } = useQuery({
         queryKey: ['teacher-classes'],
         queryFn: getTeacherClasses,
-        staleTime: 5 * 60 * 1000, // Cache 5 phút
+        staleTime: 60 * 1000, // Cache 1 phút
     })
+
+    const statusCounts = useMemo(() => {
+        let active = 0
+        let scheduled = 0
+        let completed = 0
+        for (const c of classes) {
+            const eff = c.effectiveStatus ?? c.status
+            if (eff === 'active' || eff === 'ongoing' || eff === 'open') {
+                active += 1
+            } else if (eff === 'scheduled') {
+                scheduled += 1
+            } else if (eff === 'completed') {
+                completed += 1
+            }
+        }
+        return { active, scheduled, completed }
+    }, [classes])
 
     // 2. Client-side Filter & Sort logic
     const filteredClasses = useMemo(() => {
         let result = [...classes]
 
-        // Filter by Status
+        // Filter by effective Status
         if (statusFilter) {
-            result = result.filter((c) => c.status === statusFilter)
+            result = result.filter(
+                (c) => (c.effectiveStatus ?? c.status) === statusFilter
+            )
         }
 
         // Filter by Search (Name or Room)
@@ -115,6 +134,53 @@ export default function TeacherClassPage() {
 
                 {/* Table Area */}
                 <Card className={s.tableCard} variant="outline">
+                    {!isLoading && classes.length > 0 && (
+                        <div
+                            style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: '12px',
+                                padding: '12px 16px',
+                                borderBottom:
+                                    '1px solid var(--color-border-primary)',
+                                fontSize: '13px',
+                                color: 'var(--color-text-secondary)',
+                            }}
+                        >
+                            <span>
+                                Đang dạy:{' '}
+                                <strong
+                                    style={{
+                                        color: 'var(--color-text-primary)',
+                                    }}
+                                >
+                                    {statusCounts.active}
+                                </strong>
+                            </span>
+                            <span>·</span>
+                            <span>
+                                Sắp diễn ra:{' '}
+                                <strong
+                                    style={{
+                                        color: 'var(--color-text-primary)',
+                                    }}
+                                >
+                                    {statusCounts.scheduled}
+                                </strong>
+                            </span>
+                            <span>·</span>
+                            <span>
+                                Đã kết thúc:{' '}
+                                <strong
+                                    style={{
+                                        color: 'var(--color-text-primary)',
+                                    }}
+                                >
+                                    {statusCounts.completed}
+                                </strong>
+                            </span>
+                        </div>
+                    )}
                     <TeacherClassTable
                         classes={filteredClasses}
                         isLoading={isLoading}

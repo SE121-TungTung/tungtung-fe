@@ -15,6 +15,7 @@ import Card from '@/components/common/card/Card'
 import Pagination from '@/components/common/menu/Pagination'
 import { AuditLogFilters as FilterPanel } from '@/components/feature/audit/AuditLogFilters'
 import { AuditLogDetailModal } from '@/components/feature/audit/AuditLogDetailModal'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import { queryClient } from '@/lib/query'
 
 const ITEMS_PER_PAGE = 20
@@ -121,9 +122,7 @@ export default function AuditLogPage() {
                     className={s.logCard}
                 >
                     {isLoading ? (
-                        <div className={s.emptyState}>
-                            <p>Đang tải dữ liệu...</p>
-                        </div>
+                        <AdminLoadingSkeleton variant="table" rows={6} bare />
                     ) : error ? (
                         <div className={s.emptyState}>
                             <p className={s.errorText}>

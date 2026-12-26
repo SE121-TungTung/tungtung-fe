@@ -272,3 +272,29 @@
         position: static;
     }
 }
+
+:global([data-theme='monochrome']) .summaryCard,
+:global([data-theme='monochrome']) .tipsCard,
+:global([data-theme='monochrome']) .scoreSection,
+:global([data-theme='monochrome']) .jumpPill {
+    background: var(--color-surface-primary) !important;
+    border-color: var(--color-border-primary) !important;
+    box-shadow: none !important;
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+}
+
+:global([data-theme='monochrome']) .currentScore,
+:global([data-theme='monochrome']) .statusComplete,
+:global([data-theme='monochrome']) .statusPending,
+:global([data-theme='monochrome']) .jumpPillDone {
+    color: var(--color-text-primary);
+    background: transparent;
+    border-color: var(--color-border-primary);
+}
+
+:global([data-theme='monochrome']) .progressComplete,
+:global([data-theme='monochrome']) .progressPending,
+:global([data-theme='monochrome']) .tipsList li::before {
+    background: var(--color-text-primary);
+}

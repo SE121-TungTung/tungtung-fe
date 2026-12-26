@@ -13,6 +13,7 @@ import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
 import { useDialog } from '@/hooks/useDialog'
 import { broadcastNotification } from '@/lib/notifications'
+import PageSkeleton from '@/components/core/PageSkeleton'
 import s from './SystemConfigPage.module.css'
 
 export default function SystemConfigPage() {
@@ -236,21 +237,7 @@ export default function SystemConfigPage() {
     }
 
     if (isLoading) {
-        return (
-            <div className={s.pageWrapperWithoutHeader}>
-                <main className={s.mainContent}>
-                    <div
-                        style={{
-                            padding: '40px',
-                            textAlign: 'center',
-                            color: 'var(--color-text-secondary)',
-                        }}
-                    >
-                        Đang tải cấu hình hệ thống...
-                    </div>
-                </main>
-            </div>
-        )
+        return <PageSkeleton />
     }
 
     if (isError) {

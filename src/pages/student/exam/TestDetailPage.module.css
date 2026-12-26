@@ -212,7 +212,6 @@
     border-radius: var(--radius-md);
     color: var(--color-text-secondary);
     line-height: 1.6;
-    white-space: pre-wrap;
 }
 
 /* ============================================ */
@@ -294,8 +293,86 @@
     border-radius: var(--radius-md);
     color: var(--color-text-primary);
     line-height: 1.8;
-    white-space: pre-wrap;
     font-size: 0.9375rem;
+}
+
+.instructionsContent :global(p),
+.sectionInstructions :global(p),
+.partInstructions :global(p),
+.passageContent :global(p),
+.groupInstructions :global(p),
+.explanationBox :global(p) {
+    margin: 0 0 0.6em;
+}
+
+.instructionsContent :global(p:last-child),
+.sectionInstructions :global(p:last-child),
+.partInstructions :global(p:last-child),
+.passageContent :global(p:last-child),
+.groupInstructions :global(p:last-child),
+.explanationBox :global(p:last-child) {
+    margin-bottom: 0;
+}
+
+.instructionsContent :global(ul),
+.instructionsContent :global(ol),
+.sectionInstructions :global(ul),
+.sectionInstructions :global(ol),
+.partInstructions :global(ul),
+.partInstructions :global(ol),
+.passageContent :global(ul),
+.passageContent :global(ol),
+.groupInstructions :global(ul),
+.groupInstructions :global(ol),
+.explanationBox :global(ul),
+.explanationBox :global(ol) {
+    margin: 0.4em 0 0.6em;
+    padding-left: 1.4em;
+}
+
+.instructionsContent :global(table),
+.passageContent :global(table),
+.groupInstructions :global(table),
+.explanationBox :global(table) {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 0.6em 0;
+    font-size: 0.9em;
+}
+
+.instructionsContent :global(th),
+.instructionsContent :global(td),
+.passageContent :global(th),
+.passageContent :global(td),
+.groupInstructions :global(th),
+.groupInstructions :global(td),
+.explanationBox :global(th),
+.explanationBox :global(td) {
+    border: 1px solid var(--color-border-primary, #cbd5e1);
+    padding: 6px 10px;
+    text-align: left;
+}
+
+.instructionsContent :global(blockquote),
+.passageContent :global(blockquote),
+.groupInstructions :global(blockquote),
+.explanationBox :global(blockquote) {
+    margin: 0.6em 0;
+    padding: 6px 12px;
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary) 24%, transparent);
+    border-radius: 8px;
+    background: color-mix(in oklab, var(--color-brand-primary) 5%, transparent);
+}
+
+.instructionsContent :global(strong),
+.sectionInstructions :global(strong),
+.partInstructions :global(strong),
+.passageContent :global(strong),
+.groupInstructions :global(strong),
+.explanationBox :global(strong) {
+    font-weight: 600;
+    color: var(--color-text-primary);
 }
 
 /* ============================================ */

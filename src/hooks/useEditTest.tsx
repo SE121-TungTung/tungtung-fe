@@ -772,7 +772,9 @@ export const useEditTest = (testId: string) => {
 
     return {
         sections,
+        setSections,
         uploadedFiles,
+        setUploadedFiles,
         loading,
         error,
         originalTest,
