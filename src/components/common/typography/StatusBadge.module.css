@@ -1,16 +1,21 @@
 .badge {
     display: inline-flex;
     align-items: center;
-    gap: var(--primitive-space-2);
-    padding: var(--badge-padding-y) var(--badge-padding-x);
-    border-radius: var(--badge-radius);
-    font-size: var(--badge-font-size);
-    font-weight: var(--primitive-font-semibold);
-    line-height: var(--primitive-leading-none);
+    gap: 6px;
+    padding: 4px 10px;
+    border-radius: var(--badge-radius, 9999px);
+    font-size: var(--badge-font-size, 0.75rem);
+    font-weight: var(--primitive-font-semibold, 600);
+    line-height: var(--primitive-leading-none, 1);
     text-align: center;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
+    letter-spacing: 0.02em;
     white-space: nowrap;
+}
+
+.sm {
+    padding: 3px 8px;
+    font-size: 0.6875rem;
+    gap: 5px;
 }
 
 .badge::before {
@@ -21,7 +26,25 @@
     flex-shrink: 0;
 }
 
-/* Success (active) */
+.noDot::before {
+    display: none;
+}
+
+.icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 12px;
+    height: 12px;
+    flex-shrink: 0;
+}
+
+.icon > * {
+    width: 100%;
+    height: 100%;
+}
+
+/* Success */
 .success {
     color: var(--color-status-success);
     background-color: var(--color-status-success-bg);
@@ -30,7 +53,7 @@
     background-color: var(--color-status-success);
 }
 
-/* Warning (pending_activation) */
+/* Warning */
 .warning {
     color: var(--color-status-warning);
     background-color: var(--color-status-warning-bg);
@@ -39,7 +62,7 @@
     background-color: var(--color-status-warning);
 }
 
-/* Danger (suspended) */
+/* Danger */
 .danger {
     color: var(--color-status-danger);
     background-color: var(--color-status-danger-bg);
@@ -48,11 +71,37 @@
     background-color: var(--color-status-danger);
 }
 
-/* Neutral (inactive) */
+/* Neutral */
 .neutral {
     color: var(--color-status-neutral);
     background-color: var(--color-status-neutral-bg);
 }
 .neutral::before {
     background-color: var(--color-status-neutral);
+}
+
+/* Info */
+.info {
+    color: var(--color-status-info);
+    background-color: var(--color-status-info-bg);
+}
+.info::before {
+    background-color: var(--color-status-info);
+}
+
+/* Accent */
+.accent {
+    color: #1f5970;
+    background-color: rgba(75, 163, 195, 0.14);
+}
+.accent::before {
+    background-color: #1f5970;
+}
+
+:global([data-theme='dark']) .accent {
+    color: #6fb5cf;
+    background-color: rgba(111, 181, 207, 0.18);
+}
+:global([data-theme='dark']) .accent::before {
+    background-color: #6fb5cf;
 }

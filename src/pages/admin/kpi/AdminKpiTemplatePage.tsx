@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import s from '../users/UserManagementPage.module.css'
-import kpiS from './AdminKpiOverviewPage.module.css'
 import Card from '@/components/common/card/Card'
+import { StatusBadge } from '@/components/common/typography/StatusBadge'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { useNavigate } from 'react-router-dom'
@@ -29,15 +29,12 @@ function ContractBadge({ type }: { type: ContractType }) {
         NATIVE: 'Giáo viên bản xứ',
     }
     return (
-        <span
-            className={kpiS.statusChip}
-            style={{
-                background: '#3b82f618',
-                color: '#2563eb',
-            }}
-        >
-            {m[type] ?? type}
-        </span>
+        <StatusBadge
+            variant="info"
+            size="sm"
+            dot={false}
+            label={m[type] ?? type}
+        />
     )
 }
 
@@ -250,15 +247,15 @@ export default function AdminKpiTemplatePage() {
                                         gap: 8,
                                     }}
                                 >
-                                    <button
-                                        className={kpiS.detailBtn}
+                                    <ButtonGhost
+                                        size="sm"
                                         onClick={(e) => {
                                             e.stopPropagation()
                                             handleToggleActive(tpl)
                                         }}
                                     >
                                         {tpl.is_active ? 'Tắt' : 'Bật'}
-                                    </button>
+                                    </ButtonGhost>
                                 </div>
                             </Card>
                         ))}

@@ -42,9 +42,9 @@ export default function TestDetailPage() {
     const [isShareModalOpen, setIsShareModalOpen] = useState(false)
     const handlePublish = async () => {
         if (
-            !confirm(
+            !(await confirm(
                 'Bạn có chắc muốn xuất bản bài thi này? Học sinh sẽ có thể thấy và làm bài.'
-            )
+            ))
         ) {
             return
         }

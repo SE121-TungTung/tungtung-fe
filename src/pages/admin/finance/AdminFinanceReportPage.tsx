@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Card from '@/components/common/card/Card'
+import StatCard from '@/components/common/card/StatCard'
 import { EmptyState } from '@/components/common/state/EmptyState'
 import { useDialog } from '@/hooks/useDialog'
 import {
@@ -48,56 +49,6 @@ function getDateRange(range: TimeRange): { dateFrom: string; dateTo: string } {
     }
 }
 
-function StatCard({
-    title,
-    value,
-    icon,
-    color = 'var(--color-brand-primary)',
-}: any) {
-    return (
-        <Card
-            variant="glass"
-            style={{ padding: '20px', borderLeft: `4px solid ${color}` }}
-        >
-            <div
-                style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                }}
-            >
-                <div>
-                    <p
-                        style={{
-                            margin: '0 0 8px 0',
-                            fontSize: '14px',
-                            color: 'var(--color-text-secondary)',
-                            fontWeight: 600,
-                        }}
-                    >
-                        {title}
-                    </p>
-                    <h3
-                        style={{ margin: 0, fontSize: '24px', fontWeight: 700 }}
-                    >
-                        {value}
-                    </h3>
-                </div>
-                <div
-                    style={{
-                        padding: '10px',
-                        background: `${color}15`,
-                        borderRadius: '12px',
-                        color: color,
-                    }}
-                >
-                    {icon}
-                </div>
-            </div>
-        </Card>
-    )
-}
-
 function RevenueTab({
     dateFrom,
     dateTo,
@@ -133,7 +84,7 @@ function RevenueTab({
                             <polyline points="17 6 23 6 23 12"></polyline>
                         </svg>
                     }
-                    color="var(--color-status-success-dark, #02bc2a)"
+                    valueColor="var(--color-status-success)"
                 />
                 <StatCard
                     title="Số lượng Hóa đơn"
@@ -266,7 +217,7 @@ function ExpenseTab({
                             <polyline points="17 18 23 18 23 12"></polyline>
                         </svg>
                     }
-                    color="var(--color-status-danger)"
+                    valueColor="var(--color-status-danger)"
                 />
                 <StatCard
                     title="Lương giáo viên"
@@ -288,7 +239,7 @@ function ExpenseTab({
                             <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
                         </svg>
                     }
-                    color="var(--color-status-warning-dark, #bca51b)"
+                    valueColor="var(--color-status-warning)"
                 />
                 <StatCard
                     title="Vận hành"
@@ -308,7 +259,7 @@ function ExpenseTab({
                             <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
                         </svg>
                     }
-                    color="var(--color-status-info)"
+                    valueColor="var(--color-status-info)"
                 />
             </div>
 
@@ -382,7 +333,7 @@ function ProfitTab({ dateFrom, dateTo }: { dateFrom: string; dateTo: string }) {
                         <polyline points="17 6 23 6 23 12"></polyline>
                     </svg>
                 }
-                color="var(--color-status-success-dark, #02bc2a)"
+                valueColor="var(--color-status-success)"
             />
             <StatCard
                 title="Chi phí"
@@ -402,7 +353,7 @@ function ProfitTab({ dateFrom, dateTo }: { dateFrom: string; dateTo: string }) {
                         <polyline points="17 18 23 18 23 12"></polyline>
                     </svg>
                 }
-                color="var(--color-status-danger)"
+                valueColor="var(--color-status-danger)"
             />
             <StatCard
                 title="Lợi nhuận ròng"
@@ -422,7 +373,7 @@ function ProfitTab({ dateFrom, dateTo }: { dateFrom: string; dateTo: string }) {
                         <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"></path>
                     </svg>
                 }
-                color="var(--color-brand-primary)"
+                valueColor="var(--color-brand-primary)"
             />
             <StatCard
                 title="Biên lợi nhuận (Margin)"
@@ -442,7 +393,7 @@ function ProfitTab({ dateFrom, dateTo }: { dateFrom: string; dateTo: string }) {
                         <polyline points="12 6 12 12 16 14"></polyline>
                     </svg>
                 }
-                color="var(--color-brand-accent)"
+                valueColor="var(--color-brand-accent)"
             />
         </div>
     )

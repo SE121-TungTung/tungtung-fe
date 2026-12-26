@@ -5,6 +5,10 @@ import Card from '@/components/common/card/Card'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { useNavigate } from 'react-router-dom'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
 import { useKpiRecords, useKpiDashboard } from '@/hooks/domain/useKpi'
 import StatCard from '@/components/common/card/StatCard'
 import { KpiPeriodSelector } from '@/components/common/input/KpiPeriodSelector'
@@ -45,22 +49,15 @@ function ScoreBadge({ score }: { score: number | null | undefined }) {
 function ApprovalBadge({ status }: { status: ApprovalStatus }) {
     const map: Record<
         ApprovalStatus,
-        { bg: string; fg: string; label: string }
+        { variant: StatusBadgeVariant; label: string }
     > = {
-        DRAFT: { bg: '#64748b18', fg: '#64748b', label: 'Nháp' },
-        SUBMITTED: { bg: '#3b82f618', fg: '#2563eb', label: 'Chờ duyệt' },
-        APPROVED: { bg: '#22c55e18', fg: '#16a34a', label: 'Đã duyệt' },
-        REJECTED: { bg: '#ef444418', fg: '#dc2626', label: 'Từ chối' },
+        DRAFT: { variant: 'neutral', label: 'Nháp' },
+        SUBMITTED: { variant: 'info', label: 'Chờ duyệt' },
+        APPROVED: { variant: 'success', label: 'Đã duyệt' },
+        REJECTED: { variant: 'danger', label: 'Từ chối' },
     }
     const c = map[status] ?? map.DRAFT
-    return (
-        <span
-            className={s.statusChip}
-            style={{ background: c.bg, color: c.fg }}
-        >
-            {c.label}
-        </span>
-    )
+    return <StatusBadge variant={c.variant} label={c.label} size="sm" />
 }
 
 function formatCurrency(v: number | null | undefined): string {
@@ -165,7 +162,6 @@ export default function AdminKpiOverviewPage() {
                             title="Tổng nhân sự"
                             value={dashboard.total_staff}
                             unit="người"
-                            mode="light"
                         />
                         <StatCard
                             title="Điểm TB"
@@ -174,18 +170,15 @@ export default function AdminKpiOverviewPage() {
                                     ? `${(dashboard.avg_score * 100).toFixed(1)}%`
                                     : '—'
                             }
-                            mode="light"
                         />
                         <StatCard
                             title="Đã duyệt"
                             value={dashboard.approved_count}
                             unit={`/ ${dashboard.total_staff}`}
-                            mode="light"
                         />
                         <StatCard
                             title="Tổng thưởng"
                             value={formatCurrency(dashboard.total_bonus_amount)}
-                            mode="light"
                         />
                     </div>
                 )}

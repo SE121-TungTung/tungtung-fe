@@ -3,11 +3,17 @@ import { createPortal } from 'react-dom'
 import styles from './Modal.module.css'
 import { ButtonPrimary } from '../common/button/ButtonPrimary'
 
-interface ModalProps {
+export type ModalSize = 'sm' | 'md' | 'lg' | 'xl'
+
+export interface ModalProps {
     isOpen: boolean
     onClose: () => void
-    title: string
+    title?: string
     footer?: React.ReactNode
+    size?: ModalSize
+    className?: string
+    dismissible?: boolean
+    hideHeader?: boolean
 }
 
 export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
@@ -16,6 +22,10 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
     title,
     children,
     footer,
+    size = 'md',
+    className = '',
+    dismissible = true,
+    hideHeader = false,
 }) => {
     const titleId = useId()
 
@@ -25,7 +35,7 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
         document.body.style.overflow = 'hidden'
 
         const handleEsc = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') {
+            if (event.key === 'Escape' && dismissible) {
                 onClose()
             }
         }
@@ -34,47 +44,58 @@ export const Modal: React.FC<PropsWithChildren<ModalProps>> = ({
             document.body.style.overflow = prevOverflow
             document.removeEventListener('keydown', handleEsc)
         }
-    }, [isOpen, onClose])
+    }, [isOpen, onClose, dismissible])
 
     if (!isOpen || typeof document === 'undefined') {
         return null
     }
 
+    const modalClasses = [styles.modal, styles[`size-${size}`], className]
+        .filter(Boolean)
+        .join(' ')
+
     return createPortal(
-        <div className={styles.overlay} onClick={onClose}>
+        <div
+            className={styles.overlay}
+            onClick={dismissible ? onClose : undefined}
+        >
             <div
-                className={styles.modal}
+                className={modalClasses}
                 role="dialog"
                 aria-modal="true"
-                aria-labelledby={titleId}
+                aria-labelledby={!hideHeader && title ? titleId : undefined}
                 onClick={(e) => e.stopPropagation()}
             >
-                <header className={styles.header}>
-                    <h2 id={titleId} className={styles.title}>
-                        {title}
-                    </h2>
-                    <ButtonPrimary
-                        variant="ghost"
-                        size="sm"
-                        iconOnly
-                        onClick={onClose}
-                        aria-label="Đóng modal"
-                    >
-                        <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            aria-hidden="true"
-                        >
-                            <path d="M18 6 6 18M6 6l12 12" />
-                        </svg>
-                    </ButtonPrimary>
-                </header>
+                {!hideHeader && (
+                    <header className={styles.header}>
+                        <h2 id={titleId} className={styles.title}>
+                            {title}
+                        </h2>
+                        {dismissible && (
+                            <ButtonPrimary
+                                variant="ghost"
+                                size="sm"
+                                iconOnly
+                                onClick={onClose}
+                                aria-label="Đóng modal"
+                            >
+                                <svg
+                                    width="18"
+                                    height="18"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke="currentColor"
+                                    strokeWidth="2"
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                    aria-hidden="true"
+                                >
+                                    <path d="M18 6 6 18M6 6l12 12" />
+                                </svg>
+                            </ButtonPrimary>
+                        )}
+                    </header>
+                )}
 
                 <div className={styles.content}>{children}</div>
 

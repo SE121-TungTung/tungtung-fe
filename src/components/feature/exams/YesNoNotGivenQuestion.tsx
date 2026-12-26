@@ -1,6 +1,5 @@
 import type { Question } from '@/types/test.types'
-import s from './TrueFalseNotGivenQuestion.module.css'
-import { FlagReviewButton } from './shared/FlagReviewButton'
+import TrueFalseNotGivenQuestion from './TrueFalseNotGivenQuestion'
 
 type YnngValue = 'YES' | 'NO' | 'NOT GIVEN' | null
 
@@ -13,60 +12,15 @@ interface YesNoNotGivenQuestionProps {
     onToggleReview?: () => void
 }
 
-const options: Exclude<YnngValue, null>[] = ['YES', 'NO', 'NOT GIVEN']
+const YNNG_OPTIONS = ['YES', 'NO', 'NOT GIVEN'] as const
 
-export default function YesNoNotGivenQuestion({
-    question,
-    selectedValue,
-    onChange,
-    registerRef,
-    isReviewed,
-    onToggleReview,
-}: YesNoNotGivenQuestionProps) {
+export default function YesNoNotGivenQuestion(
+    props: YesNoNotGivenQuestionProps
+) {
     return (
-        <div
-            className={s.questionBlock}
-            ref={(el) => registerRef(question.id, el)}
-        >
-            <div className={s.headerRow}>
-                <div className={s.questionLead}>
-                    <span className={s.numberBadge}>
-                        {question.globalNumber}
-                    </span>
-                    <p className={s.questionText}>{question.questionText}</p>
-                </div>
-                <FlagReviewButton
-                    isReviewed={isReviewed}
-                    onToggle={onToggleReview}
-                />
-            </div>
-
-            <div
-                className={s.options}
-                role="radiogroup"
-                aria-label={`Question ${question.globalNumber}`}
-            >
-                {options.map((option) => {
-                    const isSelected = selectedValue === option
-                    return (
-                        <button
-                            key={option}
-                            type="button"
-                            role="radio"
-                            aria-checked={isSelected}
-                            className={`${s.optionButton} ${
-                                isSelected ? s.selected : ''
-                            }`}
-                            onClick={() => onChange(option)}
-                        >
-                            <span className={s.radioCircle} aria-hidden="true">
-                                {isSelected && <span className={s.radioDot} />}
-                            </span>
-                            <span className={s.optionLabel}>{option}</span>
-                        </button>
-                    )
-                })}
-            </div>
-        </div>
+        <TrueFalseNotGivenQuestion<Exclude<YnngValue, null>>
+            {...props}
+            options={YNNG_OPTIONS}
+        />
     )
 }

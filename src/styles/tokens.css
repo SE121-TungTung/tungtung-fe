@@ -341,21 +341,21 @@
        SEMANTIC: Status Colors
        ------------------------------------------------------------------------ */
 
-    --color-status-success: var(--primitive-success);
-    --color-status-success-bg: rgba(87, 255, 54, 0.1);
+    --color-status-success: #15803d;
+    --color-status-success-bg: rgba(21, 128, 61, 0.12);
 
-    --color-status-warning: var(--primitive-warning);
-    --color-status-warning-bg: rgba(255, 238, 0, 0.1);
+    --color-status-warning: #b45309;
+    --color-status-warning-bg: rgba(180, 83, 9, 0.12);
 
     --color-status-danger: var(--primitive-crimson-500);
-    --color-status-danger-hover: var(--primitive-crimson-600);
-    --color-status-danger-bg: rgba(214, 40, 57, 0.1);
+    --color-status-danger-hover: var(--primitive-crimson-400);
+    --color-status-danger-bg: rgba(214, 40, 57, 0.12);
 
-    --color-status-info: var(--primitive-info);
-    --color-status-info-bg: rgba(120, 183, 206, 0.1);
+    --color-status-info: var(--primitive-lapis-500);
+    --color-status-info-bg: rgba(23, 86, 118, 0.12);
 
-    --color-status-neutral: var(--primitive-gray-600);
-    --color-status-neutral-bg: rgba(189, 189, 189, 0.1);
+    --color-status-neutral: #475569;
+    --color-status-neutral-bg: rgba(71, 85, 105, 0.12);
 }
 
 /* ============================================================================
@@ -393,21 +393,21 @@
     --color-focus-ring-offset: var(--primitive-lapis-100);
 
     /* Status colors adjusted for dark mode */
-    --color-status-success: var(--primitive-success);
-    --color-status-success-bg: rgba(2, 188, 42, 0.15);
+    --color-status-success: #4ade80;
+    --color-status-success-bg: rgba(74, 222, 128, 0.16);
 
-    --color-status-warning: var(--primitive-warning-dark);
-    --color-status-warning-bg: rgba(188, 178, 27, 0.15);
+    --color-status-warning: #fbbf24;
+    --color-status-warning-bg: rgba(251, 191, 36, 0.16);
 
-    --color-status-danger: var(--primitive-crimson-600);
-    --color-status-danger-hover: var(--primitive-crimson-700);
-    --color-status-danger-bg: rgba(137, 17, 29, 0.3);
+    --color-status-danger: #f87171;
+    --color-status-danger-hover: #fca5a5;
+    --color-status-danger-bg: rgba(248, 113, 113, 0.18);
 
-    --color-status-info: var(--primitive-info);
-    --color-status-info-bg: rgba(37, 93, 113, 0.3);
+    --color-status-info: #7dd3fc;
+    --color-status-info-bg: rgba(75, 163, 195, 0.2);
 
-    --color-status-neutral: var(--primitive-gray-400);
-    --color-status-neutral-bg: rgba(79, 79, 79, 0.3);
+    --color-status-neutral: #cbd5e1;
+    --color-status-neutral-bg: rgba(203, 213, 225, 0.14);
 }
 
 /* ============================================================================

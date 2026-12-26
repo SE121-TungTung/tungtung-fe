@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import { ImageLightboxModal } from './ImageLightboxModal'
 import s from './PromptViewer.module.css'
 
 interface PromptViewerProps {
@@ -180,53 +181,14 @@ export const PromptViewer = React.memo(
                     </div>
                 </div>
 
-                {isZoomed && imageUrl && (
-                    <div
-                        className={s.lightboxBackdrop}
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={`Writing Task ${taskNumber} visual preview`}
-                        onClick={() => setIsZoomed(false)}
-                    >
-                        <div
-                            className={s.lightboxCard}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className={s.lightboxHeader}>
-                                <span className={s.lightboxTitle}>
-                                    Writing Task {taskNumber} Visual
-                                </span>
-                                <button
-                                    type="button"
-                                    className={s.lightboxCloseBtn}
-                                    onClick={() => setIsZoomed(false)}
-                                    aria-label="Close visual preview"
-                                >
-                                    <svg
-                                        width="16"
-                                        height="16"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2.2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        aria-hidden="true"
-                                    >
-                                        <line x1="18" y1="6" x2="6" y2="18" />
-                                        <line x1="6" y1="6" x2="18" y2="18" />
-                                    </svg>
-                                </button>
-                            </div>
-                            <div className={s.lightboxBody}>
-                                <img
-                                    src={imageUrl}
-                                    alt="Task visual enlarged"
-                                    className={s.lightboxImage}
-                                />
-                            </div>
-                        </div>
-                    </div>
+                {imageUrl && (
+                    <ImageLightboxModal
+                        isOpen={isZoomed}
+                        title={`Writing Task ${taskNumber} Visual`}
+                        imageUrl={imageUrl}
+                        alt="Task visual enlarged"
+                        onClose={() => setIsZoomed(false)}
+                    />
                 )}
             </div>
         )

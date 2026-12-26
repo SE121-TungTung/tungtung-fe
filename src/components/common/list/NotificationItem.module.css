@@ -1,61 +1,163 @@
 .item {
     display: flex;
-    gap: 16px;
-    padding: 16px 20px;
-    border-bottom: 1px solid var(--color-border-soft);
+    align-items: flex-start;
+    gap: 14px;
+    padding: 16px 18px;
+    border-radius: 16px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-panel-bg);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    font-family: var(--primitive-font-sans);
     cursor: pointer;
-    transition: background-color 0.2s ease;
     position: relative;
-}
-
-.item:first-child {
-    border-top: 1px solid var(--color-border-soft);
+    transition:
+        transform 0.18s ease,
+        background 0.2s ease,
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 .item:hover {
-    background-color: var(--color-surface-hover);
+    transform: translateY(-1px);
+    box-shadow: var(--glass-panel-shadow-hover);
+    border-color: rgba(23, 86, 118, 0.24);
 }
 
+:global([data-theme='dark']) .item:hover {
+    border-color: rgba(132, 198, 231, 0.34);
+}
+
+/* Read state — quieter recessed glass */
 .item.read {
-    background-color: var(--color-surface-raised);
+    background: var(--glass-panel-bg);
+    opacity: 0.88;
 }
 
+.item.read:hover {
+    opacity: 1;
+}
+
+.item.read .title {
+    font-weight: var(--primitive-font-medium, 500);
+}
+
+/* Unread state — elevated frosted glass with subtle brand-lapis sheen */
 .item.unread {
-    background-color: var(--brand-primary-light-accent, #eef4ff);
+    background:
+        linear-gradient(
+            135deg,
+            rgba(23, 86, 118, 0.08) 0%,
+            rgba(75, 163, 195, 0.06) 100%
+        ),
+        var(--glass-subcard-bg);
+    border-color: rgba(23, 86, 118, 0.22);
+    box-shadow:
+        0 10px 26px -8px rgba(23, 86, 118, 0.14),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.92);
 }
 
+:global([data-theme='dark']) .item.unread {
+    background:
+        linear-gradient(
+            135deg,
+            rgba(75, 163, 195, 0.16) 0%,
+            rgba(23, 86, 118, 0.18) 100%
+        ),
+        var(--glass-subcard-bg);
+    border-color: rgba(132, 198, 231, 0.32);
+    box-shadow:
+        0 14px 32px -10px rgba(0, 0, 0, 0.55),
+        inset 0 1px 0 0 rgba(255, 255, 255, 0.18);
+}
+
+.item.unread:hover {
+    border-color: rgba(23, 86, 118, 0.36);
+}
+
+:global([data-theme='dark']) .item.unread:hover {
+    border-color: rgba(132, 198, 231, 0.48);
+}
+
+/* Monochrome — flat, crisp border, no blur/shadows */
+:global([data-theme='monochrome']) .item {
+    background: #ffffff;
+    border-color: var(--color-border-soft);
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
+
+:global([data-theme='monochrome']) .item.unread {
+    background: #f4f4f4;
+    border-color: var(--color-border-strong);
+    box-shadow: none;
+}
+
+:global([data-theme='monochrome']) .item:hover {
+    box-shadow: none;
+    transform: none;
+    border-color: var(--color-text-primary);
+}
+
+/* Icon bubble */
 .iconWrapper {
-    width: 36px;
-    height: 36px;
+    width: 38px;
+    height: 38px;
     flex-shrink: 0;
     display: grid;
     place-items: center;
-    border-radius: 50%;
-    background: var(--color-surface-page);
-    border: 1px solid rgba(0, 0, 0, 0.05);
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.65);
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow:
+        0 2px 8px rgba(14, 52, 72, 0.06),
+        inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+:global([data-theme='dark']) .iconWrapper {
+    background: rgba(255, 255, 255, 0.08);
+    border-color: rgba(132, 198, 231, 0.2);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+:global([data-theme='monochrome']) .iconWrapper {
+    background: var(--color-surface-raised);
+    border-color: var(--color-border-soft);
+    box-shadow: none;
 }
 
 .iconWrapper img,
 .iconWrapper svg {
-    width: 20px;
-    height: 20px;
-    opacity: 0.8;
+    width: 19px;
+    height: 19px;
+    opacity: 0.82;
 }
 
+:global([data-theme='dark']) .iconWrapper img {
+    filter: invert(1) brightness(1.8);
+    opacity: 0.88;
+}
+
+/* Content */
 .contentWrapper {
     flex: 1;
     min-width: 0;
 }
 
 .title {
-    font-weight: 600;
-    font-size: 15px;
+    font-weight: var(--primitive-font-semibold, 600);
+    font-size: 14.5px;
+    line-height: 1.35;
     color: var(--color-text-primary);
     margin: 0 0 4px;
 }
 
 .content {
-    font-size: 14px;
+    font-size: 13.5px;
+    line-height: 1.5;
+    font-weight: var(--primitive-font-normal, 400);
     color: var(--color-text-secondary);
     margin: 0 0 8px;
     display: -webkit-box;
@@ -66,25 +168,30 @@
     text-overflow: ellipsis;
 }
 
-.item.unread .title,
-.item.unread .content {
+.timestamp {
+    font-size: 12px;
+    font-weight: var(--primitive-font-medium, 500);
+    color: #175676;
+}
+
+:global([data-theme='dark']) .timestamp {
+    color: #84c6e7;
+}
+
+.item.read .timestamp {
+    color: var(--color-text-muted);
+}
+
+:global([data-theme='monochrome']) .timestamp {
     color: var(--color-text-primary);
 }
 
-.timestamp {
-    font-size: 12px;
-    font-weight: 500;
-    color: var(--color-brand-primary);
-}
-.item.read .timestamp {
-    color: var(--color-text-tertiary);
-}
-
+/* Mark read dot action */
 .markReadAction {
     background: transparent;
     border: none;
     padding: 8px;
-    margin-left: 8px;
+    margin-left: 4px;
     cursor: pointer;
     border-radius: 50%;
     display: flex;
@@ -92,13 +199,17 @@
     justify-content: center;
     align-self: center;
     transition:
-        background-color 0.2s ease,
+        background-color 0.18s ease,
         transform 0.15s ease;
 }
 
 .markReadAction:hover {
-    background-color: rgba(0, 0, 0, 0.06);
-    transform: scale(1.15);
+    background-color: rgba(23, 86, 118, 0.1);
+    transform: scale(1.12);
+}
+
+:global([data-theme='dark']) .markReadAction:hover {
+    background-color: rgba(132, 198, 231, 0.16);
 }
 
 .markReadAction .unreadDot {
@@ -106,11 +217,17 @@
 }
 
 .unreadDot {
-    width: 10px;
-    height: 10px;
+    width: 8px;
+    height: 8px;
     border-radius: 50%;
     background-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px rgba(23, 86, 118, 0.16);
     flex-shrink: 0;
-    margin-left: 16px;
+    margin-left: 12px;
     align-self: center;
+}
+
+:global([data-theme='dark']) .unreadDot {
+    background-color: #6fb5cf;
+    box-shadow: 0 0 0 3px rgba(111, 181, 207, 0.24);
 }

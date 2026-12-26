@@ -20,6 +20,22 @@
     transform: translate(-50%, 0);
 }
 
+.placementBottomStart {
+    transform: translate(0, 0);
+}
+
+.placementBottomEnd {
+    transform: translate(-100%, 0);
+}
+
+.placementLeft {
+    transform: translate(-100%, -50%);
+}
+
+.placementRight {
+    transform: translate(0, -50%);
+}
+
 .tooltipBody {
     position: relative;
     padding: 7px 11px;
@@ -41,23 +57,56 @@
 .tooltipBody::after {
     content: '';
     position: absolute;
-    left: 50%;
     width: 8px;
     height: 8px;
     background: rgba(9, 35, 48, 0.94);
-    transform: translateX(-50%) rotate(45deg);
+    transform: rotate(45deg);
 }
 
 .placementTop .tooltipBody::after {
+    left: 50%;
     bottom: -4.5px;
+    transform: translateX(-50%) rotate(45deg);
     border-right: 1px solid rgba(132, 198, 231, 0.28);
     border-bottom: 1px solid rgba(132, 198, 231, 0.28);
 }
 
 .placementBottom .tooltipBody::after {
+    left: 50%;
+    top: -4.5px;
+    transform: translateX(-50%) rotate(45deg);
+    border-left: 1px solid rgba(132, 198, 231, 0.28);
+    border-top: 1px solid rgba(132, 198, 231, 0.28);
+}
+
+.placementBottomStart .tooltipBody::after {
+    left: 14px;
     top: -4.5px;
     border-left: 1px solid rgba(132, 198, 231, 0.28);
     border-top: 1px solid rgba(132, 198, 231, 0.28);
+}
+
+.placementBottomEnd .tooltipBody::after {
+    right: 14px;
+    top: -4.5px;
+    border-left: 1px solid rgba(132, 198, 231, 0.28);
+    border-top: 1px solid rgba(132, 198, 231, 0.28);
+}
+
+.placementLeft .tooltipBody::after {
+    right: -4.5px;
+    top: 50%;
+    transform: translateY(-50%) rotate(45deg);
+    border-right: 1px solid rgba(132, 198, 231, 0.28);
+    border-top: 1px solid rgba(132, 198, 231, 0.28);
+}
+
+.placementRight .tooltipBody::after {
+    left: -4.5px;
+    top: 50%;
+    transform: translateY(-50%) rotate(45deg);
+    border-left: 1px solid rgba(132, 198, 231, 0.28);
+    border-bottom: 1px solid rgba(132, 198, 231, 0.28);
 }
 
 :global([data-theme='monochrome']) .tooltipBody {

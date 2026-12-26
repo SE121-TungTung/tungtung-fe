@@ -87,11 +87,15 @@ const StudentStats: React.FC<StudentStatsProps> = ({ user }) => {
             <Card title="Biểu đồ tiến độ" variant="flat" mode="light">
                 <div className={s.statsGrid}>
                     <StatCard
+                        variant="inset"
+                        size="sm"
                         title="Band mục tiêu"
                         value={targetBand ? targetBand.toFixed(1) : 'Chưa đặt'}
                         subtitle={targetBand ? 'IELTS' : 'Vào Hồ sơ để cài đặt'}
                     />
                     <StatCard
+                        variant="inset"
+                        size="sm"
                         title="Dự kiến thi"
                         value={expectedExamDate}
                         subtitle={
@@ -101,6 +105,8 @@ const StudentStats: React.FC<StudentStatsProps> = ({ user }) => {
                         }
                     />
                     <StatCard
+                        variant="inset"
+                        size="sm"
                         title="Tiến độ khóa học"
                         value={`${progressPercent.toFixed(0)}%`}
                         subtitle={`${completedLessons}/${totalLessons} buổi`}

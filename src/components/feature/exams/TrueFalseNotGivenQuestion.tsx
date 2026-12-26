@@ -4,25 +4,31 @@ import { FlagReviewButton } from './shared/FlagReviewButton'
 
 type TfngValue = 'TRUE' | 'FALSE' | 'NOT GIVEN' | null
 
-interface TrueFalseNotGivenQuestionProps {
+export interface BinaryChoiceQuestionProps<T extends string> {
     question: Question & { globalNumber: number }
-    selectedValue: TfngValue
-    onChange: (value: TfngValue) => void
+    selectedValue: T | null
+    onChange: (value: T | null) => void
     registerRef: (id: string, element: HTMLElement | null) => void
     isReviewed?: boolean
     onToggleReview?: () => void
+    options?: readonly T[]
 }
 
-const options: Exclude<TfngValue, null>[] = ['TRUE', 'FALSE', 'NOT GIVEN']
+const DEFAULT_OPTIONS = ['TRUE', 'FALSE', 'NOT GIVEN'] as const
 
-export default function TrueFalseNotGivenQuestion({
+export default function TrueFalseNotGivenQuestion<
+    T extends string = Exclude<TfngValue, null>,
+>({
     question,
     selectedValue,
     onChange,
     registerRef,
     isReviewed,
     onToggleReview,
-}: TrueFalseNotGivenQuestionProps) {
+    options,
+}: BinaryChoiceQuestionProps<T>) {
+    const resolvedOptions = (options ?? DEFAULT_OPTIONS) as readonly T[]
+
     return (
         <div
             className={s.questionBlock}
@@ -46,7 +52,7 @@ export default function TrueFalseNotGivenQuestion({
                 role="radiogroup"
                 aria-label={`Question ${question.globalNumber}`}
             >
-                {options.map((option) => {
+                {resolvedOptions.map((option) => {
                     const isSelected = selectedValue === option
                     return (
                         <button

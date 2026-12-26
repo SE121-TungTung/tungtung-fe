@@ -2,6 +2,7 @@ import { useState } from 'react'
 import Card from '@/components/common/card/Card'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { StatusBadge as SystemStatusBadge } from '@/components/common/typography/StatusBadge'
 import {
     usePayments,
     usePaymentReceipt,
@@ -34,33 +35,43 @@ function StatusBadge({
 
     if (isSuccessOrPaid)
         return (
-            <span className={`${s.badge} ${s.badgeSuccess}`}>
-                {sUpper === 'PAID'
-                    ? 'Đã thu'
-                    : sUpper === 'APPROVED'
-                      ? 'Đã duyệt'
-                      : sUpper === 'PROCESSED'
-                        ? 'Đã hoàn tiền'
-                        : 'Thành công'}
-            </span>
+            <SystemStatusBadge
+                variant="success"
+                size="sm"
+                label={
+                    sUpper === 'PAID'
+                        ? 'Đã thu'
+                        : sUpper === 'APPROVED'
+                          ? 'Đã duyệt'
+                          : sUpper === 'PROCESSED'
+                            ? 'Đã hoàn tiền'
+                            : 'Thành công'
+                }
+            />
         )
     if (sUpper === 'FAILED')
-        return <span className={`${s.badge} ${s.badgeFailed}`}>Thất bại</span>
+        return <SystemStatusBadge variant="danger" size="sm" label="Thất bại" />
     if (isCancelled)
         return (
-            <span className={`${s.badge} ${s.badgeFailed}`}>
-                {sUpper === 'REJECTED' ? 'Từ chối' : 'Đã hủy'}
-            </span>
+            <SystemStatusBadge
+                variant="danger"
+                size="sm"
+                label={sUpper === 'REJECTED' ? 'Từ chối' : 'Đã hủy'}
+            />
         )
 
     return (
-        <span className={`${s.badge} ${s.badgePending}`}>
-            {isPending
-                ? type === 'refund'
-                    ? 'Chờ duyệt'
-                    : 'Chưa thu'
-                : 'Chờ xử lý'}
-        </span>
+        <SystemStatusBadge
+            variant="warning"
+            size="sm"
+            label={
+                isPending
+                    ? type === 'refund'
+                        ? 'Chờ duyệt'
+                        : 'Chưa thu'
+                    : 'Chờ xử lý'
+            }
+        />
     )
 }
 

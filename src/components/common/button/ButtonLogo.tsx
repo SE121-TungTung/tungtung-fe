@@ -1,11 +1,14 @@
 import { type JSX } from 'react'
-import FigmaLogo from '@/assets/react.svg'
 import s from './ButtonLogo.module.css'
 
+type ButtonLogoVariant = 'glass' | 'outline' | 'flat'
+
 interface Props {
-    mode: 'dark' | 'light'
-    size: 'large' | 'extra-large' | 'medium' | 'small'
-    style: 'glass' | 'outline' | 'flat'
+    mode?: 'dark' | 'light'
+    size?: 'large' | 'extra-large' | 'medium' | 'small'
+    variant?: ButtonLogoVariant
+    /** @deprecated Use `variant` instead (avoids collision with React `style` prop). */
+    style?: ButtonLogoVariant
     className?: string
     icon?: JSX.Element
 }
@@ -13,17 +16,20 @@ interface Props {
 export const ButtonLogo = ({
     mode = 'light',
     size = 'extra-large',
+    variant,
     style = 'glass',
     className = '',
-    icon = <img src={FigmaLogo} alt="logo" />,
+    icon,
 }: Props): JSX.Element => {
+    const visualVariant = variant ?? style
     return (
-        <button
-            className={`${s['button-logo']} ${s[style]} ${s[mode]} ${s[size]} ${className}`}
+        <span
+            className={`${s['button-logo']} ${s[visualVariant]} ${s[mode]} ${s[size]} ${className}`}
             data-spacing-mode={size}
+            aria-hidden="true"
         >
             <span className={`${s.icon} ${s[mode]}`}>{icon}</span>
-        </button>
+        </span>
     )
 }
 

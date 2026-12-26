@@ -41,6 +41,7 @@ import { ClassMaterialsLibraryTab } from './tabs/ClassMaterialsLibraryTab'
 import { ClassStreakAnalyticsTab } from '@/components/feature/streak/ClassStreakAnalyticsTab'
 
 // Modals
+import { Modal } from '@/components/core/Modal'
 import { SubstitutionRequestModal } from './modals/SubstitutionRequestModal'
 import { AttendanceModal } from './modals/AttendanceModal'
 import { QrCodeModal } from './modals/QrCodeModal'
@@ -847,116 +848,54 @@ export default function TeacherClassDetailPage() {
             </div>
 
             {/* Attendance Modal Overlay */}
-            {selectedSessionForAttendance && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 1000,
-                        padding: '20px',
-                    }}
-                >
-                    <div
-                        style={{
-                            backgroundColor: '#fff',
-                            borderRadius: '16px',
-                            width: '100%',
-                            maxWidth: '650px',
-                            padding: '24px',
-                            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
-                        }}
-                    >
-                        <AttendanceModal
-                            sessionId={selectedSessionForAttendance.id}
-                            sessionStatus={selectedSessionForAttendance.status}
-                            students={classMembers.filter(
-                                (m) => m.role === 'student'
-                            )}
-                            onClose={() =>
-                                setSelectedSessionForAttendance(null)
-                            }
-                        />
-                    </div>
-                </div>
-            )}
+            <Modal
+                isOpen={!!selectedSessionForAttendance}
+                onClose={() => setSelectedSessionForAttendance(null)}
+                hideHeader
+                size="md"
+            >
+                {selectedSessionForAttendance && (
+                    <AttendanceModal
+                        sessionId={selectedSessionForAttendance.id}
+                        sessionStatus={selectedSessionForAttendance.status}
+                        students={classMembers.filter(
+                            (m) => m.role === 'student'
+                        )}
+                        onClose={() => setSelectedSessionForAttendance(null)}
+                    />
+                )}
+            </Modal>
 
             {/* QR Code Modal Overlay */}
-            {selectedSessionForQr && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 1000,
-                        padding: '20px',
-                    }}
-                >
-                    <div
-                        style={{
-                            backgroundColor: '#fff',
-                            borderRadius: '16px',
-                            width: '100%',
-                            maxWidth: '400px',
-                            padding: '24px',
-                            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
-                        }}
-                    >
-                        <QrCodeModal
-                            session={selectedSessionForQr}
-                            onClose={() => setSelectedSessionForQr(null)}
-                        />
-                    </div>
-                </div>
-            )}
+            <Modal
+                isOpen={!!selectedSessionForQr}
+                onClose={() => setSelectedSessionForQr(null)}
+                hideHeader
+                size="sm"
+            >
+                {selectedSessionForQr && (
+                    <QrCodeModal
+                        session={selectedSessionForQr}
+                        onClose={() => setSelectedSessionForQr(null)}
+                    />
+                )}
+            </Modal>
 
             {/* Substitution Request Modal Overlay */}
-            {selectedSessionForSub && (
-                <div
-                    style={{
-                        position: 'fixed',
-                        top: 0,
-                        left: 0,
-                        right: 0,
-                        bottom: 0,
-                        backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        zIndex: 1000,
-                        padding: '20px',
-                    }}
-                >
-                    <div
-                        style={{
-                            backgroundColor: '#fff',
-                            borderRadius: '16px',
-                            width: '100%',
-                            maxWidth: '500px',
-                            padding: '24px',
-                            boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.1)',
-                        }}
-                    >
-                        <SubstitutionRequestModal
-                            session={selectedSessionForSub}
-                            teachers={teachersData || []}
-                            onClose={() => setSelectedSessionForSub(null)}
-                        />
-                    </div>
-                </div>
-            )}
+            <Modal
+                isOpen={!!selectedSessionForSub}
+                onClose={() => setSelectedSessionForSub(null)}
+                hideHeader
+                size="sm"
+            >
+                {selectedSessionForSub && (
+                    <SubstitutionRequestModal
+                        session={selectedSessionForSub}
+                        teachers={teachersData || []}
+                        onClose={() => setSelectedSessionForSub(null)}
+                    />
+                )}
+            </Modal>
 
             {/* ═══ Pin Limit Modal ══════════════════════════════════════════ */}
             <PinLimitModal

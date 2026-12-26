@@ -30,7 +30,7 @@ export function SubstitutionRequestModal({
         setIsSubmitting(true)
         try {
             await createSubstitutionRequest({
-                class_session_id: session.id,
+                class_session_id: session.session_id || session.id,
                 target_substitute_id: subId || null,
                 reason: reason,
             })
@@ -39,6 +39,8 @@ export function SubstitutionRequestModal({
                 'Thành công'
             )
             queryClient.invalidateQueries({ queryKey: ['my-classes'] })
+            queryClient.invalidateQueries({ queryKey: ['teacher-schedule'] })
+            queryClient.invalidateQueries({ queryKey: ['substitutions'] })
             onClose()
         } catch (err: any) {
             alert(err.message || 'Không thể tạo yêu cầu dạy thế')

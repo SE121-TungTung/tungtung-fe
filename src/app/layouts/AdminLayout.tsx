@@ -1,3 +1,4 @@
+import { Suspense, useMemo } from 'react'
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { useSession } from '@/stores/session.store'
 import type { Role } from '@/types/auth'
@@ -5,9 +6,9 @@ import { getNavItems, getUserMenuItems } from '@/config/navigation.config'
 
 import NavigationMenu from '@/components/common/menu/NavigationMenu'
 import { UserAvatar } from '@/components/common/avatar'
+import PageSkeleton from '@/components/core/PageSkeleton'
 
 import styles from '@/pages/profile/ProfilePage.module.css'
-import { useMemo } from 'react'
 
 export const AdminLayout: React.FC = () => {
     const session = useSession((state) => state.user)
@@ -50,7 +51,9 @@ export const AdminLayout: React.FC = () => {
             </header>
 
             <main className={styles.mainContent}>
-                <Outlet />
+                <Suspense fallback={<PageSkeleton />}>
+                    <Outlet />
+                </Suspense>
             </main>
         </div>
     )

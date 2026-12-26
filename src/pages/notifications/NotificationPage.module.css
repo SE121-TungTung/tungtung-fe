@@ -74,12 +74,13 @@
 }
 
 .notificationList {
-    padding: 0;
+    padding: 12px 0 0;
     margin: 0;
     list-style: none;
     min-height: 520px;
     display: flex;
     flex-direction: column;
+    gap: 10px;
 }
 
 .emptyState {

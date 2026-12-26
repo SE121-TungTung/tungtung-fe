@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react'
 import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import { ImageLightboxModal } from './ImageLightboxModal'
 import s from './CueCardViewer.module.css'
 
 interface CueCardViewerProps {
@@ -350,53 +351,14 @@ export const CueCardViewer = React.memo(
                     </div>
                 )}
 
-                {isZoomed && imageUrl && (
-                    <div
-                        className={s.lightboxBackdrop}
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label={`Speaking Part ${partNumber} visual preview`}
-                        onClick={() => setIsZoomed(false)}
-                    >
-                        <div
-                            className={s.lightboxCard}
-                            onClick={(e) => e.stopPropagation()}
-                        >
-                            <div className={s.lightboxHeader}>
-                                <span className={s.lightboxTitle}>
-                                    Speaking Part {partNumber} Visual
-                                </span>
-                                <button
-                                    type="button"
-                                    className={s.lightboxCloseBtn}
-                                    onClick={() => setIsZoomed(false)}
-                                    aria-label="Close visual preview"
-                                >
-                                    <svg
-                                        width="16"
-                                        height="16"
-                                        viewBox="0 0 24 24"
-                                        fill="none"
-                                        stroke="currentColor"
-                                        strokeWidth="2.2"
-                                        strokeLinecap="round"
-                                        strokeLinejoin="round"
-                                        aria-hidden="true"
-                                    >
-                                        <line x1="18" y1="6" x2="6" y2="18" />
-                                        <line x1="6" y1="6" x2="18" y2="18" />
-                                    </svg>
-                                </button>
-                            </div>
-                            <div className={s.lightboxBody}>
-                                <img
-                                    src={imageUrl}
-                                    alt="Cue card visual enlarged"
-                                    className={s.lightboxImage}
-                                />
-                            </div>
-                        </div>
-                    </div>
+                {imageUrl && (
+                    <ImageLightboxModal
+                        isOpen={isZoomed}
+                        title={`Speaking Part ${partNumber} Visual`}
+                        imageUrl={imageUrl}
+                        alt="Cue card visual enlarged"
+                        onClose={() => setIsZoomed(false)}
+                    />
                 )}
             </div>
         )

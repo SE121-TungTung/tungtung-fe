@@ -3,6 +3,7 @@ import { Peek, type Expression, type Gaze, type Frame } from '@doan-labs/peek'
 import clsx from 'clsx'
 import type { StreakAvatarFrameProp } from '@/types/streak'
 import { TierBadgeIcon } from '@/components/feature/streak/StreakIcons'
+import { StreakFrameOverlay } from './StreakFrameOverlay'
 import s from './UserAvatar.module.css'
 
 export interface UserAvatarProps {
@@ -211,23 +212,10 @@ export const UserAvatar: React.FC<UserAvatarProps> = ({
             style={{ width: effectiveSize, height: effectiveSize }}
         >
             {avatarContent}
-            {frameStyleKey === 'gold_laurel' && (
-                <svg
-                    className={s.laurelOverlay}
-                    viewBox="0 0 48 48"
-                    fill="none"
-                    aria-hidden="true"
-                >
-                    <circle
-                        cx="24"
-                        cy="24"
-                        r="22.5"
-                        stroke={streakFrame?.color || '#f59e0b'}
-                        strokeWidth="2"
-                        strokeDasharray="4 2"
-                    />
-                </svg>
-            )}
+            <StreakFrameOverlay
+                styleKey={frameStyleKey}
+                color={streakFrame?.color}
+            />
             {frameStyleKey === 'custom' && streakFrame?.imageUrl && (
                 <img
                     src={streakFrame.imageUrl}
