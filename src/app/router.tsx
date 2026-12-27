@@ -236,6 +236,9 @@ const AdminPayrollRunDetailPage = lazy(
 const AdminSalaryDetailPage = lazy(
     () => import('@/pages/admin/salary/AdminSalaryDetailPage')
 )
+const AdminOperationsPage = lazy(
+    () => import('@/pages/admin/operations/AdminOperationsPage')
+)
 const CalibrationDashboardPage = lazy(
     () => import('@/pages/admin/adaptive-quiz/CalibrationDashboardPage')
 )
@@ -1096,6 +1099,20 @@ export const router = createBrowserRouter([
                                 ]}
                             >
                                 <AdminSupportCalcPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/operations',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'system_admin',
+                                    'center_admin',
+                                    'office_admin',
+                                ]}
+                            >
+                                <AdminOperationsPage />
                             </ProtectedRoute>
                         ),
                     },

@@ -91,8 +91,8 @@ export default function ProposalEditPopover({
                 onSuccess: (res) => {
                     const summary =
                         res.hard_violations > 0
-                            ? `Đã cập nhật buổi học (phát hiện ${res.hard_violations} vi phạm cứng HC1–HC9).`
-                            : 'Đã cập nhật buổi học hợp lệ (0 vi phạm cứng).'
+                            ? `Đã cập nhật buổi học (phát hiện ${res.hard_violations} xung đột lịch).`
+                            : 'Đã cập nhật buổi học hợp lệ (0 xung đột).'
                     onUpdated?.(summary)
                     onClose()
                 },

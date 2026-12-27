@@ -7,6 +7,7 @@ import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { useNavigate } from 'react-router-dom'
 import { EmptyState } from '@/components/common/state/EmptyState'
 import {
+    useAutoMetricCatalog,
     useKpiTemplates,
     useKpiTemplate,
     useCreateKpiTemplate,
@@ -57,6 +58,7 @@ const defaultMetric: KPITemplateMetricCreate = {
     target_max: 1,
     weight: 0,
     group_weight: null,
+    auto_source: null,
     sort_order: 0,
     description: null,
 }
@@ -64,20 +66,21 @@ const defaultMetric: KPITemplateMetricCreate = {
 export default function AdminKpiTemplatePage() {
     const navigate = useNavigate()
     const { data: templates, isLoading } = useKpiTemplates()
+    const { data: autoCatalog = [] } = useAutoMetricCatalog()
     const createMutation = useCreateKpiTemplate()
     const updateMutation = useUpdateKpiTemplate()
 
     const [isCreateOpen, setIsCreateOpen] = useState(false)
+    const [editingId, setEditingId] = useState<string | null>(null)
     const [viewingId, setViewingId] = useState<string | null>(null)
 
-    // Create form state
     const [form, setForm] = useState<{
         name: string
         contract_type: ContractType
         max_bonus_amount: number
         bonus_type: BonusType
         description: string
-        metrics: KPITemplateMetricCreate[]
+        metrics: (KPITemplateMetricCreate & { id?: string })[]
     }>({
         name: '',
         contract_type: 'FULL_TIME',
@@ -89,7 +92,73 @@ export default function AdminKpiTemplatePage() {
 
     const { data: viewingTemplate } = useKpiTemplate(viewingId ?? undefined)
 
+    const totalWeight = form.metrics
+        .filter((m) => !m.is_group_header)
+        .reduce((acc, m) => acc + Number(m.weight || 0), 0)
+    const weightValid =
+        form.metrics.filter((m) => !m.is_group_header).length === 0 ||
+        (totalWeight >= 0.99 && totalWeight <= 1.01)
+
+    const openEditTemplate = (tplId: string) => {
+        setViewingId(null)
+        setEditingId(tplId)
+        setIsCreateOpen(true)
+    }
+
+    const { data: editingTemplate } = useKpiTemplate(editingId ?? undefined)
+    const [loadedEditId, setLoadedEditId] = useState<string | null>(null)
+    if (
+        editingId &&
+        editingTemplate &&
+        editingTemplate.id === editingId &&
+        loadedEditId !== editingId
+    ) {
+        setLoadedEditId(editingId)
+        setForm({
+            name: editingTemplate.name,
+            contract_type: editingTemplate.contract_type,
+            max_bonus_amount: editingTemplate.max_bonus_amount,
+            bonus_type: editingTemplate.bonus_type,
+            description: editingTemplate.description ?? '',
+            metrics: editingTemplate.metrics.map((m) => ({
+                id: m.id,
+                metric_code: m.metric_code,
+                metric_name: m.metric_name,
+                is_group_header: m.is_group_header,
+                unit: m.unit ?? 'score',
+                target_min: m.target_min ?? 0,
+                target_max: m.target_max ?? 1,
+                weight: m.weight ?? 0,
+                group_weight: m.group_weight ?? null,
+                auto_source: m.auto_source ?? null,
+                sort_order: m.sort_order,
+                description: m.description ?? null,
+            })),
+        })
+    }
+
     const handleCreateSubmit = () => {
+        if (editingId) {
+            updateMutation.mutate(
+                {
+                    id: editingId,
+                    payload: {
+                        name: form.name,
+                        max_bonus_amount: form.max_bonus_amount,
+                        bonus_type: form.bonus_type,
+                        description: form.description || null,
+                        metrics: form.metrics,
+                    },
+                },
+                {
+                    onSuccess: () => {
+                        setIsCreateOpen(false)
+                        resetForm()
+                    },
+                }
+            )
+            return
+        }
         const payload: KPITemplateCreate = {
             name: form.name,
             contract_type: form.contract_type,
@@ -107,6 +176,8 @@ export default function AdminKpiTemplatePage() {
     }
 
     const resetForm = () => {
+        setEditingId(null)
+        setLoadedEditId(null)
         setForm({
             name: '',
             contract_type: 'FULL_TIME',
@@ -252,6 +323,15 @@ export default function AdminKpiTemplatePage() {
                                         size="sm"
                                         onClick={(e) => {
                                             e.stopPropagation()
+                                            openEditTemplate(tpl.id)
+                                        }}
+                                    >
+                                        Chỉnh sửa
+                                    </ButtonGhost>
+                                    <ButtonGhost
+                                        size="sm"
+                                        onClick={(e) => {
+                                            e.stopPropagation()
                                             handleToggleActive(tpl)
                                         }}
                                     >
@@ -326,6 +406,7 @@ export default function AdminKpiTemplatePage() {
                                     >
                                         Tên
                                     </th>
+                                    <th style={modalThStyle}>Nguồn</th>
                                     <th style={modalThStyle}>Đơn vị</th>
                                     <th style={modalThStyle}>Min</th>
                                     <th style={modalThStyle}>Max</th>
@@ -360,6 +441,33 @@ export default function AdminKpiTemplatePage() {
                                             {m.metric_name}
                                         </td>
                                         <td style={modalTdStyle}>
+                                            {m.is_group_header ? (
+                                                ''
+                                            ) : m.auto_source ? (
+                                                <span
+                                                    style={{
+                                                        fontSize: 10.5,
+                                                        fontWeight: 600,
+                                                        padding: '2px 6px',
+                                                        borderRadius: 999,
+                                                        background: '#e0f2fe',
+                                                        color: '#175676',
+                                                    }}
+                                                >
+                                                    Tự động
+                                                </span>
+                                            ) : (
+                                                <span
+                                                    style={{
+                                                        fontSize: 10.5,
+                                                        color: '#64748b',
+                                                    }}
+                                                >
+                                                    Thủ công
+                                                </span>
+                                            )}
+                                        </td>
+                                        <td style={modalTdStyle}>
                                             {m.unit ?? '—'}
                                         </td>
                                         <td style={modalTdStyle}>
@@ -392,34 +500,57 @@ export default function AdminKpiTemplatePage() {
                     setIsCreateOpen(false)
                     resetForm()
                 }}
-                title="Tạo Template KPI mới"
+                title={
+                    editingId
+                        ? 'Chỉnh sửa Template KPI'
+                        : 'Tạo Template KPI mới'
+                }
                 footer={
                     <div
                         style={{
                             display: 'flex',
-                            justifyContent: 'flex-end',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
                             gap: 12,
                             width: '100%',
                         }}
                     >
-                        <ButtonGhost
-                            onClick={() => {
-                                setIsCreateOpen(false)
-                                resetForm()
+                        <span
+                            style={{
+                                fontSize: 12.5,
+                                fontWeight: 600,
+                                color: weightValid ? '#166534' : '#991b1b',
                             }}
                         >
-                            Hủy
-                        </ButtonGhost>
-                        <ButtonPrimary
-                            onClick={handleCreateSubmit}
-                            disabled={
-                                createMutation.isPending || !form.name.trim()
-                            }
-                        >
-                            {createMutation.isPending
-                                ? 'Đang tạo...'
-                                : 'Tạo Template'}
-                        </ButtonPrimary>
+                            Tổng trọng số: {(totalWeight * 100).toFixed(1)}%
+                        </span>
+                        <div style={{ display: 'flex', gap: 12 }}>
+                            <ButtonGhost
+                                onClick={() => {
+                                    setIsCreateOpen(false)
+                                    resetForm()
+                                }}
+                            >
+                                Hủy
+                            </ButtonGhost>
+                            <ButtonPrimary
+                                onClick={handleCreateSubmit}
+                                disabled={
+                                    createMutation.isPending ||
+                                    updateMutation.isPending ||
+                                    !form.name.trim() ||
+                                    !weightValid
+                                }
+                            >
+                                {editingId
+                                    ? updateMutation.isPending
+                                        ? 'Đang lưu...'
+                                        : 'Lưu thay đổi'
+                                    : createMutation.isPending
+                                      ? 'Đang tạo...'
+                                      : 'Tạo Template'}
+                            </ButtonPrimary>
+                        </div>
                     </div>
                 }
             >
@@ -621,6 +752,69 @@ export default function AdminKpiTemplatePage() {
                                             flexWrap: 'wrap',
                                         }}
                                     >
+                                        <label
+                                            style={{
+                                                fontSize: 11,
+                                                flex: 1,
+                                                minWidth: 180,
+                                            }}
+                                        >
+                                            Nguồn dữ liệu
+                                            <select
+                                                style={{
+                                                    ...inputStyle,
+                                                    width: '100%',
+                                                    fontSize: 12,
+                                                }}
+                                                value={m.auto_source ?? ''}
+                                                onChange={(e) => {
+                                                    const val =
+                                                        e.target.value || null
+                                                    updateMetric(
+                                                        idx,
+                                                        'auto_source',
+                                                        val
+                                                    )
+                                                    if (val) {
+                                                        const meta =
+                                                            autoCatalog.find(
+                                                                (a) =>
+                                                                    a.key ===
+                                                                    val
+                                                            )
+                                                        if (meta) {
+                                                            updateMetric(
+                                                                idx,
+                                                                'unit',
+                                                                meta.unit
+                                                            )
+                                                            updateMetric(
+                                                                idx,
+                                                                'target_min',
+                                                                meta.default_min
+                                                            )
+                                                            updateMetric(
+                                                                idx,
+                                                                'target_max',
+                                                                meta.default_max
+                                                            )
+                                                        }
+                                                    }
+                                                }}
+                                            >
+                                                <option value="">
+                                                    Thủ công (Nhập tay)
+                                                </option>
+                                                {autoCatalog.map((item) => (
+                                                    <option
+                                                        key={item.key}
+                                                        value={item.key}
+                                                    >
+                                                        Tự động: {item.label}
+                                                    </option>
+                                                ))}
+                                            </select>
+                                        </label>
                                         <label style={{ fontSize: 11 }}>
                                             Đơn vị
                                             <select
@@ -740,7 +934,7 @@ export default function AdminKpiTemplatePage() {
                         ))}
                     </div>
 
-                    {createMutation.isError && (
+                    {(createMutation.isError || updateMutation.isError) && (
                         <div
                             style={{
                                 padding: 12,
@@ -750,8 +944,10 @@ export default function AdminKpiTemplatePage() {
                                 color: '#991b1b',
                             }}
                         >
-                            {(createMutation.error as Error)?.message ??
-                                'Lỗi tạo template'}
+                            {(
+                                (createMutation.error ??
+                                    updateMutation.error) as Error
+                            )?.message ?? 'Lỗi lưu template'}
                         </div>
                     )}
                 </div>

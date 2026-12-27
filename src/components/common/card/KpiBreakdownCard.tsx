@@ -5,6 +5,7 @@ import type {
     KPIRecordDetail,
     ApprovalStatus,
     MetricActualValueInput,
+    MetricResultResponse,
 } from '@/types/kpi.types'
 
 interface KpiBreakdownCardProps {
@@ -45,9 +46,44 @@ function getApprovalBadge(status: ApprovalStatus) {
     )
 }
 
+function getSourceBadge(m: MetricResultResponse) {
+    const isOverridden =
+        Boolean(m.auto_source) &&
+        m.data_source === 'MANUAL' &&
+        Boolean(m.override_reason)
+    if (isOverridden) {
+        return {
+            bg: '#fef3c7',
+            fg: '#92400e',
+            label: 'Đã ghi đè',
+        }
+    }
+    if (
+        m.data_source === 'AUTO_SYNC' ||
+        (m.auto_source && m.data_source !== 'CALCULATED')
+    ) {
+        return {
+            bg: '#e0f2fe',
+            fg: '#175676',
+            label: 'Tự động',
+        }
+    }
+    if (m.data_source === 'CALCULATED') {
+        return {
+            bg: '#ede9fe',
+            fg: '#5b21b6',
+            label: 'Máy tính A1-A2',
+        }
+    }
+    return {
+        bg: '#f1f5f9',
+        fg: '#475569',
+        label: 'Nhập tay',
+    }
+}
+
 function formatScore(v: number | null | undefined): string {
     if (v == null) return '—'
-    // If score is between 0 and 1 (weight-based), show as percentage
     if (v <= 1) return (v * 100).toFixed(1) + '%'
     return v.toFixed(2)
 }
@@ -70,10 +106,18 @@ export const KpiBreakdownCard: React.FC<KpiBreakdownCardProps> = ({
     isSavingTeachingHours = false,
 }) => {
     const [edits, setEdits] = useState<Record<string, string>>({})
+    const [overrideOpen, setOverrideOpen] = useState<Record<string, boolean>>(
+        {}
+    )
+    const [overrideReasons, setOverrideReasons] = useState<
+        Record<string, string>
+    >({})
     const [hoursEdit, setHoursEdit] = useState<string>('')
 
     useEffect(() => {
         setEdits({})
+        setOverrideOpen({})
+        setOverrideReasons({})
         setHoursEdit(data?.teaching_hours?.toString() ?? '')
     }, [data])
 
@@ -85,10 +129,13 @@ export const KpiBreakdownCard: React.FC<KpiBreakdownCardProps> = ({
 
     const handleSave = () => {
         if (!onSaveMetrics) return
-        const metricList = Object.entries(edits)
+        const metricList: MetricActualValueInput[] = Object.entries(edits)
             .map(([metric_code, val]) => ({
                 metric_code,
                 actual_value: parseFloat(val),
+                ...(overrideReasons[metric_code]
+                    ? { override_reason: overrideReasons[metric_code].trim() }
+                    : {}),
             }))
             .filter((m) => !isNaN(m.actual_value))
 
@@ -98,10 +145,14 @@ export const KpiBreakdownCard: React.FC<KpiBreakdownCardProps> = ({
     }
 
     const hasEdits = Object.keys(edits).length > 0
+    const hasMissingOverrideReason = Object.keys(edits).some((code) => {
+        const metric = data.metrics.find((m) => m.metric_code === code)
+        if (!metric?.auto_source) return false
+        return !(overrideReasons[code] || '').trim()
+    })
 
     return (
         <Card variant="glass" style={{ padding: '24px' }}>
-            {/* Header */}
             <div
                 style={{
                     display: 'flex',
@@ -145,25 +196,40 @@ export const KpiBreakdownCard: React.FC<KpiBreakdownCardProps> = ({
                 </p>
             )}
 
-            {/* Metric Table */}
-            <div style={{ marginTop: '16px' }}>
+            <div style={{ marginTop: '16px', overflowX: 'auto' }}>
                 <table style={{ width: '100%', borderCollapse: 'collapse' }}>
                     <thead>
                         <tr>
                             <th style={thStyle}>Mã</th>
                             <th style={{ ...thStyle, textAlign: 'left' }}>
-                                Tiêu chí
+                                Tiêu chí & Nguồn dữ liệu
                             </th>
-                            <th style={thStyle}>Đơn vị</th>
+                            <th style={thStyle}>Min–Max</th>
                             <th style={thStyle}>Trọng số</th>
                             <th style={thStyle}>Giá trị thực</th>
                             <th style={thStyle}>Điểm quy đổi</th>
-                            <th style={thStyle}>Ghi chú</th>
+                            <th style={{ ...thStyle, textAlign: 'left' }}>
+                                Minh chứng / Ghi chú
+                            </th>
                         </tr>
                     </thead>
                     <tbody>
                         {data.metrics.map((m) => {
                             const isGroup = m.is_group_header
+                            const sourceBadge = !isGroup
+                                ? getSourceBadge(m)
+                                : null
+                            const isAutoLocked =
+                                !readOnly &&
+                                !isGroup &&
+                                Boolean(m.auto_source) &&
+                                !overrideOpen[m.metric_code]
+                            const evidenceDetail =
+                                m.evidence &&
+                                typeof m.evidence.detail === 'string'
+                                    ? m.evidence.detail
+                                    : null
+
                             return (
                                 <tr
                                     key={m.id}
@@ -191,19 +257,59 @@ export const KpiBreakdownCard: React.FC<KpiBreakdownCardProps> = ({
                                         style={{
                                             ...tdStyle,
                                             textAlign: 'left',
-                                            paddingLeft: isGroup ? 12 : 24,
+                                            paddingLeft: isGroup ? 12 : 20,
                                         }}
                                     >
-                                        {m.metric_name}
+                                        <div
+                                            style={{
+                                                display: 'flex',
+                                                alignItems: 'center',
+                                                gap: 8,
+                                                flexWrap: 'wrap',
+                                            }}
+                                        >
+                                            <span>{m.metric_name}</span>
+                                            {sourceBadge && (
+                                                <span
+                                                    style={{
+                                                        fontSize: 10.5,
+                                                        fontWeight: 600,
+                                                        padding: '2px 7px',
+                                                        borderRadius: 999,
+                                                        background:
+                                                            sourceBadge.bg,
+                                                        color: sourceBadge.fg,
+                                                        whiteSpace: 'nowrap',
+                                                    }}
+                                                >
+                                                    {sourceBadge.label}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {m.override_reason && (
+                                            <div
+                                                style={{
+                                                    fontSize: 11.5,
+                                                    color: '#92400e',
+                                                    marginTop: 2,
+                                                }}
+                                            >
+                                                Lý do ghi đè:{' '}
+                                                {m.override_reason}
+                                            </div>
+                                        )}
                                     </td>
                                     <td
                                         style={{
                                             ...tdStyle,
-                                            textAlign: 'center',
+                                            fontSize: 12,
                                             color: 'var(--color-text-secondary)',
+                                            whiteSpace: 'nowrap',
                                         }}
                                     >
-                                        {isGroup ? '' : m.unit || '—'}
+                                        {isGroup
+                                            ? ''
+                                            : `${m.target_min ?? 0}–${m.target_max ?? 1}${m.unit === '%' ? '' : ` ${m.unit || ''}`}`}
                                     </td>
                                     <td style={tdStyle}>
                                         {isGroup
@@ -217,41 +323,125 @@ export const KpiBreakdownCard: React.FC<KpiBreakdownCardProps> = ({
                                     <td style={tdStyle}>
                                         {isGroup ? (
                                             ''
-                                        ) : !readOnly ? (
-                                            <input
-                                                type="number"
-                                                step={
-                                                    m.unit === '%'
-                                                        ? '0.01'
-                                                        : '0.1'
-                                                }
-                                                style={{
-                                                    width: '80px',
-                                                    textAlign: 'right',
-                                                    padding: '4px 8px',
-                                                    borderRadius: '4px',
-                                                    border: '1px solid var(--color-border-soft)',
-                                                }}
-                                                value={
-                                                    edits[m.metric_code] ??
-                                                    m.actual_value ??
-                                                    ''
-                                                }
-                                                onChange={(e) =>
-                                                    handleEditChange(
-                                                        m.metric_code,
-                                                        e.target.value
-                                                    )
-                                                }
-                                            />
-                                        ) : m.actual_value != null ? (
-                                            m.unit === '%' ? (
-                                                `${(m.actual_value * 100).toFixed(1)}%`
+                                        ) : readOnly ? (
+                                            m.actual_value != null ? (
+                                                m.unit === '%' ? (
+                                                    `${(m.actual_value * 100).toFixed(1)}%`
+                                                ) : (
+                                                    m.actual_value.toFixed(2)
+                                                )
                                             ) : (
-                                                m.actual_value.toFixed(2)
+                                                '—'
                                             )
+                                        ) : isAutoLocked ? (
+                                            <div
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    alignItems: 'center',
+                                                    gap: 6,
+                                                }}
+                                            >
+                                                <span
+                                                    style={{ fontWeight: 600 }}
+                                                >
+                                                    {m.actual_value != null
+                                                        ? m.unit === '%'
+                                                            ? `${(m.actual_value * 100).toFixed(1)}%`
+                                                            : m.actual_value.toFixed(
+                                                                  2
+                                                              )
+                                                        : '—'}
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setOverrideOpen(
+                                                            (p) => ({
+                                                                ...p,
+                                                                [m.metric_code]: true,
+                                                            })
+                                                        )
+                                                    }
+                                                    style={{
+                                                        padding: '2px 7px',
+                                                        borderRadius: 6,
+                                                        border: '1px solid var(--color-border-soft)',
+                                                        background: '#fff',
+                                                        color: '#175676',
+                                                        fontSize: 11,
+                                                        fontWeight: 600,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    Ghi đè
+                                                </button>
+                                            </div>
                                         ) : (
-                                            '—'
+                                            <div
+                                                style={{
+                                                    display: 'inline-flex',
+                                                    flexDirection: 'column',
+                                                    alignItems: 'flex-end',
+                                                    gap: 4,
+                                                }}
+                                            >
+                                                <input
+                                                    type="number"
+                                                    step={
+                                                        m.unit === '%'
+                                                            ? '0.01'
+                                                            : '0.1'
+                                                    }
+                                                    aria-label={`Giá trị ${m.metric_code}`}
+                                                    style={{
+                                                        width: '84px',
+                                                        textAlign: 'right',
+                                                        padding: '4px 8px',
+                                                        borderRadius: '4px',
+                                                        border: '1px solid var(--color-border-soft)',
+                                                    }}
+                                                    value={
+                                                        edits[m.metric_code] ??
+                                                        m.actual_value ??
+                                                        ''
+                                                    }
+                                                    onChange={(e) =>
+                                                        handleEditChange(
+                                                            m.metric_code,
+                                                            e.target.value
+                                                        )
+                                                    }
+                                                />
+                                                {m.auto_source && (
+                                                    <input
+                                                        type="text"
+                                                        placeholder="Lý do ghi đè..."
+                                                        aria-label={`Lý do ghi đè ${m.metric_code}`}
+                                                        value={
+                                                            overrideReasons[
+                                                                m.metric_code
+                                                            ] ?? ''
+                                                        }
+                                                        onChange={(e) =>
+                                                            setOverrideReasons(
+                                                                (p) => ({
+                                                                    ...p,
+                                                                    [m.metric_code]:
+                                                                        e.target
+                                                                            .value,
+                                                                })
+                                                            )
+                                                        }
+                                                        style={{
+                                                            width: '132px',
+                                                            padding: '3px 6px',
+                                                            borderRadius: 4,
+                                                            border: '1px solid #f59e0b',
+                                                            fontSize: 11,
+                                                        }}
+                                                    />
+                                                )}
+                                            </div>
                                         )}
                                     </td>
                                     <td
@@ -270,13 +460,17 @@ export const KpiBreakdownCard: React.FC<KpiBreakdownCardProps> = ({
                                     <td
                                         style={{
                                             ...tdStyle,
+                                            textAlign: 'left',
                                             fontSize: 12,
-                                            color: m.note
-                                                ? '#ef4444'
+                                            color: m.note?.includes(
+                                                'Dưới ngưỡng'
+                                            )
+                                                ? '#dc2626'
                                                 : 'var(--color-text-secondary)',
+                                            maxWidth: 260,
                                         }}
                                     >
-                                        {m.note ?? ''}
+                                        {evidenceDetail || m.note || ''}
                                     </td>
                                 </tr>
                             )
@@ -444,13 +638,17 @@ export const KpiBreakdownCard: React.FC<KpiBreakdownCardProps> = ({
                             color: 'var(--color-text-secondary)',
                         }}
                     >
-                        * Quản trị viên nhập giá trị thực cho các tiêu chí thủ
-                        công hoặc ghi đè các tiêu chí tự động và nhấn Lưu thay
-                        đổi trước khi tính lại điểm.
+                        * Chỉ tiêu <strong>Tự động</strong> được hệ thống tự
+                        tính từ CSDL; nếu muốn ghi đè thủ công, bấm &ldquo;Ghi
+                        đè&rdquo; và nhập lý do.
                     </p>
                     {onSaveMetrics && (
                         <ButtonPrimary
-                            disabled={!hasEdits || isSaving}
+                            disabled={
+                                !hasEdits ||
+                                isSaving ||
+                                hasMissingOverrideReason
+                            }
                             onClick={handleSave}
                         >
                             {isSaving ? 'Đang lưu...' : 'Lưu lại các thay đổi'}
@@ -466,7 +664,7 @@ const thStyle: React.CSSProperties = {
     textAlign: 'right',
     padding: '10px 12px',
     borderBottom: '2px solid var(--color-border-soft)',
-    fontSize: 12,
+    fontSize: 11.5,
     fontWeight: 700,
     textTransform: 'uppercase',
     letterSpacing: '0.04em',
@@ -478,6 +676,6 @@ const tdStyle: React.CSSProperties = {
     textAlign: 'right',
     padding: '10px 12px',
     borderBottom: '1px solid var(--color-border-soft)',
-    fontSize: 14,
+    fontSize: 13.5,
     verticalAlign: 'middle',
 }

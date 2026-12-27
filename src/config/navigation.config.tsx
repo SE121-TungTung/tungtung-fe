@@ -205,6 +205,11 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
                         href: '/admin/schedule',
                     },
                     {
+                        id: 'schedule-runs',
+                        label: 'Hàng đợi xếp lịch',
+                        href: '/admin/schedule/auto',
+                    },
+                    {
                         id: 'schedule-auto',
                         label: 'Chạy xếp lịch tự động',
                         href: '/admin/schedule?run=auto',
@@ -217,6 +222,12 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
         id: 'operations',
         label: 'Nhân sự & Tài chính',
         items: [
+            {
+                id: 'operations-overview',
+                label: 'Trung tâm Vận hành',
+                icon: 'analytics',
+                href: '/admin/operations',
+            },
             {
                 id: 'kpi-payroll',
                 label: 'KPI & Lương',
@@ -422,6 +433,11 @@ const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
                         href: '/admin/schedule',
                     },
                     {
+                        id: 'schedule-runs',
+                        label: 'Hàng đợi xếp lịch',
+                        href: '/admin/schedule/auto',
+                    },
+                    {
                         id: 'schedule-auto',
                         label: 'Chạy xếp lịch tự động',
                         href: '/admin/schedule?run=auto',
@@ -434,9 +450,29 @@ const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
                 icon: 'finance',
                 subItems: [
                     {
+                        id: 'operations-overview',
+                        label: 'Trung tâm Vận hành',
+                        href: '/admin/operations',
+                    },
+                    {
                         id: 'kpi',
                         label: 'Quản lý KPI',
                         href: '/admin/kpi',
+                    },
+                    {
+                        id: 'kpi-templates',
+                        label: 'Template KPI',
+                        href: '/admin/kpi/templates',
+                    },
+                    {
+                        id: 'kpi-disputes',
+                        label: 'Khiếu nại KPI & Lương',
+                        href: '/admin/kpi/disputes',
+                    },
+                    {
+                        id: 'kpi-support-calc',
+                        label: 'Hỗ trợ tính A1/A2',
+                        href: '/admin/kpi/support-calc',
                     },
                     {
                         id: 'salary',

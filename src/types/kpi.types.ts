@@ -14,10 +14,7 @@ export type DataSource = 'MANUAL' | 'AUTO_SYNC' | 'CALCULATED'
 export type PeriodType = 'SEMESTER' | 'MONTHLY' | 'QUARTERLY'
 export type BonusType = 'FIXED_PER_PERIOD' | 'PER_HOUR'
 export type ApprovalAction =
-    | 'SUBMIT'
-    | 'APPROVE'
-    | 'REJECT'
-    | 'REQUEST_REVISION'
+    'SUBMIT' | 'APPROVE' | 'REJECT' | 'REQUEST_REVISION'
 
 // ============================================================================
 // KPI Template
@@ -34,6 +31,7 @@ export interface KPITemplateMetric {
     target_max?: number | null
     weight?: number | null
     group_weight?: number | null
+    auto_source?: string | null
     sort_order: number
     description?: string | null
 }
@@ -72,6 +70,7 @@ export interface KPITemplateMetricCreate {
     target_max?: number | null
     weight?: number | null
     group_weight?: number | null
+    auto_source?: string | null
     sort_order: number
     description?: string | null
 }
@@ -129,6 +128,14 @@ export interface KPIPeriodCreate {
 // KPI Record
 // ============================================================================
 
+export interface MetricEvidence {
+    source?: string
+    numerator?: number
+    denominator?: number
+    detail?: string
+    [key: string]: unknown
+}
+
 export interface MetricResultResponse {
     id: string
     metric_code: string
@@ -139,9 +146,12 @@ export interface MetricResultResponse {
     target_max?: number | null
     weight?: number | null
     group_weight?: number | null
+    auto_source?: string | null
     actual_value?: number | null
     converted_score?: number | null
     data_source?: DataSource | null
+    evidence?: MetricEvidence | null
+    override_reason?: string | null
     note?: string | null
 }
 
@@ -181,6 +191,7 @@ export interface KPIRecordDetail {
 export interface MetricActualValueInput {
     metric_code: string
     actual_value: number
+    override_reason?: string | null
 }
 
 export interface UpdateMetricsRequest {
@@ -233,6 +244,73 @@ export interface StaffKPIHistoryItem {
     total_score?: number | null
     bonus_amount?: number | null
     approval_status: ApprovalStatus
+}
+
+export interface AutoMetricCatalogItem {
+    key: string
+    label: string
+    description: string
+    unit: string
+    default_min: number
+    default_max: number
+    supported_roles: string[]
+}
+
+export interface MetricBenchmarkItem {
+    metric_code: string
+    metric_name: string
+    unit?: MetricUnit | null
+    my_actual?: number | null
+    my_score?: number | null
+    center_avg_actual?: number | null
+    center_avg_score?: number | null
+    weight?: number | null
+}
+
+export interface KPIBenchmarkResponse {
+    period_id: string
+    period_name: string
+    contract_group?: string | null
+    sample_size: number
+    center_avg_score?: number | null
+    center_median_score?: number | null
+    group_avg_score?: number | null
+    my_score?: number | null
+    my_percentile?: number | null
+    metric_benchmarks: MetricBenchmarkItem[]
+}
+
+export interface KpiLiveNudge {
+    severity: 'info' | 'warning' | 'urgent' | string
+    title: string
+    detail: string
+    action_url?: string | null
+}
+
+export interface KPILivePreviewMetric {
+    metric_code: string
+    metric_name: string
+    unit?: MetricUnit | null
+    auto_source?: string | null
+    actual_value?: number | null
+    converted_score?: number | null
+    weight?: number | null
+    evidence?: MetricEvidence | null
+}
+
+export interface KPILivePreviewResponse {
+    period_id?: string | null
+    period_name?: string | null
+    teaching_hours: number
+    regular_hours: number
+    substitute_hours: number
+    estimated_total_score?: number | null
+    estimated_bonus_amount?: number | null
+    pending_grading_count: number
+    urgent_grading_count: number
+    avg_attendance_rate?: number | null
+    metrics: KPILivePreviewMetric[]
+    nudges: KpiLiveNudge[]
 }
 
 // ============================================================================
@@ -293,6 +371,8 @@ export interface KpiDispute {
     id: string
     kpi_record_id?: string | null
     kpi_id?: string | null
+    salary_id?: string | null
+    dispute_type?: 'KPI' | 'SALARY' | string
     teacher_id: string
     reason: string
     status: DisputeStatus
@@ -355,6 +435,9 @@ export interface Salary {
     status: SalaryStatus
     approved_by?: string
     approved_at?: string
+    teacher_confirmed_at?: string | null
+    open_disputes_count?: number
+    adjustments?: SalaryAdjustment[]
 }
 
 export interface SalaryAdjustmentCreate {
@@ -377,6 +460,18 @@ export interface PayrollRun {
     error_log?: string
     finished_at?: string
     created_at: string
+}
+
+export interface PayrollPrecheck {
+    period: string
+    kpi_period_id?: string | null
+    kpi_period_name?: string | null
+    approved_kpi_count: number
+    unapproved_kpi_count: number
+    pending_disputes_count: number
+    missing_payroll_config_count: number
+    warnings: string[]
+    can_run: boolean
 }
 
 // ============================================================================

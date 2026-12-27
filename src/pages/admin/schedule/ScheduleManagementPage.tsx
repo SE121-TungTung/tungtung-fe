@@ -24,7 +24,15 @@ import {
     approveSubstitution,
     rejectSubstitution,
 } from '@/lib/substitutions'
-import { listClasses } from '@/lib/classes'
+import {
+    getAbsenceRequests,
+    reviewAbsenceRequest,
+    createMakeupSession,
+} from '@/lib/attendance'
+import { listClasses, getClass } from '@/lib/classes'
+import { Modal } from '@/components/core/Modal'
+import { AttendanceModal } from '@/pages/teacher/classes/modals/AttendanceModal'
+import type { ClassMember } from '@/components/common/card/MemberCard'
 import { listUsers } from '@/lib/users'
 import { listRooms, type Room } from '@/lib/rooms'
 import { useTeacherUnavailability } from '@/hooks/domain/useGASchedule'
@@ -58,7 +66,8 @@ const TeacherUnavailabilityTab = lazy(
     () => import('./tabs/TeacherUnavailabilityTab')
 )
 
-type RightDrawerMode = 'closed' | 'substitutions' | 'unavailability'
+type RightDrawerMode =
+    'closed' | 'substitutions' | 'absences' | 'unavailability'
 
 function errorMessage(error: unknown, fallback: string): string {
     return error instanceof Error ? error.message : fallback
@@ -127,6 +136,15 @@ export default function ScheduleManagementPage({
     // Substitution states
     const [selectedSubs, setSelectedSubs] = useState<Record<string, string>>({})
     const [adminNotes, setAdminNotes] = useState<Record<string, string>>({})
+    const [attendanceTarget, setAttendanceTarget] = useState<{
+        sessionId: string
+        status?: string
+        students: ClassMember[]
+    } | null>(null)
+    const [isLoadingAttendance, setIsLoadingAttendance] = useState(false)
+    const [makeupDate, setMakeupDate] = useState('')
+    const [makeupStart, setMakeupStart] = useState('18:00')
+    const [makeupEnd, setMakeupEnd] = useState('20:00')
 
     // Filter states
     const [selectedRoom, setSelectedRoom] = useState<string>('')
@@ -156,6 +174,18 @@ export default function ScheduleManagementPage({
     }, [savedRunIds])
 
     useEffect(() => {
+        const drawerParam = searchParams.get('drawer')
+        if (
+            drawerParam === 'substitutions' ||
+            drawerParam === 'absences' ||
+            drawerParam === 'unavailability'
+        ) {
+            setDrawerMode(drawerParam)
+            const nextParams = new URLSearchParams(searchParams)
+            nextParams.delete('drawer')
+            setSearchParams(nextParams, { replace: true })
+            return
+        }
         const runParam = searchParams.get('run')
         if (runParam !== 'cp-sat' && runParam !== 'auto') return
         const nextParams = new URLSearchParams(searchParams)
@@ -170,6 +200,101 @@ export default function ScheduleManagementPage({
         queryKey: ['substitutions', 'list'],
         queryFn: getSubstitutionRequests,
     })
+
+    const { data: pendingAbsenceRequests = [] } = useQuery({
+        queryKey: ['absence-requests', 'pending'],
+        queryFn: () => getAbsenceRequests({ status: 'pending' }),
+    })
+
+    const reviewAbsenceMutation = useMutation({
+        mutationFn: ({
+            requestId,
+            action,
+        }: {
+            requestId: string
+            action: 'approve' | 'reject'
+        }) => reviewAbsenceRequest(requestId, { action }),
+        onSuccess: (_, vars) => {
+            alert(
+                vars.action === 'approve'
+                    ? 'Đã duyệt đơn nghỉ phép (tự động ghi nhận EXCUSED).'
+                    : 'Đã từ chối đơn nghỉ phép.',
+                'Thành công'
+            )
+            queryClient.invalidateQueries({ queryKey: ['absence-requests'] })
+        },
+        onError: (err: unknown) => {
+            alert(
+                errorMessage(err, 'Không thể xử lý đơn xin nghỉ phép.'),
+                'Thất bại'
+            )
+        },
+    })
+
+    const makeupMutation = useMutation({
+        mutationFn: (sessionId: string) =>
+            createMakeupSession(sessionId, {
+                session_date: makeupDate,
+                start_time: `${makeupStart}:00`,
+                end_time: `${makeupEnd}:00`,
+            }),
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ['schedule'] })
+            queryClient.invalidateQueries({ queryKey: ['calendar-schedule'] })
+            setMakeupDate('')
+            setSessionPopover(null)
+            alert('Đã tạo buổi học bù thành công.', 'Thành công')
+        },
+        onError: (err: unknown) => {
+            alert(errorMessage(err, 'Không thể tạo buổi học bù.'), 'Thất bại')
+        },
+    })
+
+    const handleOpenAdminAttendance = async (item: PeriodGridSessionItem) => {
+        if (!item.class_id) return
+        setIsLoadingAttendance(true)
+        try {
+            const cls = await getClass(item.class_id)
+            const rawStudents =
+                (
+                    cls as unknown as {
+                        students?: Array<{
+                            id: string
+                            first_name?: string
+                            last_name?: string
+                            firstName?: string
+                            lastName?: string
+                            email?: string
+                            avatar_url?: string
+                            is_online?: boolean
+                            isOnline?: boolean
+                        }>
+                    }
+                ).students ?? []
+            const students: ClassMember[] = rawStudents.map((st) => ({
+                id: st.id,
+                firstName: st.firstName ?? st.first_name ?? '',
+                lastName: st.lastName ?? st.last_name ?? '',
+                email: st.email,
+                avatarUrl: st.avatar_url,
+                role: 'student',
+                isOnline: Boolean(st.is_online ?? st.isOnline),
+            }))
+            setAttendanceTarget({
+                sessionId: item.id,
+                status: item.status,
+                students,
+            })
+            setSessionPopover(null)
+        } catch (err) {
+            alert(
+                errorMessage(err, 'Không thể tải danh sách học viên lớp.'),
+                'Thất bại'
+            )
+        } finally {
+            setIsLoadingAttendance(false)
+        }
+    }
 
     const {
         data: weeklyData,
@@ -302,7 +427,10 @@ export default function ScheduleManagementPage({
     const pendingRequests = useMemo(
         () =>
             (subRequests ?? []).filter(
-                (req) => req.status === 'PENDING' || req.status === 'ACCEPTED'
+                (req) =>
+                    req.status === 'PENDING' ||
+                    req.status === 'ACCEPTED' ||
+                    req.status === 'ADMIN_ASSIGNED'
             ),
         [subRequests]
     )
@@ -369,12 +497,17 @@ export default function ScheduleManagementPage({
         () =>
             filteredSessions.map((item) => ({
                 id: item.session_id,
+                class_id: item.class_id,
                 class_name: item.class_name,
                 teacher_name: item.teacher_name,
                 room_name: item.room_name,
                 session_date: item.session_date,
                 start_time: item.start_time,
                 end_time: item.end_time,
+                status: item.status,
+                lesson_summary: item.lesson_summary,
+                homework_assigned: item.homework_assigned,
+                makeup_for_session_id: item.makeup_for_session_id,
                 is_conflict: item.is_conflict,
             })),
         [filteredSessions]
@@ -504,12 +637,16 @@ export default function ScheduleManagementPage({
                         setSessionPopover({
                             id: ev.session_id,
                             class_name: ev.class_name,
+                            class_id: ev.class_id,
                             teacher_name: ev.teacher_name,
                             room_name: ev.room_name,
                             session_date: ev.session_date,
                             start_time: ev.start_time,
                             end_time: ev.end_time,
                             status: ev.status,
+                            lesson_summary: ev.lesson_summary,
+                            homework_assigned: ev.homework_assigned,
+                            makeup_for_session_id: ev.makeup_for_session_id,
                         })
                     }
                     isLoading={isLoadingCalendar}
@@ -549,12 +686,17 @@ export default function ScheduleManagementPage({
         const handleWeeklyClick = (item: WeeklySession) =>
             setSessionPopover({
                 id: item.session_id,
+                class_id: item.class_id,
                 class_name: item.class_name,
                 teacher_name: item.teacher_name,
                 room_name: item.room_name,
                 session_date: item.session_date,
                 start_time: item.start_time,
                 end_time: item.end_time,
+                status: item.status,
+                lesson_summary: item.lesson_summary,
+                homework_assigned: item.homework_assigned,
+                makeup_for_session_id: item.makeup_for_session_id,
             })
 
         if (viewMode === 'time-grid') {
@@ -594,10 +736,6 @@ export default function ScheduleManagementPage({
             <header className={s.studioHeader}>
                 <div>
                     <h1 className={s.pageTitle}>Quản lý Thời khóa biểu</h1>
-                    <p className={s.pageSubtitle}>
-                        Điều phối lịch học theo Lớp, Giáo viên, Phòng và tối ưu
-                        tự động bằng CP-SAT / Hybrid / GA.
-                    </p>
                 </div>
                 <div className={s.headerActions}>
                     {savedRunIds.length > 0 && (
@@ -859,6 +997,22 @@ export default function ScheduleManagementPage({
                             className={s.railButton}
                             onClick={() =>
                                 setDrawerMode((m) =>
+                                    m === 'absences' ? 'closed' : 'absences'
+                                )
+                            }
+                        >
+                            <span>Đơn xin nghỉ phép HV</span>
+                            <span
+                                className={`${s.countBadge} ${pendingAbsenceRequests.length > 0 ? s.countBadgeDanger : ''}`}
+                            >
+                                {pendingAbsenceRequests.length}
+                            </span>
+                        </button>
+                        <button
+                            type="button"
+                            className={s.railButton}
+                            onClick={() =>
+                                setDrawerMode((m) =>
                                     m === 'unavailability'
                                         ? 'closed'
                                         : 'unavailability'
@@ -970,14 +1124,18 @@ export default function ScheduleManagementPage({
                         aria-label={
                             drawerMode === 'substitutions'
                                 ? 'Yêu cầu dạy thay chờ duyệt'
-                                : 'Quản lý lịch bận giáo viên'
+                                : drawerMode === 'absences'
+                                  ? 'Đơn xin nghỉ phép chờ duyệt'
+                                  : 'Quản lý lịch bận giáo viên'
                         }
                     >
                         <div className={s.drawerHeader}>
                             <h2 className={s.drawerTitle}>
                                 {drawerMode === 'substitutions'
                                     ? `Yêu cầu dạy thay (${pendingRequests.length})`
-                                    : 'Lịch bận giáo viên'}
+                                    : drawerMode === 'absences'
+                                      ? `Đơn xin nghỉ phép (${pendingAbsenceRequests.length})`
+                                      : 'Lịch bận giáo viên'}
                             </h2>
                             <button
                                 type="button"
@@ -1005,17 +1163,58 @@ export default function ScheduleManagementPage({
                                 ) : (
                                     pendingRequests.map((req) => {
                                         const isFlowB = req.status === 'PENDING'
+                                        const isAwaitingTeacher =
+                                            req.status === 'ADMIN_ASSIGNED'
                                         return (
                                             <div
                                                 key={req.id}
                                                 className={s.subReqCard}
                                             >
-                                                <strong>
-                                                    {
-                                                        req.class_session
-                                                            ?.class_name
-                                                    }
-                                                </strong>
+                                                <div
+                                                    style={{
+                                                        display: 'flex',
+                                                        justifyContent:
+                                                            'space-between',
+                                                        alignItems: 'center',
+                                                        gap: '8px',
+                                                    }}
+                                                >
+                                                    <strong>
+                                                        {
+                                                            req.class_session
+                                                                ?.class_name
+                                                        }
+                                                    </strong>
+                                                    <span
+                                                        style={{
+                                                            fontSize: '11px',
+                                                            fontWeight: 600,
+                                                            padding: '2px 8px',
+                                                            borderRadius:
+                                                                '999px',
+                                                            background:
+                                                                isAwaitingTeacher
+                                                                    ? '#dbeafe'
+                                                                    : req.status ===
+                                                                        'ACCEPTED'
+                                                                      ? '#dcfce7'
+                                                                      : '#fef3c7',
+                                                            color: isAwaitingTeacher
+                                                                ? '#1e40af'
+                                                                : req.status ===
+                                                                    'ACCEPTED'
+                                                                  ? '#166534'
+                                                                  : '#92400e',
+                                                        }}
+                                                    >
+                                                        {isAwaitingTeacher
+                                                            ? 'Chờ GV xác nhận'
+                                                            : req.status ===
+                                                                'ACCEPTED'
+                                                              ? 'GV đã nhận'
+                                                              : 'Chờ xử lý'}
+                                                    </span>
+                                                </div>
                                                 <span>
                                                     GV gửi:{' '}
                                                     {
@@ -1126,48 +1325,134 @@ export default function ScheduleManagementPage({
                                                     >
                                                         Từ chối
                                                     </button>
-                                                    <button
-                                                        type="button"
-                                                        className={
-                                                            s.btnPrimarySmall
-                                                        }
-                                                        disabled={
-                                                            approveMutation.isPending
-                                                        }
-                                                        onClick={() => {
-                                                            const targetSubId =
-                                                                isFlowB
-                                                                    ? selectedSubs[
-                                                                          req.id
-                                                                      ]
-                                                                    : req.target_substitute_id
-                                                            if (
-                                                                isFlowB &&
-                                                                !targetSubId
-                                                            ) {
-                                                                alert(
-                                                                    'Vui lòng chọn giáo viên dạy thế.'
-                                                                )
-                                                                return
+                                                    {!isAwaitingTeacher && (
+                                                        <button
+                                                            type="button"
+                                                            className={
+                                                                s.btnPrimarySmall
                                                             }
-                                                            approveMutation.mutate(
-                                                                {
-                                                                    requestId:
-                                                                        req.id,
-                                                                    targetSubId,
-                                                                    note: adminNotes[
-                                                                        req.id
-                                                                    ],
+                                                            disabled={
+                                                                approveMutation.isPending
+                                                            }
+                                                            onClick={() => {
+                                                                const targetSubId =
+                                                                    isFlowB
+                                                                        ? selectedSubs[
+                                                                              req
+                                                                                  .id
+                                                                          ]
+                                                                        : req.target_substitute_id
+                                                                if (
+                                                                    isFlowB &&
+                                                                    !targetSubId
+                                                                ) {
+                                                                    alert(
+                                                                        'Vui lòng chọn giáo viên dạy thế.'
+                                                                    )
+                                                                    return
                                                                 }
-                                                            )
-                                                        }}
-                                                    >
-                                                        Duyệt
-                                                    </button>
+                                                                approveMutation.mutate(
+                                                                    {
+                                                                        requestId:
+                                                                            req.id,
+                                                                        targetSubId,
+                                                                        note: adminNotes[
+                                                                            req
+                                                                                .id
+                                                                        ],
+                                                                    }
+                                                                )
+                                                            }}
+                                                        >
+                                                            {isFlowB
+                                                                ? 'Chỉ định'
+                                                                : 'Duyệt'}
+                                                        </button>
+                                                    )}
                                                 </div>
                                             </div>
                                         )
                                     })
+                                )}
+                            </div>
+                        )}
+
+                        {drawerMode === 'absences' && (
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 10,
+                                }}
+                            >
+                                {pendingAbsenceRequests.length === 0 ? (
+                                    <p className={s.pageSubtitle}>
+                                        Không có đơn xin nghỉ phép chờ duyệt.
+                                    </p>
+                                ) : (
+                                    pendingAbsenceRequests.map((req) => (
+                                        <div
+                                            key={req.id}
+                                            className={s.subCard}
+                                            style={{
+                                                display: 'flex',
+                                                flexDirection: 'column',
+                                                gap: 6,
+                                                fontSize: 13,
+                                            }}
+                                        >
+                                            <div style={{ fontWeight: 700 }}>
+                                                {req.student_name || 'Học viên'}{' '}
+                                                · {req.class_name}
+                                            </div>
+                                            <div style={{ color: '#64748b' }}>
+                                                Buổi: {req.session_date}
+                                            </div>
+                                            <div>Lý do: {req.reason}</div>
+                                            <div
+                                                style={{
+                                                    display: 'flex',
+                                                    gap: 8,
+                                                    justifyContent: 'flex-end',
+                                                }}
+                                            >
+                                                <ButtonGhost
+                                                    size="sm"
+                                                    disabled={
+                                                        reviewAbsenceMutation.isPending
+                                                    }
+                                                    onClick={() =>
+                                                        reviewAbsenceMutation.mutate(
+                                                            {
+                                                                requestId:
+                                                                    req.id,
+                                                                action: 'reject',
+                                                            }
+                                                        )
+                                                    }
+                                                >
+                                                    Từ chối
+                                                </ButtonGhost>
+                                                <ButtonPrimary
+                                                    size="sm"
+                                                    disabled={
+                                                        reviewAbsenceMutation.isPending
+                                                    }
+                                                    onClick={() =>
+                                                        reviewAbsenceMutation.mutate(
+                                                            {
+                                                                requestId:
+                                                                    req.id,
+                                                                action: 'approve',
+                                                            }
+                                                        )
+                                                    }
+                                                >
+                                                    Duyệt (EXCUSED)
+                                                </ButtonPrimary>
+                                            </div>
+                                        </div>
+                                    ))
                                 )}
                             </div>
                         )}
@@ -1251,8 +1536,123 @@ export default function ScheduleManagementPage({
                                     </span>
                                 </div>
                             )}
+                            {sessionPopover.makeup_for_session_id && (
+                                <div className={s.detailItem}>
+                                    <span className={s.detailKey}>Loại</span>
+                                    <span
+                                        className={s.detailVal}
+                                        style={{ color: '#92400e' }}
+                                    >
+                                        Buổi học bù
+                                    </span>
+                                </div>
+                            )}
+                            {sessionPopover.lesson_summary && (
+                                <div className={s.detailItem}>
+                                    <span className={s.detailKey}>
+                                        Nội dung
+                                    </span>
+                                    <span className={s.detailVal}>
+                                        {sessionPopover.lesson_summary}
+                                    </span>
+                                </div>
+                            )}
+                            {sessionPopover.homework_assigned && (
+                                <div className={s.detailItem}>
+                                    <span className={s.detailKey}>BTVN</span>
+                                    <span className={s.detailVal}>
+                                        {sessionPopover.homework_assigned}
+                                    </span>
+                                </div>
+                            )}
                         </div>
+                        {['cancelled', 'postponed'].includes(
+                            (sessionPopover.status || '').toLowerCase()
+                        ) && (
+                            <div
+                                style={{
+                                    marginTop: 10,
+                                    padding: 10,
+                                    borderRadius: 8,
+                                    background: '#fef2f2',
+                                    border: '1px solid #fecaca',
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 6,
+                                }}
+                            >
+                                <div
+                                    style={{
+                                        fontSize: 12.5,
+                                        fontWeight: 700,
+                                        color: '#991b1b',
+                                    }}
+                                >
+                                    Xếp lịch học bù
+                                </div>
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        gap: 6,
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    <input
+                                        type="date"
+                                        value={makeupDate}
+                                        onChange={(e) =>
+                                            setMakeupDate(e.target.value)
+                                        }
+                                        style={{ flex: 1, padding: '4px 6px' }}
+                                    />
+                                    <input
+                                        type="time"
+                                        value={makeupStart}
+                                        onChange={(e) =>
+                                            setMakeupStart(e.target.value)
+                                        }
+                                        style={{ padding: '4px 6px' }}
+                                    />
+                                    <input
+                                        type="time"
+                                        value={makeupEnd}
+                                        onChange={(e) =>
+                                            setMakeupEnd(e.target.value)
+                                        }
+                                        style={{ padding: '4px 6px' }}
+                                    />
+                                </div>
+                                <ButtonPrimary
+                                    size="sm"
+                                    disabled={
+                                        !makeupDate || makeupMutation.isPending
+                                    }
+                                    onClick={() =>
+                                        makeupMutation.mutate(sessionPopover.id)
+                                    }
+                                >
+                                    {makeupMutation.isPending
+                                        ? 'Đang tạo...'
+                                        : 'Tạo buổi học bù'}
+                                </ButtonPrimary>
+                            </div>
+                        )}
                         <div className={s.subReqActions}>
+                            {sessionPopover.class_id && (
+                                <ButtonGhost
+                                    size="sm"
+                                    disabled={isLoadingAttendance}
+                                    onClick={() =>
+                                        handleOpenAdminAttendance(
+                                            sessionPopover
+                                        )
+                                    }
+                                >
+                                    {isLoadingAttendance
+                                        ? 'Đang tải...'
+                                        : 'Điểm danh / Override'}
+                                </ButtonGhost>
+                            )}
                             <ButtonPrimary
                                 size="sm"
                                 onClick={() => setSessionPopover(null)}
@@ -1263,6 +1663,22 @@ export default function ScheduleManagementPage({
                     </div>
                 </div>
             )}
+
+            <Modal
+                isOpen={!!attendanceTarget}
+                onClose={() => setAttendanceTarget(null)}
+                hideHeader
+                size="lg"
+            >
+                {attendanceTarget && (
+                    <AttendanceModal
+                        sessionId={attendanceTarget.sessionId}
+                        sessionStatus={attendanceTarget.status}
+                        students={attendanceTarget.students}
+                        onClose={() => setAttendanceTarget(null)}
+                    />
+                )}
+            </Modal>
 
             <CreateSessionModal
                 isOpen={isCreateModalOpen}

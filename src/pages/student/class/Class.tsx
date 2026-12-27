@@ -1,5 +1,5 @@
 import { useState, useCallback, useMemo, useEffect } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useSearchParams, useParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 
 import s from './Class.module.css'
@@ -21,7 +21,7 @@ import {
     mapClassMembers,
 } from './helpers/class.helpers'
 import { getMyClasses } from '@/lib/users'
-import { selfCheckIn } from '@/lib/attendance'
+import { selfCheckIn, qrCheckInGlobal } from '@/lib/attendance'
 import type { MyClass } from '@/types/user.types'
 import { useDialog } from '@/hooks/useDialog'
 import { useUIStore } from '@/stores/ui.store'
@@ -109,6 +109,7 @@ const CheckSvg = () => (
 
 export default function ClassPage() {
     const [searchParams, setSearchParams] = useSearchParams()
+    const { classId: routeClassId } = useParams<{ classId?: string }>()
     const rawTab = searchParams.get('tab')
     const activeTab: ClassTabValue = VALID_TABS.includes(
         rawTab as ClassTabValue
@@ -117,7 +118,7 @@ export default function ClassPage() {
         : 'schedule'
 
     const [selectedClassId, setSelectedClassId] = useState<string>(
-        () => searchParams.get('classId') ?? ''
+        () => searchParams.get('classId') ?? routeClassId ?? ''
     )
     const [isClassModalOpen, setIsClassModalOpen] = useState(false)
     const [showGradientName, setShowGradientName] = useState(false)
@@ -206,20 +207,26 @@ export default function ClassPage() {
             sessionId,
             qrToken,
         }: {
-            sessionId: string
+            sessionId?: string
             qrToken?: string
-        }) => selfCheckIn(sessionId, qrToken),
+        }) =>
+            qrToken
+                ? qrCheckInGlobal(qrToken)
+                : selfCheckIn(sessionId!, undefined),
         onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['my-classes'] })
+            queryClient.invalidateQueries({
+                queryKey: ['student-attendance-summary'],
+            })
             alert(res.message || 'Điểm danh thành công!', 'Thành công')
             setIsQRScannerOpen(false)
         },
-        onError: (err: any) => {
-            alert(
-                err?.message ||
-                    'Có lỗi xảy ra khi điểm danh. Vui lòng thử lại!',
-                'Thất bại'
-            )
+        onError: (err: unknown) => {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Có lỗi xảy ra khi điểm danh. Vui lòng thử lại!'
+            alert(msg, 'Thất bại')
         },
     })
 
@@ -244,18 +251,9 @@ export default function ClassPage() {
 
     const handleQrCheckIn = useCallback(
         (qrToken: string) => {
-            const sessionToUse =
-                todaySessions[0]?.id || currentClass?.sessions?.[0]?.id
-            if (!sessionToUse) {
-                alert('Không tìm thấy buổi học nào để điểm danh.', 'Lỗi')
-                return
-            }
-            checkInMutation.mutate({
-                sessionId: sessionToUse,
-                qrToken,
-            })
+            checkInMutation.mutate({ qrToken })
         },
-        [todaySessions, currentClass, checkInMutation, alert]
+        [checkInMutation]
     )
 
     const handleGreetingComplete = useCallback(() => {
@@ -378,6 +376,46 @@ export default function ClassPage() {
                     <div key={currentClass.id} className={s.tabContentWrapper}>
                         {activeTab === 'schedule' && (
                             <ClassScheduleTab
+                                classId={currentClass.id}
+                                rawSessions={(currentClass.sessions ?? []).map(
+                                    (ses) => ({
+                                        id: String(ses.id),
+                                        session_date: ses.session_date,
+                                        start_time: ses.start_time,
+                                        end_time: ses.end_time,
+                                        topic:
+                                            (
+                                                ses as {
+                                                    topic?: string
+                                                    title?: string
+                                                }
+                                            ).topic ??
+                                            (ses as { title?: string }).title ??
+                                            null,
+                                        status: ses.status,
+                                        lesson_summary:
+                                            (
+                                                ses as {
+                                                    lesson_summary?:
+                                                        string | null
+                                                }
+                                            ).lesson_summary ?? null,
+                                        homework_assigned:
+                                            (
+                                                ses as {
+                                                    homework_assigned?:
+                                                        string | null
+                                                }
+                                            ).homework_assigned ?? null,
+                                        makeup_for_session_id:
+                                            (
+                                                ses as {
+                                                    makeup_for_session_id?:
+                                                        string | null
+                                                }
+                                            ).makeup_for_session_id ?? null,
+                                    })
+                                )}
                                 todaySessions={todaySessions}
                                 allSessions={allSessions}
                                 onOpenQrScanner={() => setIsQRScannerOpen(true)}

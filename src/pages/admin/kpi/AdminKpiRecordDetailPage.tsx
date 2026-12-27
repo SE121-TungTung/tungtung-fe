@@ -20,10 +20,14 @@ import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { Modal } from '@/components/core/Modal'
 import Card from '@/components/common/card/Card'
+import { useSession } from '@/stores/session.store'
+import { hasPermission } from '@/config/permissions.config'
 
 export default function AdminKpiRecordDetailPage() {
     const { recordId } = useParams()
     const navigate = useNavigate()
+    const userRole = useSession((st) => st.user?.role)
+    const canManageKpi = hasPermission(userRole, 'kpi:manage')
 
     const { data: record, isLoading } = useKpiRecordDetail(recordId)
     const { data: approvalLogs } = useApprovalLog(recordId)
@@ -50,7 +54,12 @@ export default function AdminKpiRecordDetailPage() {
 
     const handleCalculate = () => {
         if (!recordId) return
-        calcMutation.mutate(recordId)
+        calcMutation.mutate({ recordId, forceSync: false })
+    }
+
+    const handleForceSync = () => {
+        if (!recordId) return
+        calcMutation.mutate({ recordId, forceSync: true })
     }
 
     const handleSubmit = () => {
@@ -127,7 +136,10 @@ export default function AdminKpiRecordDetailPage() {
                     >
                         <KpiBreakdownCard
                             data={record}
-                            readOnly={false}
+                            readOnly={
+                                record.approval_status === 'APPROVED' ||
+                                !canManageKpi
+                            }
                             onSaveMetrics={handleSaveMetrics}
                             isSaving={updateMetricsMutation.isPending}
                             onSaveTeachingHours={handleSaveTeachingHours}
@@ -163,16 +175,24 @@ export default function AdminKpiRecordDetailPage() {
                                 {/* Calculate — available for DRAFT and SUBMITTED */}
                                 {(status === 'DRAFT' ||
                                     status === 'SUBMITTED') && (
-                                    <ButtonPrimary
-                                        onClick={handleCalculate}
-                                        disabled={isPending}
-                                        variant="outline"
-                                        tone="brand"
-                                    >
-                                        {calcMutation.isPending
-                                            ? 'Đang tính...'
-                                            : 'Tính lại điểm'}
-                                    </ButtonPrimary>
+                                    <>
+                                        <ButtonPrimary
+                                            onClick={handleCalculate}
+                                            disabled={isPending}
+                                            variant="outline"
+                                            tone="brand"
+                                        >
+                                            {calcMutation.isPending
+                                                ? 'Đang tính...'
+                                                : 'Tính lại điểm'}
+                                        </ButtonPrimary>
+                                        <ButtonGhost
+                                            onClick={handleForceSync}
+                                            disabled={isPending}
+                                        >
+                                            Đồng bộ lại từ hệ thống
+                                        </ButtonGhost>
+                                    </>
                                 )}
 
                                 {/* Submit — available for DRAFT or REJECTED */}
@@ -190,7 +210,7 @@ export default function AdminKpiRecordDetailPage() {
                                 )}
 
                                 {/* Approve — available for SUBMITTED */}
-                                {status === 'SUBMITTED' && (
+                                {status === 'SUBMITTED' && canManageKpi && (
                                     <ButtonPrimary
                                         onClick={handleApprove}
                                         disabled={isPending}
@@ -203,7 +223,7 @@ export default function AdminKpiRecordDetailPage() {
                                 )}
 
                                 {/* Reject — available for SUBMITTED */}
-                                {status === 'SUBMITTED' && (
+                                {status === 'SUBMITTED' && canManageKpi && (
                                     <ButtonPrimary
                                         onClick={() => setIsRejectOpen(true)}
                                         disabled={isPending}

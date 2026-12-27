@@ -245,6 +245,7 @@ describe('navigation.config admin sidebar groups', () => {
         )
         expect(officeSchedule?.subItems?.map((s) => s.id)).toEqual([
             'schedules',
+            'schedule-runs',
             'schedule-auto',
         ])
         expect(
@@ -325,7 +326,23 @@ describe('navigation.config admin sidebar groups', () => {
                 .find((g) => g.id === 'support-ops')
                 ?.items.find((i) => i.id === 'schedule-group')
                 ?.subItems?.map((s) => s.id)
-        ).toEqual(['schedules', 'schedule-auto'])
+        ).toEqual(['schedules', 'schedule-runs', 'schedule-auto'])
+
+        const queueGroups = getAdminSidebarGroups(
+            'center_admin',
+            '/admin/schedule/auto',
+            ''
+        )
+        const queueSchedule = queueGroups
+            .find((g) => g.id === 'academic')
+            ?.items.find((i) => i.id === 'schedule-group')
+        expect(
+            queueSchedule?.subItems?.find((s) => s.id === 'schedule-runs')
+                ?.active
+        ).toBe(true)
+        expect(
+            queueSchedule?.subItems?.find((s) => s.id === 'schedules')?.active
+        ).toBe(false)
     })
 
     it('uses longest-prefix match so parent routes are not highlighted on child routes', () => {
@@ -354,5 +371,16 @@ describe('navigation.config admin sidebar groups', () => {
             true
         )
         expect(kpiSubItems?.find((s) => s.id === 'kpi')?.active).toBe(false)
+
+        const opsGroups = getAdminSidebarGroups(
+            'center_admin',
+            '/admin/operations',
+            ''
+        )
+        expect(
+            opsGroups
+                .find((g) => g.id === 'operations')
+                ?.items.find((i) => i.id === 'operations-overview')?.active
+        ).toBe(true)
     })
 })

@@ -3,9 +3,11 @@ import { api } from './api'
 export type SubstitutionStatus =
     | 'PENDING'
     | 'ACCEPTED'
+    | 'ADMIN_ASSIGNED'
     | 'DECLINED'
     | 'APPROVED'
     | 'REJECTED'
+    | 'CANCELLED'
 
 export interface SubstitutionRequest {
     id: string
@@ -105,6 +107,17 @@ export async function rejectSubstitution(
         : ''
     return api<SubstitutionRequest>(
         `/api/v1/substitutions/${requestId}/reject${query}`,
+        {
+            method: 'POST',
+        }
+    )
+}
+
+export async function cancelSubstitution(
+    requestId: string
+): Promise<SubstitutionRequest> {
+    return api<SubstitutionRequest>(
+        `/api/v1/substitutions/${requestId}/cancel`,
         {
             method: 'POST',
         }

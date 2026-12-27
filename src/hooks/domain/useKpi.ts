@@ -23,6 +23,13 @@ import type {
 // KPI Templates
 // ============================================================================
 
+export const useAutoMetricCatalog = () =>
+    useQuery({
+        queryKey: ['kpi-auto-metrics'],
+        queryFn: api.getAutoMetricCatalog,
+        staleTime: 10 * 60 * 1000,
+    })
+
 export const useKpiTemplates = () =>
     useQuery({
         queryKey: ['kpi-templates'],
@@ -174,8 +181,14 @@ export const useUpdateTeachingHours = () => {
 export const useCalculateRecord = () => {
     const qc = useQueryClient()
     return useMutation({
-        mutationFn: (recordId: string) => api.calculateRecord(recordId),
-        onSuccess: (_, recordId) => {
+        mutationFn: (
+            input: string | { recordId: string; forceSync?: boolean }
+        ) =>
+            typeof input === 'string'
+                ? api.calculateRecord(input, false)
+                : api.calculateRecord(input.recordId, Boolean(input.forceSync)),
+        onSuccess: (_, input) => {
+            const recordId = typeof input === 'string' ? input : input.recordId
             qc.invalidateQueries({
                 queryKey: ['kpi-record-detail', recordId],
             })
@@ -316,6 +329,19 @@ export const useStaffKpiHistory = (staffId: string | undefined) =>
         queryKey: ['staff-kpi-history', staffId],
         queryFn: () => api.getStaffKpiHistory(staffId!),
         enabled: !!staffId,
+    })
+
+export const useKpiBenchmark = (periodId: string | undefined) =>
+    useQuery({
+        queryKey: ['kpi-benchmark', periodId],
+        queryFn: () => api.getKpiBenchmark(periodId!),
+        enabled: !!periodId,
+    })
+
+export const useMyKpiLivePreview = (periodId?: string) =>
+    useQuery({
+        queryKey: ['my-kpi-live-preview', periodId],
+        queryFn: () => api.getMyKpiLivePreview(periodId),
     })
 
 // ============================================================================
@@ -494,6 +520,13 @@ export const useAddSalaryAdjustment = () => {
         },
     })
 }
+
+export const usePayrollPrecheck = (period: string | undefined) =>
+    useQuery({
+        queryKey: ['payroll-precheck', period],
+        queryFn: () => api.precheckPayrollRun(period!),
+        enabled: Boolean(period && /^\d{4}-(0[1-9]|1[0-2])$/.test(period)),
+    })
 
 export const useCreatePayrollRun = () =>
     useMutation({

@@ -18,6 +18,9 @@ import type {
     KPIDashboardSummary,
     KPIRankingItem,
     StaffKPIHistoryItem,
+    AutoMetricCatalogItem,
+    KPIBenchmarkResponse,
+    KPILivePreviewResponse,
     // Support Calculator
     SupportCalcRequest,
     SupportCalcResponse,
@@ -37,6 +40,7 @@ import type {
     SalaryAdjustmentCreate,
     SalaryAdjustment,
     PayrollRun,
+    PayrollPrecheck,
     PaginatedResponse,
 } from '@/types/kpi.types'
 
@@ -45,6 +49,10 @@ const API_V1 = '/api/v1'
 // ============================================================================
 // 1. KPI Templates
 // ============================================================================
+
+export const getAutoMetricCatalog = async (): Promise<
+    AutoMetricCatalogItem[]
+> => api<AutoMetricCatalogItem[]>(`${API_V1}/kpi/auto-metrics`)
 
 export const getKpiTemplates = async (): Promise<KPITemplateListItem[]> =>
     api<KPITemplateListItem[]>(`${API_V1}/kpi/templates`)
@@ -176,11 +184,15 @@ export const updateTeachingHours = async (
     })
 
 export const calculateRecord = async (
-    recordId: string
+    recordId: string,
+    forceSync = false
 ): Promise<KPIRecordDetail> =>
-    api<KPIRecordDetail>(`${API_V1}/kpi/records/${recordId}/calculate`, {
-        method: 'POST',
-    })
+    api<KPIRecordDetail>(
+        `${API_V1}/kpi/records/${recordId}/calculate?force_sync=${forceSync ? 'true' : 'false'}`,
+        {
+            method: 'POST',
+        }
+    )
 
 export const submitRecord = async (
     recordId: string
@@ -215,11 +227,15 @@ export const getApprovalLog = async (
 // ============================================================================
 
 export const bulkCalculatePeriod = async (
-    periodId: string
+    periodId: string,
+    forceSync = false
 ): Promise<{ total: number; processed: number; errors: string[] }> =>
-    api(`${API_V1}/kpi/periods/${periodId}/calculate-all`, {
-        method: 'POST',
-    })
+    api(
+        `${API_V1}/kpi/periods/${periodId}/calculate-all?force_sync=${forceSync ? 'true' : 'false'}`,
+        {
+            method: 'POST',
+        }
+    )
 
 // ============================================================================
 // 5. Support Calculator
@@ -278,6 +294,81 @@ export const getTeacherKpiHistory = async (
     teacherId: string
 ): Promise<StaffKPIHistoryItem[]> =>
     api<StaffKPIHistoryItem[]>(`${API_V1}/teachers/${teacherId}/kpi-history`)
+
+export const getKpiBenchmark = async (
+    periodId: string
+): Promise<KPIBenchmarkResponse> =>
+    api<KPIBenchmarkResponse>(`${API_V1}/kpi/periods/${periodId}/benchmark`)
+
+export const getMyKpiLivePreview = async (
+    periodId?: string
+): Promise<KPILivePreviewResponse> => {
+    const query = periodId ? `?period_id=${encodeURIComponent(periodId)}` : ''
+    return api<KPILivePreviewResponse>(
+        `${API_V1}/teachers/me/kpi-live-preview${query}`
+    )
+}
+
+async function downloadAuthenticatedFile(
+    path: string,
+    fallbackFilename: string
+): Promise<void> {
+    const API_BASE = (
+        import.meta.env.VITE_API_URL ||
+        'https://tungtung-be-production.up.railway.app'
+    ).replace(/\/$/, '')
+    const token =
+        localStorage.getItem('access_token') ||
+        sessionStorage.getItem('access_token')
+    const headers: HeadersInit = {}
+    if (token) headers['Authorization'] = `Bearer ${token}`
+    const res = await fetch(`${API_BASE}${path}`, { headers })
+    if (!res.ok) {
+        const errBody = await res.json().catch(() => ({}))
+        throw new Error(
+            (errBody as { detail?: string; message?: string })?.detail ||
+                (errBody as { detail?: string; message?: string })?.message ||
+                `HTTP ${res.status}`
+        )
+    }
+    const blob = await res.blob()
+    const disp = res.headers.get('content-disposition') || ''
+    const match = disp.match(/filename="?([^"]+)"?/)
+    const filename = match?.[1] || fallbackFilename
+    const url = window.URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = filename
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    window.URL.revokeObjectURL(url)
+}
+
+export const downloadSalaryPayslipPdf = async (
+    salaryId: string,
+    period?: string
+): Promise<void> =>
+    downloadAuthenticatedFile(
+        `${API_V1}/salaries/${salaryId}/payslip.pdf`,
+        `phieu-luong-${period || salaryId.slice(0, 8)}.pdf`
+    )
+
+export const downloadPayrollCsv = async (period?: string): Promise<void> => {
+    const query = period ? `?period=${encodeURIComponent(period)}` : ''
+    return downloadAuthenticatedFile(
+        `${API_V1}/salaries/export.csv${query}`,
+        `bang-luong-${period || 'tat-ca'}.csv`
+    )
+}
+
+export const downloadPayrollExcel = async (period?: string): Promise<void> => {
+    const query = period ? `?period=${encodeURIComponent(period)}` : ''
+    return downloadAuthenticatedFile(
+        `${API_V1}/salaries/export.xlsx${query}`,
+        `bang-luong-${period || 'tat-ca'}.xlsx`
+    )
+}
 
 // ============================================================================
 // 7. Disputes
@@ -463,6 +554,18 @@ export const approveSalary = async (id: string): Promise<Salary> =>
 export const paySalary = async (id: string): Promise<Salary> =>
     api<Salary>(`${API_V1}/salaries/${id}/pay`, { method: 'POST' })
 
+export const confirmSalary = async (id: string): Promise<Salary> =>
+    api<Salary>(`${API_V1}/salaries/${id}/confirm`, { method: 'POST' })
+
+export const disputeSalary = async (
+    id: string,
+    reason: string
+): Promise<{ id: string; status: string }> =>
+    api<{ id: string; status: string }>(`${API_V1}/salaries/${id}/dispute`, {
+        method: 'POST',
+        body: JSON.stringify({ reason }),
+    })
+
 export const addSalaryAdjustment = async (
     salaryId: string,
     payload: SalaryAdjustmentCreate
@@ -475,6 +578,13 @@ export const addSalaryAdjustment = async (
 // ============================================================================
 // 11. Payroll Runs
 // ============================================================================
+
+export const precheckPayrollRun = async (
+    period: string
+): Promise<PayrollPrecheck> =>
+    api<PayrollPrecheck>(
+        `${API_V1}/payroll-runs/precheck?period=${encodeURIComponent(period)}`
+    )
 
 export const createPayrollRun = async (period: string): Promise<PayrollRun> =>
     api<PayrollRun>(`${API_V1}/payroll-runs`, {

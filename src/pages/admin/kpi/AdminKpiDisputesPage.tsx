@@ -8,9 +8,14 @@ import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { Modal } from '@/components/core/Modal'
 import Card from '@/components/common/card/Card'
+import { useSession } from '@/stores/session.store'
+import { hasPermission } from '@/config/permissions.config'
+import type { KpiDispute } from '@/types/kpi.types'
 
 export default function AdminKpiDisputesPage() {
     const navigate = useNavigate()
+    const userRole = useSession((st) => st.user?.role)
+    const canManage = hasPermission(userRole, 'kpi:manage')
     const [statusFilter, setStatusFilter] = useState<string>('ALL')
     const [page, setPage] = useState<number>(1)
     const limit = 10
@@ -23,20 +28,22 @@ export default function AdminKpiDisputesPage() {
 
     const resolveMutation = useResolveKpiDispute()
 
-    const [selectedDispute, setSelectedDispute] = useState<any | null>(null)
+    const [selectedDispute, setSelectedDispute] = useState<KpiDispute | null>(
+        null
+    )
     const [resolveStatus, setResolveStatus] = useState<'RESOLVED' | 'REJECTED'>(
         'RESOLVED'
     )
     const [resolutionNote, setResolutionNote] = useState<string>('')
 
-    const handleOpenResolve = (dispute: any) => {
+    const handleOpenResolve = (dispute: KpiDispute) => {
         setSelectedDispute(dispute)
         setResolveStatus('RESOLVED')
         setResolutionNote('')
     }
 
     const handleResolve = () => {
-        if (!selectedDispute || !resolutionNote.trim()) return
+        if (!selectedDispute || resolutionNote.trim().length < 5) return
         resolveMutation.mutate(
             {
                 id: selectedDispute.id,
@@ -173,7 +180,7 @@ export default function AdminKpiDisputesPage() {
                                     <tr>
                                         <th className={kpiS.tdIndex}>#</th>
                                         <th>Giảng viên</th>
-                                        <th>Kỳ KPI</th>
+                                        <th>Loại / Kỳ</th>
                                         <th>Lý do khiếu nại</th>
                                         <th>Ngày tạo</th>
                                         <th>Trạng thái</th>
@@ -199,7 +206,50 @@ export default function AdminKpiDisputesPage() {
                                                         '—'}
                                                 </td>
                                                 <td>
-                                                    {dispute.period_name || '—'}
+                                                    <div
+                                                        style={{
+                                                            display: 'flex',
+                                                            flexDirection:
+                                                                'column',
+                                                            gap: 4,
+                                                        }}
+                                                    >
+                                                        <span
+                                                            style={{
+                                                                display:
+                                                                    'inline-flex',
+                                                                width: 'fit-content',
+                                                                padding:
+                                                                    '2px 8px',
+                                                                borderRadius: 999,
+                                                                fontSize: 11,
+                                                                fontWeight: 700,
+                                                                background:
+                                                                    dispute.dispute_type ===
+                                                                    'SALARY'
+                                                                        ? '#fef3c7'
+                                                                        : '#e0f2fe',
+                                                                color:
+                                                                    dispute.dispute_type ===
+                                                                    'SALARY'
+                                                                        ? '#92400e'
+                                                                        : '#075985',
+                                                            }}
+                                                        >
+                                                            {dispute.dispute_type ===
+                                                            'SALARY'
+                                                                ? 'Lương'
+                                                                : 'KPI'}
+                                                        </span>
+                                                        <span
+                                                            style={{
+                                                                fontSize: 12.5,
+                                                            }}
+                                                        >
+                                                            {dispute.period_name ||
+                                                                '—'}
+                                                        </span>
+                                                    </div>
                                                 </td>
                                                 <td
                                                     style={{
@@ -280,8 +330,23 @@ export default function AdminKpiDisputesPage() {
                                                                 Chi tiết KPI
                                                             </button>
                                                         )}
+                                                        {dispute.salary_id && (
+                                                            <button
+                                                                className={
+                                                                    kpiS.detailBtn
+                                                                }
+                                                                onClick={() =>
+                                                                    navigate(
+                                                                        `/admin/payroll/${dispute.salary_id}`
+                                                                    )
+                                                                }
+                                                            >
+                                                                Phiếu lương
+                                                            </button>
+                                                        )}
                                                         {dispute.status ===
-                                                        'PENDING' ? (
+                                                            'PENDING' &&
+                                                        canManage ? (
                                                             <ButtonPrimary
                                                                 onClick={() =>
                                                                     handleOpenResolve(
@@ -298,7 +363,8 @@ export default function AdminKpiDisputesPage() {
                                                             >
                                                                 Giải quyết
                                                             </ButtonPrimary>
-                                                        ) : (
+                                                        ) : dispute.status !==
+                                                          'PENDING' ? (
                                                             <button
                                                                 className={
                                                                     kpiS.detailBtn
@@ -315,7 +381,7 @@ export default function AdminKpiDisputesPage() {
                                                             >
                                                                 Xem kết quả
                                                             </button>
-                                                        )}
+                                                        ) : null}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -378,7 +444,7 @@ export default function AdminKpiDisputesPage() {
                                 onClick={handleResolve}
                                 disabled={
                                     resolveMutation.isPending ||
-                                    !resolutionNote.trim()
+                                    resolutionNote.trim().length < 5
                                 }
                                 tone={
                                     resolveStatus === 'RESOLVED'

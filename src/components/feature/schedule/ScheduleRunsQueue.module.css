@@ -151,17 +151,43 @@
     background: var(--surface-inset);
     border: 1px solid var(--surface-inset-border);
     box-shadow: var(--surface-inset-shadow);
-    overflow: hidden;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+}
+
+.listSurface::-webkit-scrollbar {
+    height: 6px;
+}
+
+.listSurface::-webkit-scrollbar-thumb {
+    background: rgba(75, 163, 195, 0.35);
+    border-radius: 999px;
+}
+
+.listSurface::-webkit-scrollbar-track {
+    background: transparent;
+}
+
+.listScrollInner {
+    min-width: 880px;
 }
 
 .listHeader {
     display: grid;
     grid-template-columns:
-        32px 136px minmax(150px, 1.3fr)
-        118px 112px 78px 84px 96px 128px;
-    gap: 12px;
+        28px
+        minmax(118px, 132px)
+        minmax(136px, 1.25fr)
+        minmax(92px, 108px)
+        minmax(96px, 114px)
+        minmax(58px, 70px)
+        minmax(64px, 76px)
+        minmax(76px, 90px)
+        minmax(118px, 136px);
+    gap: 10px;
     align-items: center;
-    padding: 10px 16px;
+    padding: 11px 20px;
     background: var(--surface-inset-muted);
     border-bottom: 1px solid var(--surface-inset-border);
     font-size: 11px;
@@ -174,11 +200,18 @@
 .runRow {
     display: grid;
     grid-template-columns:
-        32px 136px minmax(150px, 1.3fr)
-        118px 112px 78px 84px 96px 128px;
-    gap: 12px;
+        28px
+        minmax(118px, 132px)
+        minmax(136px, 1.25fr)
+        minmax(92px, 108px)
+        minmax(96px, 114px)
+        minmax(58px, 70px)
+        minmax(64px, 76px)
+        minmax(76px, 90px)
+        minmax(118px, 136px);
+    gap: 10px;
     align-items: center;
-    padding: 13px 16px;
+    padding: 13px 20px;
     border-bottom: 1px solid var(--surface-inset-border);
     font-size: 13px;
     transition: background 140ms ease;
@@ -328,9 +361,20 @@
     color: var(--color-brand-secondary);
 }
 
+.actionHeader {
+    text-align: right;
+    white-space: nowrap;
+}
+
 .actionCell {
     display: flex;
+    align-items: center;
     justify-content: flex-end;
+    min-width: 0;
+}
+
+.mobileMeta {
+    display: contents;
 }
 
 .emptyState {
@@ -364,15 +408,25 @@
 }
 
 @media (max-width: 900px) {
+    .listScrollInner {
+        min-width: 0;
+    }
     .listHeader {
         display: none;
     }
     .runRow {
+        grid-template-columns: 1fr auto;
+        grid-template-areas:
+            'algo status'
+            'meta action';
+        gap: 8px 10px;
+        padding: 13px 16px;
+    }
+    .runRowCompare {
         grid-template-columns: 28px 1fr auto;
         grid-template-areas:
             'check algo status'
             'meta meta action';
-        gap: 8px 10px;
     }
     .checkCell {
         grid-area: check;
@@ -394,10 +448,6 @@
     .actionCell {
         grid-area: action;
     }
-}
-
-.mobileMeta {
-    display: contents;
 }
 
 @media (max-width: 560px) {

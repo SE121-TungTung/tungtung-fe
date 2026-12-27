@@ -10,7 +10,7 @@ import {
     ResponsiveContainer,
 } from 'recharts'
 import {
-    downloadClassAnalyticsCsv,
+    downloadClassAnalyticsExcel,
     getClassAcademicInsights,
     type StudentAcademicSnapshot,
 } from '@/lib/analytics'
@@ -52,16 +52,16 @@ export const ClassReportsTab: React.FC<ClassReportsTabProps> = ({
     )
     const [isExportingCsv, setIsExportingCsv] = useState(false)
 
-    const handleExportClassCsv = async () => {
+    const handleExportClassExcel = async () => {
         if (!classId) return
         setIsExportingCsv(true)
         try {
-            await downloadClassAnalyticsCsv(classId)
+            await downloadClassAnalyticsExcel(classId)
         } catch (err) {
             alert(
                 err instanceof Error
                     ? err.message
-                    : 'Không thể xuất báo cáo CSV.',
+                    : 'Không thể xuất báo cáo Excel.',
                 'Thất bại'
             )
         } finally {
@@ -745,9 +745,9 @@ export const ClassReportsTab: React.FC<ClassReportsTabProps> = ({
                         <ButtonPrimary
                             size="sm"
                             loading={isExportingCsv}
-                            onClick={() => void handleExportClassCsv()}
+                            onClick={() => void handleExportClassExcel()}
                         >
-                            Xuất báo cáo CSV
+                            Xuất báo cáo Excel
                         </ButtonPrimary>
                     )}
                 </div>

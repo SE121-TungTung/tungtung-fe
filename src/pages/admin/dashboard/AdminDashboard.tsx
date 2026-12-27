@@ -353,7 +353,7 @@ export default function AdminDashboard() {
                     <TextHorizontal
                         icon={<img src={ChartBarIcon} alt="" />}
                         title="Báo cáo & Thống kê"
-                        description="Phân tích KPI học vụ, phễu tuyển sinh và xuất CSV"
+                        description="Phân tích KPI học vụ, phễu tuyển sinh và xuất Excel"
                         mode={cardMode}
                         onClick={() => navigate('/admin/analytics')}
                     />

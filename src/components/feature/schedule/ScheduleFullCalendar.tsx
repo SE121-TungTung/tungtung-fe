@@ -24,6 +24,7 @@ export interface ScheduleFullCalendarProps {
     sessions: CalendarSession[]
     currentView?: 'timeGridWeek' | 'dayGridMonth'
     perspective?: SchedulePerspective
+    initialDate?: string
     onViewChange?: (view: 'timeGridWeek' | 'dayGridMonth') => void
     onDatesSet?: (dates: {
         start: Date
@@ -40,6 +41,7 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
     sessions,
     currentView = 'timeGridWeek',
     perspective = 'class',
+    initialDate,
     onViewChange,
     onDatesSet,
     onEventClick,
@@ -57,6 +59,13 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
             }
         }
     }, [currentView])
+
+    useEffect(() => {
+        if (initialDate && calendarRef.current) {
+            const api = calendarRef.current.getApi()
+            api.gotoDate(initialDate)
+        }
+    }, [initialDate])
 
     const events = useMemo(() => {
         const conflictStyle = getConflictStyle(theme)
@@ -238,6 +247,7 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
                 ref={calendarRef}
                 plugins={[dayGridPlugin, timeGridPlugin, interactionPlugin]}
                 initialView={currentView}
+                initialDate={initialDate}
                 headerToolbar={{
                     left: 'prev,next today',
                     center: 'title',

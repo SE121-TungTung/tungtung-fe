@@ -10,6 +10,11 @@ export default function ScheduleRunsPage() {
         <ScheduleRunsQueue
             highlightRunId={highlightRunId}
             onCreateNew={() => navigate('/admin/schedule/auto/new')}
+            onRetryRun={(runId) =>
+                navigate(
+                    `/admin/schedule/auto/new?fromRun=${encodeURIComponent(runId)}`
+                )
+            }
             onBackToSchedule={() => navigate('/admin/schedule')}
         />
     )

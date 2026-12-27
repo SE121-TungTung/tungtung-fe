@@ -79,9 +79,23 @@ export async function markAllAsRead(): Promise<{
     })
 }
 
+export type BroadcastTargetRole =
+    | 'student'
+    | 'teacher'
+    | 'ta'
+    | 'office_admin'
+    | 'center_admin'
+    | 'system_admin'
+
+export interface BroadcastNotificationResponse {
+    success: boolean
+    target_count?: number
+    message: string
+}
+
 export interface BroadcastPayload {
     target_type: 'all' | 'role' | 'specific_users'
-    target_role?: 'student' | 'teacher' | 'admin' | 'center_admin' | ''
+    target_role?: BroadcastTargetRole | ''
     title: string
     content: string
     priority: 'low' | 'normal' | 'high' | 'urgent'
@@ -89,8 +103,8 @@ export interface BroadcastPayload {
 
 export async function broadcastNotification(
     payload: BroadcastPayload
-): Promise<any> {
-    return api<any>(`${BASE_URL}/broadcast`, {
+): Promise<BroadcastNotificationResponse> {
+    return api<BroadcastNotificationResponse>(`${BASE_URL}/broadcast`, {
         method: 'POST',
         headers: {
             'Content-Type': 'application/json',

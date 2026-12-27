@@ -2,6 +2,9 @@ import { useState } from 'react'
 import s from '../Class.module.css'
 import ScheduleTodayCard from '@/components/common/card/ScheduleToday'
 import SessionList from '../SessionList'
+import StudentAttendanceCard, {
+    type StudentClassRawSession,
+} from '../components/StudentAttendanceCard'
 import SegmentedControl, {
     type SegItem,
 } from '@/components/common/menu/SegmentedControl'
@@ -10,6 +13,8 @@ import type { Lesson } from '@/components/common/typography/LessonItem'
 import { useUIStore } from '@/stores/ui.store'
 
 interface ClassScheduleTabProps {
+    classId?: string
+    rawSessions?: StudentClassRawSession[]
     todaySessions: Lesson[]
     allSessions: Lesson[]
     onOpenQrScanner: () => void
@@ -44,6 +49,8 @@ const QrSvg = () => (
 )
 
 export default function ClassScheduleTab({
+    classId,
+    rawSessions = [],
     todaySessions,
     allSessions,
     onOpenQrScanner,
@@ -55,6 +62,12 @@ export default function ClassScheduleTab({
 
     return (
         <div className={s.grid}>
+            {classId && (
+                <StudentAttendanceCard
+                    classId={classId}
+                    sessions={rawSessions}
+                />
+            )}
             <ScheduleTodayCard
                 title="Lịch học hôm nay"
                 sessions={todaySessions}

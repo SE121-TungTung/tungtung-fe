@@ -35,3 +35,6 @@ blob-report/
 
 # Storybook
 storybook-static/
+
+# Coverage
+coverage/
