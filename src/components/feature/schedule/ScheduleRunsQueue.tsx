@@ -11,6 +11,7 @@ import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import ProposalReviewModal, {
     type ProposalReviewTab,
 } from './ProposalReviewModal'
+import ScheduleRunParamsModal from './ScheduleRunParamsModal'
 import {
     ALGO_SHORT_LABEL,
     getRunStatusInfo,
@@ -63,6 +64,7 @@ export default function ScheduleRunsQueue({
     const [compareIds, setCompareIds] = useState<string[]>([])
     const [reviewRunId, setReviewRunId] = useState<string | null>(null)
     const [reviewTab, setReviewTab] = useState<ProposalReviewTab>('calendar')
+    const [detailRunId, setDetailRunId] = useState<string | null>(null)
 
     const { data: runsData, isLoading } = useQuery({
         queryKey: ['schedule-runs', 'queue'],
@@ -345,13 +347,46 @@ export default function ScheduleRunsQueue({
                                 return (
                                     <div
                                         key={run.run_id}
-                                        className={`${s.runRow} ${isCompareMode ? s.runRowCompare : ''} ${isCompareMode && !isComparable ? s.runRowDisabled : ''} ${isCompareMode && isComparable ? s.runRowSelectable : ''} ${isChecked && isCompareMode ? s.runRowSelected : ''} ${isHighlighted ? s.runRowHighlight : ''}`}
+                                        className={`${s.runRow} ${isCompareMode ? s.runRowCompare : s.runRowClickable} ${isCompareMode && !isComparable ? s.runRowDisabled : ''} ${isCompareMode && isComparable ? s.runRowSelectable : ''} ${isChecked && isCompareMode ? s.runRowSelected : ''} ${isHighlighted ? s.runRowHighlight : ''}`}
+                                        tabIndex={
+                                            isCompareMode && !isComparable
+                                                ? -1
+                                                : 0
+                                        }
+                                        role="button"
+                                        aria-label={
+                                            isCompareMode
+                                                ? `Chọn so sánh lần chạy #${shortId}`
+                                                : `Xem chi tiết tham số lần chạy #${shortId}`
+                                        }
                                         onClick={() => {
-                                            if (isCompareMode && isComparable) {
-                                                toggleCompareSelection(
-                                                    run.run_id
-                                                )
+                                            if (isCompareMode) {
+                                                if (isComparable) {
+                                                    toggleCompareSelection(
+                                                        run.run_id
+                                                    )
+                                                }
+                                                return
                                             }
+                                            setDetailRunId(run.run_id)
+                                        }}
+                                        onKeyDown={(e) => {
+                                            if (
+                                                e.key !== 'Enter' &&
+                                                e.key !== ' '
+                                            ) {
+                                                return
+                                            }
+                                            e.preventDefault()
+                                            if (isCompareMode) {
+                                                if (isComparable) {
+                                                    toggleCompareSelection(
+                                                        run.run_id
+                                                    )
+                                                }
+                                                return
+                                            }
+                                            setDetailRunId(run.run_id)
                                         }}
                                     >
                                         {isCompareMode && (
@@ -463,7 +498,13 @@ export default function ScheduleRunsQueue({
                                             </span>
                                         </div>
 
-                                        <div className={s.actionCell}>
+                                        <div
+                                            className={s.actionCell}
+                                            onClick={(e) => e.stopPropagation()}
+                                            onKeyDown={(e) =>
+                                                e.stopPropagation()
+                                            }
+                                        >
                                             {isApplied ? (
                                                 <ButtonGhost
                                                     onClick={() => {
@@ -513,6 +554,25 @@ export default function ScheduleRunsQueue({
                     )}
                 </div>
             </section>
+
+            <ScheduleRunParamsModal
+                isOpen={Boolean(detailRunId)}
+                runId={detailRunId}
+                onClose={() => setDetailRunId(null)}
+                onOpenReview={(id) => {
+                    setDetailRunId(null)
+                    setReviewTab('calendar')
+                    setReviewRunId(id)
+                }}
+                onRetryRun={
+                    onRetryRun
+                        ? (id) => {
+                              setDetailRunId(null)
+                              onRetryRun(id)
+                          }
+                        : undefined
+                }
+            />
 
             <ProposalReviewModal
                 isOpen={Boolean(reviewRunId)}

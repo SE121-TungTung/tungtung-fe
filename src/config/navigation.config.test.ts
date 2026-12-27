@@ -272,11 +272,11 @@ describe('navigation.config admin sidebar groups', () => {
                 ?.subItems?.map((s) => s.id)
         ).not.toContain('finance-reports')
 
-        // Auto schedule query active matching is mutually exclusive
+        // Auto schedule create route active matching is mutually exclusive
         const centerAutoGroups = getAdminSidebarGroups(
             'center_admin',
-            '/admin/schedule',
-            '?run=auto'
+            '/admin/schedule/auto/new',
+            ''
         )
         expect(centerAutoGroups.map((g) => g.id)).toEqual([
             'overview',
@@ -289,6 +289,10 @@ describe('navigation.config admin sidebar groups', () => {
             ?.items.find((i) => i.id === 'schedule-group')
         expect(
             centerSchedule?.subItems?.find((s) => s.id === 'schedules')?.active
+        ).toBe(false)
+        expect(
+            centerSchedule?.subItems?.find((s) => s.id === 'schedule-runs')
+                ?.active
         ).toBe(false)
         expect(
             centerSchedule?.subItems?.find((s) => s.id === 'schedule-auto')

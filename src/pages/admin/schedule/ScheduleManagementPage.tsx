@@ -188,12 +188,9 @@ export default function ScheduleManagementPage({
         }
         const runParam = searchParams.get('run')
         if (runParam !== 'cp-sat' && runParam !== 'auto') return
-        const nextParams = new URLSearchParams(searchParams)
-        nextParams.delete('run')
-        setSearchParams(nextParams, { replace: true })
-        handleOpenAutoSchedule()
+        navigate('/admin/schedule/auto/new', { replace: true })
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchParams, setSearchParams])
+    }, [searchParams, navigate])
 
     // Queries
     const { data: subRequests } = useQuery({

@@ -212,7 +212,7 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
                     {
                         id: 'schedule-auto',
                         label: 'Chạy xếp lịch tự động',
-                        href: '/admin/schedule?run=auto',
+                        href: '/admin/schedule/auto/new',
                     },
                     {
                         id: 'schedule-config',
@@ -453,7 +453,7 @@ const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
                     {
                         id: 'schedule-auto',
                         label: 'Chạy xếp lịch tự động',
-                        href: '/admin/schedule?run=auto',
+                        href: '/admin/schedule/auto/new',
                     },
                     {
                         id: 'schedule-config',
@@ -888,7 +888,7 @@ const adminNavItems: AppNavItem[] = [
             {
                 id: 'schedule-auto',
                 label: 'Chạy xếp lịch tự động',
-                href: '/admin/schedule?run=auto',
+                href: '/admin/schedule/auto/new',
             },
             {
                 id: 'cat-calibration',
