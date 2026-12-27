@@ -13,7 +13,7 @@ import Card from '@/components/common/card/Card'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import Skeleton from '@/components/effect/Skeleton'
 import {
-    downloadCenterAnalyticsCsv,
+    downloadCenterAnalyticsExcel,
     getCenterClassesComparison,
     getCenterOverview,
 } from '@/lib/analytics'
@@ -47,15 +47,15 @@ export default function AdminAnalyticsPage() {
         )
     }, [classes, search])
 
-    const handleExportCsv = async () => {
+    const handleExportExcel = async () => {
         setIsExporting(true)
         try {
-            await downloadCenterAnalyticsCsv(days)
+            await downloadCenterAnalyticsExcel(days)
         } catch (err) {
             alert(
                 err instanceof Error
                     ? err.message
-                    : 'Không thể xuất báo cáo CSV.',
+                    : 'Không thể xuất báo cáo Excel.',
                 'Thất bại'
             )
         } finally {
@@ -92,9 +92,9 @@ export default function AdminAnalyticsPage() {
                     <ButtonPrimary
                         size="sm"
                         loading={isExporting}
-                        onClick={() => void handleExportCsv()}
+                        onClick={() => void handleExportExcel()}
                     >
-                        Xuất báo cáo CSV
+                        Xuất báo cáo Excel
                     </ButtonPrimary>
                 </div>
             </header>

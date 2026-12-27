@@ -12,7 +12,10 @@ import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
 import { useDialog } from '@/hooks/useDialog'
-import { broadcastNotification } from '@/lib/notifications'
+import {
+    broadcastNotification,
+    type BroadcastTargetRole,
+} from '@/lib/notifications'
 import PageSkeleton from '@/components/core/PageSkeleton'
 import s from './SystemConfigPage.module.css'
 
@@ -23,9 +26,7 @@ export default function SystemConfigPage() {
 
     // States for system broadcast
     const [targetType, setTargetType] = useState<'all' | 'role'>('all')
-    const [targetRole, setTargetRole] = useState<
-        'student' | 'teacher' | 'admin' | 'center_admin'
-    >('student')
+    const [targetRole, setTargetRole] = useState<BroadcastTargetRole>('student')
     const [broadcastTitle, setBroadcastTitle] = useState('')
     const [broadcastContent, setBroadcastContent] = useState('')
     const [broadcastPriority, setBroadcastPriority] = useState<
@@ -507,11 +508,7 @@ export default function SystemConfigPage() {
                                 value={targetRole}
                                 onChange={(e) =>
                                     setTargetRole(
-                                        e.target.value as
-                                            | 'student'
-                                            | 'teacher'
-                                            | 'admin'
-                                            | 'center_admin'
+                                        e.target.value as BroadcastTargetRole
                                     )
                                 }
                                 style={{
@@ -532,11 +529,15 @@ export default function SystemConfigPage() {
                                 <option value="teacher">
                                     Giảng viên (Teacher)
                                 </option>
-                                <option value="admin">
-                                    Quản trị hệ thống (Admin)
+                                <option value="ta">Trợ giảng (TA)</option>
+                                <option value="office_admin">
+                                    Nhân viên văn phòng (Office Admin)
                                 </option>
                                 <option value="center_admin">
                                     Quản trị trung tâm (Center Admin)
+                                </option>
+                                <option value="system_admin">
+                                    Quản trị hệ thống (System Admin)
                                 </option>
                             </select>
                         </div>
@@ -591,10 +592,7 @@ export default function SystemConfigPage() {
                             onChange={(e) =>
                                 setBroadcastPriority(
                                     e.target.value as
-                                        | 'low'
-                                        | 'normal'
-                                        | 'high'
-                                        | 'urgent'
+                                        'low' | 'normal' | 'high' | 'urgent'
                                 )
                             }
                             style={{
