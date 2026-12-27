@@ -13,6 +13,7 @@
         "test": "vitest run",
         "test:coverage": "vitest run --coverage",
         "test:e2e": "playwright test",
+        "test:e2e:erp": "playwright test e2e/erp-c1-schedule-attendance.spec.ts e2e/erp-c2-kpi-payroll.spec.ts e2e/erp-c3-operations-rbac.spec.ts",
         "test:e2e:ui": "playwright test --ui",
         "test:ui": "vitest",
         "storybook": "storybook dev -p 6006",
