@@ -108,7 +108,7 @@ export async function getCenterClassesComparison(): Promise<
     )
 }
 
-async function downloadCsvFile(
+async function downloadReportFile(
     path: string,
     fallbackFilename: string
 ): Promise<void> {
@@ -118,7 +118,7 @@ async function downloadCsvFile(
         headers: token ? { Authorization: `Bearer ${token}` } : undefined,
     })
     if (!response.ok) {
-        throw new Error(`Xuất báo cáo CSV thất bại (HTTP ${response.status}).`)
+        throw new Error(`Xuất báo cáo thất bại (HTTP ${response.status}).`)
     }
 
     const disposition = response.headers.get('Content-Disposition') ?? ''
@@ -136,9 +136,27 @@ async function downloadCsvFile(
     URL.revokeObjectURL(url)
 }
 
+export async function downloadCenterAnalyticsExcel(days = 30): Promise<void> {
+    const today = new Date().toISOString().slice(0, 10)
+    await downloadReportFile(
+        `/api/v1/analytics/center/export-xlsx?days=${days}`,
+        `tungtung-center-analytics-${today}.xlsx`
+    )
+}
+
+export async function downloadClassAnalyticsExcel(
+    classId: string
+): Promise<void> {
+    const today = new Date().toISOString().slice(0, 10)
+    await downloadReportFile(
+        `/api/v1/analytics/classes/${classId}/export-xlsx`,
+        `tungtung-class-report-${today}.xlsx`
+    )
+}
+
 export async function downloadCenterAnalyticsCsv(days = 30): Promise<void> {
     const today = new Date().toISOString().slice(0, 10)
-    await downloadCsvFile(
+    await downloadReportFile(
         `/api/v1/analytics/center/export-csv?days=${days}`,
         `tungtung-center-analytics-${today}.csv`
     )
@@ -148,7 +166,7 @@ export async function downloadClassAnalyticsCsv(
     classId: string
 ): Promise<void> {
     const today = new Date().toISOString().slice(0, 10)
-    await downloadCsvFile(
+    await downloadReportFile(
         `/api/v1/analytics/classes/${classId}/export-csv`,
         `tungtung-class-report-${today}.csv`
     )
