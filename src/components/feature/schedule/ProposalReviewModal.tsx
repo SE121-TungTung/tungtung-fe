@@ -16,6 +16,7 @@ import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import ScheduleFullCalendar from './ScheduleFullCalendar'
 import ProposalAnalyticsPanel from './ProposalAnalyticsPanel'
 import ProposalEditPopover from './ProposalEditPopover'
+import ScheduleComparePanel from './ScheduleComparePanel'
 import { formatSolverStatus } from './scheduleColors'
 import type {
     GASessionProposal,
@@ -43,7 +44,7 @@ const ALGO_LABELS: Record<string, string> = {
     HYBRID: 'Hybrid GA–CP-SAT',
     HYBRID_SEQ: 'Hybrid Sequential',
     HYBRID_SEL: 'Hybrid Selective LNS',
-    GA: 'Genetic Algorithm (CSOP)',
+    GA: 'Thuật toán di truyền',
 }
 
 interface StructuredApiError extends Error {
@@ -373,7 +374,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                         <div className={s.staleDetails}>
                                             <strong>
                                                 Dữ liệu đầu vào đã thay đổi sau
-                                                khi chạy đề xuất (STALE_INPUT)
+                                                khi chạy đề xuất
                                             </strong>
                                             {staleDiff.changed_classes &&
                                                 staleDiff.changed_classes
@@ -403,6 +404,12 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                 <span>
                                                     Lịch bận giáo viên đã được
                                                     cập nhật.
+                                                </span>
+                                            )}
+                                            {staleDiff.schedule_config_changed && (
+                                                <span>
+                                                    Cấu hình khung giờ học đã
+                                                    thay đổi.
                                                 </span>
                                             )}
                                         </div>
@@ -852,215 +859,33 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                 )}
 
                                 {activeTab === 'compare' && (
-                                    <div className={s.listPanel}>
-                                        <div className={s.listFilterBar}>
-                                            <span className={s.metricSubtext}>
-                                                So sánh các phương án đã chạy.
-                                                Phương án có 0 xung đột và điểm
-                                                phạt thấp nhất được đánh dấu tốt
-                                                nhất.
-                                            </span>
-                                            {onClearSavedRuns && (
-                                                <ButtonGhost
-                                                    onClick={onClearSavedRuns}
-                                                >
-                                                    Xóa danh sách
-                                                </ButtonGhost>
-                                            )}
-                                        </div>
-                                        <div className={s.tableWrapper}>
-                                            <table className={s.table}>
-                                                <thead>
-                                                    <tr>
-                                                        <th>Phương án</th>
-                                                        <th>Trạng thái</th>
-                                                        <th>
-                                                            <span
-                                                                className={
-                                                                    s.metricLabelRow
-                                                                }
-                                                            >
-                                                                Xung đột
-                                                                <InfoHint text="Số vi phạm ràng buộc cứng (phải bằng 0 mới áp dụng được)." />
-                                                            </span>
-                                                        </th>
-                                                        <th>
-                                                            <span
-                                                                className={
-                                                                    s.metricLabelRow
-                                                                }
-                                                            >
-                                                                Điểm phạt
-                                                                <InfoHint text="Điểm tối ưu chất lượng lịch — càng thấp càng tốt." />
-                                                            </span>
-                                                        </th>
-                                                        <th>
-                                                            <span
-                                                                className={
-                                                                    s.metricLabelRow
-                                                                }
-                                                            >
-                                                                Dùng phòng
-                                                                <InfoHint text="Tỷ lệ lấp đầy thời gian phòng học — càng cao càng hiệu quả." />
-                                                            </span>
-                                                        </th>
-                                                        <th>Thời gian</th>
-                                                        <th>Thao tác</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
-                                                    {savedRunIds.map(
-                                                        (cid, idx) => {
-                                                            const q =
-                                                                compareQueries[
-                                                                    idx
-                                                                ]
-                                                            const d = q?.data
-                                                            const isBest =
-                                                                cid ===
-                                                                bestCompareId
-                                                            const canApplyCandidate =
-                                                                Boolean(d) &&
-                                                                d?.status ===
-                                                                    'completed' &&
-                                                                d?.hard_violations ===
-                                                                    0
-
-                                                            return (
-                                                                <tr key={cid}>
-                                                                    <td>
-                                                                        {ALGO_LABELS[
-                                                                            d?.algorithm_type ??
-                                                                                ''
-                                                                        ] ??
-                                                                            d?.algorithm_type ??
-                                                                            '...'}
-                                                                        {isBest && (
-                                                                            <span
-                                                                                className={
-                                                                                    s.bestBadge
-                                                                                }
-                                                                            >
-                                                                                Tốt
-                                                                                nhất
-                                                                            </span>
-                                                                        )}
-                                                                    </td>
-                                                                    <td>
-                                                                        <span
-                                                                            className={
-                                                                                s.statusPill
-                                                                            }
-                                                                        >
-                                                                            {q?.isLoading
-                                                                                ? 'Đang tải'
-                                                                                : formatSolverStatus(
-                                                                                      d?.solver_status ||
-                                                                                          d?.status
-                                                                                  )}
-                                                                        </span>
-                                                                    </td>
-                                                                    <td>
-                                                                        {d?.hard_violations ??
-                                                                            '—'}
-                                                                    </td>
-                                                                    <td>
-                                                                        {d
-                                                                            ?.penalty_breakdown
-                                                                            ?.z_core !=
-                                                                        null
-                                                                            ? Number(
-                                                                                  d
-                                                                                      .penalty_breakdown
-                                                                                      .z_core
-                                                                              ).toFixed(
-                                                                                  3
-                                                                              )
-                                                                            : d?.soft_score !=
-                                                                                null
-                                                                              ? `${d.soft_score}`
-                                                                              : '—'}
-                                                                    </td>
-                                                                    <td>
-                                                                        {d
-                                                                            ?.room_metrics
-                                                                            ?.u_room !=
-                                                                        null
-                                                                            ? `${(d.room_metrics.u_room * 100).toFixed(1)}%`
-                                                                            : '—'}
-                                                                    </td>
-                                                                    <td>
-                                                                        {formatRuntime(
-                                                                            d?.runtime
-                                                                        )}
-                                                                    </td>
-                                                                    <td>
-                                                                        <div
-                                                                            className={
-                                                                                s.buttonGroup
-                                                                            }
-                                                                        >
-                                                                            {onSelectRunId && (
-                                                                                <button
-                                                                                    type="button"
-                                                                                    className={
-                                                                                        s.cancelBtn
-                                                                                    }
-                                                                                    onClick={() => {
-                                                                                        onSelectRunId(
-                                                                                            cid
-                                                                                        )
-                                                                                        setActiveTab(
-                                                                                            'calendar'
-                                                                                        )
-                                                                                    }}
-                                                                                >
-                                                                                    Xem
-                                                                                </button>
-                                                                            )}
-                                                                            <button
-                                                                                type="button"
-                                                                                className={
-                                                                                    s.applyBtn
-                                                                                }
-                                                                                disabled={
-                                                                                    !canApplyCandidate ||
-                                                                                    applyMutation.isPending
-                                                                                }
-                                                                                onClick={() =>
-                                                                                    applyMutation.mutate(
-                                                                                        cid
-                                                                                    )
-                                                                                }
-                                                                            >
-                                                                                Áp
-                                                                                dụng
-                                                                            </button>
-                                                                            {onRemoveSavedRun && (
-                                                                                <button
-                                                                                    type="button"
-                                                                                    className={
-                                                                                        s.cancelBtn
-                                                                                    }
-                                                                                    onClick={() =>
-                                                                                        onRemoveSavedRun(
-                                                                                            cid
-                                                                                        )
-                                                                                    }
-                                                                                >
-                                                                                    Gỡ
-                                                                                </button>
-                                                                            )}
-                                                                        </div>
-                                                                    </td>
-                                                                </tr>
-                                                            )
-                                                        }
-                                                    )}
-                                                </tbody>
-                                            </table>
-                                        </div>
-                                    </div>
+                                    <ScheduleComparePanel
+                                        candidates={savedRunIds.map(
+                                            (cid, idx) => ({
+                                                runId: cid,
+                                                data: compareQueries[idx]?.data,
+                                                isLoading: Boolean(
+                                                    compareQueries[idx]
+                                                        ?.isLoading
+                                                ),
+                                            })
+                                        )}
+                                        bestRunId={bestCompareId}
+                                        isApplying={applyMutation.isPending}
+                                        onSelectRun={
+                                            onSelectRunId
+                                                ? (cid) => {
+                                                      onSelectRunId(cid)
+                                                      setActiveTab('calendar')
+                                                  }
+                                                : undefined
+                                        }
+                                        onApplyRun={(cid) =>
+                                            applyMutation.mutate(cid)
+                                        }
+                                        onRemoveRun={onRemoveSavedRun}
+                                        onClearAll={onClearSavedRuns}
+                                    />
                                 )}
                             </div>
                         </>
@@ -1073,7 +898,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                         {isApplied
                             ? 'Phương án này đã được áp dụng vào lịch chính thức.'
                             : canApply
-                              ? 'Đã đạt 0 vi phạm cứng. Sẵn sàng áp dụng nguyên tử vào class_sessions.'
+                              ? 'Đã đạt 0 xung đột. Sẵn sàng áp dụng toàn bộ vào thời khóa biểu chính thức.'
                               : 'Cần 0 vi phạm cứng để phê duyệt & áp dụng.'}
                     </div>
                     <div className={s.buttonGroup}>
@@ -1106,6 +931,11 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
             <ProposalEditPopover
                 runId={runId}
                 proposal={editingProposal}
+                schedulingMode={
+                    runDetail?.config?.scheduling_mode === 'flexible'
+                        ? 'flexible'
+                        : 'fixed_slot'
+                }
                 onClose={() => setEditingProposal(null)}
                 onUpdated={(msg) => setNoticeText(msg)}
             />

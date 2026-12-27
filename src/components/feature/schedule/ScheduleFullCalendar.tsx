@@ -9,6 +9,8 @@ import type {
     EventClickArg,
 } from '@fullcalendar/core'
 import { useUIStore } from '@/stores/ui.store'
+import { useScheduleConfig } from '@/hooks/useScheduleConfig'
+import { formatMinutes, parseHHMM } from '@/lib/scheduleConfig'
 import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
 import {
     formatSessionStatus,
@@ -50,6 +52,19 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
 }) => {
     const calendarRef = useRef<FullCalendar>(null)
     const theme = useUIStore((st) => st.theme)
+    const { config, slots } = useScheduleConfig()
+
+    const slotMinTime = useMemo(() => {
+        const openMin = parseHHMM(config.open_time) ?? 8 * 60
+        const min = Math.max(5 * 60, openMin - 30)
+        return `${formatMinutes(min)}:00`
+    }, [config.open_time])
+
+    const slotMaxTime = useMemo(() => {
+        const closeMin = parseHHMM(config.close_time) ?? 21 * 60 + 30
+        const max = Math.min(23 * 60 + 30, closeMin + 30)
+        return `${formatMinutes(max)}:00`
+    }, [config.close_time])
 
     useEffect(() => {
         if (calendarRef.current) {
@@ -114,12 +129,13 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
                     slotLabel: formatSlotBadge(
                         item.time_slots,
                         item.start_time,
-                        item.end_time
+                        item.end_time,
+                        slots
                     ),
                 },
             }
         })
-    }, [sessions, isProposalPreview, theme, perspective])
+    }, [sessions, isProposalPreview, theme, perspective, slots])
 
     const handleEventClick = (info: EventClickArg) => {
         const raw = info.event.extendedProps.raw as CalendarSession | undefined
@@ -267,8 +283,8 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
                 }}
                 locale="vi"
                 firstDay={1}
-                slotMinTime="07:30:00"
-                slotMaxTime="22:00:00"
+                slotMinTime={slotMinTime}
+                slotMaxTime={slotMaxTime}
                 slotDuration="00:30:00"
                 allDaySlot={false}
                 events={events}

@@ -272,11 +272,11 @@ describe('navigation.config admin sidebar groups', () => {
                 ?.subItems?.map((s) => s.id)
         ).not.toContain('finance-reports')
 
-        // Auto schedule query active matching is mutually exclusive
+        // Auto schedule create route active matching is mutually exclusive
         const centerAutoGroups = getAdminSidebarGroups(
             'center_admin',
-            '/admin/schedule',
-            '?run=auto'
+            '/admin/schedule/auto/new',
+            ''
         )
         expect(centerAutoGroups.map((g) => g.id)).toEqual([
             'overview',
@@ -291,9 +291,16 @@ describe('navigation.config admin sidebar groups', () => {
             centerSchedule?.subItems?.find((s) => s.id === 'schedules')?.active
         ).toBe(false)
         expect(
+            centerSchedule?.subItems?.find((s) => s.id === 'schedule-runs')
+                ?.active
+        ).toBe(false)
+        expect(
             centerSchedule?.subItems?.find((s) => s.id === 'schedule-auto')
                 ?.active
         ).toBe(true)
+        expect(centerSchedule?.subItems?.map((s) => s.id)).toContain(
+            'schedule-config'
+        )
         expect(getAdminPageTitle(centerAutoGroups)).toEqual({
             section: 'Lịch học & Xếp lịch',
             title: 'Chạy xếp lịch tự động',
@@ -326,7 +333,32 @@ describe('navigation.config admin sidebar groups', () => {
                 .find((g) => g.id === 'support-ops')
                 ?.items.find((i) => i.id === 'schedule-group')
                 ?.subItems?.map((s) => s.id)
-        ).toEqual(['schedules', 'schedule-runs', 'schedule-auto'])
+        ).toEqual([
+            'schedules',
+            'schedule-runs',
+            'schedule-auto',
+            'schedule-config',
+        ])
+
+        const configGroups = getAdminSidebarGroups(
+            'center_admin',
+            '/admin/schedule/config',
+            ''
+        )
+        const configSchedule = configGroups
+            .find((g) => g.id === 'academic')
+            ?.items.find((i) => i.id === 'schedule-group')
+        expect(
+            configSchedule?.subItems?.find((s) => s.id === 'schedule-config')
+                ?.active
+        ).toBe(true)
+        expect(
+            configSchedule?.subItems?.find((s) => s.id === 'schedules')?.active
+        ).toBe(false)
+        expect(getAdminPageTitle(configGroups)).toEqual({
+            section: 'Lịch học & Xếp lịch',
+            title: 'Khung giờ học',
+        })
 
         const queueGroups = getAdminSidebarGroups(
             'center_admin',

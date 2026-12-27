@@ -188,12 +188,9 @@ export default function ScheduleManagementPage({
         }
         const runParam = searchParams.get('run')
         if (runParam !== 'cp-sat' && runParam !== 'auto') return
-        const nextParams = new URLSearchParams(searchParams)
-        nextParams.delete('run')
-        setSearchParams(nextParams, { replace: true })
-        handleOpenAutoSchedule()
+        navigate('/admin/schedule/auto/new', { replace: true })
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [searchParams, setSearchParams])
+    }, [searchParams, navigate])
 
     // Queries
     const { data: subRequests } = useQuery({
@@ -521,6 +518,8 @@ export default function ScheduleManagementPage({
                     rules.push({
                         dayOfWeek: rec.day_of_week,
                         slots: rec.time_slots ?? [],
+                        start_time: rec.start_time ?? undefined,
+                        end_time: rec.end_time ?? undefined,
                         label: rec.reason || 'GV bận',
                     })
                 } else if (rec.unavailable_date) {
@@ -532,6 +531,8 @@ export default function ScheduleManagementPage({
                         rules.push({
                             dayOfWeek: weekdayIdx,
                             slots: rec.time_slots ?? [],
+                            start_time: rec.start_time ?? undefined,
+                            end_time: rec.end_time ?? undefined,
                             label: rec.reason || 'GV bận',
                         })
                     }
@@ -545,10 +546,19 @@ export default function ScheduleManagementPage({
                     slot.day &&
                     DAY_NAME_TO_IDX[slot.day.toLowerCase()] != null
                 ) {
+                    const slotRec = slot as {
+                        day: string
+                        slots?: number[]
+                        reason?: string
+                        start_time?: string | null
+                        end_time?: string | null
+                    }
                     rules.push({
-                        dayOfWeek: DAY_NAME_TO_IDX[slot.day.toLowerCase()],
-                        slots: slot.slots ?? [],
-                        label: slot.reason || 'Phòng chặn',
+                        dayOfWeek: DAY_NAME_TO_IDX[slotRec.day.toLowerCase()],
+                        slots: slotRec.slots ?? [],
+                        start_time: slotRec.start_time ?? undefined,
+                        end_time: slotRec.end_time ?? undefined,
+                        label: slotRec.reason || 'Phòng chặn',
                     })
                 }
             }
@@ -561,6 +571,8 @@ export default function ScheduleManagementPage({
                 ? (classObj.unavailableSlots as Array<{
                       day?: string
                       slots?: number[]
+                      start_time?: string | null
+                      end_time?: string | null
                   }>)
                 : []
             for (const slot of rawUnavail) {
@@ -571,6 +583,8 @@ export default function ScheduleManagementPage({
                     rules.push({
                         dayOfWeek: DAY_NAME_TO_IDX[slot.day.toLowerCase()],
                         slots: slot.slots ?? [],
+                        start_time: slot.start_time ?? undefined,
+                        end_time: slot.end_time ?? undefined,
                         label: 'Lớp bận',
                     })
                 }

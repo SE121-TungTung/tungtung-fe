@@ -212,7 +212,13 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
                     {
                         id: 'schedule-auto',
                         label: 'Chạy xếp lịch tự động',
-                        href: '/admin/schedule?run=auto',
+                        href: '/admin/schedule/auto/new',
+                    },
+                    {
+                        id: 'schedule-config',
+                        label: 'Khung giờ học',
+                        href: '/admin/schedule/config',
+                        allowedRoles: ['center_admin', 'system_admin'],
                     },
                 ],
             },
@@ -311,6 +317,13 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
                 icon: 'system',
                 href: '/admin/system/chatbot-documents',
                 allowedRoles: ['center_admin'],
+            },
+            {
+                id: 'audit',
+                label: 'Nhật ký hệ thống',
+                icon: 'audit',
+                href: '/admin/audit-logs',
+                allowedRoles: ['center_admin', 'system_admin'],
             },
         ],
     },
@@ -440,7 +453,13 @@ const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
                     {
                         id: 'schedule-auto',
                         label: 'Chạy xếp lịch tự động',
-                        href: '/admin/schedule?run=auto',
+                        href: '/admin/schedule/auto/new',
+                    },
+                    {
+                        id: 'schedule-config',
+                        label: 'Khung giờ học',
+                        href: '/admin/schedule/config',
+                        allowedRoles: ['center_admin', 'system_admin'],
                     },
                 ],
             },
@@ -869,7 +888,7 @@ const adminNavItems: AppNavItem[] = [
             {
                 id: 'schedule-auto',
                 label: 'Chạy xếp lịch tự động',
-                href: '/admin/schedule?run=auto',
+                href: '/admin/schedule/auto/new',
             },
             {
                 id: 'cat-calibration',

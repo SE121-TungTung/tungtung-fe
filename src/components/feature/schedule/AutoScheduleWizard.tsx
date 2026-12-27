@@ -3,6 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
 import { createScheduleRun, getScheduleRunDetail } from '@/lib/ga-schedule'
 import { listClasses } from '@/lib/classes'
+import { useScheduleConfig } from '@/hooks/useScheduleConfig'
+import { slotDurationMinutes } from '@/lib/scheduleConfig'
 import {
     useAnalyzeConstraints,
     usePreflightSchedule,
@@ -201,6 +203,20 @@ export default function AutoScheduleWizard({
 
     const analyzeMutation = useAnalyzeConstraints()
     const preflightMutation = usePreflightSchedule()
+    const {
+        config: scheduleConfig,
+        slots: activeSlots,
+        gridStepMinutes,
+    } = useScheduleConfig()
+
+    const slotDurations = useMemo(() => {
+        const set = new Set<number>()
+        for (const sl of activeSlots) {
+            const d = slotDurationMinutes(sl)
+            if (d > 0) set.add(d)
+        }
+        return Array.from(set).sort((a, b) => a - b)
+    }, [activeSlots])
 
     const { data: sourceRun, isLoading: isLoadingSourceRun } = useQuery({
         queryKey: ['schedule-run', fromRunId],
@@ -312,6 +328,8 @@ export default function AutoScheduleWizard({
             classId: string
             className: string
             day?: string
+            startTime?: string | null
+            endTime?: string | null
             detail: string
         }> = []
         for (const pref of classPreferences) {
@@ -333,15 +351,20 @@ export default function AutoScheduleWizard({
             const clsName =
                 classNameById.get(u.class_id) ?? `Lớp #${u.class_id.slice(-6)}`
             const dayTxt = DAY_LABEL[u.day.toLowerCase()] ?? u.day
-            const slotsTxt = u.slots.length
-                ? `Ca ${u.slots.join(', ')}`
-                : 'Cả ngày'
+            const slotsTxt =
+                u.start_time && u.end_time
+                    ? `${u.start_time.slice(0, 5)}–${u.end_time.slice(0, 5)}`
+                    : u.slots && u.slots.length > 0
+                      ? `Ca ${u.slots.join(', ')}`
+                      : 'Cả ngày'
             rows.push({
-                key: `unavail-${u.class_id}-${u.day}`,
+                key: `unavail-${u.class_id}-${u.day}-${u.start_time ?? ''}-${u.end_time ?? ''}`,
                 kind: 'avoid',
                 classId: u.class_id,
                 className: clsName,
                 day: u.day,
+                startTime: u.start_time ?? null,
+                endTime: u.end_time ?? null,
                 detail: `${dayTxt} · ${slotsTxt}`,
             })
         }
@@ -453,7 +476,15 @@ export default function AutoScheduleWizard({
     const handleAnalyzeAI = () => {
         if (!aiPrompt.trim()) return
         analyzeMutation.mutate(
-            { natural_language_text: aiPrompt.trim() },
+            {
+                natural_language_text: aiPrompt.trim(),
+                current_class_preferences:
+                    classPreferences.length > 0 ? classPreferences : undefined,
+                current_class_unavailabilities:
+                    classUnavailabilities.length > 0
+                        ? classUnavailabilities
+                        : undefined,
+            },
             {
                 onSuccess: (res) => {
                     setAiResult(res)
@@ -475,10 +506,91 @@ export default function AutoScheduleWizard({
         if (!aiResult) return
         const appliedParts: string[] = []
 
+        const remPrefs = aiResult.remove_class_preferences ?? []
+        const remUnavails = aiResult.remove_class_unavailabilities ?? []
+
+        // 1. Apply removals FIRST so simultaneous add/replace stays consistent
+        if (remPrefs.length > 0) {
+            const remSet = new Set(remPrefs)
+            setClassPreferences((prev) =>
+                prev.filter((p) => !remSet.has(p.class_id))
+            )
+            appliedParts.push(`gỡ ${remPrefs.length} ưu tiên buổi học`)
+        }
+
+        const unavailRuleKey = (u: {
+            class_id: string
+            day: string
+            start_time?: string | null
+            end_time?: string | null
+        }) => {
+            const normDay = u.day.toLowerCase()
+            if (u.start_time && u.end_time) {
+                return `${u.class_id}::${normDay}::time::${u.start_time.slice(0, 5)}-${u.end_time.slice(0, 5)}`
+            }
+            return `${u.class_id}::${normDay}::slots`
+        }
+
+        if (remUnavails.length > 0) {
+            setClassUnavailabilities((prev) => {
+                const map = new Map<string, GAClassUnavailability>()
+                for (const u of prev) {
+                    const normDay = u.day.toLowerCase()
+                    const key = unavailRuleKey(u)
+                    map.set(key, {
+                        ...u,
+                        day: normDay,
+                        slots: u.slots
+                            ? Array.from(new Set(u.slots)).sort((a, b) => a - b)
+                            : null,
+                    })
+                }
+                for (const r of remUnavails) {
+                    const normDay = r.day.toLowerCase()
+                    if (r.start_time && r.end_time) {
+                        map.delete(unavailRuleKey(r))
+                        continue
+                    }
+                    const key = unavailRuleKey(r)
+                    const existing = map.get(key)
+                    if (!r.slots || r.slots.length === 0) {
+                        // Remove all rules for this class+day (both slot and time-range)
+                        for (const k of Array.from(map.keys())) {
+                            if (k.startsWith(`${r.class_id}::${normDay}::`)) {
+                                map.delete(k)
+                            }
+                        }
+                    } else if (
+                        existing &&
+                        existing.slots &&
+                        existing.slots.length > 0
+                    ) {
+                        const removeSlots = new Set(r.slots)
+                        const remaining = existing.slots.filter(
+                            (sl) => !removeSlots.has(sl)
+                        )
+                        if (remaining.length === 0) {
+                            map.delete(key)
+                        } else {
+                            existing.slots = remaining
+                        }
+                    } else if (existing) {
+                        map.delete(key)
+                    }
+                }
+                return Array.from(map.values())
+            })
+            appliedParts.push(`gỡ ${remUnavails.length} khung giờ tránh`)
+        }
+
+        // 2. Apply additions / updates
         if (aiResult.class_preferences?.length) {
+            const remSet = new Set(remPrefs)
             setClassPreferences((prev) => {
                 const map = new Map<string, GAClassPreference>()
-                for (const p of prev) map.set(p.class_id, p)
+                for (const p of prev) {
+                    if (!remSet.has(p.class_id)) map.set(p.class_id, p)
+                }
                 for (const p of aiResult.class_preferences ?? []) {
                     map.set(p.class_id, p)
                 }
@@ -493,20 +605,27 @@ export default function AutoScheduleWizard({
             setClassUnavailabilities((prev) => {
                 const map = new Map<string, GAClassUnavailability>()
                 for (const u of prev) {
-                    const key = `${u.class_id}::${u.day.toLowerCase()}`
+                    const key = unavailRuleKey(u)
                     map.set(key, {
                         ...u,
                         day: u.day.toLowerCase(),
-                        slots: Array.from(new Set(u.slots)).sort(
-                            (a, b) => a - b
-                        ),
+                        slots: u.slots
+                            ? Array.from(new Set(u.slots)).sort((a, b) => a - b)
+                            : null,
                     })
                 }
                 for (const u of aiResult.class_unavailabilities ?? []) {
                     const normDay = u.day.toLowerCase()
-                    const key = `${u.class_id}::${normDay}`
+                    const key = unavailRuleKey(u)
                     const existing = map.get(key)
-                    if (existing) {
+                    if (
+                        !(u.start_time && u.end_time) &&
+                        existing &&
+                        existing.slots &&
+                        existing.slots.length > 0 &&
+                        u.slots &&
+                        u.slots.length > 0
+                    ) {
                         existing.slots = Array.from(
                             new Set([...existing.slots, ...u.slots])
                         ).sort((a, b) => a - b)
@@ -514,9 +633,11 @@ export default function AutoScheduleWizard({
                         map.set(key, {
                             ...u,
                             day: normDay,
-                            slots: Array.from(new Set(u.slots)).sort(
-                                (a, b) => a - b
-                            ),
+                            slots: u.slots
+                                ? Array.from(new Set(u.slots)).sort(
+                                      (a, b) => a - b
+                                  )
+                                : null,
                         })
                     }
                 }
@@ -570,13 +691,25 @@ export default function AutoScheduleWizard({
         setAiApplied(false)
     }
 
-    const handleRemoveUnavailability = (classId: string, day: string) => {
+    const handleRemoveUnavailability = (
+        classId: string,
+        day: string,
+        startTime?: string | null,
+        endTime?: string | null
+    ) => {
         const normDay = day.toLowerCase()
         setClassUnavailabilities((prev) =>
-            prev.filter(
-                (u) =>
-                    !(u.class_id === classId && u.day.toLowerCase() === normDay)
-            )
+            prev.filter((u) => {
+                if (u.class_id !== classId || u.day.toLowerCase() !== normDay) {
+                    return true
+                }
+                if (startTime && endTime) {
+                    return !(
+                        u.start_time === startTime && u.end_time === endTime
+                    )
+                }
+                return Boolean(u.start_time && u.end_time)
+            })
         )
         setAiApplied(false)
     }
@@ -762,7 +895,7 @@ export default function AutoScheduleWizard({
                                             </h2>
                                             <InfoHint
                                                 ariaLabel="Giải thích chế độ khung giờ"
-                                                text="Ca cố định dùng 6 ca chuẩn 90 phút/ca. Linh hoạt cho phép xếp theo mốc 15 phút để khớp chính xác thời lượng riêng từng khóa."
+                                                text={`Ca cố định dùng ${activeSlots.length} ca mẫu (${slotDurations.join('/')} phút, mở cửa ${scheduleConfig.open_time}–${scheduleConfig.close_time}). Linh hoạt xếp theo bước lưới ${gridStepMinutes} phút để khớp đúng thời lượng từng lớp/khóa.`}
                                             />
                                         </div>
                                         <div className={s.compactControl}>
@@ -793,9 +926,97 @@ export default function AutoScheduleWizard({
                                     </div>
                                     <p className={s.sectionDesc}>
                                         {schedulingMode === 'fixed_slot'
-                                            ? 'Đang dùng 6 ca chuẩn 90 phút (Sáng: Ca 1–2, Chiều: Ca 3–4, Tối: Ca 5–6).'
-                                            : 'Đang dùng lưới linh hoạt theo bước 15 phút đúng thời lượng từng khóa học.'}
+                                            ? `Đang dùng ${activeSlots.length} ca mẫu (${slotDurations.join('/')} phút), khung giờ ${scheduleConfig.open_time}–${scheduleConfig.close_time}.`
+                                            : `Đang dùng lưới linh hoạt theo bước ${gridStepMinutes} phút, khớp thời lượng riêng từng lớp/khóa học.`}
                                     </p>
+                                    {(() => {
+                                        if (schedulingMode !== 'fixed_slot')
+                                            return null
+                                        const scoped =
+                                            classScope === 'all'
+                                                ? schedulableClasses
+                                                : schedulableClasses.filter(
+                                                      (c) =>
+                                                          selectedClassIds.includes(
+                                                              c.id
+                                                          )
+                                                  )
+                                        const mismatched = scoped.filter(
+                                            (c) => {
+                                                const eff =
+                                                    c.effectiveSessionDurationMinutes ??
+                                                    c.sessionDurationMinutes ??
+                                                    c.courseSessionDurationMinutes ??
+                                                    90
+                                                return !slotDurations.includes(
+                                                    eff
+                                                )
+                                            }
+                                        )
+                                        if (mismatched.length === 0) return null
+                                        const uniqueDurs = Array.from(
+                                            new Set(
+                                                mismatched.map(
+                                                    (c) =>
+                                                        c.effectiveSessionDurationMinutes ??
+                                                        c.sessionDurationMinutes ??
+                                                        c.courseSessionDurationMinutes ??
+                                                        90
+                                                )
+                                            )
+                                        ).sort((a, b) => a - b)
+                                        return (
+                                            <div
+                                                style={{
+                                                    marginTop: 10,
+                                                    padding: '10px 12px',
+                                                    borderRadius: 12,
+                                                    border: '1px solid rgba(186, 50, 79, 0.28)',
+                                                    background:
+                                                        'rgba(186, 50, 79, 0.08)',
+                                                    display: 'flex',
+                                                    alignItems: 'center',
+                                                    justifyContent:
+                                                        'space-between',
+                                                    gap: 10,
+                                                    flexWrap: 'wrap',
+                                                    fontSize: 12.5,
+                                                    color: 'var(--color-text-primary)',
+                                                }}
+                                            >
+                                                <span>
+                                                    Có {mismatched.length} lớp
+                                                    có thời lượng (
+                                                    {uniqueDurs.join(', ')}{' '}
+                                                    phút) chưa khớp ca mẫu hiện
+                                                    tại (
+                                                    {slotDurations.join(', ')}{' '}
+                                                    phút).
+                                                </span>
+                                                <button
+                                                    type="button"
+                                                    onClick={() =>
+                                                        setSchedulingMode(
+                                                            'flexible'
+                                                        )
+                                                    }
+                                                    style={{
+                                                        padding: '5px 12px',
+                                                        borderRadius: 999,
+                                                        border: '1px solid var(--color-brand-primary)',
+                                                        background:
+                                                            'var(--glass-subcard-bg)',
+                                                        color: 'var(--color-brand-primary)',
+                                                        fontWeight: 600,
+                                                        fontSize: 12,
+                                                        cursor: 'pointer',
+                                                    }}
+                                                >
+                                                    Chuyển sang Linh hoạt
+                                                </button>
+                                            </div>
+                                        )
+                                    })()}
                                 </div>
 
                                 <div className={s.insetCard}>
@@ -1112,6 +1333,36 @@ export default function AutoScheduleWizard({
                                                         khung giờ cần tránh
                                                     </span>
                                                 )}
+                                                {(aiResult
+                                                    .remove_class_preferences
+                                                    ?.length ?? 0) > 0 && (
+                                                    <span
+                                                        className={s.metaChip}
+                                                    >
+                                                        Gỡ{' '}
+                                                        {
+                                                            aiResult
+                                                                .remove_class_preferences!
+                                                                .length
+                                                        }{' '}
+                                                        ưu tiên buổi học
+                                                    </span>
+                                                )}
+                                                {(aiResult
+                                                    .remove_class_unavailabilities
+                                                    ?.length ?? 0) > 0 && (
+                                                    <span
+                                                        className={s.metaChip}
+                                                    >
+                                                        Gỡ{' '}
+                                                        {
+                                                            aiResult
+                                                                .remove_class_unavailabilities!
+                                                                .length
+                                                        }{' '}
+                                                        khung giờ tránh
+                                                    </span>
+                                                )}
                                             </div>
                                             {aiResult.warnings &&
                                                 aiResult.warnings.length >
@@ -1285,7 +1536,9 @@ export default function AutoScheduleWizard({
                                                                         : handleRemoveUnavailability(
                                                                               row.classId,
                                                                               row.day ??
-                                                                                  ''
+                                                                                  '',
+                                                                              row.startTime,
+                                                                              row.endTime
                                                                           )
                                                                 }
                                                             >
@@ -1660,8 +1913,8 @@ export default function AutoScheduleWizard({
                             <span className={s.summaryKey}>Khung giờ</span>
                             <span className={s.summaryVal}>
                                 {schedulingMode === 'fixed_slot'
-                                    ? 'Ca cố định (90 phút)'
-                                    : 'Linh hoạt (15 phút)'}
+                                    ? `Ca cố định (${slotDurations.join('/')} phút)`
+                                    : `Linh hoạt (${gridStepMinutes} phút)`}
                             </span>
                         </div>
                         <div className={s.summaryItem}>

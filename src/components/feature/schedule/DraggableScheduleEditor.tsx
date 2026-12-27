@@ -1,7 +1,9 @@
 import { useState, useMemo } from 'react'
 import s from './DraggableScheduleEditor.module.css'
 import type { SessionProposal } from '@/types/schedule.types'
-import { SYSTEM_TIME_SLOTS } from '@/types/schedule.types'
+import { useScheduleConfig } from '@/hooks/useScheduleConfig'
+import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import { inferSlotsFromTime } from './scheduleColors'
 import { format, addDays, startOfWeek, addWeeks } from 'date-fns'
 import { vi } from 'date-fns/locale'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
@@ -15,12 +17,6 @@ interface DraggableScheduleEditorProps {
     availableRooms?: Array<{ id: string; name: string }>
 }
 
-const TIME_SLOTS = SYSTEM_TIME_SLOTS.map((slot) => ({
-    id: slot.slot_number,
-    label: `Ca ${slot.slot_number}`,
-    time: `${slot.start_time.slice(0, 5)}-${slot.end_time.slice(0, 5)}`,
-}))
-
 const DAYS_OF_WEEK = 7
 
 export default function DraggableScheduleEditor({
@@ -31,6 +27,16 @@ export default function DraggableScheduleEditor({
     availableRooms = [],
 }: DraggableScheduleEditorProps) {
     const { alert } = useDialog()
+    const { slots: configuredSlots } = useScheduleConfig()
+    const TIME_SLOTS = useMemo(
+        () =>
+            configuredSlots.map((slot) => ({
+                id: slot.slot_number,
+                label: slot.label || `Ca ${slot.slot_number}`,
+                time: `${slot.start_time}-${slot.end_time}`,
+            })),
+        [configuredSlots]
+    )
     const [draggedSession, setDraggedSession] =
         useState<SessionProposal | null>(null)
     const [editingSession, setEditingSession] = useState<string | null>(null)
@@ -88,9 +94,20 @@ export default function DraggableScheduleEditor({
         }
     }
 
+    const resolveSessionSlots = (session: SessionProposal): number[] => {
+        if (session.time_slots && session.time_slots.length > 0) {
+            return session.time_slots
+        }
+        return inferSlotsFromTime(
+            session.start_time,
+            session.end_time,
+            configuredSlots
+        )
+    }
+
     // Generate unique key for session
     const getSessionKey = (session: SessionProposal) => {
-        return `${session.class_id}_${session.session_date}_${(session.time_slots || []).join('-')}`
+        return `${session.class_id}_${session.session_date}_${resolveSessionSlots(session).join('-')}_${session.start_time || ''}`
     }
 
     // Generate unique key for slot
@@ -103,7 +120,8 @@ export default function DraggableScheduleEditor({
         const dateStr = format(date, 'yyyy-MM-dd')
         return sessions.filter(
             (s) =>
-                s.session_date === dateStr && (s.time_slots || [])[0] === slotId
+                s.session_date === dateStr &&
+                resolveSessionSlots(s)[0] === slotId
         )
     }
 
@@ -112,8 +130,8 @@ export default function DraggableScheduleEditor({
         const dateStr = format(date, 'yyyy-MM-dd')
         return sessions.some((s) => {
             if (s.session_date !== dateStr) return false
-            const slots = s.time_slots || []
-            return slots.includes(slotId) && slots[0] !== slotId
+            const resolved = resolveSessionSlots(s)
+            return resolved.includes(slotId) && resolved[0] !== slotId
         })
     }
 
@@ -123,7 +141,7 @@ export default function DraggableScheduleEditor({
         const slotSessions = sessions.filter((s) => {
             return (
                 s.session_date === dateStr &&
-                (s.time_slots || []).includes(slotId)
+                resolveSessionSlots(s).includes(slotId)
             )
         })
 
@@ -161,29 +179,28 @@ export default function DraggableScheduleEditor({
         if (!draggedSession) return
 
         const targetDateStr = format(targetDate, 'yyyy-MM-dd')
-        const originalSlots = draggedSession.time_slots || [1]
-        const slotCount = originalSlots.length
+        const originalSlots = resolveSessionSlots(draggedSession)
+        const slotCount = Math.max(1, originalSlots.length)
 
+        const startIdx = configuredSlots.findIndex(
+            (s) => s.slot_number === targetSlot
+        )
         const maxSlot =
-            SYSTEM_TIME_SLOTS[SYSTEM_TIME_SLOTS.length - 1].slot_number
-        if (targetSlot + slotCount - 1 > maxSlot) {
+            configuredSlots[configuredSlots.length - 1]?.slot_number ?? 6
+        if (startIdx < 0 || startIdx + slotCount > configuredSlots.length) {
             alert(
                 `Không thể xếp ${slotCount} ca từ ca ${targetSlot} (vượt quá ca ${maxSlot})`
             )
             return
         }
 
-        const newTimeSlots = Array.from(
-            { length: slotCount },
-            (_, i) => targetSlot + i
-        ).filter((slot) => slot <= maxSlot)
-
-        const startSlot = SYSTEM_TIME_SLOTS.find(
-            (s) => s.slot_number === newTimeSlots[0]
+        const pickedSlots = configuredSlots.slice(
+            startIdx,
+            startIdx + slotCount
         )
-        const endSlot = SYSTEM_TIME_SLOTS.find(
-            (s) => s.slot_number === newTimeSlots[newTimeSlots.length - 1]
-        )
+        const newTimeSlots = pickedSlots.map((s) => s.slot_number)
+        const startSlot = pickedSlots[0]
+        const endSlot = pickedSlots[pickedSlots.length - 1]
 
         const updatedSessions = sessions.map((s) => {
             if (getSessionKey(s) === getSessionKey(draggedSession)) {
@@ -346,9 +363,10 @@ export default function DraggableScheduleEditor({
                                             getSessionKey(session)
                                         const isEditing =
                                             editingSession === sessionKey
-                                        const spanRows = (
-                                            session.time_slots || []
-                                        ).length
+                                        const spanRows = Math.max(
+                                            1,
+                                            resolveSessionSlots(session).length
+                                        )
 
                                         return (
                                             <div
@@ -380,34 +398,38 @@ export default function DraggableScheduleEditor({
                                                             s.sessionActions
                                                         }
                                                     >
-                                                        <button
-                                                            className={
-                                                                s.btnEdit
-                                                            }
-                                                            onClick={() =>
-                                                                setEditingSession(
-                                                                    isEditing
-                                                                        ? null
-                                                                        : sessionKey
-                                                                )
-                                                            }
-                                                            title="Chỉnh sửa"
-                                                        >
-                                                            ✏️
-                                                        </button>
-                                                        <button
-                                                            className={
-                                                                s.btnDelete
-                                                            }
-                                                            onClick={() =>
-                                                                handleDeleteSession(
-                                                                    session
-                                                                )
-                                                            }
-                                                            title="Xóa"
-                                                        >
-                                                            🗑️
-                                                        </button>
+                                                        <StyledTooltip content="Chỉnh sửa">
+                                                            <button
+                                                                className={
+                                                                    s.btnEdit
+                                                                }
+                                                                onClick={() =>
+                                                                    setEditingSession(
+                                                                        isEditing
+                                                                            ? null
+                                                                            : sessionKey
+                                                                    )
+                                                                }
+                                                                aria-label="Chỉnh sửa buổi học"
+                                                            >
+                                                                ✏️
+                                                            </button>
+                                                        </StyledTooltip>
+                                                        <StyledTooltip content="Xóa">
+                                                            <button
+                                                                className={
+                                                                    s.btnDelete
+                                                                }
+                                                                onClick={() =>
+                                                                    handleDeleteSession(
+                                                                        session
+                                                                    )
+                                                                }
+                                                                aria-label="Xóa buổi học"
+                                                            >
+                                                                🗑️
+                                                            </button>
+                                                        </StyledTooltip>
                                                     </div>
                                                 </div>
 

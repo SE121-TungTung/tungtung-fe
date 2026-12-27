@@ -11,6 +11,7 @@ import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import ProposalReviewModal, {
     type ProposalReviewTab,
 } from './ProposalReviewModal'
+import ScheduleRunParamsModal from './ScheduleRunParamsModal'
 import {
     ALGO_SHORT_LABEL,
     getRunStatusInfo,
@@ -59,9 +60,11 @@ export default function ScheduleRunsQueue({
     const cardMode = theme === 'dark' ? 'dark' : 'light'
 
     const [filter, setFilter] = useState<RunStatusFilter>('all')
+    const [isCompareMode, setIsCompareMode] = useState(false)
     const [compareIds, setCompareIds] = useState<string[]>([])
     const [reviewRunId, setReviewRunId] = useState<string | null>(null)
     const [reviewTab, setReviewTab] = useState<ProposalReviewTab>('calendar')
+    const [detailRunId, setDetailRunId] = useState<string | null>(null)
 
     const { data: runsData, isLoading } = useQuery({
         queryKey: ['schedule-runs', 'queue'],
@@ -90,6 +93,26 @@ export default function ScheduleRunsQueue({
         if (filter === 'all') return runs
         return runs.filter((r) => getRunStatusInfo(r).bucket === filter)
     }, [runs, filter])
+
+    const comparableCount = counts.ready + counts.applied
+
+    const toggleCompareSelection = (runId: string) => {
+        setCompareIds((prev) => {
+            if (prev.includes(runId)) {
+                return prev.filter((id) => id !== runId)
+            }
+            if (prev.length >= 2) return prev
+            const next = [...prev, runId]
+            if (next.length === 2) {
+                window.setTimeout(() => {
+                    setReviewTab('compare')
+                    setReviewRunId(next[0])
+                    setIsCompareMode(false)
+                }, 0)
+            }
+            return next
+        })
+    }
 
     return (
         <div className={s.pageShell}>
@@ -183,17 +206,25 @@ export default function ScheduleRunsQueue({
                     />
 
                     <div className={s.toolbarActions}>
-                        {compareIds.length >= 2 && (
-                            <ButtonPrimary
-                                size="sm"
-                                variant="outline"
-                                onClick={() => {
-                                    setReviewTab('compare')
-                                    setReviewRunId(compareIds[0])
-                                }}
+                        {!isCompareMode && (
+                            <StyledTooltip
+                                content="Cần ít nhất 2 lần chạy hoàn tất để so sánh"
+                                disabled={comparableCount >= 2}
                             >
-                                So sánh ({compareIds.length})
-                            </ButtonPrimary>
+                                <span>
+                                    <ButtonPrimary
+                                        size="sm"
+                                        variant="outline"
+                                        disabled={comparableCount < 2}
+                                        onClick={() => {
+                                            setCompareIds([])
+                                            setIsCompareMode(true)
+                                        }}
+                                    >
+                                        So sánh phương án
+                                    </ButtonPrimary>
+                                </span>
+                            </StyledTooltip>
                         )}
                         <ButtonGhost
                             onClick={() =>
@@ -206,6 +237,27 @@ export default function ScheduleRunsQueue({
                         </ButtonGhost>
                     </div>
                 </div>
+
+                {isCompareMode && (
+                    <div className={s.compareBanner} role="status">
+                        <div className={s.compareBannerLeft}>
+                            <span className={s.compareBannerTitle}>
+                                Chọn 2 phương án đã hoàn tất để so sánh
+                            </span>
+                            <span className={s.compareCountPill}>
+                                {compareIds.length} / 2 đã chọn
+                            </span>
+                        </div>
+                        <ButtonGhost
+                            onClick={() => {
+                                setIsCompareMode(false)
+                                setCompareIds([])
+                            }}
+                        >
+                            Hủy
+                        </ButtonGhost>
+                    </div>
+                )}
 
                 <div className={s.listSurface}>
                     {isLoading ? (
@@ -256,35 +308,17 @@ export default function ScheduleRunsQueue({
                         </div>
                     ) : (
                         <div className={s.listScrollInner}>
-                            <div className={s.listHeader}>
-                                <StyledTooltip content="Chọn từ 2 lần chạy đã hoàn tất để so sánh">
+                            <div
+                                className={`${s.listHeader} ${isCompareMode ? s.listHeaderCompare : ''}`}
+                            >
+                                {isCompareMode && (
                                     <span
-                                        style={{
-                                            display: 'inline-flex',
-                                            alignItems: 'center',
-                                            justifyContent: 'center',
-                                            cursor: 'help',
-                                        }}
-                                        aria-label="Chọn so sánh"
+                                        style={{ textAlign: 'center' }}
+                                        aria-hidden="true"
                                     >
-                                        <svg
-                                            width="14"
-                                            height="14"
-                                            viewBox="0 0 24 24"
-                                            fill="none"
-                                            stroke="currentColor"
-                                            strokeWidth="2"
-                                            strokeLinecap="round"
-                                            strokeLinejoin="round"
-                                            aria-hidden="true"
-                                        >
-                                            <path d="M16 3h5v5" />
-                                            <path d="M8 21H3v-5" />
-                                            <path d="M21 3l-7 7" />
-                                            <path d="M3 21l7-7" />
-                                        </svg>
+                                        Chọn
                                     </span>
-                                </StyledTooltip>
+                                )}
                                 <span>Trạng thái</span>
                                 <span>Phương án</span>
                                 <span>Kỳ lập lịch</span>
@@ -300,6 +334,7 @@ export default function ScheduleRunsQueue({
                                 const isRunning = info.tone === 'running'
                                 const isApplied = info.tone === 'applied'
                                 const isFailed = info.bucket === 'failed'
+                                const isComparable = !isRunning && !isFailed
                                 const isChecked = compareIds.includes(
                                     run.run_id
                                 )
@@ -312,38 +347,68 @@ export default function ScheduleRunsQueue({
                                 return (
                                     <div
                                         key={run.run_id}
-                                        className={`${s.runRow} ${isHighlighted ? s.runRowHighlight : ''}`}
+                                        className={`${s.runRow} ${isCompareMode ? s.runRowCompare : s.runRowClickable} ${isCompareMode && !isComparable ? s.runRowDisabled : ''} ${isCompareMode && isComparable ? s.runRowSelectable : ''} ${isChecked && isCompareMode ? s.runRowSelected : ''} ${isHighlighted ? s.runRowHighlight : ''}`}
+                                        tabIndex={
+                                            isCompareMode && !isComparable
+                                                ? -1
+                                                : 0
+                                        }
+                                        role="button"
+                                        aria-label={
+                                            isCompareMode
+                                                ? `Chọn so sánh lần chạy #${shortId}`
+                                                : `Xem chi tiết tham số lần chạy #${shortId}`
+                                        }
+                                        onClick={() => {
+                                            if (isCompareMode) {
+                                                if (isComparable) {
+                                                    toggleCompareSelection(
+                                                        run.run_id
+                                                    )
+                                                }
+                                                return
+                                            }
+                                            setDetailRunId(run.run_id)
+                                        }}
+                                        onKeyDown={(e) => {
+                                            if (
+                                                e.key !== 'Enter' &&
+                                                e.key !== ' '
+                                            ) {
+                                                return
+                                            }
+                                            e.preventDefault()
+                                            if (isCompareMode) {
+                                                if (isComparable) {
+                                                    toggleCompareSelection(
+                                                        run.run_id
+                                                    )
+                                                }
+                                                return
+                                            }
+                                            setDetailRunId(run.run_id)
+                                        }}
                                     >
-                                        <div className={s.checkCell}>
-                                            <input
-                                                type="checkbox"
-                                                checked={isChecked}
-                                                disabled={isRunning || isFailed}
-                                                aria-label={`Chọn so sánh ${run.run_id}`}
-                                                onChange={(e) => {
-                                                    if (e.target.checked) {
-                                                        setCompareIds((prev) =>
-                                                            prev.includes(
-                                                                run.run_id
-                                                            )
-                                                                ? prev
-                                                                : [
-                                                                      ...prev,
-                                                                      run.run_id,
-                                                                  ]
-                                                        )
-                                                    } else {
-                                                        setCompareIds((prev) =>
-                                                            prev.filter(
-                                                                (id) =>
-                                                                    id !==
-                                                                    run.run_id
-                                                            )
+                                        {isCompareMode && (
+                                            <div
+                                                className={s.checkCell}
+                                                onClick={(e) =>
+                                                    e.stopPropagation()
+                                                }
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={isChecked}
+                                                    disabled={!isComparable}
+                                                    aria-label={`Chọn so sánh ${run.run_id}`}
+                                                    onChange={() =>
+                                                        toggleCompareSelection(
+                                                            run.run_id
                                                         )
                                                     }
-                                                }}
-                                            />
-                                        </div>
+                                                />
+                                            </div>
+                                        )}
 
                                         <div className={s.statusCell}>
                                             <StyledTooltip
@@ -433,7 +498,13 @@ export default function ScheduleRunsQueue({
                                             </span>
                                         </div>
 
-                                        <div className={s.actionCell}>
+                                        <div
+                                            className={s.actionCell}
+                                            onClick={(e) => e.stopPropagation()}
+                                            onKeyDown={(e) =>
+                                                e.stopPropagation()
+                                            }
+                                        >
                                             {isApplied ? (
                                                 <ButtonGhost
                                                     onClick={() => {
@@ -483,6 +554,25 @@ export default function ScheduleRunsQueue({
                     )}
                 </div>
             </section>
+
+            <ScheduleRunParamsModal
+                isOpen={Boolean(detailRunId)}
+                runId={detailRunId}
+                onClose={() => setDetailRunId(null)}
+                onOpenReview={(id) => {
+                    setDetailRunId(null)
+                    setReviewTab('calendar')
+                    setReviewRunId(id)
+                }}
+                onRetryRun={
+                    onRetryRun
+                        ? (id) => {
+                              setDetailRunId(null)
+                              onRetryRun(id)
+                          }
+                        : undefined
+                }
+            />
 
             <ProposalReviewModal
                 isOpen={Boolean(reviewRunId)}

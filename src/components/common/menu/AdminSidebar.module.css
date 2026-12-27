@@ -483,7 +483,7 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
-    padding: 0 24px;
+    padding: 0 clamp(20px, 3vw, 36px);
     background: var(--glass-panel-bg);
     border-bottom: 1px solid var(--glass-panel-border);
     box-shadow: 0 2px 12px -4px rgba(14, 52, 72, 0.06);
@@ -718,6 +718,12 @@
 
     .userTrigger {
         padding: 2px;
+    }
+}
+
+@media (max-width: 768px) {
+    .topbar {
+        padding: 0 14px;
     }
 }
 
