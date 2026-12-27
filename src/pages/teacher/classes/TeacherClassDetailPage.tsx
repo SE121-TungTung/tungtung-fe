@@ -341,6 +341,9 @@ export default function TeacherClassDetailPage() {
                 res?.qr_expires_at ||
                 res?.data?.expires_at
 
+            const qrSvgDataUri = rawData?.qr_svg_data_uri ?? null
+            const sessionStatus = rawData?.session_status
+
             queryClient.setQueryData<any[]>(['my-classes'], (oldClasses) => {
                 if (!oldClasses) return oldClasses
                 return oldClasses.map((c: any) => {
@@ -353,6 +356,9 @@ export default function TeacherClassDetailPage() {
                                 ...sess,
                                 qr_token: qrToken,
                                 qr_expires_at: qrExpires,
+                                ...(sessionStatus
+                                    ? { status: sessionStatus }
+                                    : {}),
                             }
                         }),
                     }
@@ -360,12 +366,14 @@ export default function TeacherClassDetailPage() {
             })
 
             queryClient.invalidateQueries({ queryKey: ['my-classes'] })
+            queryClient.invalidateQueries({ queryKey: ['teacher-schedule'] })
             alert('Đã tạo mã QR điểm danh thành công!', 'Thành công')
 
             setSelectedSessionForQr({
                 id: sessionId,
                 qr_token: qrToken,
                 qr_expires_at: qrExpires,
+                qr_svg_data_uri: qrSvgDataUri,
             })
         },
         onError: (err: any) => {

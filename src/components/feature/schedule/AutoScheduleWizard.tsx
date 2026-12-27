@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
-import { createScheduleRun } from '@/lib/ga-schedule'
+import { createScheduleRun, getScheduleRunDetail } from '@/lib/ga-schedule'
 import { listClasses } from '@/lib/classes'
 import {
     useAnalyzeConstraints,
@@ -14,6 +14,7 @@ import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import InfoHint from '@/components/common/tooltip/InfoHint'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
+import TeacherUnavailabilityModal from './TeacherUnavailabilityModal'
 import { ALGO_SHORT_LABEL } from './scheduleColors'
 import type {
     AIAnalyzeResponse,
@@ -74,34 +75,50 @@ const PRIORITY_FIELDS: Array<{
     {
         key: 'consec',
         label: 'Hạn chế dạy liên tiếp',
-        hint: 'Tránh xếp một giáo viên dạy quá nhiều ca liền kề không có giờ nghỉ (mã kỹ thuật: w_consec).',
+        hint: 'Tránh xếp một giáo viên dạy quá nhiều ca liền kề không có giờ nghỉ.',
     },
     {
         key: 'compact',
         label: 'Gom lịch gọn trong tuần',
-        hint: 'Giảm khoảng trống giữa các ca học của cùng giáo viên và cùng lớp trong ngày (mã kỹ thuật: w_compact).',
+        hint: 'Giảm khoảng trống giữa các ca học của cùng giáo viên và cùng lớp trong ngày.',
     },
     {
         key: 'pref',
         label: 'Ưu tiên khung giờ mong muốn',
-        hint: 'Tôn trọng buổi học ưa thích (Sáng / Chiều / Tối) của từng lớp và giáo viên (mã kỹ thuật: w_pref).',
+        hint: 'Tôn trọng buổi học ưa thích (Sáng / Chiều / Tối) của từng lớp và giáo viên.',
     },
     {
         key: 'cap',
         label: 'Khớp sĩ số với phòng học',
-        hint: 'Tránh xếp lớp ít học viên vào phòng quá lớn để tiết kiệm tài nguyên (mã kỹ thuật: w_cap).',
+        hint: 'Tránh xếp lớp ít học viên vào phòng quá lớn để tiết kiệm tài nguyên.',
     },
     {
         key: 'stab',
         label: 'Giữ ổn định so với lịch cũ',
-        hint: 'Hạn chế thay đổi giờ/phòng của các buổi đã tồn tại khi xếp lại lịch (mã kỹ thuật: w_stab).',
+        hint: 'Hạn chế thay đổi giờ/phòng của các buổi đã tồn tại khi xếp lại lịch.',
     },
     {
         key: 'load',
         label: 'Cân bằng giờ dạy giữa GV',
-        hint: 'Phân bổ đều tổng số buổi dạy giữa các giáo viên đủ chuyên môn (mã kỹ thuật: w_load).',
+        hint: 'Phân bổ đều tổng số buổi dạy giữa các giáo viên đủ chuyên môn.',
     },
 ]
+
+const PERIOD_LABEL: Record<string, string> = {
+    morning: 'Buổi sáng',
+    afternoon: 'Buổi chiều',
+    evening: 'Buổi tối',
+}
+
+const DAY_LABEL: Record<string, string> = {
+    monday: 'Thứ 2',
+    tuesday: 'Thứ 3',
+    wednesday: 'Thứ 4',
+    thursday: 'Thứ 5',
+    friday: 'Thứ 6',
+    saturday: 'Thứ 7',
+    sunday: 'Chủ nhật',
+}
 
 function toDateInputValue(value: Date): string {
     const localDate = new Date(
@@ -117,11 +134,13 @@ function addDaysIso(baseIso: string, days: number): string {
 }
 
 export interface AutoScheduleWizardProps {
+    fromRunId?: string | null
     onCancel: () => void
     onSubmitted: (runId: string) => void
 }
 
 export default function AutoScheduleWizard({
+    fromRunId = null,
     onCancel,
     onSubmitted,
 }: AutoScheduleWizardProps) {
@@ -130,6 +149,7 @@ export default function AutoScheduleWizard({
     const theme = useUIStore((st) => st.theme)
     const cardMode = theme === 'dark' ? 'dark' : 'light'
     const reduceMotion = useReducedMotion()
+    const prefilledRunIdRef = useRef<string | null>(null)
 
     const [step, setStep] = useState<ConfigStep>(1)
     const [startDate, setStartDate] = useState(() =>
@@ -150,12 +170,19 @@ export default function AutoScheduleWizard({
     // Step 2
     const [aiPrompt, setAiPrompt] = useState('')
     const [aiResult, setAiResult] = useState<AIAnalyzeResponse | null>(null)
+    const [aiApplied, setAiApplied] = useState(false)
+    const [toastMessage, setToastMessage] = useState<string | null>(null)
+    const [isUnavailModalOpen, setIsUnavailModalOpen] = useState(false)
     const [classPreferences, setClassPreferences] = useState<
         GAClassPreference[]
     >([])
     const [classUnavailabilities, setClassUnavailabilities] = useState<
         GAClassUnavailability[]
     >([])
+    const [constraintSearch, setConstraintSearch] = useState('')
+    const [constraintKind, setConstraintKind] = useState<
+        'all' | 'pref' | 'avoid'
+    >('all')
     const [weights, setWeights] = useState({
         consec: 10,
         compact: 8,
@@ -175,6 +202,85 @@ export default function AutoScheduleWizard({
     const analyzeMutation = useAnalyzeConstraints()
     const preflightMutation = usePreflightSchedule()
 
+    const { data: sourceRun, isLoading: isLoadingSourceRun } = useQuery({
+        queryKey: ['schedule-run', fromRunId],
+        queryFn: () => getScheduleRunDetail(fromRunId!),
+        enabled: Boolean(fromRunId),
+    })
+
+    useEffect(() => {
+        if (!fromRunId || !sourceRun) return
+        if (prefilledRunIdRef.current === fromRunId) return
+        prefilledRunIdRef.current = fromRunId
+
+        const cfg = (sourceRun.config ?? {}) as Record<string, unknown>
+
+        if (sourceRun.start_date) setStartDate(sourceRun.start_date)
+        if (sourceRun.end_date) setEndDate(sourceRun.end_date)
+
+        const rawMode = cfg.scheduling_mode
+        setSchedulingMode(rawMode === 'flexible' ? 'flexible' : 'fixed_slot')
+
+        if (
+            Array.isArray(sourceRun.class_ids) &&
+            sourceRun.class_ids.length > 0
+        ) {
+            setClassScope('selected')
+            setSelectedClassIds(sourceRun.class_ids.map(String))
+        } else {
+            setClassScope('all')
+            setSelectedClassIds([])
+        }
+
+        const pickFinite = (val: unknown, fallback: number): number =>
+            typeof val === 'number' && Number.isFinite(val) ? val : fallback
+
+        setWeights({
+            consec: pickFinite(cfg.w_consec, 10),
+            compact: pickFinite(cfg.w_compact, 8),
+            pref: pickFinite(cfg.w_pref, 5),
+            cap: pickFinite(cfg.w_cap, 3),
+            stab: pickFinite(cfg.w_stab, 0),
+            load: pickFinite(cfg.w_load, 0),
+        })
+
+        if (Array.isArray(cfg.class_preferences)) {
+            setClassPreferences(cfg.class_preferences as GAClassPreference[])
+        }
+        if (Array.isArray(cfg.class_unavailabilities)) {
+            setClassUnavailabilities(
+                cfg.class_unavailabilities as GAClassUnavailability[]
+            )
+        }
+
+        const rawAlgo =
+            (typeof sourceRun.algorithm_type === 'string' &&
+                sourceRun.algorithm_type) ||
+            (typeof cfg.algorithm_type === 'string' && cfg.algorithm_type) ||
+            'HYBRID_SEL'
+        const normalizedAlgo: AlgorithmType =
+            rawAlgo === 'HYBRID_SEL' ||
+            rawAlgo === 'HYBRID_SEQ' ||
+            rawAlgo === 'CP_SAT' ||
+            rawAlgo === 'GA'
+                ? rawAlgo
+                : rawAlgo === 'HYBRID'
+                  ? 'HYBRID_SEQ'
+                  : 'HYBRID_SEL'
+        setAlgorithmType(normalizedAlgo)
+
+        const rawLimit = cfg.time_limit_seconds
+        if (
+            typeof rawLimit === 'number' &&
+            Number.isFinite(rawLimit) &&
+            rawLimit > 0
+        ) {
+            setTimeLimitSeconds(
+                Math.min(600, Math.max(10, Math.round(rawLimit)))
+            )
+        }
+    }, [fromRunId, sourceRun])
+
     const { data: classesData, isLoading: isLoadingClasses } = useQuery({
         queryKey: ['schedule-run-class-options'],
         queryFn: () => listClasses({ limit: 200 }),
@@ -193,6 +299,75 @@ export default function AutoScheduleWizard({
             ),
         [classesData?.items]
     )
+
+    const classNameById = useMemo(
+        () => new Map(schedulableClasses.map((c) => [c.id, c.name])),
+        [schedulableClasses]
+    )
+
+    const appliedConstraintRows = useMemo(() => {
+        const rows: Array<{
+            key: string
+            kind: 'pref' | 'avoid'
+            classId: string
+            className: string
+            day?: string
+            detail: string
+        }> = []
+        for (const pref of classPreferences) {
+            const clsName =
+                classNameById.get(pref.class_id) ??
+                `Lớp #${pref.class_id.slice(-6)}`
+            const periodTxt =
+                PERIOD_LABEL[pref.preferred_time_period] ??
+                pref.preferred_time_period
+            rows.push({
+                key: `pref-${pref.class_id}`,
+                kind: 'pref',
+                classId: pref.class_id,
+                className: clsName,
+                detail: periodTxt,
+            })
+        }
+        for (const u of classUnavailabilities) {
+            const clsName =
+                classNameById.get(u.class_id) ?? `Lớp #${u.class_id.slice(-6)}`
+            const dayTxt = DAY_LABEL[u.day.toLowerCase()] ?? u.day
+            const slotsTxt = u.slots.length
+                ? `Ca ${u.slots.join(', ')}`
+                : 'Cả ngày'
+            rows.push({
+                key: `unavail-${u.class_id}-${u.day}`,
+                kind: 'avoid',
+                classId: u.class_id,
+                className: clsName,
+                day: u.day,
+                detail: `${dayTxt} · ${slotsTxt}`,
+            })
+        }
+        const needle = constraintSearch.trim().toLocaleLowerCase('vi')
+        return rows.filter((row) => {
+            if (constraintKind !== 'all' && row.kind !== constraintKind) {
+                return false
+            }
+            if (!needle) return true
+            return `${row.className} ${row.detail}`
+                .toLocaleLowerCase('vi')
+                .includes(needle)
+        })
+    }, [
+        classPreferences,
+        classUnavailabilities,
+        classNameById,
+        constraintKind,
+        constraintSearch,
+    ])
+
+    useEffect(() => {
+        if (!toastMessage) return
+        const timer = window.setTimeout(() => setToastMessage(null), 4500)
+        return () => window.clearTimeout(timer)
+    }, [toastMessage])
 
     const visibleClasses = useMemo(() => {
         const needle = classSearch.trim().toLocaleLowerCase('vi')
@@ -280,7 +455,10 @@ export default function AutoScheduleWizard({
         analyzeMutation.mutate(
             { natural_language_text: aiPrompt.trim() },
             {
-                onSuccess: (res) => setAiResult(res),
+                onSuccess: (res) => {
+                    setAiResult(res)
+                    setAiApplied(false)
+                },
                 onError: (err: unknown) => {
                     alert(
                         err instanceof Error
@@ -295,24 +473,119 @@ export default function AutoScheduleWizard({
 
     const handleApplyAI = () => {
         if (!aiResult) return
+        const appliedParts: string[] = []
+
         if (aiResult.class_preferences?.length) {
-            setClassPreferences(aiResult.class_preferences)
+            setClassPreferences((prev) => {
+                const map = new Map<string, GAClassPreference>()
+                for (const p of prev) map.set(p.class_id, p)
+                for (const p of aiResult.class_preferences ?? []) {
+                    map.set(p.class_id, p)
+                }
+                return Array.from(map.values())
+            })
+            appliedParts.push(
+                `${aiResult.class_preferences.length} ưu tiên buổi học`
+            )
         }
+
         if (aiResult.class_unavailabilities?.length) {
-            setClassUnavailabilities(aiResult.class_unavailabilities)
+            setClassUnavailabilities((prev) => {
+                const map = new Map<string, GAClassUnavailability>()
+                for (const u of prev) {
+                    const key = `${u.class_id}::${u.day.toLowerCase()}`
+                    map.set(key, {
+                        ...u,
+                        day: u.day.toLowerCase(),
+                        slots: Array.from(new Set(u.slots)).sort(
+                            (a, b) => a - b
+                        ),
+                    })
+                }
+                for (const u of aiResult.class_unavailabilities ?? []) {
+                    const normDay = u.day.toLowerCase()
+                    const key = `${u.class_id}::${normDay}`
+                    const existing = map.get(key)
+                    if (existing) {
+                        existing.slots = Array.from(
+                            new Set([...existing.slots, ...u.slots])
+                        ).sort((a, b) => a - b)
+                    } else {
+                        map.set(key, {
+                            ...u,
+                            day: normDay,
+                            slots: Array.from(new Set(u.slots)).sort(
+                                (a, b) => a - b
+                            ),
+                        })
+                    }
+                }
+                return Array.from(map.values())
+            })
+            appliedParts.push(
+                `${aiResult.class_unavailabilities.length} khung giờ tránh`
+            )
         }
+
         if (aiResult.scheduling_mode) {
             setSchedulingMode(aiResult.scheduling_mode)
+            appliedParts.push(
+                aiResult.scheduling_mode === 'flexible'
+                    ? 'khung giờ Linh hoạt'
+                    : 'khung giờ Ca cố định'
+            )
         }
-        setWeights((prev) => ({
-            ...prev,
-            stab: aiResult.w_stab ?? prev.stab,
-            load: aiResult.w_load ?? prev.load,
-            consec: aiResult.penalties_override?.w_consec ?? prev.consec,
-            compact: aiResult.penalties_override?.w_compact ?? prev.compact,
-            pref: aiResult.penalties_override?.w_pref ?? prev.pref,
-            cap: aiResult.penalties_override?.w_cap ?? prev.cap,
-        }))
+
+        const hasWeightOverride =
+            aiResult.w_stab != null ||
+            aiResult.w_load != null ||
+            (aiResult.penalties_override &&
+                Object.keys(aiResult.penalties_override).length > 0)
+
+        if (hasWeightOverride) {
+            setWeights((prev) => ({
+                ...prev,
+                stab: aiResult.w_stab ?? prev.stab,
+                load: aiResult.w_load ?? prev.load,
+                consec: aiResult.penalties_override?.w_consec ?? prev.consec,
+                compact: aiResult.penalties_override?.w_compact ?? prev.compact,
+                pref: aiResult.penalties_override?.w_pref ?? prev.pref,
+                cap: aiResult.penalties_override?.w_cap ?? prev.cap,
+            }))
+            appliedParts.push('trọng số ưu tiên')
+        }
+
+        setAiApplied(true)
+        setToastMessage(
+            appliedParts.length > 0
+                ? `Đã áp dụng gợi ý AI: ${appliedParts.join(', ')}.`
+                : 'Gợi ý AI không có thêm ràng buộc mới để áp dụng.'
+        )
+    }
+
+    const handleRemovePreference = (classId: string) => {
+        setClassPreferences((prev) =>
+            prev.filter((p) => p.class_id !== classId)
+        )
+        setAiApplied(false)
+    }
+
+    const handleRemoveUnavailability = (classId: string, day: string) => {
+        const normDay = day.toLowerCase()
+        setClassUnavailabilities((prev) =>
+            prev.filter(
+                (u) =>
+                    !(u.class_id === classId && u.day.toLowerCase() === normDay)
+            )
+        )
+        setAiApplied(false)
+    }
+
+    const handleClearAllConstraints = () => {
+        setClassPreferences([])
+        setClassUnavailabilities([])
+        setAiApplied(false)
+        setToastMessage('Đã xóa toàn bộ ràng buộc bổ sung.')
     }
 
     const preflightBlocked = preflightResult !== null && !preflightResult.valid
@@ -351,16 +624,36 @@ export default function AutoScheduleWizard({
                         Hàng đợi xếp lịch
                     </button>
                     <h1 className={s.pageTitle}>Tạo lần chạy xếp lịch mới</h1>
-                    <p className={s.pageSubtitle}>
-                        Hoàn tất 3 bước rồi gửi chạy nền — bạn sẽ được đưa về
-                        hàng đợi để theo dõi tiến trình.
-                    </p>
                 </div>
             </header>
 
             <div className={s.wizardGrid}>
                 {/* Left Glass Pane: 3-Step Wizard */}
                 <section className={s.glassPane} aria-label="Cấu hình 3 bước">
+                    {fromRunId && (
+                        <div className={s.retryBanner} role="status">
+                            {isLoadingSourceRun ? (
+                                <span className={s.retryBannerText}>
+                                    Đang tải tham số từ lần chạy trước...
+                                </span>
+                            ) : sourceRun ? (
+                                <>
+                                    <span className={s.retryBannerTitle}>
+                                        Chạy lại từ lần #
+                                        {sourceRun.run_id.slice(-6)} — đã điền
+                                        sẵn tham số trước đó để bạn kiểm tra
+                                        hoặc điều chỉnh.
+                                    </span>
+                                    {sourceRun.error_message && (
+                                        <span className={s.retryBannerReason}>
+                                            Lý do lần trước không thành công:{' '}
+                                            {sourceRun.error_message}
+                                        </span>
+                                    )}
+                                </>
+                            ) : null}
+                        </div>
+                    )}
                     <nav className={s.stepper} aria-label="Các bước cấu hình">
                         {STEPS.map((st) => {
                             const isActive = step === st.id
@@ -675,13 +968,62 @@ export default function AutoScheduleWizard({
                                                 text="Gõ mong muốn tự nhiên như lịch ưu tiên buổi sáng, tránh chiều Thứ 4... AI sẽ tự chuyển thành cấu hình xếp lịch cho bạn kiểm tra lại."
                                             />
                                         </div>
-                                        <span className={s.metaChip}>
-                                            {teacherUnavailData?.meta?.total ??
-                                                teacherUnavailData?.data
-                                                    ?.length ??
-                                                0}{' '}
-                                            lịch bận GV đã ghi nhận
-                                        </span>
+                                        <button
+                                            type="button"
+                                            className={s.metaChipBtn}
+                                            onClick={() =>
+                                                setIsUnavailModalOpen(true)
+                                            }
+                                        >
+                                            <svg
+                                                width="13"
+                                                height="13"
+                                                viewBox="0 0 24 24"
+                                                fill="none"
+                                                stroke="currentColor"
+                                                strokeWidth="2"
+                                                strokeLinecap="round"
+                                                strokeLinejoin="round"
+                                                aria-hidden="true"
+                                            >
+                                                <rect
+                                                    x="3"
+                                                    y="4"
+                                                    width="18"
+                                                    height="18"
+                                                    rx="2"
+                                                />
+                                                <line
+                                                    x1="16"
+                                                    y1="2"
+                                                    x2="16"
+                                                    y2="6"
+                                                />
+                                                <line
+                                                    x1="8"
+                                                    y1="2"
+                                                    x2="8"
+                                                    y2="6"
+                                                />
+                                                <line
+                                                    x1="3"
+                                                    y1="10"
+                                                    x2="21"
+                                                    y2="10"
+                                                />
+                                            </svg>
+                                            <span>
+                                                {teacherUnavailData?.meta
+                                                    ?.total ??
+                                                    teacherUnavailData?.data
+                                                        ?.length ??
+                                                    0}{' '}
+                                                lịch bận GV đã ghi nhận
+                                            </span>
+                                            <span className={s.metaChipLink}>
+                                                Xem
+                                            </span>
+                                        </button>
                                     </div>
                                     <textarea
                                         className={s.textarea}
@@ -784,23 +1126,178 @@ export default function AutoScheduleWizard({
                                                         )}
                                                     </ul>
                                                 )}
-                                            <div
-                                                style={{
-                                                    display: 'flex',
-                                                    justifyContent: 'flex-end',
-                                                }}
-                                            >
+                                            <div className={s.aiApplyRow}>
+                                                {aiApplied && (
+                                                    <span
+                                                        className={
+                                                            s.appliedBadge
+                                                        }
+                                                    >
+                                                        Đã đồng bộ vào cấu hình
+                                                    </span>
+                                                )}
                                                 <ButtonPrimary
                                                     size="sm"
                                                     variant="outline"
                                                     onClick={handleApplyAI}
                                                 >
-                                                    Áp dụng gợi ý
+                                                    {aiApplied
+                                                        ? 'Đã áp dụng gợi ý ✓'
+                                                        : 'Áp dụng gợi ý'}
                                                 </ButtonPrimary>
                                             </div>
                                         </div>
                                     )}
                                 </div>
+
+                                {(classPreferences.length > 0 ||
+                                    classUnavailabilities.length > 0) && (
+                                    <div className={s.insetCard}>
+                                        <div className={s.inlineHeading}>
+                                            <div className={s.titleWithHint}>
+                                                <h3 className={s.sectionTitle}>
+                                                    Ràng buộc bổ sung đang áp
+                                                    dụng
+                                                </h3>
+                                                <span className={s.metaChip}>
+                                                    {classPreferences.length +
+                                                        classUnavailabilities.length}{' '}
+                                                    mục
+                                                </span>
+                                            </div>
+                                            <ButtonGhost
+                                                onClick={
+                                                    handleClearAllConstraints
+                                                }
+                                            >
+                                                Xóa tất cả
+                                            </ButtonGhost>
+                                        </div>
+
+                                        <div className={s.constraintFilterBar}>
+                                            <input
+                                                type="search"
+                                                className={
+                                                    s.constraintSearchInput
+                                                }
+                                                placeholder="Tìm theo tên lớp hoặc khung giờ..."
+                                                value={constraintSearch}
+                                                onChange={(e) =>
+                                                    setConstraintSearch(
+                                                        e.target.value
+                                                    )
+                                                }
+                                            />
+                                            <SegmentedControl
+                                                mode={cardMode}
+                                                variant="glass"
+                                                size="xs"
+                                                value={constraintKind}
+                                                onChange={(val) =>
+                                                    setConstraintKind(
+                                                        val as
+                                                            | 'all'
+                                                            | 'pref'
+                                                            | 'avoid'
+                                                    )
+                                                }
+                                                items={[
+                                                    {
+                                                        label: 'Tất cả',
+                                                        value: 'all',
+                                                    },
+                                                    {
+                                                        label: `Ưu tiên (${classPreferences.length})`,
+                                                        value: 'pref',
+                                                    },
+                                                    {
+                                                        label: `Cần tránh (${classUnavailabilities.length})`,
+                                                        value: 'avoid',
+                                                    },
+                                                ]}
+                                            />
+                                        </div>
+
+                                        <div className={s.constraintScrollList}>
+                                            {appliedConstraintRows.length ===
+                                            0 ? (
+                                                <p
+                                                    className={
+                                                        s.constraintEmpty
+                                                    }
+                                                >
+                                                    Không có ràng buộc khớp bộ
+                                                    lọc.
+                                                </p>
+                                            ) : (
+                                                appliedConstraintRows.map(
+                                                    (row) => (
+                                                        <div
+                                                            key={row.key}
+                                                            className={
+                                                                s.constraintRow
+                                                            }
+                                                        >
+                                                            <span
+                                                                className={
+                                                                    row.kind ===
+                                                                    'pref'
+                                                                        ? s.constraintTagPref
+                                                                        : s.constraintTagAvoid
+                                                                }
+                                                            >
+                                                                {row.kind ===
+                                                                'pref'
+                                                                    ? 'Ưu tiên'
+                                                                    : 'Tránh'}
+                                                            </span>
+                                                            <strong
+                                                                className={
+                                                                    s.constraintClassName
+                                                                }
+                                                            >
+                                                                {row.className}
+                                                            </strong>
+                                                            <span
+                                                                className={
+                                                                    s.constraintDetail
+                                                                }
+                                                            >
+                                                                {row.detail}
+                                                            </span>
+                                                            <button
+                                                                type="button"
+                                                                className={
+                                                                    s.chipRemoveBtn
+                                                                }
+                                                                aria-label={
+                                                                    row.kind ===
+                                                                    'pref'
+                                                                        ? `Xóa ưu tiên ${row.className}`
+                                                                        : `Xóa khung giờ tránh ${row.className}`
+                                                                }
+                                                                onClick={() =>
+                                                                    row.kind ===
+                                                                    'pref'
+                                                                        ? handleRemovePreference(
+                                                                              row.classId
+                                                                          )
+                                                                        : handleRemoveUnavailability(
+                                                                              row.classId,
+                                                                              row.day ??
+                                                                                  ''
+                                                                          )
+                                                                }
+                                                            >
+                                                                &times;
+                                                            </button>
+                                                        </div>
+                                                    )
+                                                )
+                                            )}
+                                        </div>
+                                    </div>
+                                )}
 
                                 <details className={s.glassCollapsible}>
                                     <summary>
@@ -999,7 +1496,7 @@ export default function AutoScheduleWizard({
                                                 </h2>
                                                 <InfoHint
                                                     ariaLabel="Giải thích kiểm tra dữ liệu"
-                                                    text="Tự động rà soát xem các lớp có đủ ngày học, phòng học và giáo viên khả dụng để không bị lỗi giữa chừng (kiểm tra ràng buộc HC9)."
+                                                    text="Tự động rà soát xem các lớp có đủ ngày học, phòng học và giáo viên khả dụng để không bị lỗi giữa chừng."
                                                 />
                                             </div>
                                             <p className={s.sectionDesc}>
@@ -1176,6 +1673,26 @@ export default function AutoScheduleWizard({
                             </span>
                         </div>
                         <div className={s.summaryItem}>
+                            <span className={s.summaryKey}>
+                                Ràng buộc bổ sung
+                            </span>
+                            <span className={s.summaryVal}>
+                                {classPreferences.length === 0 &&
+                                classUnavailabilities.length === 0
+                                    ? 'Mặc định'
+                                    : [
+                                          classPreferences.length > 0
+                                              ? `${classPreferences.length} ưu tiên`
+                                              : null,
+                                          classUnavailabilities.length > 0
+                                              ? `${classUnavailabilities.length} giờ tránh`
+                                              : null,
+                                      ]
+                                          .filter(Boolean)
+                                          .join(' · ')}
+                            </span>
+                        </div>
+                        <div className={s.summaryItem}>
                             <span className={s.summaryKey}>Phương án</span>
                             <span className={s.summaryVal}>
                                 {ALGO_SHORT_LABEL[algorithmType]}
@@ -1231,6 +1748,40 @@ export default function AutoScheduleWizard({
                     )}
                 </aside>
             </div>
+
+            {toastMessage && (
+                <div className={s.toast} role="status" aria-live="polite">
+                    <span className={s.toastIcon} aria-hidden="true">
+                        <svg
+                            width="16"
+                            height="16"
+                            viewBox="0 0 24 24"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.4"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        >
+                            <circle cx="12" cy="12" r="10" />
+                            <path d="m9 12 2 2 4-4" />
+                        </svg>
+                    </span>
+                    <span className={s.toastText}>{toastMessage}</span>
+                    <button
+                        type="button"
+                        className={s.toastClose}
+                        onClick={() => setToastMessage(null)}
+                        aria-label="Đóng thông báo"
+                    >
+                        &times;
+                    </button>
+                </div>
+            )}
+
+            <TeacherUnavailabilityModal
+                isOpen={isUnavailModalOpen}
+                onClose={() => setIsUnavailModalOpen(false)}
+            />
         </div>
     )
 }

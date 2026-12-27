@@ -5,6 +5,8 @@ import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { PeriodSelector } from '@/components/common/input/PeriodSelector'
 import { useNavigate } from 'react-router-dom'
 import { useSalaries } from '@/hooks/domain/useKpi'
+import { downloadPayrollExcel } from '@/lib/kpi'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Pagination from '@/components/common/menu/Pagination'
 import { StatusBadge } from '@/components/common/typography/StatusBadge'
 import { EmptyState } from '@/components/common/state/EmptyState'
@@ -20,9 +22,10 @@ export default function AdminPayrollListPage() {
 
     // The backend API for salaries still expects the "YYYY-MM" string format.
     const { page, setPage, pageSize } = useTableParams({})
+    const currentPage = Math.max(1, page)
     const { data: salaryData, isLoading } = useSalaries({
         period: period,
-        page,
+        page: currentPage,
         limit: pageSize,
     })
 
@@ -45,7 +48,7 @@ export default function AdminPayrollListPage() {
 
     const handlePeriodChange = (val: string) => {
         setPeriod(val)
-        setPage(0)
+        setPage(1)
     }
 
     return (
@@ -76,11 +79,20 @@ export default function AdminPayrollListPage() {
                         />
                     </div>
 
-                    <ButtonPrimary
-                        onClick={() => navigate('/admin/payroll/run')}
-                    >
-                        Chạy bảng lương
-                    </ButtonPrimary>
+                    <div style={{ display: 'flex', gap: '10px' }}>
+                        <ButtonGhost
+                            onClick={() =>
+                                downloadPayrollExcel(period || undefined)
+                            }
+                        >
+                            Xuất Excel
+                        </ButtonGhost>
+                        <ButtonPrimary
+                            onClick={() => navigate('/admin/payroll/run')}
+                        >
+                            Chạy bảng lương
+                        </ButtonPrimary>
+                    </div>
                 </div>
 
                 <Card variant="outline" className={s.tableCard}>
@@ -325,7 +337,7 @@ export default function AdminPayrollListPage() {
                                         }}
                                     >
                                         <Pagination
-                                            currentPage={page}
+                                            currentPage={currentPage}
                                             totalPages={
                                                 salaryData?.meta?.total_pages ||
                                                 0

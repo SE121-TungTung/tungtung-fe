@@ -5,6 +5,7 @@ import { vi } from 'date-fns/locale'
 import { getScheduleRuns } from '@/lib/ga-schedule'
 import { useUIStore } from '@/stores/ui.store'
 import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import ProposalReviewModal, {
@@ -40,6 +41,7 @@ function formatRelative(iso: string): string {
 
 export interface ScheduleRunsQueueProps {
     onCreateNew: () => void
+    onRetryRun?: (runId: string) => void
     onBackToSchedule?: () => void
     highlightRunId?: string | null
     onAppliedSuccess?: () => void
@@ -47,6 +49,7 @@ export interface ScheduleRunsQueueProps {
 
 export default function ScheduleRunsQueue({
     onCreateNew,
+    onRetryRun,
     onBackToSchedule,
     highlightRunId = null,
     onAppliedSuccess,
@@ -114,9 +117,6 @@ export default function ScheduleRunsQueue({
                         </button>
                     )}
                     <h1 className={s.pageTitle}>Xếp lịch tự động</h1>
-                    <p className={s.pageSubtitle}>
-                        Theo dõi các lần chạy và duyệt kết quả khi hoàn tất.
-                    </p>
                 </div>
 
                 <ButtonPrimary onClick={onCreateNew}>
@@ -255,9 +255,36 @@ export default function ScheduleRunsQueue({
                             )}
                         </div>
                     ) : (
-                        <>
+                        <div className={s.listScrollInner}>
                             <div className={s.listHeader}>
-                                <span />
+                                <StyledTooltip content="Chọn từ 2 lần chạy đã hoàn tất để so sánh">
+                                    <span
+                                        style={{
+                                            display: 'inline-flex',
+                                            alignItems: 'center',
+                                            justifyContent: 'center',
+                                            cursor: 'help',
+                                        }}
+                                        aria-label="Chọn so sánh"
+                                    >
+                                        <svg
+                                            width="14"
+                                            height="14"
+                                            viewBox="0 0 24 24"
+                                            fill="none"
+                                            stroke="currentColor"
+                                            strokeWidth="2"
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            aria-hidden="true"
+                                        >
+                                            <path d="M16 3h5v5" />
+                                            <path d="M8 21H3v-5" />
+                                            <path d="M21 3l-7 7" />
+                                            <path d="M3 21l7-7" />
+                                        </svg>
+                                    </span>
+                                </StyledTooltip>
                                 <span>Trạng thái</span>
                                 <span>Phương án</span>
                                 <span>Kỳ lập lịch</span>
@@ -265,15 +292,14 @@ export default function ScheduleRunsQueue({
                                 <span>Xử lý</span>
                                 <span>Xung đột</span>
                                 <span>Dùng phòng</span>
-                                <span style={{ textAlign: 'right' }}>
-                                    Thao tác
-                                </span>
+                                <span className={s.actionHeader}>Thao tác</span>
                             </div>
 
                             {filteredRuns.map((run) => {
                                 const info = getRunStatusInfo(run)
                                 const isRunning = info.tone === 'running'
                                 const isApplied = info.tone === 'applied'
+                                const isFailed = info.bucket === 'failed'
                                 const isChecked = compareIds.includes(
                                     run.run_id
                                 )
@@ -292,6 +318,7 @@ export default function ScheduleRunsQueue({
                                             <input
                                                 type="checkbox"
                                                 checked={isChecked}
+                                                disabled={isRunning || isFailed}
                                                 aria-label={`Chọn so sánh ${run.run_id}`}
                                                 onChange={(e) => {
                                                     if (e.target.checked) {
@@ -319,30 +346,43 @@ export default function ScheduleRunsQueue({
                                         </div>
 
                                         <div className={s.statusCell}>
-                                            <span
-                                                className={`${s.statusBadge} ${
-                                                    info.tone === 'applied'
-                                                        ? s.statusApplied
-                                                        : info.tone === 'danger'
-                                                          ? s.statusDanger
-                                                          : ''
-                                                }`}
+                                            <StyledTooltip
+                                                content={
+                                                    run.error_message || ''
+                                                }
+                                                disabled={
+                                                    !isFailed ||
+                                                    !run.error_message
+                                                }
                                             >
-                                                {isRunning ? (
-                                                    <span
-                                                        className={
-                                                            s.miniSpinner
-                                                        }
-                                                        aria-hidden="true"
-                                                    />
-                                                ) : (
-                                                    <span
-                                                        className={s.statusDot}
-                                                        aria-hidden="true"
-                                                    />
-                                                )}
-                                                {info.label}
-                                            </span>
+                                                <span
+                                                    className={`${s.statusBadge} ${
+                                                        info.tone === 'applied'
+                                                            ? s.statusApplied
+                                                            : info.tone ===
+                                                                'danger'
+                                                              ? s.statusDanger
+                                                              : ''
+                                                    }`}
+                                                >
+                                                    {isRunning ? (
+                                                        <span
+                                                            className={
+                                                                s.miniSpinner
+                                                            }
+                                                            aria-hidden="true"
+                                                        />
+                                                    ) : (
+                                                        <span
+                                                            className={
+                                                                s.statusDot
+                                                            }
+                                                            aria-hidden="true"
+                                                        />
+                                                    )}
+                                                    {info.label}
+                                                </span>
+                                            </StyledTooltip>
                                         </div>
 
                                         <div className={s.algoCell}>
@@ -405,6 +445,20 @@ export default function ScheduleRunsQueue({
                                                 >
                                                     Xem lại
                                                 </ButtonGhost>
+                                            ) : isFailed ? (
+                                                <ButtonPrimary
+                                                    size="sm"
+                                                    variant="outline"
+                                                    onClick={() =>
+                                                        onRetryRun
+                                                            ? onRetryRun(
+                                                                  run.run_id
+                                                              )
+                                                            : onCreateNew()
+                                                    }
+                                                >
+                                                    Chạy lại
+                                                </ButtonPrimary>
                                             ) : (
                                                 <ButtonPrimary
                                                     size="sm"
@@ -425,7 +479,7 @@ export default function ScheduleRunsQueue({
                                     </div>
                                 )
                             })}
-                        </>
+                        </div>
                     )}
                 </div>
             </section>

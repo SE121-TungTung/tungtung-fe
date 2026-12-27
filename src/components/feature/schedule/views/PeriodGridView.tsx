@@ -12,6 +12,7 @@ import s from './PeriodGridView.module.css'
 
 export interface PeriodGridSessionItem {
     id: string
+    class_id?: string | null
     class_name: string
     teacher_name: string
     room_name: string
@@ -21,6 +22,9 @@ export interface PeriodGridSessionItem {
     time_slots?: number[]
     is_conflict?: boolean
     status?: string
+    lesson_summary?: string | null
+    homework_assigned?: string | null
+    makeup_for_session_id?: string | null
 }
 
 export interface UnavailableOverlayRule {

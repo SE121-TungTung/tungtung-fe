@@ -20,10 +20,7 @@ export const SYSTEM_TIME_SLOTS: TimeSlot[] = [
 // Base Session Types
 // ----------------------------------------------------------------------------
 export type SessionStatus =
-    | 'scheduled'
-    | 'in_progress'
-    | 'completed'
-    | 'cancelled'
+    'scheduled' | 'in_progress' | 'completed' | 'cancelled'
 
 export interface SessionBase {
     class_id: string
@@ -171,6 +168,7 @@ export interface WeeklyScheduleFilter {
 
 export interface WeeklySession {
     session_id: string
+    class_id?: string | null
     class_name: string
     teacher_name: string
     room_name: string
@@ -179,6 +177,17 @@ export interface WeeklySession {
     start_time: string // "08:00:00"
     end_time: string // "09:30:00"
     topic: string | null
+    status?: SessionStatus
+    attendance_taken?: boolean
+    qr_token?: string | null
+    qr_expires_at?: string | null
+    actual_start_time?: string | null
+    actual_end_time?: string | null
+    is_substitute?: boolean
+    substituted_by_name?: string | null
+    lesson_summary?: string | null
+    homework_assigned?: string | null
+    makeup_for_session_id?: string | null
     is_conflict?: boolean
 }
 
@@ -209,6 +218,9 @@ export interface CalendarSession {
     room_name: string
     topic: string | null
     status: SessionStatus | string
+    lesson_summary?: string | null
+    homework_assigned?: string | null
+    makeup_for_session_id?: string | null
     is_conflict?: boolean
 }
 

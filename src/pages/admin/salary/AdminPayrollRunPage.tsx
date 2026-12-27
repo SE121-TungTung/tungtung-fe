@@ -4,7 +4,8 @@ import { AsyncJobCard } from '@/components/common/async/AsyncJobCard'
 import { PeriodSelector } from '@/components/common/input/PeriodSelector'
 import { useNavigate } from 'react-router-dom'
 import { api } from '@/lib/api'
-// (no useKpiPeriods logic needed)
+import Card from '@/components/common/card/Card'
+import { usePayrollPrecheck } from '@/hooks/domain/useKpi'
 import type { PayrollRun } from '@/types/kpi.types'
 
 export default function AdminPayrollRunPage() {
@@ -13,6 +14,8 @@ export default function AdminPayrollRunPage() {
         const d = new Date()
         return `${d.getFullYear()}-${(d.getMonth() + 1).toString().padStart(2, '0')}`
     })
+    const { data: precheck, isLoading: isPrecheckLoading } =
+        usePayrollPrecheck(period)
 
     const handleStartJob = async () => {
         const res = await api<PayrollRun>('/api/v1/payroll-runs', {
@@ -58,6 +61,88 @@ export default function AdminPayrollRunPage() {
                             label="Chọn tháng tính lương"
                         />
                     </div>
+
+                    {!isPrecheckLoading && precheck && (
+                        <Card
+                            variant="outline"
+                            style={{
+                                padding: '16px 20px',
+                                marginBottom: '20px',
+                                borderColor: precheck.can_run
+                                    ? 'rgba(23, 86, 118, 0.28)'
+                                    : 'rgba(214, 40, 57, 0.35)',
+                            }}
+                        >
+                            <div
+                                style={{
+                                    fontSize: '14px',
+                                    fontWeight: 600,
+                                    color: 'var(--color-text-primary)',
+                                    marginBottom: '10px',
+                                }}
+                            >
+                                Kiểm tra điều kiện chạy lương ({period})
+                                {precheck.kpi_period_name
+                                    ? ` · ${precheck.kpi_period_name}`
+                                    : ''}
+                            </div>
+                            <div
+                                style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(2, 1fr)',
+                                    gap: '8px',
+                                    fontSize: '13px',
+                                    color: 'var(--color-text-secondary)',
+                                    marginBottom:
+                                        precheck.warnings.length > 0
+                                            ? '12px'
+                                            : '0',
+                                }}
+                            >
+                                <div>
+                                    KPI đã duyệt:{' '}
+                                    <strong style={{ color: '#166534' }}>
+                                        {precheck.approved_kpi_count}
+                                    </strong>
+                                </div>
+                                <div>
+                                    KPI chưa duyệt:{' '}
+                                    <strong style={{ color: '#92400e' }}>
+                                        {precheck.unapproved_kpi_count}
+                                    </strong>
+                                </div>
+                                <div>
+                                    Khiếu nại chờ xử lý:{' '}
+                                    <strong style={{ color: '#991b1b' }}>
+                                        {precheck.pending_disputes_count}
+                                    </strong>
+                                </div>
+                                <div>
+                                    Thiếu cấu hình lương:{' '}
+                                    <strong style={{ color: '#991b1b' }}>
+                                        {precheck.missing_payroll_config_count}
+                                    </strong>
+                                </div>
+                            </div>
+                            {precheck.warnings.length > 0 && (
+                                <ul
+                                    style={{
+                                        margin: 0,
+                                        paddingLeft: '18px',
+                                        fontSize: '12.5px',
+                                        color: '#991b1b',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '4px',
+                                    }}
+                                >
+                                    {precheck.warnings.map((w) => (
+                                        <li key={w}>{w}</li>
+                                    ))}
+                                </ul>
+                            )}
+                        </Card>
+                    )}
 
                     <AsyncJobCard
                         title={`Tính lương giáo viên cho tháng ${period}`}

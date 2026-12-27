@@ -4,8 +4,10 @@ import {
     getSessionAttendance,
     markAttendance,
     updateAttendanceNotes,
+    adminOverrideAttendance,
     type AttendanceStatus,
 } from '@/lib/attendance'
+import { useSession } from '@/stores/session.store'
 import { type ClassMember } from '@/components/common/card/MemberCard'
 import { UserAvatar } from '@/components/common/avatar'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
@@ -27,12 +29,20 @@ export function AttendanceModal({
 }: AttendanceModalProps) {
     const { alert } = useDialog()
     const queryClient = useQueryClient()
+    const currentUser = useSession((st) => st.user)
+    const isAdmin =
+        currentUser?.role === 'center_admin' ||
+        currentUser?.role === 'system_admin'
+    const [overrideStudentId, setOverrideStudentId] = useState('')
+    const [overrideStatus, setOverrideStatus] =
+        useState<AttendanceStatus>('present')
+    const [overrideReason, setOverrideReason] = useState('')
 
     const normalizedStatus = (sessionStatus || '').toLowerCase()
     const isNotesOnly = Boolean(
         normalizedStatus &&
-            normalizedStatus !== 'scheduled' &&
-            normalizedStatus !== 'in_progress'
+        normalizedStatus !== 'scheduled' &&
+        normalizedStatus !== 'in_progress'
     )
 
     const { data: attendanceRecords, isLoading } = useQuery({
@@ -44,6 +54,7 @@ export function AttendanceModal({
     const [records, setRecords] = useState<
         Record<string, { status: AttendanceStatus; notes: string }>
     >({})
+    const [markCompleted, setMarkCompleted] = useState(false)
 
     useEffect(() => {
         if (!students) return
@@ -81,9 +92,10 @@ export function AttendanceModal({
                           notes: notes ?? '',
                       }))
                   )
-                : markAttendance(sessionId, items),
+                : markAttendance(sessionId, items, markCompleted),
         onSuccess: (res) => {
             queryClient.invalidateQueries({ queryKey: ['my-classes'] })
+            queryClient.invalidateQueries({ queryKey: ['teacher-schedule'] })
             queryClient.invalidateQueries({
                 queryKey: ['session-attendance', sessionId],
             })
@@ -130,6 +142,26 @@ export function AttendanceModal({
             },
         }))
     }
+
+    const overrideMutation = useMutation({
+        mutationFn: () =>
+            adminOverrideAttendance(sessionId, {
+                student_id: overrideStudentId,
+                status: overrideStatus,
+                reason: overrideReason.trim(),
+            }),
+        onSuccess: () => {
+            queryClient.invalidateQueries({
+                queryKey: ['session-attendance', sessionId],
+            })
+            setOverrideStudentId('')
+            setOverrideReason('')
+            alert('Đã điều chỉnh điểm danh và ghi nhật ký audit.', 'Thành công')
+        },
+        onError: (err: Error) => {
+            alert(err?.message || 'Không thể điều chỉnh điểm danh.', 'Thất bại')
+        },
+    })
 
     const handleSave = () => {
         const payload = Object.entries(records).map(([studentId, data]) => ({
@@ -384,6 +416,133 @@ export function AttendanceModal({
                     )
                 })}
             </div>
+
+            {!isNotesOnly && (
+                <label
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '8px',
+                        fontSize: '13px',
+                        color: 'var(--color-text-primary, #1e293b)',
+                        marginBottom: '12px',
+                        cursor: 'pointer',
+                    }}
+                >
+                    <input
+                        type="checkbox"
+                        checked={markCompleted}
+                        onChange={(e) => setMarkCompleted(e.target.checked)}
+                    />
+                    <span>
+                        Đánh dấu hoàn thành buổi học sau khi lưu điểm danh (ghi
+                        nhận giờ dạy KPI)
+                    </span>
+                </label>
+            )}
+
+            {isNotesOnly && isAdmin && students.length > 0 && (
+                <div
+                    style={{
+                        marginBottom: '14px',
+                        padding: '12px 14px',
+                        borderRadius: '10px',
+                        background: '#fff7ed',
+                        border: '1px solid #fed7aa',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: '8px',
+                    }}
+                >
+                    <div
+                        style={{
+                            fontSize: '12.5px',
+                            fontWeight: 700,
+                            color: '#9a3412',
+                        }}
+                    >
+                        Admin điều chỉnh điểm danh sau buổi học (ghi audit log)
+                    </div>
+                    <div
+                        style={{
+                            display: 'flex',
+                            gap: '8px',
+                            flexWrap: 'wrap',
+                        }}
+                    >
+                        <select
+                            value={overrideStudentId}
+                            onChange={(e) =>
+                                setOverrideStudentId(e.target.value)
+                            }
+                            style={{
+                                flex: 1,
+                                minWidth: 140,
+                                padding: '6px 8px',
+                                borderRadius: 6,
+                                border: '1px solid #cbd5e1',
+                                fontSize: 13,
+                            }}
+                        >
+                            <option value="">Chọn học viên</option>
+                            {students.map((st) => (
+                                <option key={st.id} value={st.id}>
+                                    {`${st.lastName} ${st.firstName}`.trim()}
+                                </option>
+                            ))}
+                        </select>
+                        <select
+                            value={overrideStatus}
+                            onChange={(e) =>
+                                setOverrideStatus(
+                                    e.target.value as AttendanceStatus
+                                )
+                            }
+                            style={{
+                                padding: '6px 8px',
+                                borderRadius: 6,
+                                border: '1px solid #cbd5e1',
+                                fontSize: 13,
+                            }}
+                        >
+                            <option value="present">Có mặt</option>
+                            <option value="late">Đi trễ</option>
+                            <option value="absent">Vắng</option>
+                            <option value="excused">Có phép</option>
+                        </select>
+                    </div>
+                    <input
+                        type="text"
+                        placeholder="Lý do điều chỉnh bắt buộc (tối thiểu 5 ký tự)..."
+                        value={overrideReason}
+                        onChange={(e) => setOverrideReason(e.target.value)}
+                        style={{
+                            padding: '6px 10px',
+                            borderRadius: 6,
+                            border: '1px solid #cbd5e1',
+                            fontSize: 13,
+                        }}
+                    />
+                    <div
+                        style={{ display: 'flex', justifyContent: 'flex-end' }}
+                    >
+                        <ButtonPrimary
+                            type="button"
+                            size="sm"
+                            disabled={
+                                !overrideStudentId ||
+                                overrideReason.trim().length < 5 ||
+                                overrideMutation.isPending
+                            }
+                            onClick={() => overrideMutation.mutate()}
+                        >
+                            {overrideMutation.isPending
+                                ? 'Đang cập nhật...'
+                                : 'Ghi đè có audit'}
+                        </ButtonPrimary>
+                    </div>
+                </div>
+            )}
 
             <div
                 style={{

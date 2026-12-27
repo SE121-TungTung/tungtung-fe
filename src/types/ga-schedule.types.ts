@@ -163,6 +163,7 @@ export interface GAConflictInfo {
 }
 
 export interface GARunDetailResponse extends GARunResponse {
+    class_ids?: string[] | null
     sessions: GASessionProposal[]
     conflicts: GAConflictInfo[]
     statistics: Record<string, unknown>

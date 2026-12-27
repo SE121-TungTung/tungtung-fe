@@ -9,7 +9,14 @@ import {
     StatusBadge,
     type StatusBadgeVariant,
 } from '@/components/common/typography/StatusBadge'
-import { useKpiRecords, useKpiDashboard } from '@/hooks/domain/useKpi'
+import {
+    useKpiRecords,
+    useKpiDashboard,
+    useKpiPeriods,
+    useCloseKpiPeriod,
+} from '@/hooks/domain/useKpi'
+import { useSession } from '@/stores/session.store'
+import { hasPermission } from '@/config/permissions.config'
 import StatCard from '@/components/common/card/StatCard'
 import { KpiPeriodSelector } from '@/components/common/input/KpiPeriodSelector'
 import type { KPIRecordListItem, ApprovalStatus } from '@/types/kpi.types'
@@ -73,10 +80,16 @@ import { CreateKpiPeriodModal } from './CreateKpiPeriodModal'
 
 export default function AdminKpiOverviewPage() {
     const navigate = useNavigate()
+    const userRole = useSession((st) => st.user?.role)
+    const canManageKpi = hasPermission(userRole, 'kpi:manage')
     const [periodId, setPeriodId] = useState('')
     const [page, setPage] = useState(1)
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
     const limit = 15
+
+    const { data: periods = [] } = useKpiPeriods()
+    const closePeriodMutation = useCloseKpiPeriod()
+    const selectedPeriod = periods.find((p) => p.id === periodId)
 
     const handlePeriodChange = useCallback((id: string) => {
         setPeriodId(id)
@@ -117,36 +130,62 @@ export default function AdminKpiOverviewPage() {
                         onChange={handlePeriodChange}
                         label="Chọn kỳ đánh giá"
                     />
-                    <ButtonPrimary
-                        onClick={() => setIsCreateModalOpen(true)}
-                        style={{
-                            background:
-                                'var(--color-status-success-dark, #02bc2a)',
-                            borderColor:
-                                'var(--color-status-success-dark, #02bc2a)',
-                        }}
-                    >
-                        Tạo kỳ mới
-                    </ButtonPrimary>
-                    <ButtonPrimary
-                        onClick={() =>
-                            navigate(
-                                `/admin/kpi/calculation${periodId ? `?periodId=${periodId}` : ''}`
-                            )
-                        }
-                    >
-                        Chạy tính KPI
-                    </ButtonPrimary>
-                    <ButtonPrimary
-                        onClick={() => navigate('/admin/kpi/templates')}
-                        style={{
-                            background: 'transparent',
-                            color: 'var(--color-brand-primary)',
-                            border: '1.5px solid var(--color-border-soft)',
-                        }}
-                    >
-                        Quản lý Template
-                    </ButtonPrimary>
+                    {canManageKpi && (
+                        <>
+                            <ButtonPrimary
+                                onClick={() => setIsCreateModalOpen(true)}
+                                style={{
+                                    background:
+                                        'var(--color-status-success-dark, #02bc2a)',
+                                    borderColor:
+                                        'var(--color-status-success-dark, #02bc2a)',
+                                }}
+                            >
+                                Tạo kỳ mới
+                            </ButtonPrimary>
+                            <ButtonPrimary
+                                onClick={() =>
+                                    navigate(
+                                        `/admin/kpi/calculation${periodId ? `?periodId=${periodId}` : ''}`
+                                    )
+                                }
+                            >
+                                Chạy tính KPI
+                            </ButtonPrimary>
+                            <ButtonPrimary
+                                onClick={() => navigate('/admin/kpi/templates')}
+                                style={{
+                                    background: 'transparent',
+                                    color: 'var(--color-brand-primary)',
+                                    border: '1.5px solid var(--color-border-soft)',
+                                }}
+                            >
+                                Quản lý Template
+                            </ButtonPrimary>
+                            {selectedPeriod?.is_active && (
+                                <ButtonPrimary
+                                    onClick={() => {
+                                        if (
+                                            window.confirm(
+                                                `Đóng kỳ KPI "${selectedPeriod.name}"? Sau khi đóng sẽ không thể chỉnh sửa hoặc tính lại.`
+                                            )
+                                        ) {
+                                            closePeriodMutation.mutate(
+                                                selectedPeriod.id
+                                            )
+                                        }
+                                    }}
+                                    disabled={closePeriodMutation.isPending}
+                                    tone="danger"
+                                    variant="outline"
+                                >
+                                    {closePeriodMutation.isPending
+                                        ? 'Đang đóng...'
+                                        : 'Đóng kỳ KPI'}
+                                </ButtonPrimary>
+                            )}
+                        </>
+                    )}
                 </div>
 
                 <CreateKpiPeriodModal

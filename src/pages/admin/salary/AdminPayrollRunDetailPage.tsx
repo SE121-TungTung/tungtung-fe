@@ -220,6 +220,7 @@ export default function AdminPayrollRunDetailPage() {
                                     <th style={thStyle}>Thưởng KPI</th>
                                     <th style={thStyle}>Thực nhận</th>
                                     <th style={thStyle}>Trạng thái</th>
+                                    <th style={thStyle}>Thao tác</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -277,6 +278,18 @@ export default function AdminPayrollRunDetailPage() {
                                                           : 'Nháp'
                                                 }
                                             />
+                                        </td>
+                                        <td style={tdStyle}>
+                                            <ButtonGhost
+                                                size="sm"
+                                                onClick={() =>
+                                                    navigate(
+                                                        `/admin/payroll/${s.id}`
+                                                    )
+                                                }
+                                            >
+                                                Chi tiết
+                                            </ButtonGhost>
                                         </td>
                                     </tr>
                                 ))}
