@@ -43,7 +43,7 @@ const ALGO_LABELS: Record<string, string> = {
     HYBRID: 'Hybrid GA–CP-SAT',
     HYBRID_SEQ: 'Hybrid Sequential',
     HYBRID_SEL: 'Hybrid Selective LNS',
-    GA: 'Genetic Algorithm (CSOP)',
+    GA: 'Thuật toán di truyền',
 }
 
 interface StructuredApiError extends Error {
@@ -373,7 +373,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                         <div className={s.staleDetails}>
                                             <strong>
                                                 Dữ liệu đầu vào đã thay đổi sau
-                                                khi chạy đề xuất (STALE_INPUT)
+                                                khi chạy đề xuất
                                             </strong>
                                             {staleDiff.changed_classes &&
                                                 staleDiff.changed_classes
@@ -403,6 +403,12 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                 <span>
                                                     Lịch bận giáo viên đã được
                                                     cập nhật.
+                                                </span>
+                                            )}
+                                            {staleDiff.schedule_config_changed && (
+                                                <span>
+                                                    Cấu hình khung giờ học đã
+                                                    thay đổi.
                                                 </span>
                                             )}
                                         </div>
@@ -1073,7 +1079,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                         {isApplied
                             ? 'Phương án này đã được áp dụng vào lịch chính thức.'
                             : canApply
-                              ? 'Đã đạt 0 vi phạm cứng. Sẵn sàng áp dụng nguyên tử vào class_sessions.'
+                              ? 'Đã đạt 0 xung đột. Sẵn sàng áp dụng toàn bộ vào thời khóa biểu chính thức.'
                               : 'Cần 0 vi phạm cứng để phê duyệt & áp dụng.'}
                     </div>
                     <div className={s.buttonGroup}>
@@ -1106,6 +1112,11 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
             <ProposalEditPopover
                 runId={runId}
                 proposal={editingProposal}
+                schedulingMode={
+                    runDetail?.config?.scheduling_mode === 'flexible'
+                        ? 'flexible'
+                        : 'fixed_slot'
+                }
                 onClose={() => setEditingProposal(null)}
                 onUpdated={(msg) => setNoticeText(msg)}
             />

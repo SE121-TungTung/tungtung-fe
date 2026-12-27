@@ -1,4 +1,5 @@
 import type { Theme } from '@/stores/ui.store'
+import { parseHHMM, type SlotTemplateItem } from '@/lib/scheduleConfig'
 
 export type PeriodId = 'morning' | 'afternoon' | 'evening'
 
@@ -200,15 +201,43 @@ export function getConflictStyle(theme: Theme = 'light'): {
 
 export function inferSlotsFromTime(
     startTime?: string,
-    endTime?: string
+    endTime?: string,
+    slotTemplate?: SlotTemplateItem[],
+    fallbackToNearest = true
 ): number[] {
     if (!startTime) return []
     const toMinutes = (t: string): number => {
+        const parsed = parseHHMM(t.slice(0, 5))
+        if (parsed !== null) return parsed
         const [h, m] = t.slice(0, 5).split(':').map(Number)
         return (h || 0) * 60 + (m || 0)
     }
     const startMin = toMinutes(startTime)
     const endMin = endTime ? toMinutes(endTime) : startMin + 90
+
+    if (slotTemplate && slotTemplate.length > 0) {
+        const defs = slotTemplate.map((st) => ({
+            slot: st.slot_number,
+            s: toMinutes(st.start_time),
+            e: toMinutes(st.end_time),
+        }))
+        const matched = defs
+            .filter((d) => startMin < d.e && endMin > d.s)
+            .map((d) => d.slot)
+        if (matched.length > 0) return matched
+        if (!fallbackToNearest) return []
+        let nearest = defs[0]
+        let minDist = Math.abs(defs[0].s - startMin)
+        for (let i = 1; i < defs.length; i += 1) {
+            const dist = Math.abs(defs[i].s - startMin)
+            if (dist < minDist) {
+                minDist = dist
+                nearest = defs[i]
+            }
+        }
+        return [nearest.slot]
+    }
+
     const defs: Array<{ slot: number; s: number; e: number }> = [
         { slot: 1, s: 8 * 60, e: 9 * 60 + 30 },
         { slot: 2, s: 9 * 60 + 45, e: 11 * 60 + 15 },
@@ -221,6 +250,7 @@ export function inferSlotsFromTime(
         .filter((d) => startMin < d.e && endMin > d.s)
         .map((d) => d.slot)
     if (matched.length > 0) return matched
+    if (!fallbackToNearest) return []
     if (startMin < 12 * 60) return [1]
     if (startMin < 17 * 60) return [3]
     return [5]
@@ -229,12 +259,13 @@ export function inferSlotsFromTime(
 export function formatSlotBadge(
     timeSlots?: number[],
     startTime?: string,
-    endTime?: string
+    endTime?: string,
+    slotTemplate?: SlotTemplateItem[]
 ): string {
     const slots =
         timeSlots && timeSlots.length > 0
             ? [...timeSlots].sort((a, b) => a - b)
-            : inferSlotsFromTime(startTime, endTime)
+            : inferSlotsFromTime(startTime, endTime, slotTemplate)
     if (slots.length === 0) return 'Ca học'
     if (slots.length === 1) return `Ca ${slots[0]}`
     return `Ca ${slots[0]}–${slots[slots.length - 1]}`

@@ -145,6 +145,46 @@
     flex-wrap: wrap;
 }
 
+.compareBanner {
+    padding: 10px 14px;
+    border-radius: 12px;
+    background: var(--surface-inset);
+    border: 1px solid rgba(75, 163, 195, 0.45);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.compareBannerLeft {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.compareBannerTitle {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.compareCountPill {
+    padding: 2px 9px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+    background: rgba(75, 163, 195, 0.16);
+    border: 1px solid rgba(75, 163, 195, 0.3);
+    color: var(--color-brand-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+:global([data-theme='dark']) .compareCountPill {
+    color: var(--primitive-cyan-700);
+}
+
 /* Opaque inset deployment list */
 .listSurface {
     border-radius: 16px;
@@ -176,7 +216,6 @@
 .listHeader {
     display: grid;
     grid-template-columns:
-        28px
         minmax(118px, 132px)
         minmax(136px, 1.25fr)
         minmax(92px, 108px)
@@ -197,10 +236,22 @@
     color: var(--color-text-muted);
 }
 
+.listHeaderCompare {
+    grid-template-columns:
+        36px
+        minmax(118px, 132px)
+        minmax(136px, 1.25fr)
+        minmax(92px, 108px)
+        minmax(96px, 114px)
+        minmax(58px, 70px)
+        minmax(64px, 76px)
+        minmax(76px, 90px)
+        minmax(118px, 136px);
+}
+
 .runRow {
     display: grid;
     grid-template-columns:
-        28px
         minmax(118px, 132px)
         minmax(136px, 1.25fr)
         minmax(92px, 108px)
@@ -215,6 +266,41 @@
     border-bottom: 1px solid var(--surface-inset-border);
     font-size: 13px;
     transition: background 140ms ease;
+}
+
+.runRowCompare {
+    grid-template-columns:
+        36px
+        minmax(118px, 132px)
+        minmax(136px, 1.25fr)
+        minmax(92px, 108px)
+        minmax(96px, 114px)
+        minmax(58px, 70px)
+        minmax(64px, 76px)
+        minmax(76px, 90px)
+        minmax(118px, 136px);
+}
+
+.runRowSelectable {
+    cursor: pointer;
+}
+
+.runRowDisabled {
+    opacity: 0.48;
+    cursor: not-allowed;
+}
+
+.runRowDisabled:hover {
+    background: transparent;
+}
+
+.runRowSelected {
+    background: color-mix(
+        in srgb,
+        var(--color-brand-primary) 10%,
+        var(--surface-inset)
+    );
+    box-shadow: inset 0 0 0 1.5px var(--color-brand-primary);
 }
 
 .runRow:last-child {

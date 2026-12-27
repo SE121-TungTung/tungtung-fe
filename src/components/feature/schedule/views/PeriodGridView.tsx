@@ -1,6 +1,8 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { addDays, format, isSameDay } from 'date-fns'
 import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import { useScheduleConfig } from '@/hooks/useScheduleConfig'
+import type { SlotTemplateItem } from '@/lib/scheduleConfig'
 import { useUIStore } from '@/stores/ui.store'
 import {
     formatSlotBadge,
@@ -29,7 +31,9 @@ export interface PeriodGridSessionItem {
 
 export interface UnavailableOverlayRule {
     dayOfWeek: number // 0 = Monday .. 6 = Sunday
-    slots: number[] // empty = whole day
+    slots: number[] // empty = whole day (unless start_time/end_time provided)
+    start_time?: string
+    end_time?: string
     label?: string
 }
 
@@ -44,72 +48,72 @@ interface PeriodGridViewProps {
     onSessionClick?: (session: PeriodGridSessionItem) => void
 }
 
-const PERIOD_GROUPS = [
-    {
-        id: 'morning',
-        label: 'Sáng',
-        startCol: 2,
-        span: 2,
-        dotClass: s.dotMorning,
-    },
-    {
-        id: 'afternoon',
-        label: 'Chiều',
-        startCol: 4,
-        span: 2,
-        dotClass: s.dotAfternoon,
-    },
-    {
-        id: 'evening',
-        label: 'Tối',
-        startCol: 6,
-        span: 2,
-        dotClass: s.dotEvening,
-    },
-] as const
-
-const SLOT_DEFS = [
-    { slot: 1, label: 'Ca 1', time: '08:00–09:30' },
-    { slot: 2, label: 'Ca 2', time: '09:45–11:15' },
-    { slot: 3, label: 'Ca 3', time: '13:00–14:30' },
-    { slot: 4, label: 'Ca 4', time: '14:45–16:15' },
-    { slot: 5, label: 'Ca 5', time: '18:00–19:30' },
-    { slot: 6, label: 'Ca 6', time: '19:45–21:15' },
-] as const
-
 const DAY_LABELS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']
+
+function getPeriodDotClass(periodKey: string): string {
+    if (periodKey === 'morning') return s.dotMorning
+    if (periodKey === 'evening') return s.dotEvening
+    return s.dotAfternoon
+}
 
 interface PackedSession {
     session: PeriodGridSessionItem
-    first: number // 1..6
-    last: number // 1..6
+    first: number // 1-based column index
+    last: number // 1-based column index
     lane: number // 0-indexed
 }
 
-function getNormalizedRange(sess: PeriodGridSessionItem): {
+function getNormalizedRange(
+    sess: PeriodGridSessionItem,
+    slots: SlotTemplateItem[]
+): {
     first: number
     last: number
 } {
+    const slotCount = Math.max(1, slots.length)
+    const slotNumToCol = new Map<number, number>()
+    slots.forEach((sl, idx) => slotNumToCol.set(sl.slot_number, idx + 1))
+
     const raw =
         sess.time_slots && sess.time_slots.length > 0
             ? sess.time_slots
-            : inferSlotsFromTime(sess.start_time, sess.end_time)
-    const clamped = raw
-        .map((n) => Math.max(1, Math.min(6, Math.round(n))))
-        .filter((n) => !Number.isNaN(n))
-    if (clamped.length === 0) return { first: 1, last: 1 }
+            : inferSlotsFromTime(sess.start_time, sess.end_time, slots)
+    const cols = raw
+        .map((n) => slotNumToCol.get(Math.round(n)))
+        .filter(
+            (c): c is number =>
+                typeof c === 'number' && c >= 1 && c <= slotCount
+        )
+    if (cols.length === 0) {
+        const inferred = inferSlotsFromTime(
+            sess.start_time,
+            sess.end_time,
+            slots
+        )
+        const fallbackCols = inferred
+            .map((n) => slotNumToCol.get(n))
+            .filter((c): c is number => typeof c === 'number')
+        if (fallbackCols.length === 0) return { first: 1, last: 1 }
+        return {
+            first: Math.min(...fallbackCols),
+            last: Math.max(...fallbackCols),
+        }
+    }
     return {
-        first: Math.min(...clamped),
-        last: Math.max(...clamped),
+        first: Math.min(...cols),
+        last: Math.max(...cols),
     }
 }
 
-function packLanes(daySessions: PeriodGridSessionItem[]): {
+function packLanes(
+    daySessions: PeriodGridSessionItem[],
+    slots: SlotTemplateItem[]
+): {
     packed: PackedSession[]
     laneCount: number
 } {
     const ranges = daySessions
-        .map((session) => ({ session, ...getNormalizedRange(session) }))
+        .map((session) => ({ session, ...getNormalizedRange(session, slots) }))
         .sort((a, b) => {
             if (a.first !== b.first) return a.first - b.first
             const spanA = a.last - a.first
@@ -144,13 +148,29 @@ function packLanes(daySessions: PeriodGridSessionItem[]): {
 
 function getBlockedLabelForSlot(
     dayOfWeek: number,
-    slot: number,
-    rules: UnavailableOverlayRule[]
+    slotNumber: number,
+    rules: UnavailableOverlayRule[],
+    slots: SlotTemplateItem[]
 ): string | null {
     for (const rule of rules) {
         if (rule.dayOfWeek !== dayOfWeek) continue
+        if (rule.start_time && rule.end_time) {
+            const matched = inferSlotsFromTime(
+                rule.start_time,
+                rule.end_time,
+                slots,
+                false
+            )
+            if (matched.includes(slotNumber)) {
+                return (
+                    rule.label ||
+                    `${rule.start_time.slice(0, 5)}–${rule.end_time.slice(0, 5)}`
+                )
+            }
+            continue
+        }
         if (rule.slots.length === 0) return rule.label || 'Bận cả ngày'
-        if (rule.slots.includes(slot)) return rule.label || 'Giờ bận GV'
+        if (rule.slots.includes(slotNumber)) return rule.label || 'Giờ bận GV'
     }
     return null
 }
@@ -164,6 +184,7 @@ export default function PeriodGridView({
     onSessionClick,
 }: PeriodGridViewProps) {
     const theme = useUIStore((st) => st.theme)
+    const { config, slots, periodMap } = useScheduleConfig()
     const [expandedDays, setExpandedDays] = useState<Record<string, boolean>>(
         {}
     )
@@ -171,15 +192,57 @@ export default function PeriodGridView({
     const days = Array.from({ length: 7 }, (_, i) => addDays(startDate, i))
     const conflictStyle = getConflictStyle(theme)
 
+    const slotDefs = useMemo(
+        () =>
+            slots.map((sl, idx) => ({
+                slot: sl.slot_number,
+                col: idx + 1,
+                label: sl.label || `Ca ${sl.slot_number}`,
+                time: `${sl.start_time}–${sl.end_time}`,
+                period: sl.period,
+            })),
+        [slots]
+    )
+
+    const periodGroups = useMemo(() => {
+        const groups: Array<{
+            id: string
+            label: string
+            startCol: number
+            span: number
+            dotClass: string
+        }> = []
+        slotDefs.forEach((sd, idx) => {
+            const prev = groups[groups.length - 1]
+            if (prev && prev.id === sd.period) {
+                prev.span += 1
+            } else {
+                const pDef =
+                    periodMap.get(sd.period) ??
+                    config.periods.find((p) => p.key === sd.period)
+                groups.push({
+                    id: sd.period,
+                    label: pDef?.label ?? sd.period,
+                    startCol: idx + 2,
+                    span: 1,
+                    dotClass: getPeriodDotClass(sd.period),
+                })
+            }
+        })
+        return groups
+    }, [config.periods, periodMap, slotDefs])
+
     const toggleDay = (iso: string) => {
         setExpandedDays((prev) => ({ ...prev, [iso]: !prev[iso] }))
     }
+
+    const colCount = Math.max(1, slotDefs.length)
 
     return (
         <div
             className={s.wrapper}
             role="region"
-            aria-label="Lưới lịch 6 ca theo ngày"
+            aria-label={`Lưới lịch ${colCount} ca theo ngày`}
         >
             <div className={s.legendBar}>
                 <span className={s.legendItem}>
@@ -197,12 +260,18 @@ export default function PeriodGridView({
             </div>
 
             <div className={s.scrollArea}>
-                <div className={s.grid}>
+                <div
+                    className={s.grid}
+                    style={{
+                        gridTemplateColumns: `84px repeat(${colCount}, minmax(0, 1fr))`,
+                        minWidth: `${Math.max(960, 84 + colCount * 140)}px`,
+                    }}
+                >
                     {/* 2-level sticky header */}
                     <div className={s.cornerCell}>Ngày</div>
-                    {PERIOD_GROUPS.map((pg) => (
+                    {periodGroups.map((pg, idx) => (
                         <div
-                            key={pg.id}
+                            key={`${pg.id}-${idx}`}
                             className={s.periodHeader}
                             style={{
                                 gridColumn: `${pg.startCol} / span ${pg.span}`,
@@ -215,11 +284,11 @@ export default function PeriodGridView({
                             <span className={s.periodTitle}>{pg.label}</span>
                         </div>
                     ))}
-                    {SLOT_DEFS.map((sd) => (
+                    {slotDefs.map((sd) => (
                         <div
                             key={sd.slot}
-                            className={`${s.slotHeader} ${sd.slot === 6 ? s.slotHeaderEnd : ''}`}
-                            style={{ gridColumn: sd.slot + 1 }}
+                            className={`${s.slotHeader} ${sd.col === colCount ? s.slotHeaderEnd : ''}`}
+                            style={{ gridColumn: sd.col + 1 }}
                         >
                             <StyledTooltip
                                 content={`${sd.label} · ${sd.time}`}
@@ -240,7 +309,10 @@ export default function PeriodGridView({
                         const daySessions = sessions.filter(
                             (item) => item.session_date === iso
                         )
-                        const { packed, laneCount } = packLanes(daySessions)
+                        const { packed, laneCount } = packLanes(
+                            daySessions,
+                            slots
+                        )
                         const isExpanded = Boolean(expandedDays[iso])
                         const hasOverflow = laneCount > maxLanes
                         const visiblePacked =
@@ -249,12 +321,12 @@ export default function PeriodGridView({
                                 : packed
                         const hiddenCount = packed.length - visiblePacked.length
 
-                        // Track which slots have a card in lane 0 (so blocked chip only shows when free)
-                        const occupiedLane0Slots = new Set<number>()
+                        // Track which columns have a card in lane 0 (so blocked chip only shows when free)
+                        const occupiedLane0Cols = new Set<number>()
                         for (const p of visiblePacked) {
                             if (p.lane === 0) {
-                                for (let sl = p.first; sl <= p.last; sl++) {
-                                    occupiedLane0Slots.add(sl)
+                                for (let col = p.first; col <= p.last; col++) {
+                                    occupiedLane0Cols.add(col)
                                 }
                             }
                         }
@@ -300,30 +372,33 @@ export default function PeriodGridView({
                                 <div
                                     className={`${s.trackCell} ${isLastDay ? s.trackCellLast : ''}`}
                                     style={{
+                                        gridColumn: `2 / span ${colCount}`,
                                         gridRow: dayIdx + 3,
+                                        gridTemplateColumns: `repeat(${colCount}, minmax(0, 1fr))`,
                                         gridTemplateRows: `repeat(${visibleLaneCount}, minmax(54px, auto))`,
                                     }}
                                 >
-                                    {/* Background 6-ca column dividers & unavailability hatching */}
-                                    {SLOT_DEFS.map((sd) => {
+                                    {/* Background dynamic column dividers & unavailability hatching */}
+                                    {slotDefs.map((sd) => {
                                         const blockedLabel =
                                             getBlockedLabelForSlot(
                                                 dayIdx,
                                                 sd.slot,
-                                                unavailableOverlay
+                                                unavailableOverlay,
+                                                slots
                                             )
                                         const showChip =
                                             Boolean(blockedLabel) &&
-                                            !occupiedLane0Slots.has(sd.slot)
+                                            !occupiedLane0Cols.has(sd.col)
                                         return (
                                             <div
                                                 key={sd.slot}
                                                 className={[
                                                     s.bgCol,
-                                                    sd.slot === 1
+                                                    sd.col === 1
                                                         ? s.bgColFirst
                                                         : '',
-                                                    sd.slot === 6
+                                                    sd.col === colCount
                                                         ? s.bgColLast
                                                         : '',
                                                     blockedLabel
@@ -333,7 +408,7 @@ export default function PeriodGridView({
                                                     .filter(Boolean)
                                                     .join(' ')}
                                                 style={{
-                                                    gridColumn: sd.slot,
+                                                    gridColumn: sd.col,
                                                     gridRow: `1 / ${visibleLaneCount + 1}`,
                                                 }}
                                                 aria-label={
@@ -385,17 +460,19 @@ export default function PeriodGridView({
                                                 : perspective === 'room'
                                                   ? sess.room_name
                                                   : sess.class_name
+                                        const clockRange = `${sess.start_time.slice(0, 5)}–${sess.end_time.slice(0, 5)}`
                                         const metaLine =
                                             perspective === 'teacher'
-                                                ? `${sess.room_name} · ${sess.class_name}`
+                                                ? `${clockRange} · ${sess.room_name} · ${sess.class_name}`
                                                 : perspective === 'room'
-                                                  ? `${sess.teacher_name} · ${sess.class_name}`
-                                                  : `${sess.room_name} · ${sess.teacher_name}`
+                                                  ? `${clockRange} · ${sess.teacher_name} · ${sess.class_name}`
+                                                  : `${clockRange} · ${sess.room_name} · ${sess.teacher_name}`
 
                                         const slotBadge = formatSlotBadge(
                                             sess.time_slots,
                                             sess.start_time,
-                                            sess.end_time
+                                            sess.end_time,
+                                            slots
                                         )
 
                                         const cardStyle: React.CSSProperties =

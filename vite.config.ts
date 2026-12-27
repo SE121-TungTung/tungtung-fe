@@ -82,6 +82,7 @@ export default defineConfig({
                 'src/lib/queryKeys.ts',
                 'src/lib/activeExamSession.ts',
                 'src/lib/chatbot.markdown.ts',
+                'src/lib/scheduleConfig.ts',
                 'src/forms/register.schema.ts',
                 'src/hooks/useTableParams.ts',
                 'src/pages/student/exam/builder/validateTestForm.ts',

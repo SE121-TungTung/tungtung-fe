@@ -107,6 +107,7 @@ export const ClassFormModal: React.FC<Props> = ({
         end_date: string
         max_students: number
         sessions_per_week?: number | null
+        session_duration_minutes?: number | string | null
         weekly_pattern?: string
         enforce_same_start_time?: boolean
         eligible_teacher_ids?: string[]
@@ -137,6 +138,7 @@ export const ClassFormModal: React.FC<Props> = ({
             end_date: '',
             max_students: 20,
             sessions_per_week: undefined,
+            session_duration_minutes: '',
             weekly_pattern: '',
             enforce_same_start_time: false,
             eligible_teacher_ids: [],
@@ -149,6 +151,25 @@ export const ClassFormModal: React.FC<Props> = ({
     })
 
     const watchedCourseId = watch('course_id')
+    const watchedSessionDuration = watch('session_duration_minutes')
+    const selectedCourseObj = coursesData?.items?.find(
+        (c) => c.id === watchedCourseId
+    )
+    const inheritedDuration =
+        selectedCourseObj?.sessionDurationMinutes ??
+        editing?.courseSessionDurationMinutes ??
+        90
+    const parsedOverrideDuration = (() => {
+        if (
+            watchedSessionDuration === '' ||
+            watchedSessionDuration === null ||
+            watchedSessionDuration === undefined
+        ) {
+            return null
+        }
+        const n = Number(watchedSessionDuration)
+        return Number.isFinite(n) && n > 0 ? n : null
+    })()
 
     useEffect(() => {
         if (!editing && watchedCourseId && coursesData?.items) {
@@ -176,6 +197,8 @@ export const ClassFormModal: React.FC<Props> = ({
                     end_date: editing.endDate,
                     max_students: editing.maxStudents,
                     sessions_per_week: editing.sessionsPerWeek ?? undefined,
+                    session_duration_minutes:
+                        editing.sessionDurationMinutes ?? '',
                     weekly_pattern: editing.weeklyPattern ?? '',
                     enforce_same_start_time: Boolean(
                         editing.enforceSameStartTime
@@ -199,6 +222,7 @@ export const ClassFormModal: React.FC<Props> = ({
                     end_date: '',
                     max_students: 20,
                     sessions_per_week: undefined,
+                    session_duration_minutes: '',
                     weekly_pattern: '',
                     enforce_same_start_time: false,
                     eligible_teacher_ids: [],
@@ -213,6 +237,15 @@ export const ClassFormModal: React.FC<Props> = ({
     }, [isOpen, editing, reset])
 
     const onSubmit = async (form: FormValues) => {
+        const rawDuration = form.session_duration_minutes
+        const parsedDuration =
+            rawDuration === '' ||
+            rawDuration === null ||
+            rawDuration === undefined ||
+            Number.isNaN(Number(rawDuration))
+                ? null
+                : Number(rawDuration)
+
         const payload: CreateClassDto = {
             name: form.name,
             course_id: form.course_id,
@@ -228,6 +261,7 @@ export const ClassFormModal: React.FC<Props> = ({
                 Number.isInteger(form.sessions_per_week)
                     ? form.sessions_per_week
                     : null,
+            session_duration_minutes: parsedDuration,
             weekly_pattern: form.weekly_pattern || null,
             enforce_same_start_time: Boolean(form.enforce_same_start_time),
             eligible_teacher_ids:
@@ -403,41 +437,141 @@ export const ClassFormModal: React.FC<Props> = ({
                         })}
                     />
                     <InputField
-                        label="Ghi chú (tuỳ chọn)"
-                        id="notes"
-                        {...register('notes')}
+                        type="number"
+                        step={15}
+                        label="Thời lượng mỗi buổi (tuỳ chọn)"
+                        id="session_duration_minutes"
+                        placeholder={`Mặc định: ${inheritedDuration} phút`}
+                        error={errors.session_duration_minutes?.message}
+                        {...register('session_duration_minutes', {
+                            validate: (val) => {
+                                if (
+                                    val === '' ||
+                                    val === null ||
+                                    val === undefined
+                                ) {
+                                    return true
+                                }
+                                const n = Number(val)
+                                if (Number.isNaN(n)) return true
+                                if (n < 15) return 'Tối thiểu 15 phút'
+                                if (n > 360) return 'Tối đa 360 phút'
+                                if (n % 15 !== 0)
+                                    return 'Thời lượng phải là bội số của 15 phút'
+                                return true
+                            },
+                        })}
                     />
                 </div>
 
-                <div
-                    style={{
-                        border: '1px solid var(--color-border-soft)',
-                        borderRadius: 'var(--primitive-radius-md)',
-                        padding: 16,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 12,
-                    }}
-                >
+                <div className={styles.durationAssist}>
                     <div
-                        style={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: 'var(--color-text-primary)',
-                        }}
+                        className={styles.chipRow}
+                        role="group"
+                        aria-label="Chọn nhanh thời lượng riêng cho lớp"
                     >
-                        Cấu hình xếp lịch tự động (CSOP)
+                        <button
+                            type="button"
+                            aria-pressed={parsedOverrideDuration === null}
+                            className={`${styles.durationChip} ${parsedOverrideDuration === null ? styles.durationChipActive : ''}`}
+                            onClick={() =>
+                                setValue('session_duration_minutes', '', {
+                                    shouldValidate: true,
+                                    shouldDirty: true,
+                                })
+                            }
+                        >
+                            Theo khóa học ({inheritedDuration}p)
+                        </button>
+                        {[15, 30].map((delta) => {
+                            const target = Math.min(
+                                360,
+                                inheritedDuration + delta
+                            )
+                            if (target === inheritedDuration) return null
+                            const active = parsedOverrideDuration === target
+                            return (
+                                <button
+                                    key={`delta-${delta}`}
+                                    type="button"
+                                    aria-pressed={active}
+                                    className={`${styles.durationChip} ${active ? styles.durationChipActive : ''}`}
+                                    onClick={() =>
+                                        setValue(
+                                            'session_duration_minutes',
+                                            target,
+                                            {
+                                                shouldValidate: true,
+                                                shouldDirty: true,
+                                            }
+                                        )
+                                    }
+                                >
+                                    +{delta}p ({target}p)
+                                </button>
+                            )
+                        })}
+                        {[45, 90, 120, 135]
+                            .filter(
+                                (preset) =>
+                                    preset !== inheritedDuration + 15 &&
+                                    preset !== inheritedDuration + 30
+                            )
+                            .map((preset) => {
+                                const active = parsedOverrideDuration === preset
+                                return (
+                                    <button
+                                        key={`preset-${preset}`}
+                                        type="button"
+                                        aria-pressed={active}
+                                        className={`${styles.durationChip} ${active ? styles.durationChipActive : ''}`}
+                                        onClick={() =>
+                                            setValue(
+                                                'session_duration_minutes',
+                                                preset,
+                                                {
+                                                    shouldValidate: true,
+                                                    shouldDirty: true,
+                                                }
+                                            )
+                                        }
+                                    >
+                                        {preset}p
+                                    </button>
+                                )
+                            })}
+                    </div>
+                    <p className={styles.durationHint}>
+                        {parsedOverrideDuration === null
+                            ? `Đang kế thừa mặc định từ khóa học: ${inheritedDuration} phút/buổi.`
+                            : `Đang ghi đè riêng cho lớp: ${parsedOverrideDuration} phút/buổi (${
+                                  parsedOverrideDuration >= inheritedDuration
+                                      ? `+${parsedOverrideDuration - inheritedDuration}`
+                                      : `${parsedOverrideDuration - inheritedDuration}`
+                              } phút so với khóa học).`}
+                    </p>
+                </div>
+
+                <InputField
+                    label="Ghi chú (tuỳ chọn)"
+                    id="notes"
+                    {...register('notes')}
+                />
+
+                <div className={styles.settingsCard}>
+                    <div className={styles.settingsCardTitle}>
+                        Thiết lập xếp lịch tự động
                     </div>
 
                     <div className={styles.grid2Cols}>
                         <SelectField
-                            label="Lịch lặp theo tuần (HC2)"
+                            label="Lịch lặp theo tuần"
                             id="weekly_pattern"
                             options={WEEKLY_PATTERN_OPTIONS}
                             registration={register('weekly_pattern')}
                         />
                         <InputField
-                            label="Nhóm học viên dùng chung (HC3)"
+                            label="Nhóm học viên dùng chung"
                             id="shared_student_group_id"
                             placeholder="VD: cohort-2026-a"
                             {...register('shared_student_group_id')}
@@ -458,7 +592,7 @@ export const ClassFormModal: React.FC<Props> = ({
                             type="checkbox"
                             {...register('enforce_same_start_time')}
                         />
-                        Cố định cùng giờ bắt đầu mọi buổi học trong tuần (HC2)
+                        Cố định cùng giờ bắt đầu mọi buổi học trong tuần
                     </label>
 
                     <div>
@@ -466,7 +600,7 @@ export const ClassFormModal: React.FC<Props> = ({
                             className={styles.inputLabel}
                             style={{ marginBottom: 8, display: 'block' }}
                         >
-                            Giáo viên đủ điều kiện giảng dạy (HC4)
+                            Giáo viên đủ điều kiện giảng dạy
                         </label>
                         <Controller
                             control={control}

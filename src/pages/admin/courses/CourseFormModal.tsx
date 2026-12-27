@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useForm, Controller } from 'react-hook-form'
 import {
     createCourse,
@@ -7,6 +7,8 @@ import {
     type CreateCourseDto,
     type CourseType,
 } from '@/lib/courses'
+import { useScheduleConfig } from '@/hooks/useScheduleConfig'
+import { slotDurationMinutes } from '@/lib/scheduleConfig'
 import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
 import { Modal } from '@/components/core/Modal'
@@ -51,6 +53,8 @@ const CURRENCIES = [
     { label: 'VND', value: 'VND' },
     { label: 'USD', value: 'USD' },
 ]
+
+const DURATION_PRESETS = [45, 60, 90, 120, 135]
 
 const REQUIRED_ROOM_TYPE_OPTIONS = [
     { label: 'Không yêu cầu', value: '' },
@@ -246,12 +250,24 @@ export const CourseFormModal: React.FC<Props> = ({
     const isEdit = Boolean(editing)
     const formId = 'course-form'
     const { alert: showAlert } = useDialog()
+    const { slots: activeSlots, gridStepMinutes } = useScheduleConfig()
+
+    const slotDurations = useMemo(() => {
+        const set = new Set<number>()
+        for (const s of activeSlots) {
+            const d = slotDurationMinutes(s)
+            if (d > 0) set.add(d)
+        }
+        return Array.from(set).sort((a, b) => a - b)
+    }, [activeSlots])
 
     const {
         register,
         handleSubmit,
         reset,
         control,
+        watch,
+        setValue,
         formState: { errors, isSubmitting },
     } = useForm<FormValues>({
         defaultValues: {
@@ -346,6 +362,16 @@ export const CourseFormModal: React.FC<Props> = ({
             }
         }
     }, [isOpen, editing, reset])
+
+    const watchedSessionDuration = watch('session_duration_minutes')
+    const currentDurationNum =
+        typeof watchedSessionDuration === 'number' &&
+        !Number.isNaN(watchedSessionDuration)
+            ? watchedSessionDuration
+            : null
+    const matchesSlotTemplate =
+        currentDurationNum !== null &&
+        slotDurations.includes(currentDurationNum)
 
     const onSubmit = async (data: FormValues) => {
         const syllabusObj = {
@@ -553,57 +579,90 @@ export const CourseFormModal: React.FC<Props> = ({
                     />
                 </div>
 
-                <div
-                    style={{
-                        border: '1px solid var(--color-border-soft)',
-                        borderRadius: 'var(--primitive-radius-md)',
-                        padding: 16,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 12,
-                    }}
-                >
-                    <div
-                        style={{
-                            fontSize: 13,
-                            fontWeight: 600,
-                            color: 'var(--color-text-primary)',
-                        }}
-                    >
-                        Ràng buộc xếp lịch khóa học (CSOP HC2 / HC7 / HC9)
+                <div className={styles.settingsCard}>
+                    <div className={styles.settingsCardTitle}>
+                        Thiết lập xếp lịch khóa học
                     </div>
                     <div className={styles.grid2Cols}>
                         <InputField
                             type="number"
+                            step={15}
                             label="Thời lượng mỗi buổi (phút)"
                             id="session_duration_minutes"
                             placeholder="90"
                             error={errors.session_duration_minutes?.message}
                             {...register('session_duration_minutes', {
                                 valueAsNumber: true,
-                                min: { value: 30, message: 'Tối thiểu 30' },
-                                max: { value: 360, message: 'Tối đa 360' },
+                                min: {
+                                    value: 15,
+                                    message: 'Tối thiểu 15 phút',
+                                },
+                                max: {
+                                    value: 360,
+                                    message: 'Tối đa 360 phút',
+                                },
+                                validate: (v) =>
+                                    !v ||
+                                    Number.isNaN(v) ||
+                                    v % 15 === 0 ||
+                                    'Thời lượng buổi học phải là bội số của 15 phút',
                             })}
                         />
                         <SelectField
-                            label="Loại phòng yêu cầu (HC7)"
+                            label="Loại phòng yêu cầu"
                             id="required_room_type"
                             options={REQUIRED_ROOM_TYPE_OPTIONS}
                             registration={register('required_room_type')}
                         />
                     </div>
                     <div
-                        style={{
-                            fontSize: 12,
-                            color: 'var(--color-text-muted)',
-                            marginTop: -6,
-                        }}
+                        className={styles.chipRow}
+                        role="group"
+                        aria-label="Chọn nhanh thời lượng mỗi buổi"
                     >
-                        Chế độ fixed_slot sử dụng khối 90 phút; chế độ flexible
-                        sử dụng đúng thời lượng cấu hình ở trên.
+                        {DURATION_PRESETS.map((minutes) => {
+                            const active = currentDurationNum === minutes
+                            return (
+                                <button
+                                    key={minutes}
+                                    type="button"
+                                    aria-pressed={active}
+                                    className={`${styles.durationChip} ${active ? styles.durationChipActive : ''}`}
+                                    onClick={() =>
+                                        setValue(
+                                            'session_duration_minutes',
+                                            minutes,
+                                            {
+                                                shouldValidate: true,
+                                                shouldDirty: true,
+                                            }
+                                        )
+                                    }
+                                >
+                                    {minutes} phút
+                                </button>
+                            )
+                        })}
+                    </div>
+                    <div
+                        className={`${styles.durationHint} ${
+                            currentDurationNum !== null &&
+                            currentDurationNum % 15 === 0
+                                ? matchesSlotTemplate
+                                    ? styles.durationHintOk
+                                    : styles.durationHintWarn
+                                : ''
+                        }`}
+                    >
+                        {currentDurationNum !== null &&
+                        currentDurationNum % 15 === 0
+                            ? matchesSlotTemplate
+                                ? 'Khớp mẫu ca hiện tại — dùng được ở cả chế độ Ca cố định và Linh hoạt.'
+                                : `Không khớp ca mẫu hiện tại (${slotDurations.join(', ') || 'trống'} phút) — khi xếp lịch hãy chọn chế độ Linh hoạt (bước lưới ${gridStepMinutes} phút).`
+                            : 'Nhập bội số của 15 phút (ví dụ 45, 60, 90, 120, 135).'}
                     </div>
                     <InputField
-                        label="Thiết bị yêu cầu (HC7, phân tách bằng dấu phẩy)"
+                        label="Thiết bị yêu cầu (phân tách bằng dấu phẩy)"
                         id="required_equipment_text"
                         placeholder="VD: projector, audio, pc"
                         {...register('required_equipment_text')}
@@ -611,14 +670,14 @@ export const CourseFormModal: React.FC<Props> = ({
                     <div className={styles.grid2Cols}>
                         <InputField
                             type="number"
-                            label="GV bản ngữ tối thiểu (HC9)"
+                            label="GV bản ngữ tối thiểu"
                             id="native_min"
                             placeholder="Để trống nếu không ràng buộc"
                             {...register('native_min')}
                         />
                         <InputField
                             type="number"
-                            label="GV bản ngữ tối đa (HC9)"
+                            label="GV bản ngữ tối đa"
                             id="native_max"
                             placeholder="VD: 4"
                             {...register('native_max')}
@@ -627,14 +686,14 @@ export const CourseFormModal: React.FC<Props> = ({
                     <div className={styles.grid2Cols}>
                         <InputField
                             type="number"
-                            label="GV Việt Nam tối thiểu (HC9)"
+                            label="GV Việt Nam tối thiểu"
                             id="local_min"
                             placeholder="Để trống nếu không ràng buộc"
                             {...register('local_min')}
                         />
                         <InputField
                             type="number"
-                            label="GV Việt Nam tối đa (HC9)"
+                            label="GV Việt Nam tối đa"
                             id="local_max"
                             placeholder="VD: 4"
                             {...register('local_max')}

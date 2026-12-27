@@ -1,10 +1,10 @@
 .matrix {
     display: flex;
     flex-direction: column;
-    border: 1px solid var(--color-border-soft);
-    border-radius: 8px;
-    overflow: hidden;
-    background: white;
+    border: 1px solid var(--surface-inset-border);
+    border-radius: 10px;
+    overflow-x: auto;
+    background: var(--surface-inset);
 }
 .headerRow {
     display: flex;

@@ -30,6 +30,9 @@ export type BackendClass = {
     current_students: number
     fee_amount?: number | string | null
     sessions_per_week?: number | null
+    session_duration_minutes?: number | null
+    course_session_duration_minutes?: number | null
+    effective_session_duration_minutes?: number | null
     weekly_pattern?: string | null
     enforce_same_start_time?: boolean
     eligible_teacher_ids?: string[] | null
@@ -62,6 +65,9 @@ export type Class = {
     currentStudents: number
     feeAmount?: number | null
     sessionsPerWeek?: number | null
+    sessionDurationMinutes?: number | null
+    courseSessionDurationMinutes?: number | null
+    effectiveSessionDurationMinutes?: number | null
     weeklyPattern?: string | null
     enforceSameStartTime?: boolean
     eligibleTeacherIds?: string[]
@@ -93,6 +99,13 @@ const mapClass = (c: BackendClass): Class => ({
     currentStudents: c.current_students,
     feeAmount: c.fee_amount ? Number(c.fee_amount) : null,
     sessionsPerWeek: c.sessions_per_week,
+    sessionDurationMinutes: c.session_duration_minutes ?? null,
+    courseSessionDurationMinutes: c.course_session_duration_minutes ?? null,
+    effectiveSessionDurationMinutes:
+        c.effective_session_duration_minutes ??
+        c.session_duration_minutes ??
+        c.course_session_duration_minutes ??
+        null,
     weeklyPattern: c.weekly_pattern ?? null,
     enforceSameStartTime: Boolean(c.enforce_same_start_time),
     eligibleTeacherIds: c.eligible_teacher_ids ?? [],
@@ -197,6 +210,7 @@ export type CreateClassDto = {
     current_students?: number
     fee_amount?: number | string | null
     sessions_per_week?: number | null
+    session_duration_minutes?: number | null
     weekly_pattern?: string | null
     enforce_same_start_time?: boolean
     eligible_teacher_ids?: string[] | null

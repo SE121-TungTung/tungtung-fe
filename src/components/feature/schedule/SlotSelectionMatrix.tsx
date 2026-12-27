@@ -1,4 +1,6 @@
 import React from 'react'
+import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import { useScheduleConfig } from '@/hooks/useScheduleConfig'
 import styles from './SlotSelectionMatrix.module.css'
 
 const DAYS = [
@@ -10,8 +12,6 @@ const DAYS = [
     { value: 'saturday', label: 'T7' },
     { value: 'sunday', label: 'CN' },
 ]
-
-const SLOTS = [1, 2, 3, 4, 5, 6]
 
 type SlotConfig = { day: string; slots: number[] }
 
@@ -26,6 +26,8 @@ export const SlotSelectionMatrix: React.FC<Props> = ({
     onChange,
     readOnly = false,
 }) => {
+    const { slots } = useScheduleConfig()
+
     const handleToggle = (day: string, slot: number) => {
         if (readOnly || !onChange) return
         let newConfig = [...(value || [])]
@@ -57,22 +59,31 @@ export const SlotSelectionMatrix: React.FC<Props> = ({
         <div className={styles.matrix}>
             <div className={styles.headerRow}>
                 <div className={styles.cellEmpty}></div>
-                {SLOTS.map((slot) => (
-                    <div key={slot} className={styles.headerCell}>
-                        Tiết {slot}
+                {slots.map((slot) => (
+                    <div key={slot.slot_number} className={styles.headerCell}>
+                        <StyledTooltip
+                            content={`${slot.label || `Ca ${slot.slot_number}`} · ${slot.start_time}–${slot.end_time}`}
+                            placement="top"
+                        >
+                            <span>
+                                {slot.label || `Ca ${slot.slot_number}`}
+                            </span>
+                        </StyledTooltip>
                     </div>
                 ))}
             </div>
             {DAYS.map((day) => (
                 <div key={day.value} className={styles.row}>
                     <div className={styles.dayLabel}>{day.label}</div>
-                    {SLOTS.map((slot) => (
+                    {slots.map((slot) => (
                         <div
-                            key={`${day.value}-${slot}`}
-                            className={`${styles.cell} ${isSelected(day.value, slot) ? styles.selected : ''} ${readOnly ? styles.readOnly : ''}`}
-                            onClick={() => handleToggle(day.value, slot)}
+                            key={`${day.value}-${slot.slot_number}`}
+                            className={`${styles.cell} ${isSelected(day.value, slot.slot_number) ? styles.selected : ''} ${readOnly ? styles.readOnly : ''}`}
+                            onClick={() =>
+                                handleToggle(day.value, slot.slot_number)
+                            }
                         >
-                            {isSelected(day.value, slot) && '✓'}
+                            {isSelected(day.value, slot.slot_number) && '✓'}
                         </div>
                     ))}
                 </div>

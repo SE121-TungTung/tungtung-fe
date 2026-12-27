@@ -16,7 +16,9 @@ export interface GAClassPreference {
 export interface GAClassUnavailability {
     class_id: string
     day: string
-    slots: number[]
+    slots?: number[] | null
+    start_time?: string | null
+    end_time?: string | null
 }
 
 // --- Request ---
@@ -103,6 +105,7 @@ export interface StaleInputDiff {
     changed_classes?: string[]
     changed_rooms?: string[]
     teacher_unavailability_changed?: boolean
+    schedule_config_changed?: boolean
     [key: string]: unknown
 }
 
@@ -225,7 +228,9 @@ export interface GAApplyResponse {
 export interface TeacherUnavailabilityCreate {
     teacher_id: string
     unavailable_date?: string | null // required when is_recurring=false
-    time_slots?: number[] | null // null = whole day
+    time_slots?: number[] | null // null = whole day or free-form range
+    start_time?: string | null // "HH:MM:SS"
+    end_time?: string | null // "HH:MM:SS"
     reason?: string
     is_recurring?: boolean // default false
     day_of_week?: number | null // 0=Mon..6=Sun, required when is_recurring=true
@@ -236,6 +241,8 @@ export interface TeacherUnavailabilityResponse {
     teacher_id: string
     unavailable_date: string | null
     time_slots: number[] | null
+    start_time?: string | null
+    end_time?: string | null
     reason: string | null
     is_recurring: boolean
     day_of_week: number | null
@@ -247,12 +254,16 @@ export interface TeacherUnavailabilityResponse {
 
 export interface AIAnalyzeRequest {
     natural_language_text: string
+    current_class_preferences?: GAClassPreference[] | null
+    current_class_unavailabilities?: GAClassUnavailability[] | null
 }
 
 export interface AIAnalyzeResponse {
     paired_class_ids?: string[][] | null
     class_preferences?: GAClassPreference[] | null
     class_unavailabilities?: GAClassUnavailability[] | null
+    remove_class_preferences?: string[] | null
+    remove_class_unavailabilities?: GAClassUnavailability[] | null
     penalties_override?: Record<string, number> | null
     scheduling_mode?: 'fixed_slot' | 'flexible' | null
     w_stab?: number | null

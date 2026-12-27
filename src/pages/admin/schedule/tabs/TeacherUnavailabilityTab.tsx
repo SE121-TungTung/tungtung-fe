@@ -8,6 +8,10 @@ import {
     useCreateTeacherUnavailability,
     useDeleteTeacherUnavailability,
 } from '@/hooks/domain/useGASchedule'
+import { useScheduleConfig } from '@/hooks/useScheduleConfig'
+import { parseHHMM } from '@/lib/scheduleConfig'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import { useUIStore } from '@/stores/ui.store'
 import Card from '@/components/common/card/Card'
 import InputField from '@/components/common/input/InputField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
@@ -42,6 +46,9 @@ export default function TeacherUnavailabilityTab({
 }: TeacherUnavailabilityTabProps) {
     const { alert } = useDialog()
     const currentUser = useSession((state) => state.user)
+    const theme = useUIStore((st) => st.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
+    const { slots, gridStepMinutes } = useScheduleConfig()
 
     const [filterTeacherId, setFilterTeacherId] = useState<string>('')
     const [showForm, setShowForm] = useState(false)
@@ -68,8 +75,10 @@ export default function TeacherUnavailabilityTab({
         unavailable_date: '',
         day_of_week: null as number | null,
         time_slots: null as number[] | null,
+        start_time: '08:00',
+        end_time: '10:00',
         reason: '',
-        whole_day: true,
+        timeMode: 'whole_day' as 'whole_day' | 'slots' | 'time_range',
     })
 
     const handleCreate = () => {
@@ -81,6 +90,19 @@ export default function TeacherUnavailabilityTab({
             return alert('Chọn ngày bận')
         if (newRecord.is_recurring && newRecord.day_of_week == null)
             return alert('Chọn ngày trong tuần')
+        if (
+            newRecord.timeMode === 'slots' &&
+            (!newRecord.time_slots || newRecord.time_slots.length === 0)
+        ) {
+            return alert('Chọn ít nhất 1 ca bận')
+        }
+        if (newRecord.timeMode === 'time_range') {
+            const sMin = parseHHMM(newRecord.start_time)
+            const eMin = parseHHMM(newRecord.end_time)
+            if (sMin === null || eMin === null || sMin >= eMin) {
+                return alert('Giờ bắt đầu phải nhỏ hơn giờ kết thúc')
+            }
+        }
 
         createMutation.mutate(
             {
@@ -88,7 +110,18 @@ export default function TeacherUnavailabilityTab({
                 unavailable_date: newRecord.is_recurring
                     ? undefined
                     : newRecord.unavailable_date,
-                time_slots: newRecord.whole_day ? null : newRecord.time_slots,
+                time_slots:
+                    newRecord.timeMode === 'slots'
+                        ? newRecord.time_slots
+                        : null,
+                start_time:
+                    newRecord.timeMode === 'time_range'
+                        ? `${newRecord.start_time}:00`
+                        : null,
+                end_time:
+                    newRecord.timeMode === 'time_range'
+                        ? `${newRecord.end_time}:00`
+                        : null,
                 reason: newRecord.reason,
                 is_recurring: newRecord.is_recurring,
                 day_of_week: newRecord.is_recurring
@@ -104,8 +137,10 @@ export default function TeacherUnavailabilityTab({
                         unavailable_date: '',
                         day_of_week: null,
                         time_slots: null,
+                        start_time: '08:00',
+                        end_time: '10:00',
                         reason: '',
-                        whole_day: true,
+                        timeMode: 'whole_day',
                     })
                 },
                 onError: (err: any) => alert('Lỗi: ' + err.message),
@@ -186,7 +221,7 @@ export default function TeacherUnavailabilityTab({
 
             {/* Create form */}
             {showForm && (
-                <Card title="Thêm lịch bận mới" mode="light">
+                <Card title="Thêm lịch bận mới" mode={cardMode}>
                     <div
                         style={{
                             display: 'grid',
@@ -324,40 +359,53 @@ export default function TeacherUnavailabilityTab({
                             />
                         )}
 
-                        {/* Whole day toggle */}
+                        {/* Time mode selector */}
                         <div
                             style={{
                                 display: 'flex',
                                 flexDirection: 'column',
-                                gap: 8,
+                                gap: 10,
                             }}
                         >
-                            <label
+                            <span
                                 style={{
-                                    display: 'flex',
-                                    gap: 8,
-                                    cursor: 'pointer',
                                     fontSize: 13,
-                                    fontWeight: 500,
+                                    fontWeight: 600,
                                 }}
                             >
-                                <input
-                                    type="checkbox"
-                                    checked={newRecord.whole_day}
-                                    onChange={(e) =>
-                                        setNewRecord({
-                                            ...newRecord,
-                                            whole_day: e.target.checked,
-                                            time_slots: e.target.checked
-                                                ? null
-                                                : [1],
-                                        })
-                                    }
-                                />
-                                Cả ngày
-                            </label>
+                                Khung giờ bận
+                            </span>
+                            <SegmentedControl
+                                mode={cardMode}
+                                variant="glass"
+                                size="xs"
+                                value={newRecord.timeMode}
+                                onChange={(val) => {
+                                    const nextMode = val as
+                                        'whole_day' | 'slots' | 'time_range'
+                                    setNewRecord((prev) => ({
+                                        ...prev,
+                                        timeMode: nextMode,
+                                        time_slots:
+                                            nextMode === 'slots'
+                                                ? (prev.time_slots ?? [
+                                                      slots[0]?.slot_number ??
+                                                          1,
+                                                  ])
+                                                : null,
+                                    }))
+                                }}
+                                items={[
+                                    { label: 'Cả ngày', value: 'whole_day' },
+                                    { label: 'Theo ca mẫu', value: 'slots' },
+                                    {
+                                        label: 'Theo giờ',
+                                        value: 'time_range',
+                                    },
+                                ]}
+                            />
 
-                            {!newRecord.whole_day && (
+                            {newRecord.timeMode === 'slots' && (
                                 <div
                                     style={{
                                         display: 'flex',
@@ -365,56 +413,102 @@ export default function TeacherUnavailabilityTab({
                                         flexWrap: 'wrap',
                                     }}
                                 >
-                                    {[1, 2, 3, 4, 5, 6].map((slot) => (
-                                        <label
-                                            key={slot}
-                                            style={{
-                                                display: 'flex',
-                                                gap: 4,
-                                                fontSize: 12,
-                                                cursor: 'pointer',
-                                                padding: '4px 8px',
-                                                borderRadius: 4,
-                                                background: (
-                                                    newRecord.time_slots || []
-                                                ).includes(slot)
-                                                    ? 'var(--color-brand-primary)'
-                                                    : 'var(--color-surface-raised)',
-                                                color: (
-                                                    newRecord.time_slots || []
-                                                ).includes(slot)
-                                                    ? '#fff'
-                                                    : 'var(--color-text-primary)',
-                                            }}
-                                        >
-                                            <input
-                                                type="checkbox"
-                                                checked={(
-                                                    newRecord.time_slots || []
-                                                ).includes(slot)}
-                                                onChange={() => {
-                                                    const current =
-                                                        newRecord.time_slots ||
-                                                        []
-                                                    const next =
-                                                        current.includes(slot)
-                                                            ? current.filter(
-                                                                  (s) =>
-                                                                      s !== slot
-                                                              )
-                                                            : [...current, slot]
-                                                    setNewRecord({
-                                                        ...newRecord,
-                                                        time_slots: next.length
-                                                            ? next
-                                                            : null,
-                                                    })
+                                    {slots.map((sl) => {
+                                        const active = (
+                                            newRecord.time_slots || []
+                                        ).includes(sl.slot_number)
+                                        return (
+                                            <label
+                                                key={sl.slot_number}
+                                                style={{
+                                                    display: 'flex',
+                                                    gap: 4,
+                                                    fontSize: 12,
+                                                    cursor: 'pointer',
+                                                    padding: '5px 10px',
+                                                    borderRadius: 8,
+                                                    background: active
+                                                        ? 'var(--color-brand-primary)'
+                                                        : 'var(--color-surface-raised)',
+                                                    color: active
+                                                        ? '#fff'
+                                                        : 'var(--color-text-primary)',
                                                 }}
-                                                style={{ display: 'none' }}
-                                            />
-                                            Tiết {slot}
-                                        </label>
-                                    ))}
+                                            >
+                                                <input
+                                                    type="checkbox"
+                                                    checked={active}
+                                                    onChange={() => {
+                                                        const current =
+                                                            newRecord.time_slots ||
+                                                            []
+                                                        const next =
+                                                            current.includes(
+                                                                sl.slot_number
+                                                            )
+                                                                ? current.filter(
+                                                                      (item) =>
+                                                                          item !==
+                                                                          sl.slot_number
+                                                                  )
+                                                                : [
+                                                                      ...current,
+                                                                      sl.slot_number,
+                                                                  ].sort(
+                                                                      (a, b) =>
+                                                                          a - b
+                                                                  )
+                                                        setNewRecord({
+                                                            ...newRecord,
+                                                            time_slots:
+                                                                next.length
+                                                                    ? next
+                                                                    : null,
+                                                        })
+                                                    }}
+                                                    style={{ display: 'none' }}
+                                                />
+                                                {sl.label ||
+                                                    `Ca ${sl.slot_number}`}{' '}
+                                                ({sl.start_time}–{sl.end_time})
+                                            </label>
+                                        )
+                                    })}
+                                </div>
+                            )}
+
+                            {newRecord.timeMode === 'time_range' && (
+                                <div
+                                    style={{
+                                        display: 'grid',
+                                        gridTemplateColumns: '1fr 1fr',
+                                        gap: 10,
+                                    }}
+                                >
+                                    <InputField
+                                        label="Từ giờ"
+                                        type="time"
+                                        step={gridStepMinutes * 60}
+                                        value={newRecord.start_time}
+                                        onChange={(e) =>
+                                            setNewRecord({
+                                                ...newRecord,
+                                                start_time: e.target.value,
+                                            })
+                                        }
+                                    />
+                                    <InputField
+                                        label="Đến giờ"
+                                        type="time"
+                                        step={15 * 60}
+                                        value={newRecord.end_time}
+                                        onChange={(e) =>
+                                            setNewRecord({
+                                                ...newRecord,
+                                                end_time: e.target.value,
+                                            })
+                                        }
+                                    />
                                 </div>
                             )}
                         </div>
@@ -451,7 +545,7 @@ export default function TeacherUnavailabilityTab({
             )}
 
             {/* Table */}
-            <Card mode="light">
+            <Card mode={cardMode}>
                 {isLoading ? (
                     <AdminLoadingSkeleton variant="table" rows={4} bare />
                 ) : records.length === 0 ? (
@@ -486,7 +580,7 @@ export default function TeacherUnavailabilityTab({
                                     )}
                                     <th style={thStyle}>Loại</th>
                                     <th style={thStyle}>Ngày / Thứ</th>
-                                    <th style={thStyle}>Tiết</th>
+                                    <th style={thStyle}>Khung giờ</th>
                                     <th style={thStyle}>Lý do</th>
                                     <th style={thStyle}></th>
                                 </tr>
@@ -543,9 +637,13 @@ export default function TeacherUnavailabilityTab({
                                                       '—'}
                                             </td>
                                             <td style={tdStyle}>
-                                                {rec.time_slots
-                                                    ? `Tiết ${rec.time_slots.join(', ')}`
-                                                    : 'Cả ngày'}
+                                                {rec.start_time && rec.end_time
+                                                    ? `${rec.start_time.slice(0, 5)} – ${rec.end_time.slice(0, 5)}`
+                                                    : rec.time_slots &&
+                                                        rec.time_slots.length >
+                                                            0
+                                                      ? `Ca ${rec.time_slots.join(', ')}`
+                                                      : 'Cả ngày'}
                                             </td>
                                             <td style={tdStyle}>
                                                 {rec.reason || '—'}

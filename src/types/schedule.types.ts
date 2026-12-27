@@ -134,7 +134,9 @@ export interface ScheduleApplyResponse {
 export interface SessionCreateRequest {
     class_id: string // Required
     session_date: string // "YYYY-MM-DD"
-    time_slots: number[] // [1, 2] - min 1, max 4 items
+    time_slots?: number[] // [1, 2] - optional when start_time/end_time provided
+    start_time?: string // "HH:MM:SS"
+    end_time?: string // "HH:MM:SS"
     room_id?: string // null = AI auto-select
     teacher_id?: string // null = use class teacher
     topic?: string
@@ -144,6 +146,8 @@ export interface SessionCreateRequest {
 export interface SessionUpdateRequest {
     session_date?: string
     time_slots?: number[]
+    start_time?: string
+    end_time?: string
     room_id?: string
     teacher_id?: string // Substitute teacher
     topic?: string

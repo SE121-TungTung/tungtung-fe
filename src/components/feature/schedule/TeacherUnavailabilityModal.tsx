@@ -3,10 +3,12 @@ import { useQuery } from '@tanstack/react-query'
 import { getTeacherUnavailability } from '@/lib/ga-schedule'
 import { listUsers } from '@/lib/users'
 import { useDeleteTeacherUnavailability } from '@/hooks/domain/useGASchedule'
+import { useScheduleConfig } from '@/hooks/useScheduleConfig'
 import { useDialog } from '@/hooks/useDialog'
 import { useUIStore } from '@/stores/ui.store'
 import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import { inferSlotsFromTime } from './scheduleColors'
 import type { TeacherUnavailabilityResponse } from '@/types/ga-schedule.types'
 import s from './TeacherUnavailabilityModal.module.css'
 
@@ -20,7 +22,6 @@ const DAYS_OF_WEEK = [
     'Thứ 7',
     'Chủ nhật',
 ]
-const SLOTS = [1, 2, 3, 4, 5, 6]
 
 type FilterKind = 'all' | 'recurring' | 'once'
 
@@ -42,6 +43,9 @@ function formatRecordSummaryTag(rec: TeacherUnavailabilityResponse): string {
             ? (DAY_HEADERS[rec.day_of_week] ?? `T${rec.day_of_week}`)
             : (rec.unavailable_date?.slice(5).split('-').reverse().join('/') ??
               'Ngày cụ thể')
+    if (rec.start_time && rec.end_time) {
+        return `${dayShort} (${rec.start_time.slice(0, 5)}–${rec.end_time.slice(0, 5)})`
+    }
     if (rec.time_slots && rec.time_slots.length > 0) {
         return `${dayShort} (Ca ${rec.time_slots.join(', ')})`
     }
@@ -55,6 +59,7 @@ export const TeacherUnavailabilityModal: React.FC<
     const cardMode = theme === 'dark' ? 'dark' : 'light'
     const { confirm, alert } = useDialog()
     const deleteMutation = useDeleteTeacherUnavailability()
+    const { slots: configuredSlots } = useScheduleConfig()
 
     const [search, setSearch] = useState('')
     const [kind, setKind] = useState<FilterKind>('all')
@@ -277,15 +282,28 @@ export const TeacherUnavailabilityModal: React.FC<
                                         continue
                                     }
                                     const targetSlots =
-                                        rec.time_slots &&
-                                        rec.time_slots.length > 0
-                                            ? rec.time_slots
-                                            : SLOTS
+                                        rec.start_time && rec.end_time
+                                            ? inferSlotsFromTime(
+                                                  rec.start_time,
+                                                  rec.end_time,
+                                                  configuredSlots,
+                                                  false
+                                              )
+                                            : rec.time_slots &&
+                                                rec.time_slots.length > 0
+                                              ? rec.time_slots
+                                              : configuredSlots.map(
+                                                    (sl) => sl.slot_number
+                                                )
+                                    const reasonLabel =
+                                        rec.start_time && rec.end_time
+                                            ? `${rec.start_time.slice(0, 5)}–${rec.end_time.slice(0, 5)}${rec.reason ? ` · ${rec.reason}` : ''}`
+                                            : rec.reason || 'Bận cố định'
                                     for (const sl of targetSlots) {
                                         const key = `${rec.day_of_week}-${sl}`
                                         const list =
                                             blockedReasons.get(key) ?? []
-                                        list.push(rec.reason || 'Bận cố định')
+                                        list.push(reasonLabel)
                                         blockedReasons.set(key, list)
                                     }
                                 }
@@ -431,63 +449,76 @@ export const TeacherUnavailabilityModal: React.FC<
                                                                 </span>
                                                             )
                                                         )}
-                                                        {SLOTS.map((slot) => (
-                                                            <React.Fragment
-                                                                key={slot}
-                                                            >
-                                                                <span
-                                                                    className={
-                                                                        s.matrixSlotLabel
-                                                                    }
-                                                                >
-                                                                    Ca {slot}
-                                                                </span>
-                                                                {DAY_HEADERS.map(
-                                                                    (
-                                                                        dayLabel,
-                                                                        dayIdx
-                                                                    ) => {
-                                                                        const reasons =
-                                                                            blockedReasons.get(
-                                                                                `${dayIdx}-${slot}`
-                                                                            )
-                                                                        if (
-                                                                            !reasons
-                                                                        ) {
-                                                                            return (
-                                                                                <div
-                                                                                    key={`${dayIdx}-${slot}`}
-                                                                                    className={
-                                                                                        s.cellFree
-                                                                                    }
-                                                                                />
-                                                                            )
+                                                        {configuredSlots.map(
+                                                            (slotDef) => {
+                                                                const slot =
+                                                                    slotDef.slot_number
+                                                                const slotLabel =
+                                                                    slotDef.label ||
+                                                                    `Ca ${slot}`
+                                                                return (
+                                                                    <React.Fragment
+                                                                        key={
+                                                                            slot
                                                                         }
-                                                                        return (
-                                                                            <div
-                                                                                key={`${dayIdx}-${slot}`}
-                                                                                className={
-                                                                                    s.matrixCellWrap
+                                                                    >
+                                                                        <span
+                                                                            className={
+                                                                                s.matrixSlotLabel
+                                                                            }
+                                                                        >
+                                                                            {
+                                                                                slotLabel
+                                                                            }
+                                                                        </span>
+                                                                        {DAY_HEADERS.map(
+                                                                            (
+                                                                                dayLabel,
+                                                                                dayIdx
+                                                                            ) => {
+                                                                                const reasons =
+                                                                                    blockedReasons.get(
+                                                                                        `${dayIdx}-${slot}`
+                                                                                    )
+                                                                                if (
+                                                                                    !reasons
+                                                                                ) {
+                                                                                    return (
+                                                                                        <div
+                                                                                            key={`${dayIdx}-${slot}`}
+                                                                                            className={
+                                                                                                s.cellFree
+                                                                                            }
+                                                                                        />
+                                                                                    )
                                                                                 }
-                                                                            >
-                                                                                <StyledTooltip
-                                                                                    content={`${dayLabel} · Ca ${slot}: ${reasons.join('; ')}`}
-                                                                                >
+                                                                                return (
                                                                                     <div
+                                                                                        key={`${dayIdx}-${slot}`}
                                                                                         className={
-                                                                                            s.cellBlocked
+                                                                                            s.matrixCellWrap
                                                                                         }
-                                                                                        aria-label={`${dayLabel} Ca ${slot} bận: ${reasons.join('; ')}`}
                                                                                     >
-                                                                                        Bận
+                                                                                        <StyledTooltip
+                                                                                            content={`${dayLabel} · ${slotLabel}: ${reasons.join('; ')}`}
+                                                                                        >
+                                                                                            <div
+                                                                                                className={
+                                                                                                    s.cellBlocked
+                                                                                                }
+                                                                                                aria-label={`${dayLabel} ${slotLabel} bận: ${reasons.join('; ')}`}
+                                                                                            >
+                                                                                                Bận
+                                                                                            </div>
+                                                                                        </StyledTooltip>
                                                                                     </div>
-                                                                                </StyledTooltip>
-                                                                            </div>
-                                                                        )
-                                                                    }
-                                                                )}
-                                                            </React.Fragment>
-                                                        ))}
+                                                                                )
+                                                                            }
+                                                                        )}
+                                                                    </React.Fragment>
+                                                                )
+                                                            }
+                                                        )}
                                                     </div>
                                                 </div>
 
@@ -516,13 +547,16 @@ export const TeacherUnavailabilityModal: React.FC<
                                                                         : (rec.unavailable_date ??
                                                                           '—')
                                                                 const slotLabel =
-                                                                    rec.time_slots &&
-                                                                    rec
-                                                                        .time_slots
-                                                                        .length >
-                                                                        0
-                                                                        ? `Ca ${rec.time_slots.join(', ')}`
-                                                                        : 'Cả ngày'
+                                                                    rec.start_time &&
+                                                                    rec.end_time
+                                                                        ? `${rec.start_time.slice(0, 5)}–${rec.end_time.slice(0, 5)}`
+                                                                        : rec.time_slots &&
+                                                                            rec
+                                                                                .time_slots
+                                                                                .length >
+                                                                                0
+                                                                          ? `Ca ${rec.time_slots.join(', ')}`
+                                                                          : 'Cả ngày'
 
                                                                 return (
                                                                     <div
