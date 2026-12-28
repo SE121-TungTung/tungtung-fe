@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
     getSessionAttendance,
@@ -51,20 +51,50 @@ export function AttendanceModal({
         enabled: !!sessionId,
     })
 
+    const effectiveStudents = useMemo<ClassMember[]>(() => {
+        const baseList = students || []
+        const byId = new Map<string, ClassMember>()
+        baseList.forEach((st) => {
+            if (st.id) byId.set(st.id, st)
+        })
+        ;(attendanceRecords || []).forEach((rec) => {
+            if (!rec.student_id) return
+            const existing = byId.get(rec.student_id)
+            if (existing) {
+                if (!existing.avatarUrl && rec.avatar_url) {
+                    byId.set(rec.student_id, {
+                        ...existing,
+                        avatarUrl: rec.avatar_url,
+                    })
+                }
+                return
+            }
+            byId.set(rec.student_id, {
+                id: rec.student_id,
+                firstName: rec.student_name || 'Học viên',
+                lastName: '',
+                email: rec.student_code || '',
+                avatarUrl: rec.avatar_url ?? undefined,
+                role: 'student',
+                isOnline: false,
+            })
+        })
+        return Array.from(byId.values())
+    }, [students, attendanceRecords])
+
     const [records, setRecords] = useState<
         Record<string, { status: AttendanceStatus; notes: string }>
     >({})
     const [markCompleted, setMarkCompleted] = useState(false)
 
     useEffect(() => {
-        if (!students) return
         const initialRecords: Record<
             string,
             { status: AttendanceStatus; notes: string }
         > = {}
-        students.forEach((student) => {
+        effectiveStudents.forEach((student) => {
             const matchedRecord = attendanceRecords?.find(
-                (r: any) => r.student_id === student.id
+                (r) => r.student_id === student.id
             )
             initialRecords[student.id] = {
                 status: matchedRecord
@@ -74,7 +104,7 @@ export function AttendanceModal({
             }
         })
         setRecords(initialRecords)
-    }, [attendanceRecords, students])
+    }, [attendanceRecords, effectiveStudents])
 
     const submitMutation = useMutation({
         mutationFn: (
@@ -246,175 +276,192 @@ export function AttendanceModal({
                     paddingRight: '8px',
                 }}
             >
-                {students.map((student) => {
-                    const rec = records[student.id] || {
-                        status: 'present',
-                        notes: '',
-                    }
-                    return (
-                        <div
-                            key={student.id}
-                            style={{
-                                display: 'flex',
-                                flexDirection: 'column',
-                                gap: '12px',
-                                padding: '14px 12px',
-                                borderBottom: '1px solid #f1f5f9',
-                                backgroundColor: 'transparent',
-                            }}
-                        >
+                {effectiveStudents.length === 0 ? (
+                    <div
+                        style={{
+                            padding: '28px 16px',
+                            textAlign: 'center',
+                            color: 'var(--color-text-secondary, #64748b)',
+                            fontSize: '14px',
+                        }}
+                    >
+                        Lớp học chưa có học viên đang theo học.
+                    </div>
+                ) : (
+                    effectiveStudents.map((student) => {
+                        const rec = records[student.id] || {
+                            status: 'present',
+                            notes: '',
+                        }
+                        return (
                             <div
+                                key={student.id}
                                 style={{
                                     display: 'flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'space-between',
-                                    flexWrap: 'wrap',
+                                    flexDirection: 'column',
                                     gap: '12px',
+                                    padding: '14px 12px',
+                                    borderBottom: '1px solid #f1f5f9',
+                                    backgroundColor: 'transparent',
                                 }}
                             >
                                 <div
                                     style={{
                                         display: 'flex',
                                         alignItems: 'center',
+                                        justifyContent: 'space-between',
+                                        flexWrap: 'wrap',
                                         gap: '12px',
                                     }}
                                 >
-                                    <UserAvatar
-                                        userId={student.id}
-                                        src={student.avatarUrl}
-                                        name={`${student.firstName || ''} ${student.lastName || ''}`.trim()}
-                                        size={40}
-                                    />
-                                    <div>
-                                        <div
-                                            style={{
-                                                fontWeight: 600,
-                                                color: 'var(--color-text-primary, #1e293b)',
-                                            }}
-                                        >
-                                            {student.lastName}{' '}
-                                            {student.firstName}
+                                    <div
+                                        style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '12px',
+                                        }}
+                                    >
+                                        <UserAvatar
+                                            userId={student.id}
+                                            src={student.avatarUrl}
+                                            name={`${student.firstName || ''} ${student.lastName || ''}`.trim()}
+                                            size={40}
+                                        />
+                                        <div>
+                                            <div
+                                                style={{
+                                                    fontWeight: 600,
+                                                    color: 'var(--color-text-primary, #1e293b)',
+                                                }}
+                                            >
+                                                {student.lastName}{' '}
+                                                {student.firstName}
+                                            </div>
+                                            <div
+                                                style={{
+                                                    fontSize: '12px',
+                                                    color: 'var(--color-text-secondary, #64748b)',
+                                                }}
+                                            >
+                                                {student.email}
+                                            </div>
                                         </div>
-                                        <div
-                                            style={{
-                                                fontSize: '12px',
-                                                color: 'var(--color-text-secondary, #64748b)',
-                                            }}
-                                        >
-                                            {student.email}
-                                        </div>
+                                    </div>
+
+                                    <div
+                                        style={{ display: 'flex', gap: '6px' }}
+                                    >
+                                        {(
+                                            [
+                                                'present',
+                                                'late',
+                                                'absent',
+                                                'excused',
+                                            ] as AttendanceStatus[]
+                                        ).map((status) => {
+                                            const isSelected =
+                                                rec.status === status
+                                            let label = 'Có mặt'
+                                            let activeBg = '#d1fae5'
+                                            let activeColor = '#065f46'
+                                            if (status === 'late') {
+                                                label = 'Muộn'
+                                                activeBg = '#fef3c7'
+                                                activeColor = '#92400e'
+                                            } else if (status === 'absent') {
+                                                label = 'Vắng'
+                                                activeBg = '#fee2e2'
+                                                activeColor = '#991b1b'
+                                            } else if (status === 'excused') {
+                                                label = 'Phép'
+                                                activeBg = '#dbeafe'
+                                                activeColor = '#1e40af'
+                                            }
+
+                                            return (
+                                                <button
+                                                    key={status}
+                                                    type="button"
+                                                    disabled={isNotesOnly}
+                                                    onClick={() =>
+                                                        handleStatusChange(
+                                                            student.id,
+                                                            status
+                                                        )
+                                                    }
+                                                    style={{
+                                                        padding: '6px 12px',
+                                                        borderRadius: '6px',
+                                                        border: isSelected
+                                                            ? 'none'
+                                                            : '1px solid #cbd5e1',
+                                                        backgroundColor:
+                                                            isSelected
+                                                                ? activeBg
+                                                                : '#fff',
+                                                        color: isSelected
+                                                            ? activeColor
+                                                            : '#64748b',
+                                                        fontSize: '12px',
+                                                        fontWeight: 600,
+                                                        opacity: isNotesOnly
+                                                            ? isSelected
+                                                                ? 1
+                                                                : 0.45
+                                                            : 1,
+                                                        cursor: isNotesOnly
+                                                            ? 'not-allowed'
+                                                            : 'pointer',
+                                                        transition: 'all 0.2s',
+                                                    }}
+                                                >
+                                                    {label}
+                                                </button>
+                                            )
+                                        })}
                                     </div>
                                 </div>
 
-                                <div style={{ display: 'flex', gap: '6px' }}>
-                                    {(
-                                        [
-                                            'present',
-                                            'late',
-                                            'absent',
-                                            'excused',
-                                        ] as AttendanceStatus[]
-                                    ).map((status) => {
-                                        const isSelected = rec.status === status
-                                        let label = 'Có mặt'
-                                        let activeBg = '#d1fae5'
-                                        let activeColor = '#065f46'
-                                        if (status === 'late') {
-                                            label = 'Muộn'
-                                            activeBg = '#fef3c7'
-                                            activeColor = '#92400e'
-                                        } else if (status === 'absent') {
-                                            label = 'Vắng'
-                                            activeBg = '#fee2e2'
-                                            activeColor = '#991b1b'
-                                        } else if (status === 'excused') {
-                                            label = 'Phép'
-                                            activeBg = '#dbeafe'
-                                            activeColor = '#1e40af'
-                                        }
-
-                                        return (
-                                            <button
-                                                key={status}
-                                                type="button"
-                                                disabled={isNotesOnly}
-                                                onClick={() =>
-                                                    handleStatusChange(
-                                                        student.id,
-                                                        status
-                                                    )
-                                                }
-                                                style={{
-                                                    padding: '6px 12px',
-                                                    borderRadius: '6px',
-                                                    border: isSelected
-                                                        ? 'none'
-                                                        : '1px solid #cbd5e1',
-                                                    backgroundColor: isSelected
-                                                        ? activeBg
-                                                        : '#fff',
-                                                    color: isSelected
-                                                        ? activeColor
-                                                        : '#64748b',
-                                                    fontSize: '12px',
-                                                    fontWeight: 600,
-                                                    opacity: isNotesOnly
-                                                        ? isSelected
-                                                            ? 1
-                                                            : 0.45
-                                                        : 1,
-                                                    cursor: isNotesOnly
-                                                        ? 'not-allowed'
-                                                        : 'pointer',
-                                                    transition: 'all 0.2s',
-                                                }}
-                                            >
-                                                {label}
-                                            </button>
-                                        )
-                                    })}
-                                </div>
-                            </div>
-
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                }}
-                            >
-                                <span
+                                <div
                                     style={{
-                                        fontSize: '12px',
-                                        color: 'var(--color-text-secondary, #64748b)',
-                                        minWidth: '60px',
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '8px',
                                     }}
                                 >
-                                    Ghi chú:
-                                </span>
-                                <input
-                                    type="text"
-                                    placeholder="Lý do vắng, đi muộn..."
-                                    value={rec.notes}
-                                    onChange={(e) =>
-                                        handleNotesChange(
-                                            student.id,
-                                            e.target.value
-                                        )
-                                    }
-                                    style={{
-                                        flex: 1,
-                                        padding: '7px 12px',
-                                        borderRadius: '8px',
-                                        border: '1px solid #cbd5e1',
-                                        fontSize: '13px',
-                                        outline: 'none',
-                                    }}
-                                />
+                                    <span
+                                        style={{
+                                            fontSize: '12px',
+                                            color: 'var(--color-text-secondary, #64748b)',
+                                            minWidth: '60px',
+                                        }}
+                                    >
+                                        Ghi chú:
+                                    </span>
+                                    <input
+                                        type="text"
+                                        placeholder="Lý do vắng, đi muộn..."
+                                        value={rec.notes}
+                                        onChange={(e) =>
+                                            handleNotesChange(
+                                                student.id,
+                                                e.target.value
+                                            )
+                                        }
+                                        style={{
+                                            flex: 1,
+                                            padding: '7px 12px',
+                                            borderRadius: '8px',
+                                            border: '1px solid #cbd5e1',
+                                            fontSize: '13px',
+                                            outline: 'none',
+                                        }}
+                                    />
+                                </div>
                             </div>
-                        </div>
-                    )
-                })}
+                        )
+                    })
+                )}
             </div>
 
             {!isNotesOnly && (
@@ -441,7 +488,7 @@ export function AttendanceModal({
                 </label>
             )}
 
-            {isNotesOnly && isAdmin && students.length > 0 && (
+            {isNotesOnly && isAdmin && effectiveStudents.length > 0 && (
                 <div
                     style={{
                         marginBottom: '14px',
@@ -485,7 +532,7 @@ export function AttendanceModal({
                             }}
                         >
                             <option value="">Chọn học viên</option>
-                            {students.map((st) => (
+                            {effectiveStudents.map((st) => (
                                 <option key={st.id} value={st.id}>
                                     {`${st.lastName} ${st.firstName}`.trim()}
                                 </option>

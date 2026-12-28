@@ -7,6 +7,8 @@ export interface AttendanceRecord {
     id?: string
     student_id: string
     student_name?: string
+    student_code?: string | null
+    avatar_url?: string | null
     session_id?: string
     status: AttendanceStatus
     late_minutes?: number

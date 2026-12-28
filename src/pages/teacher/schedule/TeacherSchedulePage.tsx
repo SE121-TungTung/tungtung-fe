@@ -18,6 +18,7 @@ import {
     generateQrToken,
     startSession,
     completeSession,
+    getAttendanceConfig,
     getAbsenceRequests,
     reviewAbsenceRequest,
     updateSessionJournal,
@@ -25,9 +26,9 @@ import {
     getSessionFeedbackSummary,
     type QRTokenResult,
 } from '@/lib/attendance'
-import { getClass } from '@/lib/classes'
 import { type ClassMember } from '@/components/common/card/MemberCard'
 import { Modal } from '@/components/core/Modal'
+import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
 import { SubstitutionRequestModal } from '@/pages/teacher/classes/modals/SubstitutionRequestModal'
 import { QrCodeModal } from '@/pages/teacher/classes/modals/QrCodeModal'
 import { AttendanceModal } from '@/pages/teacher/classes/modals/AttendanceModal'
@@ -53,6 +54,17 @@ interface QrModalData {
     qr_svg_data_uri?: string | null
     class_name?: string
     topic?: string | null
+}
+
+function parseLocalSessionDateTime(
+    dateStr?: string,
+    timeStr?: string
+): Date | null {
+    if (!dateStr || !timeStr) return null
+    const [y, m, d] = dateStr.split('-').map(Number)
+    const [hh, mm, ss = 0] = timeStr.split(':').map(Number)
+    if (!y || !m || !d || Number.isNaN(hh) || Number.isNaN(mm)) return null
+    return new Date(y, m - 1, d, hh, mm, ss)
 }
 
 function getSessionStatusBadge(status?: string): {
@@ -93,7 +105,6 @@ export default function TeacherSchedulePage() {
     const [attendanceStudents, setAttendanceStudents] = useState<ClassMember[]>(
         []
     )
-    const [isLoadingStudents, setIsLoadingStudents] = useState(false)
     const [journalSummary, setJournalSummary] = useState('')
     const [journalHomework, setJournalHomework] = useState('')
     const [makeupDate, setMakeupDate] = useState('')
@@ -114,6 +125,14 @@ export default function TeacherSchedulePage() {
             (selectedSession.status || '').toLowerCase() === 'completed'
         ),
     })
+
+    const { data: attendanceConfig } = useQuery({
+        queryKey: ['attendance-config'],
+        queryFn: getAttendanceConfig,
+        staleTime: 5 * 60 * 1000,
+    })
+
+    const earlyCheckinMin = attendanceConfig?.early_checkin_min ?? 15
 
     const { data: teachersData } = useQuery({
         queryKey: ['users', 'teachers', 'directory'],
@@ -328,38 +347,10 @@ export default function TeacherSchedulePage() {
         },
     })
 
-    const handleOpenAttendance = async (session: WeeklySession) => {
-        if (!session.class_id) {
-            alert('Buổi học chưa liên kết thông tin lớp học.')
-            return
-        }
-        setIsLoadingStudents(true)
-        try {
-            const clsDetail = await getClass(session.class_id)
-            const rawStudents =
-                (clsDetail as { students?: Record<string, unknown>[] })
-                    .students || []
-            const mapped: ClassMember[] = rawStudents.map((st) => ({
-                id: String(st.id || ''),
-                firstName: String(st.first_name || st.firstName || ''),
-                lastName: String(st.last_name || st.lastName || ''),
-                email: String(st.email || ''),
-                avatarUrl: st.avatar_url ? String(st.avatar_url) : undefined,
-                role: 'student',
-                isOnline: Boolean(st.is_online ?? st.isOnline),
-            }))
-            setAttendanceStudents(mapped)
-            setAttendanceSession(session)
-            setSelectedSession(null)
-        } catch (err) {
-            const msg =
-                err instanceof Error
-                    ? err.message
-                    : 'Không thể tải danh sách học viên.'
-            alert(msg)
-        } finally {
-            setIsLoadingStudents(false)
-        }
+    const handleOpenAttendance = (session: WeeklySession) => {
+        setAttendanceStudents([])
+        setAttendanceSession(session)
+        setSelectedSession(null)
     }
 
     const sessions = useMemo(() => {
@@ -481,6 +472,33 @@ export default function TeacherSchedulePage() {
     const isSelectedEnded =
         selectedSession?.status === 'completed' ||
         selectedSession?.status === 'cancelled'
+    const selectedSessionStart = selectedSession
+        ? parseLocalSessionDateTime(
+              selectedSession.session_date,
+              selectedSession.start_time
+          )
+        : null
+    const selectedEarliestOpen = selectedSessionStart
+        ? new Date(selectedSessionStart.getTime() - earlyCheckinMin * 60_000)
+        : null
+    const nowMs = Date.now()
+    const isTooEarlyToOpen = Boolean(
+        !isSelectedEnded &&
+        selectedEarliestOpen &&
+        nowMs < selectedEarliestOpen.getTime()
+    )
+    const isBeforeStartTime = Boolean(
+        !isSelectedEnded &&
+        selectedSessionStart &&
+        nowMs < selectedSessionStart.getTime()
+    )
+    const earliestOpenLabel = selectedEarliestOpen
+        ? format(selectedEarliestOpen, 'HH:mm dd/MM')
+        : ''
+    const tooEarlyTooltip = `Chưa đến giờ mở lớp. Mở được trước giờ học ${earlyCheckinMin} phút (từ ${earliestOpenLabel}).`
+    const notStartedTooltip = selectedSessionStart
+        ? `Buổi học chưa bắt đầu (lúc ${format(selectedSessionStart, 'HH:mm dd/MM')}), chưa thể đánh dấu hoàn thành.`
+        : 'Buổi học chưa bắt đầu.'
 
     return (
         <div
@@ -1200,66 +1218,149 @@ export default function TeacherSchedulePage() {
                                 gap: '10px',
                             }}
                         >
-                            {!isSelectedEnded && (
-                                <ButtonPrimary
-                                    onClick={() =>
-                                        qrMutation.mutate(
-                                            selectedSession.session_id
-                                        )
-                                    }
-                                    disabled={qrMutation.isPending}
+                            {!isSelectedEnded && isTooEarlyToOpen && (
+                                <div
+                                    role="note"
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'flex-start',
+                                        gap: '8px',
+                                        padding: '10px 12px',
+                                        borderRadius: '10px',
+                                        fontSize: '12.5px',
+                                        lineHeight: 1.45,
+                                        color: 'var(--color-brand-primary, #175676)',
+                                        background: 'rgba(36, 132, 181, 0.08)',
+                                        border: '1px solid rgba(36, 132, 181, 0.22)',
+                                    }}
                                 >
-                                    {qrMutation.isPending
-                                        ? 'Đang tạo mã QR...'
-                                        : 'Bật / Xem mã QR điểm danh'}
-                                </ButtonPrimary>
+                                    <svg
+                                        width="16"
+                                        height="16"
+                                        viewBox="0 0 24 24"
+                                        fill="none"
+                                        stroke="currentColor"
+                                        strokeWidth="2"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                        aria-hidden="true"
+                                        style={{
+                                            flexShrink: 0,
+                                            marginTop: '1px',
+                                        }}
+                                    >
+                                        <circle cx="12" cy="12" r="10" />
+                                        <polyline points="12 6 12 12 16 14" />
+                                    </svg>
+                                    <span>
+                                        Chưa đến giờ mở lớp — bạn có thể bắt đầu
+                                        và mở điểm danh trước giờ học{' '}
+                                        {earlyCheckinMin} phút (từ{' '}
+                                        {earliestOpenLabel}).
+                                    </span>
+                                </div>
                             )}
 
-                            <ButtonPrimary
-                                variant="outline"
-                                onClick={() =>
-                                    handleOpenAttendance(selectedSession)
-                                }
-                                disabled={isLoadingStudents}
+                            {!isSelectedEnded && (
+                                <StyledTooltip
+                                    content={tooEarlyTooltip}
+                                    disabled={!isTooEarlyToOpen}
+                                >
+                                    <ButtonPrimary
+                                        style={{ width: '100%' }}
+                                        onClick={() =>
+                                            qrMutation.mutate(
+                                                selectedSession.session_id
+                                            )
+                                        }
+                                        disabled={
+                                            qrMutation.isPending ||
+                                            isTooEarlyToOpen
+                                        }
+                                    >
+                                        {qrMutation.isPending
+                                            ? 'Đang tạo mã QR...'
+                                            : 'Bật / Xem mã QR điểm danh'}
+                                    </ButtonPrimary>
+                                </StyledTooltip>
+                            )}
+
+                            <StyledTooltip
+                                content={tooEarlyTooltip}
+                                disabled={isSelectedEnded || !isTooEarlyToOpen}
                             >
-                                {isLoadingStudents
-                                    ? 'Đang tải danh sách lớp...'
-                                    : isSelectedEnded
-                                      ? 'Xem điểm danh & Ghi chú'
-                                      : 'Điểm danh thủ công'}
-                            </ButtonPrimary>
+                                <ButtonPrimary
+                                    style={{ width: '100%' }}
+                                    variant="outline"
+                                    onClick={() =>
+                                        handleOpenAttendance(selectedSession)
+                                    }
+                                    disabled={
+                                        !isSelectedEnded && isTooEarlyToOpen
+                                    }
+                                >
+                                    {isSelectedEnded
+                                        ? 'Xem điểm danh & Ghi chú'
+                                        : 'Điểm danh thủ công'}
+                                </ButtonPrimary>
+                            </StyledTooltip>
 
                             {selectedSession.status === 'scheduled' && (
-                                <ButtonPrimary
-                                    variant="outline"
-                                    onClick={() =>
-                                        startMutation.mutate(
-                                            selectedSession.session_id
-                                        )
-                                    }
-                                    disabled={startMutation.isPending}
+                                <StyledTooltip
+                                    content={tooEarlyTooltip}
+                                    disabled={!isTooEarlyToOpen}
                                 >
-                                    {startMutation.isPending
-                                        ? 'Đang cập nhật...'
-                                        : 'Bắt đầu buổi học'}
-                                </ButtonPrimary>
+                                    <ButtonPrimary
+                                        style={{ width: '100%' }}
+                                        variant="outline"
+                                        onClick={() =>
+                                            startMutation.mutate(
+                                                selectedSession.session_id
+                                            )
+                                        }
+                                        disabled={
+                                            startMutation.isPending ||
+                                            isTooEarlyToOpen
+                                        }
+                                    >
+                                        {startMutation.isPending
+                                            ? 'Đang cập nhật...'
+                                            : 'Bắt đầu buổi học'}
+                                    </ButtonPrimary>
+                                </StyledTooltip>
                             )}
 
                             {!isSelectedEnded && (
-                                <ButtonPrimary
-                                    variant="outline"
-                                    tone="success"
-                                    onClick={() =>
-                                        completeMutation.mutate(
-                                            selectedSession.session_id
-                                        )
+                                <StyledTooltip
+                                    content={
+                                        isTooEarlyToOpen
+                                            ? tooEarlyTooltip
+                                            : notStartedTooltip
                                     }
-                                    disabled={completeMutation.isPending}
+                                    disabled={
+                                        !isBeforeStartTime && !isTooEarlyToOpen
+                                    }
                                 >
-                                    {completeMutation.isPending
-                                        ? 'Đang hoàn thành...'
-                                        : 'Hoàn thành buổi học'}
-                                </ButtonPrimary>
+                                    <ButtonPrimary
+                                        style={{ width: '100%' }}
+                                        variant="outline"
+                                        tone="success"
+                                        onClick={() =>
+                                            completeMutation.mutate(
+                                                selectedSession.session_id
+                                            )
+                                        }
+                                        disabled={
+                                            completeMutation.isPending ||
+                                            isBeforeStartTime ||
+                                            isTooEarlyToOpen
+                                        }
+                                    >
+                                        {completeMutation.isPending
+                                            ? 'Đang hoàn thành...'
+                                            : 'Hoàn thành buổi học'}
+                                    </ButtonPrimary>
+                                </StyledTooltip>
                             )}
 
                             {!isSelectedEnded &&

@@ -37,6 +37,17 @@ vi.mock('@/lib/attendance', () => ({
     startSession: vi.fn(),
     completeSession: vi.fn(),
     getSessionAttendance: vi.fn().mockResolvedValue([]),
+    getAttendanceConfig: vi.fn().mockResolvedValue({
+        min_rate_percent: 80,
+        grace_period_min: 5,
+        early_checkin_min: 15,
+        alert_absence_count: 3,
+    }),
+    getAbsenceRequests: vi.fn().mockResolvedValue([]),
+    reviewAbsenceRequest: vi.fn(),
+    updateSessionJournal: vi.fn(),
+    createMakeupSession: vi.fn(),
+    getSessionFeedbackSummary: vi.fn().mockResolvedValue(null),
 }))
 
 vi.mock('@/lib/classes', () => ({
@@ -92,6 +103,13 @@ describe('TeacherSchedulePage', () => {
     })
 
     it('opens Session Action Modal with QR, attendance, start, complete, and sub actions', async () => {
+        const startedAt = new Date(Date.now() - 20 * 60_000)
+        const endsAt = new Date(Date.now() + 70 * 60_000)
+        const fmtDate = (d: Date) =>
+            `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        const fmtTime = (d: Date) =>
+            `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`
+
         mockGetWeekly.mockResolvedValue({
             schedule: [
                 {
@@ -100,10 +118,10 @@ describe('TeacherSchedulePage', () => {
                     class_name: 'IELTS-ALPHA',
                     teacher_name: 'GV 1',
                     room_name: 'R101',
-                    session_date: '2026-12-26',
+                    session_date: fmtDate(startedAt),
                     day_of_week: 'Saturday',
-                    start_time: '08:00:00',
-                    end_time: '09:30:00',
+                    start_time: fmtTime(startedAt),
+                    end_time: fmtTime(endsAt),
                     topic: 'Listening',
                     status: 'scheduled',
                     attendance_taken: false,
@@ -120,19 +138,71 @@ describe('TeacherSchedulePage', () => {
 
         expect(
             screen.getByRole('button', { name: 'Bật / Xem mã QR điểm danh' })
-        ).toBeInTheDocument()
+        ).toBeEnabled()
         expect(
             screen.getByRole('button', { name: 'Điểm danh thủ công' })
-        ).toBeInTheDocument()
+        ).toBeEnabled()
         expect(
             screen.getByRole('button', { name: 'Bắt đầu buổi học' })
-        ).toBeInTheDocument()
+        ).toBeEnabled()
         expect(
             screen.getByRole('button', { name: 'Hoàn thành buổi học' })
-        ).toBeInTheDocument()
+        ).toBeEnabled()
         expect(
             screen.getByRole('button', { name: 'Gửi yêu cầu dạy thay' })
-        ).toBeInTheDocument()
+        ).toBeEnabled()
+    })
+
+    it('disables QR, attendance, start, and complete for a future session with buffer notice', async () => {
+        const futureStart = new Date(Date.now() + 3 * 60 * 60_000)
+        const futureEnd = new Date(futureStart.getTime() + 90 * 60_000)
+        const fmtDate = (d: Date) =>
+            `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+        const fmtTime = (d: Date) =>
+            `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}:00`
+
+        mockGetWeekly.mockResolvedValue({
+            schedule: [
+                {
+                    session_id: 's-future',
+                    class_id: 'c-1',
+                    class_name: 'TOEIC-FUTURE',
+                    teacher_name: 'GV 1',
+                    room_name: 'R102',
+                    session_date: fmtDate(futureStart),
+                    day_of_week: 'Sunday',
+                    start_time: fmtTime(futureStart),
+                    end_time: fmtTime(futureEnd),
+                    topic: 'Reading',
+                    status: 'scheduled',
+                    attendance_taken: false,
+                },
+            ],
+        })
+        mockGetSubRequests.mockResolvedValue([])
+
+        renderPage()
+
+        await userEvent.click(
+            await screen.findByRole('button', { name: 'TOEIC-FUTURE' })
+        )
+
+        expect(screen.getByText(/Chưa đến giờ mở lớp/i)).toBeInTheDocument()
+        expect(
+            screen.getByRole('button', { name: 'Bật / Xem mã QR điểm danh' })
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', { name: 'Điểm danh thủ công' })
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', { name: 'Bắt đầu buổi học' })
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', { name: 'Hoàn thành buổi học' })
+        ).toBeDisabled()
+        expect(
+            screen.getByRole('button', { name: 'Gửi yêu cầu dạy thay' })
+        ).toBeEnabled()
     })
 
     it('shows open & ADMIN_ASSIGNED requests and allows cancelling own sent request', async () => {

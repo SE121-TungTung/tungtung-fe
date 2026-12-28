@@ -1,11 +1,28 @@
-import React, { useState } from 'react'
+import React, { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { createSubstitutionRequest } from '@/lib/substitutions'
 import { useDialog } from '@/hooks/useDialog'
+import { useUIStore } from '@/stores/ui.store'
+import { SelectField } from '@/components/common/input/SelectField'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
+import s from './SubstitutionRequestModal.module.css'
 
 interface SubstitutionRequestModalProps {
-    session: any
-    teachers: any[]
+    session: {
+        id?: string
+        session_id?: string
+        topic?: string | null
+        title?: string | null
+        session_date: string
+        start_time: string
+        end_time: string
+    }
+    teachers: Array<{
+        id: string
+        fullName: string
+        email: string
+    }>
     onClose: () => void
 }
 
@@ -19,6 +36,17 @@ export function SubstitutionRequestModal({
     const [isSubmitting, setIsSubmitting] = useState(false)
     const { alert } = useDialog()
     const queryClient = useQueryClient()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
+
+    const teacherOptions = useMemo(
+        () =>
+            teachers.map((t) => ({
+                value: String(t.id),
+                label: `${t.fullName} (${t.email})`,
+            })),
+        [teachers]
+    )
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
@@ -27,12 +55,18 @@ export function SubstitutionRequestModal({
             return
         }
 
+        const sessionId = session.session_id || session.id
+        if (!sessionId) {
+            alert('Không xác định được buổi học cần dạy thế.')
+            return
+        }
+
         setIsSubmitting(true)
         try {
             await createSubstitutionRequest({
-                class_session_id: session.session_id || session.id,
+                class_session_id: sessionId,
                 target_substitute_id: subId || null,
-                reason: reason,
+                reason: reason.trim(),
             })
             alert(
                 'Gửi yêu cầu dạy thế thành công! Đang chờ phê duyệt/xác nhận.',
@@ -42,8 +76,12 @@ export function SubstitutionRequestModal({
             queryClient.invalidateQueries({ queryKey: ['teacher-schedule'] })
             queryClient.invalidateQueries({ queryKey: ['substitutions'] })
             onClose()
-        } catch (err: any) {
-            alert(err.message || 'Không thể tạo yêu cầu dạy thế')
+        } catch (err: unknown) {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tạo yêu cầu dạy thế'
+            alert(msg)
         } finally {
             setIsSubmitting(false)
         }
@@ -52,156 +90,68 @@ export function SubstitutionRequestModal({
     const sessionDate = new Date(session.session_date)
 
     return (
-        <form
-            onSubmit={handleSubmit}
-            style={{
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '20px',
-                textAlign: 'left',
-            }}
-        >
-            <h2
-                style={{
-                    fontSize: '20px',
-                    fontWeight: '700',
-                    color: '#1e293b',
-                    margin: 0,
-                }}
-            >
-                Yêu cầu dạy thế
-            </h2>
+        <form onSubmit={handleSubmit} className={s.form}>
+            <h2 className={s.title}>Yêu cầu dạy thế</h2>
 
-            <div
-                style={{
-                    backgroundColor: '#f8fafc',
-                    padding: '16px',
-                    borderRadius: '12px',
-                    border: '1px solid #e2e8f0',
-                    fontSize: '14px',
-                    color: '#475569',
-                }}
-            >
-                <div style={{ marginBottom: '8px' }}>
+            <div className={s.infoCard}>
+                <div className={s.infoRow}>
                     <strong>Buổi học:</strong>{' '}
                     {session.topic || session.title || 'Tổng quan'}
                 </div>
-                <div style={{ marginBottom: '8px' }}>
+                <div className={s.infoRow}>
                     <strong>Ngày học:</strong>{' '}
                     {sessionDate.toLocaleDateString('vi-VN')}
                 </div>
-                <div>
+                <div className={s.infoRow}>
                     <strong>Thời gian:</strong> {session.start_time.slice(0, 5)}{' '}
                     - {session.end_time.slice(0, 5)}
                 </div>
             </div>
 
-            <div>
-                <label
-                    style={{
-                        display: 'block',
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        color: '#334155',
-                        marginBottom: '8px',
-                    }}
-                >
-                    Đề xuất giáo viên dạy thế (Tùy chọn)
-                </label>
-                <select
-                    value={subId}
-                    onChange={(e) => setSubId(e.target.value)}
-                    style={{
-                        width: '100%',
-                        padding: '10px 14px',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        backgroundColor: '#fff',
-                        fontSize: '14px',
-                        color: '#1e293b',
-                        outline: 'none',
-                    }}
-                >
-                    <option value="">-- Để trống (Admin tự chỉ định) --</option>
-                    {teachers.map((t) => (
-                        <option key={t.id} value={t.id}>
-                            {t.fullName} ({t.email})
-                        </option>
-                    ))}
-                </select>
-            </div>
+            <SelectField
+                label="Đề xuất giáo viên dạy thế (Tùy chọn)"
+                variant="glass"
+                mode={cardMode}
+                value={subId}
+                onChange={(e) => setSubId(e.target.value)}
+                placeholder="-- Để trống (Admin tự chỉ định) --"
+                placeholderDisabled={false}
+                options={teacherOptions}
+            />
 
-            <div>
-                <label
-                    style={{
-                        display: 'block',
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        color: '#334155',
-                        marginBottom: '8px',
-                    }}
-                >
+            <div className={s.fieldGroup}>
+                <label htmlFor="sub-reason" className={s.label}>
                     Lý do vắng mặt / dạy thế{' '}
-                    <span style={{ color: '#ef4444' }}>*</span>
+                    <span className={s.required}>*</span>
                 </label>
                 <textarea
+                    id="sub-reason"
+                    className={s.textarea}
                     value={reason}
                     onChange={(e) => setReason(e.target.value)}
                     placeholder="Nhập lý do chi tiết..."
                     rows={4}
-                    style={{
-                        width: '100%',
-                        padding: '10px 14px',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        fontSize: '14px',
-                        outline: 'none',
-                        resize: 'none',
-                    }}
                 />
             </div>
 
-            <div
-                style={{
-                    display: 'flex',
-                    gap: '12px',
-                    justifyContent: 'flex-end',
-                    marginTop: '8px',
-                }}
-            >
-                <button
+            <div className={s.actions}>
+                <ButtonGhost
                     type="button"
+                    size="md"
                     onClick={onClose}
                     disabled={isSubmitting}
-                    style={{
-                        padding: '10px 20px',
-                        borderRadius: '8px',
-                        border: '1px solid #cbd5e1',
-                        backgroundColor: '#fff',
-                        color: '#475569',
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                    }}
                 >
                     Hủy
-                </button>
-                <button
+                </ButtonGhost>
+                <ButtonPrimary
                     type="submit"
-                    disabled={isSubmitting}
-                    style={{
-                        padding: '10px 20px',
-                        borderRadius: '8px',
-                        border: 'none',
-                        backgroundColor: '#4f46e5',
-                        color: '#fff',
-                        fontSize: '14px',
-                        fontWeight: '600',
-                        cursor: 'pointer',
-                    }}
+                    size="md"
+                    variant="solid"
+                    loading={isSubmitting}
+                    loadingText="Đang gửi..."
                 >
-                    {isSubmitting ? 'Đang gửi...' : 'Gửi yêu cầu'}
-                </button>
+                    Gửi yêu cầu
+                </ButtonPrimary>
             </div>
         </form>
     )
