@@ -14,6 +14,43 @@ interface AdaptiveQuestionCardProps {
     isSubmitting: boolean
 }
 
+export interface SplitInstructionResult {
+    instruction: string | null
+    stem: string
+}
+
+const INLINE_INSTRUCTION_RE =
+    /^(Complete|Choose|Select|Identify|Fill|Write|Use|Give|Rewrite|Change)\b[^:]{6,120}:\s+([\s\S]+)$/i
+
+function splitInlineInstruction(
+    rawText: string,
+    explicitInstructions?: string | null
+): SplitInstructionResult {
+    const trimmedText = (rawText || '').trim()
+    const explicit = (explicitInstructions || '').trim()
+    if (explicit) {
+        return { instruction: explicit, stem: trimmedText }
+    }
+
+    const match = trimmedText.match(INLINE_INSTRUCTION_RE)
+    if (!match) {
+        return { instruction: null, stem: trimmedText }
+    }
+
+    const rawInstr = `${match[0].slice(0, match[0].indexOf(':')).trim()}:`
+    let rest = match[2].trim()
+    if (
+        (rest.startsWith("'") && rest.endsWith("'")) ||
+        (rest.startsWith('"') && rest.endsWith('"'))
+    ) {
+        rest = rest.slice(1, -1).trim()
+    }
+    return { instruction: rawInstr.replace(/:$/, ''), stem: rest }
+}
+
+const STEM_TOKEN_RE =
+    /((?<![_\w])_{3,}(?![_\w])|__[^_\n]+?__|\*\*[^*\n]+?\*\*|\*[^*\n]+?\*|\([A-Za-z][A-Za-z\s/'-]{0,36}\)\s*$)/g
+
 export const AdaptiveQuestionCard: React.FC<AdaptiveQuestionCardProps> = ({
     question,
     onSubmit,
@@ -115,6 +152,93 @@ export const AdaptiveQuestionCard: React.FC<AdaptiveQuestionCardProps> = ({
     }, [question.passage_text])
 
     const isFreeTextQuestion = parsedOptions.length === 0
+
+    const { instruction: extractedInstruction, stem: formattedStemText } =
+        React.useMemo(
+            () =>
+                splitInlineInstruction(
+                    question.question_text,
+                    question.instructions
+                ),
+            [question.question_text, question.instructions]
+        )
+
+    const hasTrailingHint = React.useMemo(
+        () => /\([A-Za-z][A-Za-z\s/'-]{0,36}\)\s*$/.test(formattedStemText),
+        [formattedStemText]
+    )
+
+    const effectiveInstruction = React.useMemo(() => {
+        if (extractedInstruction) return extractedInstruction
+        if (isFreeTextQuestion) {
+            return hasTrailingHint
+                ? 'Điền dạng đúng của từ trong ngoặc vào chỗ trống.'
+                : 'Điền từ hoặc cụm từ thích hợp vào chỗ trống.'
+        }
+        return null
+    }, [extractedInstruction, isFreeTextQuestion, hasTrailingHint])
+
+    const renderedStemNodes = React.useMemo(() => {
+        const nodes: React.ReactNode[] = []
+        let lastIdx = 0
+        STEM_TOKEN_RE.lastIndex = 0
+        let match: RegExpExecArray | null =
+            STEM_TOKEN_RE.exec(formattedStemText)
+        let keyIdx = 0
+        while (match !== null) {
+            if (match.index > lastIdx) {
+                nodes.push(formattedStemText.slice(lastIdx, match.index))
+            }
+            const token = match[0]
+            if (/^_{3,}$/.test(token)) {
+                nodes.push(
+                    <span
+                        key={`blank-${keyIdx++}`}
+                        className={styles.inlineBlankSlot}
+                        aria-label="chỗ trống"
+                    />
+                )
+            } else if (
+                (token.startsWith('__') &&
+                    token.endsWith('__') &&
+                    token.length > 4) ||
+                (token.startsWith('**') &&
+                    token.endsWith('**') &&
+                    token.length > 4) ||
+                (token.startsWith('*') &&
+                    token.endsWith('*') &&
+                    token.length > 2)
+            ) {
+                const inner =
+                    token.startsWith('__') || token.startsWith('**')
+                        ? token.slice(2, -2)
+                        : token.slice(1, -1)
+                nodes.push(
+                    <mark
+                        key={`tw-${keyIdx++}`}
+                        className={styles.targetWordHighlight}
+                    >
+                        {inner}
+                    </mark>
+                )
+            } else {
+                nodes.push(
+                    <span
+                        key={`hint-${keyIdx++}`}
+                        className={styles.hintWordChip}
+                    >
+                        {token.trim()}
+                    </span>
+                )
+            }
+            lastIdx = match.index + token.length
+            match = STEM_TOKEN_RE.exec(formattedStemText)
+        }
+        if (lastIdx < formattedStemText.length) {
+            nodes.push(formattedStemText.slice(lastIdx))
+        }
+        return nodes
+    }, [formattedStemText])
 
     const formatSkillLabel = (skill?: string | null) => {
         const key = (skill || '').toLowerCase()
@@ -234,9 +358,9 @@ export const AdaptiveQuestionCard: React.FC<AdaptiveQuestionCardProps> = ({
             )}
 
             {/* Instructions if available */}
-            {question.instructions && (
+            {effectiveInstruction && (
                 <div className={styles.instructionsBox}>
-                    <strong>Hướng dẫn:</strong> {question.instructions}
+                    <strong>Hướng dẫn:</strong> {effectiveInstruction}
                 </div>
             )}
 
@@ -245,9 +369,7 @@ export const AdaptiveQuestionCard: React.FC<AdaptiveQuestionCardProps> = ({
                 <span className={styles.questionNumberBadge}>
                     Câu hỏi #{question.item_position}
                 </span>
-                <div className={styles.questionText}>
-                    {question.question_text}
-                </div>
+                <div className={styles.questionText}>{renderedStemNodes}</div>
             </div>
 
             {/* Options list or Free-text input */}

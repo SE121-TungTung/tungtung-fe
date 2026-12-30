@@ -233,9 +233,78 @@
 
 .questionText {
     font-size: 1.05rem;
-    line-height: 1.6;
+    line-height: 1.75;
     color: var(--color-text-primary);
     font-weight: 600;
+}
+
+.targetWordHighlight {
+    display: inline-block;
+    padding: 0.04rem 0.42rem;
+    margin: 0 0.08rem;
+    border-radius: 7px;
+    font-weight: 700;
+    color: var(--color-brand-secondary);
+    background: rgba(214, 40, 57, 0.1);
+    border-bottom: 2px solid var(--color-brand-secondary);
+    line-height: 1.45;
+}
+
+:global([data-theme='dark']) .targetWordHighlight {
+    color: #fda4af;
+    background: rgba(214, 40, 57, 0.22);
+    border-bottom-color: #fb7185;
+}
+
+:global([data-theme='monochrome']) .targetWordHighlight {
+    color: var(--color-text-primary);
+    background: var(--glass-subcard-bg);
+    border-bottom: 2px solid var(--color-text-primary);
+}
+
+.inlineBlankSlot {
+    display: inline-block;
+    min-width: 72px;
+    height: 1.15em;
+    margin: 0 0.22rem;
+    vertical-align: -0.18em;
+    border-bottom: 2px solid var(--color-brand-primary);
+    background: rgba(75, 163, 195, 0.08);
+    border-radius: 4px 4px 0 0;
+}
+
+:global([data-theme='dark']) .inlineBlankSlot {
+    border-bottom-color: var(--primitive-cyan-700);
+    background: rgba(75, 163, 195, 0.16);
+}
+
+:global([data-theme='monochrome']) .inlineBlankSlot {
+    border-bottom-color: var(--color-text-primary);
+    background: var(--glass-subcard-bg);
+}
+
+.hintWordChip {
+    display: inline-block;
+    margin-left: 0.35rem;
+    padding: 0.05rem 0.5rem;
+    border-radius: 9999px;
+    font-size: 0.88em;
+    font-weight: 600;
+    color: var(--color-brand-primary);
+    background: rgba(75, 163, 195, 0.12);
+    border: 1px solid rgba(75, 163, 195, 0.28);
+}
+
+:global([data-theme='dark']) .hintWordChip {
+    color: var(--primitive-cyan-700);
+    background: rgba(75, 163, 195, 0.2);
+    border-color: rgba(147, 200, 219, 0.32);
+}
+
+:global([data-theme='monochrome']) .hintWordChip {
+    color: var(--color-text-primary);
+    background: var(--glass-subcard-bg);
+    border-color: var(--color-border-medium);
 }
 
 /* ── Options List ───────────────────────────────────────────────────────── */
