@@ -1,9 +1,12 @@
 import { createBrowserRouter, Navigate, Outlet } from 'react-router-dom'
-import { lazy, Suspense } from 'react'
+import { Suspense } from 'react'
 import { ProtectedRoute } from './ProtectedRoute'
 import { MainLayout } from './layouts/MainLayout'
 import FirstLoginGuard from '@/components/feature/auth/FirstLoginGuard'
 import LoadingPage from '@/components/core/LoadingPage'
+import RouteErrorBoundary from '@/components/core/RouteErrorBoundary'
+import ErrorFallbackView from '@/components/core/ErrorFallbackView'
+import { lazyWithRetry } from '@/lib/chunkRecovery'
 
 // Helper for standalone routes that need Suspense fallback
 const withSuspense = (Component: React.ComponentType) => (
@@ -17,235 +20,253 @@ const withSuspense = (Component: React.ComponentType) => (
 // ============================================================================
 
 // Auth Pages
-const LoginPage = lazy(() =>
+const LoginPage = lazyWithRetry(() =>
     import('@/pages/auth/Login').then((m) => ({ default: m.LoginPage }))
 )
-const RegisterPage = lazy(() =>
+const RegisterPage = lazyWithRetry(() =>
     import('@/pages/auth/RegisterPage').then((m) => ({
         default: m.RegisterPage,
     }))
 )
-const AuthCallbackPage = lazy(() =>
+const AuthCallbackPage = lazyWithRetry(() =>
     import('@/pages/auth/AuthCallbackPage').then((m) => ({
         default: m.AuthCallbackPage,
     }))
 )
-const ForgotPasswordPage = lazy(() =>
+const ForgotPasswordPage = lazyWithRetry(() =>
     import('@/pages/auth/ForgotPassword').then((m) => ({
         default: m.ForgotPasswordPage,
     }))
 )
-const ResetPasswordPage = lazy(() =>
+const ResetPasswordPage = lazyWithRetry(() =>
     import('@/pages/auth/ResetPassword').then((m) => ({
         default: m.ResetPasswordPage,
     }))
 )
-const OtpPage = lazy(() => import('@/pages/auth/OtpPage'))
-const LogoutPage = lazy(() => import('@/pages/auth/Logout'))
+const OtpPage = lazyWithRetry(() => import('@/pages/auth/OtpPage'))
+const LogoutPage = lazyWithRetry(() => import('@/pages/auth/Logout'))
 
 // Core / Common Pages
-const GeneralDashboard = lazy(() => import('@/pages/Dashboard'))
-const ComingSoon = lazy(() => import('@/components/core/ComingSoon'))
-const NotificationPage = lazy(
+const GeneralDashboard = lazyWithRetry(() => import('@/pages/Dashboard'))
+const ComingSoon = lazyWithRetry(() => import('@/components/core/ComingSoon'))
+const NotificationPage = lazyWithRetry(
     () => import('@/pages/notifications/NotificationPage')
 )
-const ProfilePage = lazy(() => import('@/pages/profile/ProfilePage'))
-const SettingsPage = lazy(() => import('@/pages/settings/SettingsPage'))
-const MessagesPage = lazy(() => import('@/pages/messages/MessagesPage'))
-const WalletPage = lazy(() => import('@/pages/finance/WalletPage'))
+const ProfilePage = lazyWithRetry(() => import('@/pages/profile/ProfilePage'))
+const SettingsPage = lazyWithRetry(
+    () => import('@/pages/settings/SettingsPage')
+)
+const MessagesPage = lazyWithRetry(
+    () => import('@/pages/messages/MessagesPage')
+)
+const WalletPage = lazyWithRetry(() => import('@/pages/finance/WalletPage'))
 
 // Student Pages
-const ClassPage = lazy(() => import('@/pages/student/class/Class'))
-const RoadmapPage = lazy(() => import('@/pages/student/roadmap/RoadmapPage'))
-const DeckListPage = lazy(
+const ClassPage = lazyWithRetry(() => import('@/pages/student/class/Class'))
+const RoadmapPage = lazyWithRetry(
+    () => import('@/pages/student/roadmap/RoadmapPage')
+)
+const DeckListPage = lazyWithRetry(
     () => import('@/pages/student/flashcards/DeckListPage')
 )
-const DeckDetailHubPage = lazy(
+const DeckDetailHubPage = lazyWithRetry(
     () => import('@/pages/student/flashcards/DeckDetailHubPage')
 )
-const FlashcardModePage = lazy(
+const FlashcardModePage = lazyWithRetry(
     () => import('@/pages/student/flashcards/FlashcardModePage')
 )
-const FlipCardStudyPage = lazy(
+const FlipCardStudyPage = lazyWithRetry(
     () => import('@/pages/student/flashcards/FlipCardStudyPage')
 )
-const DeckStatsPage = lazy(
+const DeckStatsPage = lazyWithRetry(
     () => import('@/pages/student/flashcards/DeckStatsPage')
 )
-const CustomDeckStudyPage = lazy(
+const CustomDeckStudyPage = lazyWithRetry(
     () => import('@/pages/student/flashcards/CustomDeckStudyPage')
 )
-const StudentMistakesPage = lazy(
+const StudentMistakesPage = lazyWithRetry(
     () => import('@/pages/student/mistakes/StudentMistakesPage')
 )
-const ExamPracticePage = lazy(
+const ExamPracticePage = lazyWithRetry(
     () => import('@/pages/student/exam/ExamPracticePage')
 )
-const StudentTestDetailPage = lazy(
+const StudentTestDetailPage = lazyWithRetry(
     () => import('@/pages/student/exam/StudentTestDetailPage')
 )
-const TestResultPage = lazy(() => import('@/pages/student/exam/TestResultPage'))
-const TestDetailPage = lazy(() => import('@/pages/student/exam/TestDetailPage'))
-const CreateTestPage = lazy(() => import('@/pages/student/exam/CreateTestPage'))
-const EditTestPage = lazy(() => import('@/pages/student/exam/EditTestPage'))
-const TestTakerWrapper = lazy(
+const TestResultPage = lazyWithRetry(
+    () => import('@/pages/student/exam/TestResultPage')
+)
+const TestDetailPage = lazyWithRetry(
+    () => import('@/pages/student/exam/TestDetailPage')
+)
+const CreateTestPage = lazyWithRetry(
+    () => import('@/pages/student/exam/CreateTestPage')
+)
+const EditTestPage = lazyWithRetry(
+    () => import('@/pages/student/exam/EditTestPage')
+)
+const TestTakerWrapper = lazyWithRetry(
     () => import('@/pages/student/exam/do/TestTakerWrapper')
 )
-const StudentInvoicePage = lazy(
+const StudentInvoicePage = lazyWithRetry(
     () => import('@/pages/student/finance/StudentInvoicePage')
 )
-const PaymentCallbackPage = lazy(
+const PaymentCallbackPage = lazyWithRetry(
     () => import('@/pages/student/finance/PaymentCallbackPage')
 )
-const PronunciationPracticePage = lazy(
+const PronunciationPracticePage = lazyWithRetry(
     () => import('@/pages/student/pronunciation/PronunciationPracticePage')
 )
-const PronunciationHistoryPage = lazy(
+const PronunciationHistoryPage = lazyWithRetry(
     () => import('@/pages/student/pronunciation/PronunciationHistoryPage')
 )
-const PronunciationAssessmentPage = lazy(
+const PronunciationAssessmentPage = lazyWithRetry(
     () => import('@/pages/student/pronunciation/PronunciationAssessmentPage')
 )
-const AdaptiveQuizPage = lazy(
+const AdaptiveQuizPage = lazyWithRetry(
     () => import('@/pages/student/adaptive-quiz/AdaptiveQuizPage')
 )
-const AdaptiveQuizRoomPage = lazy(
+const AdaptiveQuizRoomPage = lazyWithRetry(
     () => import('@/pages/student/adaptive-quiz/AdaptiveQuizRoomPage')
 )
-const AdaptiveQuizResultPage = lazy(
+const AdaptiveQuizResultPage = lazyWithRetry(
     () => import('@/pages/student/adaptive-quiz/AdaptiveQuizResultPage')
 )
-const PlacementTestPage = lazy(
+const PlacementTestPage = lazyWithRetry(
     () => import('@/pages/student/placement-test/PlacementTestPage')
 )
 
 // Teacher Pages
-const TeacherClassPage = lazy(
+const TeacherClassPage = lazyWithRetry(
     () => import('@/pages/teacher/classes/TeacherClassPage')
 )
-const TeacherClassDetailPage = lazy(
+const TeacherClassDetailPage = lazyWithRetry(
     () => import('@/pages/teacher/classes/TeacherClassDetailPage')
 )
-const TeacherSchedulePage = lazy(
+const TeacherSchedulePage = lazyWithRetry(
     () => import('@/pages/teacher/schedule/TeacherSchedulePage')
 )
-const TeacherGradingPage = lazy(
+const TeacherGradingPage = lazyWithRetry(
     () => import('@/pages/teacher/grading/TeacherGradingPage')
 )
-const TeacherGradingQueuePage = lazy(
+const TeacherGradingQueuePage = lazyWithRetry(
     () => import('@/pages/teacher/grading/TeacherGradingQueuePage')
 )
-const TeacherTestManagementPage = lazy(
+const TeacherTestManagementPage = lazyWithRetry(
     () => import('@/pages/teacher/tests/TeacherTestManagementPage')
 )
-const GradeAttemptPage = lazy(
+const GradeAttemptPage = lazyWithRetry(
     () => import('@/pages/teacher/grading/GradeAttemptPage')
 )
-const TeacherKpiDashboard = lazy(
+const TeacherKpiDashboard = lazyWithRetry(
     () => import('@/pages/teacher/kpi/TeacherKpiDashboard')
 )
-const TeacherSalaryHistoryPage = lazy(
+const TeacherSalaryHistoryPage = lazyWithRetry(
     () => import('@/pages/teacher/salary/TeacherSalaryHistoryPage')
 )
-const TeacherSalaryDetailPage = lazy(
+const TeacherSalaryDetailPage = lazyWithRetry(
     () => import('@/pages/teacher/salary/TeacherSalaryDetailPage')
 )
 
 // Admin Pages
-const UserManagementPage = lazy(() =>
+const UserManagementPage = lazyWithRetry(() =>
     import('@/pages/admin/users/UserManagementPage').then((m) => ({
         default: m.UserManagementPage,
     }))
 )
-const RoomManagementPage = lazy(
+const RoomManagementPage = lazyWithRetry(
     () => import('@/pages/admin/rooms/RoomManagementPage')
 )
-const CourseManagementPage = lazy(
+const CourseManagementPage = lazyWithRetry(
     () => import('@/pages/admin/courses/CourseManagementPage')
 )
-const ClassManagementPage = lazy(
+const ClassManagementPage = lazyWithRetry(
     () => import('@/pages/admin/classes/ClassManagementPage')
 )
-const ScheduleManagementPage = lazy(
+const ScheduleManagementPage = lazyWithRetry(
     () => import('@/pages/admin/schedule/ScheduleManagementPage')
 )
-const ScheduleRunsPage = lazy(
+const ScheduleRunsPage = lazyWithRetry(
     () => import('@/pages/admin/schedule/ScheduleRunsPage')
 )
-const ScheduleConfigPage = lazy(
+const ScheduleConfigPage = lazyWithRetry(
     () => import('@/pages/admin/schedule/ScheduleConfigPage')
 )
-const ScheduleRunCreatePage = lazy(
+const ScheduleRunCreatePage = lazyWithRetry(
     () => import('@/pages/admin/schedule/ScheduleRunCreatePage')
 )
-const ScheduleGeneratorPage = lazy(
+const ScheduleGeneratorPage = lazyWithRetry(
     () => import('@/pages/admin/schedule/ScheduleGeneratorPage')
 )
-const GASchedulePage = lazy(
+const GASchedulePage = lazyWithRetry(
     () => import('@/pages/admin/schedule/GASchedulePage')
 )
-const AuditLogPage = lazy(() => import('@/pages/admin/audit/AuditLogPage'))
-const SystemConfigPage = lazy(
+const AuditLogPage = lazyWithRetry(
+    () => import('@/pages/admin/audit/AuditLogPage')
+)
+const SystemConfigPage = lazyWithRetry(
     () => import('@/pages/admin/system/SystemConfigPage')
 )
-const StreakConfigPage = lazy(
+const StreakConfigPage = lazyWithRetry(
     () => import('@/pages/admin/system/StreakConfigPage')
 )
-const ChatbotUploadPage = lazy(
+const ChatbotUploadPage = lazyWithRetry(
     () => import('@/pages/admin/system/ChatbotUploadPage')
 )
-const SystemHealthPage = lazy(
+const SystemHealthPage = lazyWithRetry(
     () => import('@/pages/admin/system/SystemHealthPage')
 )
-const RbacMatrixPage = lazy(() => import('@/pages/admin/system/RbacMatrixPage'))
-const AdminInvoicePage = lazy(
+const RbacMatrixPage = lazyWithRetry(
+    () => import('@/pages/admin/system/RbacMatrixPage')
+)
+const AdminInvoicePage = lazyWithRetry(
     () => import('@/pages/admin/finance/AdminInvoicePage')
 )
-const AdminFinanceReportPage = lazy(
+const AdminFinanceReportPage = lazyWithRetry(
     () => import('@/pages/admin/finance/AdminFinanceReportPage')
 )
-const AdminAnalyticsPage = lazy(
+const AdminAnalyticsPage = lazyWithRetry(
     () => import('@/pages/admin/analytics/AdminAnalyticsPage')
 )
-const AdminLeadsPage = lazy(() =>
+const AdminLeadsPage = lazyWithRetry(() =>
     import('@/pages/admin/leads/AdminLeadsPage').then((m) => ({
         default: m.AdminLeadsPage,
     }))
 )
-const AdminKpiOverviewPage = lazy(
+const AdminKpiOverviewPage = lazyWithRetry(
     () => import('@/pages/admin/kpi/AdminKpiOverviewPage')
 )
-const AdminKpiCalculationPage = lazy(
+const AdminKpiCalculationPage = lazyWithRetry(
     () => import('@/pages/admin/kpi/AdminKpiCalculationPage')
 )
-const AdminKpiRecordDetailPage = lazy(
+const AdminKpiRecordDetailPage = lazyWithRetry(
     () => import('@/pages/admin/kpi/AdminKpiRecordDetailPage')
 )
-const AdminKpiTemplatePage = lazy(
+const AdminKpiTemplatePage = lazyWithRetry(
     () => import('@/pages/admin/kpi/AdminKpiTemplatePage')
 )
-const AdminSupportCalcPage = lazy(
+const AdminSupportCalcPage = lazyWithRetry(
     () => import('@/pages/admin/kpi/AdminSupportCalcPage')
 )
-const AdminKpiDisputesPage = lazy(
+const AdminKpiDisputesPage = lazyWithRetry(
     () => import('@/pages/admin/kpi/AdminKpiDisputesPage')
 )
-const AdminPayrollListPage = lazy(
+const AdminPayrollListPage = lazyWithRetry(
     () => import('@/pages/admin/salary/AdminPayrollListPage')
 )
-const AdminPayrollRunPage = lazy(
+const AdminPayrollRunPage = lazyWithRetry(
     () => import('@/pages/admin/salary/AdminPayrollRunPage')
 )
-const AdminPayrollRunDetailPage = lazy(
+const AdminPayrollRunDetailPage = lazyWithRetry(
     () => import('@/pages/admin/salary/AdminPayrollRunDetailPage')
 )
-const AdminSalaryDetailPage = lazy(
+const AdminSalaryDetailPage = lazyWithRetry(
     () => import('@/pages/admin/salary/AdminSalaryDetailPage')
 )
-const AdminOperationsPage = lazy(
+const AdminOperationsPage = lazyWithRetry(
     () => import('@/pages/admin/operations/AdminOperationsPage')
 )
-const CalibrationDashboardPage = lazy(
+const CalibrationDashboardPage = lazyWithRetry(
     () => import('@/pages/admin/adaptive-quiz/CalibrationDashboardPage')
 )
 
@@ -260,6 +281,7 @@ import RootEntryRoute from '@/pages/public/RootEntryRoute'
 
 export const router = createBrowserRouter([
     {
+        errorElement: <RouteErrorBoundary />,
         element: (
             <Suspense fallback={<LoadingPage title="Đang khởi tạo..." />}>
                 <FirstLoginGuard />
@@ -1211,6 +1233,10 @@ export const router = createBrowserRouter([
                         ),
                     },
                 ],
+            },
+            {
+                path: '*',
+                element: <ErrorFallbackView variant="not_found" />,
             },
         ],
     },
