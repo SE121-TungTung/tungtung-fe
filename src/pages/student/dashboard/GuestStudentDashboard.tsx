@@ -1,10 +1,15 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { testApi } from '@/lib/test'
 import { getMyQuotas } from '@/lib/users'
+import { publicApi, type PublicClass, type PublicCourse } from '@/lib/public'
+import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
+import { getMyEnrollments, selfEnrollClass } from '@/lib/enrollments'
+import { getMyInvoices } from '@/lib/finance'
 import { useSession } from '@/stores/session.store'
 import { useUIStore } from '@/stores/ui.store'
+import { useDialog } from '@/hooks/useDialog'
 import { useRegisterPageContext } from '@/stores/pageContext.store'
 import type { TestAttemptHistoryResponse } from '@/types/test.types'
 import Card from '@/components/common/card/Card'
@@ -65,6 +70,29 @@ const UPGRADE_HIGHLIGHTS = [
     'Lộ trình AI cá nhân hóa',
 ]
 
+const LEVEL_LABELS: Record<string, string> = {
+    beginner: 'Beginner',
+    elementary: 'Elementary',
+    intermediate: 'Intermediate',
+    upper_intermediate: 'Upper-Intermediate',
+    advanced: 'Advanced',
+    proficiency: 'Proficiency',
+}
+
+function formatLevel(level?: string): string {
+    if (!level) return 'IELTS'
+    return LEVEL_LABELS[level.toLowerCase()] || level
+}
+
+function formatVnd(amount: number): string {
+    if (!Number.isFinite(amount) || amount <= 0) return 'Liên hệ'
+    return new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND',
+        maximumFractionDigits: 0,
+    }).format(amount)
+}
+
 function formatAttemptStatus(status: string): string {
     const normalized = status?.toLowerCase()
     if (normalized === 'graded') return 'Đã chấm'
@@ -75,15 +103,24 @@ function formatAttemptStatus(status: string): string {
 
 export default function GuestStudentDashboard() {
     const navigate = useNavigate()
+    const queryClient = useQueryClient()
+    const { alert, confirm } = useDialog()
     const [searchParams, setSearchParams] = useSearchParams()
     const user = useSession((state) => state.user)
     const theme = useUIStore((state) => state.theme)
     const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
     const [showUpgradeModal, setShowUpgradeModal] = useState(false)
+    const [modalNotes, setModalNotes] = useState('')
+    const [modalContext, setModalContext] = useState('GUEST_STUDENT_DASHBOARD')
+    const [enrollingClassId, setEnrollingClassId] = useState<string | null>(
+        null
+    )
 
     useEffect(() => {
         if (searchParams.get('upgrade') === '1') {
+            setModalContext('GUEST_STUDENT_DASHBOARD')
+            setModalNotes('')
             setShowUpgradeModal(true)
             const next = new URLSearchParams(searchParams)
             next.delete('upgrade')
@@ -102,6 +139,141 @@ export default function GuestStudentDashboard() {
         enabled: !!user,
     })
 
+    const { data: openClasses = [], isLoading: classesLoading } = useQuery({
+        queryKey: ['public_classes_open'],
+        queryFn: () => publicApi.getClasses(),
+    })
+
+    const { data: publicCourses = [] } = useQuery({
+        queryKey: ['public_courses'],
+        queryFn: () => publicApi.getCourses(),
+    })
+
+    const { data: adaptiveRes } = useQuery({
+        queryKey: ['my_adaptive_sessions', user?.id],
+        queryFn: () => adaptiveQuizApi.listSessions(undefined, 1, 20),
+        enabled: !!user,
+    })
+
+    const { data: myEnrollments = [] } = useQuery({
+        queryKey: ['my_enrollments', user?.id],
+        queryFn: () => getMyEnrollments(),
+        enabled: !!user,
+    })
+
+    const { data: invoicesRes } = useQuery({
+        queryKey: ['my_invoices_preview', user?.id],
+        queryFn: () => getMyInvoices(1, 5),
+        enabled: !!user,
+    })
+
+    const latestPlacement = useMemo(() => {
+        const list = adaptiveRes?.data ?? []
+        return (
+            list.find(
+                (item) =>
+                    item.purpose === 'placement' &&
+                    item.status === 'completed' &&
+                    item.items_administered > 0
+            ) ?? null
+        )
+    }, [adaptiveRes])
+
+    const suggestedCourse = latestPlacement?.report?.suggested_course ?? null
+
+    const myEnrolledClassIds = useMemo(() => {
+        return new Set(
+            myEnrollments
+                .filter((e) => e.status !== 'dropped')
+                .map((e) => e.class_id)
+        )
+    }, [myEnrollments])
+
+    const pendingInvoice = useMemo(() => {
+        return (invoicesRes?.data ?? []).find(
+            (inv) => String(inv.status).toLowerCase() === 'pending'
+        )
+    }, [invoicesRes])
+
+    const sortedOpenClasses = useMemo(() => {
+        if (!suggestedCourse) return openClasses
+        const copy = [...openClasses]
+        const isMatch = (cls: PublicClass) =>
+            (suggestedCourse.id && cls.course_id === suggestedCourse.id) ||
+            (suggestedCourse.level &&
+                cls.course_level.toLowerCase() ===
+                    suggestedCourse.level.toLowerCase())
+        copy.sort((a, b) => Number(isMatch(b)) - Number(isMatch(a)))
+        return copy
+    }, [openClasses, suggestedCourse])
+
+    const isClassRecommended = (cls: PublicClass): boolean => {
+        if (!suggestedCourse) return false
+        return Boolean(
+            (suggestedCourse.id && cls.course_id === suggestedCourse.id) ||
+            (suggestedCourse.level &&
+                cls.course_level.toLowerCase() ===
+                    suggestedCourse.level.toLowerCase())
+        )
+    }
+
+    const openConsultFor = (context: string, note: string) => {
+        setModalContext(context)
+        setModalNotes(note)
+        setShowUpgradeModal(true)
+    }
+
+    const handleSelfEnroll = async (cls: PublicClass) => {
+        const accepted = await confirm({
+            title: 'Xác nhận tự ghi danh lớp học',
+            message: `Bạn muốn ghi danh vào lớp "${cls.name}" với học phí ${formatVnd(cls.fee_amount)}? Hệ thống sẽ tạo hóa đơn chờ thanh toán và tự nâng cấp tài khoản ngay sau khi thanh toán.`,
+            confirmText: 'Ghi danh & Tạo hóa đơn',
+            cancelText: 'Hủy',
+            type: 'confirm',
+        })
+        if (!accepted) return
+
+        setEnrollingClassId(cls.id)
+        try {
+            await selfEnrollClass({ class_id: cls.id })
+            await Promise.all([
+                queryClient.invalidateQueries({
+                    queryKey: ['my_enrollments', user?.id],
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: ['my_invoices_preview', user?.id],
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: ['public_classes_open'],
+                }),
+                queryClient.invalidateQueries({
+                    queryKey: ['my-invoices'],
+                }),
+            ])
+            await alert(
+                'Tự ghi danh thành công! Vui lòng thanh toán hóa đơn để kích hoạt tài khoản Học viên chính thức.',
+                'Đã tạo hóa đơn'
+            )
+            navigate('/student/finance/invoices')
+        } catch (err: unknown) {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tự ghi danh lúc này. Vui lòng thử lại.'
+            await alert(msg, 'Không thể ghi danh')
+        } finally {
+            setEnrollingClassId(null)
+        }
+    }
+
+    const handleApplyCourse = (course: PublicCourse) => {
+        const params = new URLSearchParams({
+            courseName: course.name,
+            level: formatLevel(course.level),
+        })
+        navigate(`/student/placement-test?${params.toString()}`)
+    }
+
     const attempts = (attemptsData?.items ?? []) as TestAttemptHistoryResponse[]
     const fullName = `${user?.firstName ?? ''} ${user?.lastName ?? ''}`.trim()
     const displayName = fullName || 'Học viên trải nghiệm'
@@ -119,9 +291,10 @@ export default function GuestStudentDashboard() {
     useRegisterPageContext({
         page_name: 'Bảng điều khiển tài khoản miễn phí',
         entity_type: 'dashboard',
-        summary: `Đã làm ${attempts.length} bài thi thử gần đây. Hạn mức Chatbot ${chatbotUsed}/${chatbotLimit}, Phát âm AI ${pronUsed}/${pronLimit}.`,
+        summary: `Đã làm ${attempts.length} bài thi thử gần đây. Hạn mức Chatbot ${chatbotUsed}/${chatbotLimit}, Phát âm AI ${pronUsed}/${pronLimit}. Có ${openClasses.length} lớp đang mở đăng ký.`,
         metrics: {
             'Bài thi gần đây': String(attempts.length),
+            'Lớp đang mở': String(openClasses.length),
             'Chatbot hôm nay': `${chatbotUsed}/${chatbotLimit}`,
             'Phát âm hôm nay': `${pronUsed}/${pronLimit}`,
         },
@@ -149,6 +322,333 @@ export default function GuestStudentDashboard() {
                         <span className={s.gradientText}>{displayName}</span>
                     </h1>
                 </header>
+
+                {pendingInvoice && (
+                    <div className={s.pendingInvoiceBar} role="status">
+                        <div className={s.pendingInvoiceInfo}>
+                            <span className={s.pendingInvoiceTitle}>
+                                Bạn có hóa đơn học phí đang chờ thanh toán
+                            </span>
+                            <span className={s.pendingInvoiceSub}>
+                                {pendingInvoice.course_name || 'Lớp học'} ·{' '}
+                                {formatVnd(Number(pendingInvoice.final_amount))}
+                            </span>
+                        </div>
+                        <ButtonPrimary
+                            onClick={() =>
+                                navigate('/student/finance/invoices')
+                            }
+                        >
+                            Thanh toán hóa đơn ngay
+                        </ButtonPrimary>
+                    </div>
+                )}
+
+                <div className={s.catalogSection}>
+                    <Card
+                        variant="glass"
+                        mode={uiMode}
+                        title="Khóa học & Lớp đang mở đăng ký"
+                        controls={
+                            latestPlacement ? (
+                                <ButtonGhost
+                                    mode={uiMode}
+                                    onClick={() =>
+                                        navigate(
+                                            `/student/adaptive-quiz/${latestPlacement.id}/result`
+                                        )
+                                    }
+                                >
+                                    Xem kết quả Placement
+                                </ButtonGhost>
+                            ) : (
+                                <ButtonGhost
+                                    mode={uiMode}
+                                    onClick={() =>
+                                        navigate('/student/placement-test')
+                                    }
+                                >
+                                    Làm Placement Test
+                                </ButtonGhost>
+                            )
+                        }
+                    >
+                        {latestPlacement ? (
+                            <div className={s.placementStrip}>
+                                <div className={s.placementSummary}>
+                                    <span className={s.placementPill}>
+                                        Band{' '}
+                                        {latestPlacement.estimated_band
+                                            ? latestPlacement.estimated_band.toFixed(
+                                                  1
+                                              )
+                                            : '--'}
+                                    </span>
+                                    <span className={s.placementText}>
+                                        {suggestedCourse
+                                            ? `Khóa học đề xuất: ${suggestedCourse.name}`
+                                            : 'Bạn đã hoàn thành Placement Test và có thể tự ghi danh lớp phù hợp bên dưới.'}
+                                    </span>
+                                </div>
+                                <ButtonGhost
+                                    mode={uiMode}
+                                    onClick={() =>
+                                        openConsultFor(
+                                            'GUEST_PLACEMENT_CONSULT',
+                                            `Đã hoàn thành Placement Test (Band ${
+                                                latestPlacement.estimated_band?.toFixed(
+                                                    1
+                                                ) ?? '--'
+                                            }). Nhờ Admin tư vấn lớp phù hợp.`
+                                        )
+                                    }
+                                >
+                                    Liên hệ Admin tư vấn
+                                </ButtonGhost>
+                            </div>
+                        ) : (
+                            <div className={s.placementStrip}>
+                                <span className={s.placementText}>
+                                    Hoàn thành kiểm tra xếp lớp để hệ thống gợi
+                                    ý khóa học phù hợp và mở khóa tự ghi danh,
+                                    hoặc liên hệ Admin để được ghi danh nhanh.
+                                </span>
+                                <div className={s.placementActions}>
+                                    <ButtonPrimary
+                                        onClick={() =>
+                                            navigate('/student/placement-test')
+                                        }
+                                    >
+                                        Làm Placement Test
+                                    </ButtonPrimary>
+                                    <ButtonGhost
+                                        mode={uiMode}
+                                        onClick={() =>
+                                            openConsultFor(
+                                                'GUEST_DASHBOARD_ADMIN_ENROLL',
+                                                'Nhờ Admin tư vấn khóa học và hỗ trợ ghi danh / mở bài xếp lớp.'
+                                            )
+                                        }
+                                    >
+                                        Liên hệ Admin tư vấn
+                                    </ButtonGhost>
+                                </div>
+                            </div>
+                        )}
+
+                        {classesLoading ? (
+                            <p className={s.mutedText}>
+                                Đang tải danh sách lớp đang mở...
+                            </p>
+                        ) : sortedOpenClasses.length > 0 ? (
+                            <div className={s.classesGrid}>
+                                {sortedOpenClasses.map((cls) => {
+                                    const recommended = isClassRecommended(cls)
+                                    const enrolled = myEnrolledClassIds.has(
+                                        cls.id
+                                    )
+                                    const isFull = cls.available_spots <= 0
+                                    const isBusy = enrollingClassId === cls.id
+                                    return (
+                                        <div
+                                            key={cls.id}
+                                            className={s.classCard}
+                                        >
+                                            <div className={s.classHeader}>
+                                                <div className={s.classBadges}>
+                                                    <span
+                                                        className={s.levelBadge}
+                                                    >
+                                                        {formatLevel(
+                                                            cls.course_level
+                                                        )}
+                                                    </span>
+                                                    <span
+                                                        className={s.modeBadge}
+                                                    >
+                                                        {cls.is_online
+                                                            ? 'Online'
+                                                            : 'Offline'}
+                                                    </span>
+                                                    {recommended && (
+                                                        <span
+                                                            className={
+                                                                s.recommendedBadge
+                                                            }
+                                                        >
+                                                            Phù hợp trình độ
+                                                        </span>
+                                                    )}
+                                                    {enrolled && (
+                                                        <span
+                                                            className={
+                                                                s.enrolledBadge
+                                                            }
+                                                        >
+                                                            Đã ghi danh
+                                                        </span>
+                                                    )}
+                                                </div>
+                                                <h3 className={s.classTitle}>
+                                                    {cls.name}
+                                                </h3>
+                                                <p className={s.classCourse}>
+                                                    {cls.course_name}
+                                                </p>
+                                            </div>
+
+                                            <div className={s.classMetaRow}>
+                                                <span>
+                                                    Học phí:{' '}
+                                                    <strong>
+                                                        {formatVnd(
+                                                            cls.fee_amount
+                                                        )}
+                                                    </strong>
+                                                </span>
+                                                <span>
+                                                    Còn trống:{' '}
+                                                    <strong>
+                                                        {cls.available_spots}/
+                                                        {cls.max_students}
+                                                    </strong>
+                                                </span>
+                                            </div>
+
+                                            <div className={s.classActions}>
+                                                {enrolled ? (
+                                                    <ButtonPrimary
+                                                        onClick={() =>
+                                                            navigate(
+                                                                '/student/finance/invoices'
+                                                            )
+                                                        }
+                                                    >
+                                                        Xem hóa đơn
+                                                    </ButtonPrimary>
+                                                ) : latestPlacement ? (
+                                                    <ButtonPrimary
+                                                        disabled={
+                                                            isFull || isBusy
+                                                        }
+                                                        onClick={() =>
+                                                            void handleSelfEnroll(
+                                                                cls
+                                                            )
+                                                        }
+                                                    >
+                                                        {isBusy
+                                                            ? 'Đang xử lý...'
+                                                            : isFull
+                                                              ? 'Đã đủ sĩ số'
+                                                              : 'Tự ghi danh'}
+                                                    </ButtonPrimary>
+                                                ) : (
+                                                    <ButtonPrimary
+                                                        onClick={() =>
+                                                            navigate(
+                                                                `/student/placement-test?${new URLSearchParams(
+                                                                    {
+                                                                        courseName:
+                                                                            cls.course_name,
+                                                                        level: formatLevel(
+                                                                            cls.course_level
+                                                                        ),
+                                                                    }
+                                                                ).toString()}`
+                                                            )
+                                                        }
+                                                    >
+                                                        Đánh giá & Đăng ký
+                                                    </ButtonPrimary>
+                                                )}
+                                                <ButtonGhost
+                                                    mode={uiMode}
+                                                    onClick={() =>
+                                                        openConsultFor(
+                                                            'GUEST_CLASS_INQUIRY',
+                                                            `Quan tâm lớp "${cls.name}" (${cls.course_name}). Nhờ Admin tư vấn lịch học và thủ tục ghi danh.`
+                                                        )
+                                                    }
+                                                >
+                                                    {latestPlacement
+                                                        ? 'Tư vấn'
+                                                        : 'Hỏi tư vấn'}
+                                                </ButtonGhost>
+                                            </div>
+                                        </div>
+                                    )
+                                })}
+                            </div>
+                        ) : publicCourses.length > 0 ? (
+                            <div className={s.classesGrid}>
+                                {publicCourses.map((course) => (
+                                    <div
+                                        key={course.id}
+                                        className={s.classCard}
+                                    >
+                                        <div className={s.classHeader}>
+                                            <div className={s.classBadges}>
+                                                <span className={s.levelBadge}>
+                                                    {formatLevel(course.level)}
+                                                </span>
+                                            </div>
+                                            <h3 className={s.classTitle}>
+                                                {course.name}
+                                            </h3>
+                                            {course.description && (
+                                                <p className={s.classCourse}>
+                                                    {course.description}
+                                                </p>
+                                            )}
+                                        </div>
+                                        <div className={s.classMetaRow}>
+                                            <span>
+                                                Học phí:{' '}
+                                                <strong>
+                                                    {formatVnd(
+                                                        course.fee_amount
+                                                    )}
+                                                </strong>
+                                            </span>
+                                            <span>
+                                                Thời lượng:{' '}
+                                                <strong>
+                                                    {course.duration_hours} giờ
+                                                </strong>
+                                            </span>
+                                        </div>
+                                        <div className={s.classActions}>
+                                            <ButtonPrimary
+                                                onClick={() =>
+                                                    handleApplyCourse(course)
+                                                }
+                                            >
+                                                Đánh giá & Đăng ký
+                                            </ButtonPrimary>
+                                            <ButtonGhost
+                                                mode={uiMode}
+                                                onClick={() =>
+                                                    openConsultFor(
+                                                        'GUEST_COURSE_INQUIRY',
+                                                        `Quan tâm khóa học "${course.name}". Hiện chưa có lớp mở, nhờ Admin tư vấn lịch khai giảng.`
+                                                    )
+                                                }
+                                            >
+                                                Hỏi tư vấn
+                                            </ButtonGhost>
+                                        </div>
+                                    </div>
+                                ))}
+                            </div>
+                        ) : (
+                            <p className={s.mutedText}>
+                                Hiện chưa có lớp đang mở đăng ký. Bạn có thể gửi
+                                yêu cầu tư vấn để Admin hỗ trợ xếp lớp.
+                            </p>
+                        )}
+                    </Card>
+                </div>
 
                 <div className={s.mainGrid}>
                     <div className={s.leftColumn}>
@@ -206,7 +706,12 @@ export default function GuestStudentDashboard() {
                             </div>
                             <div className={s.upgradeActionRow}>
                                 <ButtonPrimary
-                                    onClick={() => setShowUpgradeModal(true)}
+                                    onClick={() =>
+                                        openConsultFor(
+                                            'GUEST_STUDENT_DASHBOARD',
+                                            ''
+                                        )
+                                    }
                                 >
                                     Đăng ký tư vấn & Nâng cấp
                                 </ButtonPrimary>
@@ -344,7 +849,8 @@ export default function GuestStudentDashboard() {
             <UpgradeConsultationModal
                 isOpen={showUpgradeModal}
                 onClose={() => setShowUpgradeModal(false)}
-                sourceContext="GUEST_STUDENT_DASHBOARD"
+                sourceContext={modalContext}
+                initialNotes={modalNotes}
             />
         </div>
     )

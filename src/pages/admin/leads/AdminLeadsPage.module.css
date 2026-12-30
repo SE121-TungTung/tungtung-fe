@@ -395,3 +395,17 @@
         width: 100%;
     }
 }
+
+.quickEnrollForm {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-top: 4px;
+}
+
+.quickEnrollActions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 4px;
+}

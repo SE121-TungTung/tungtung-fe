@@ -98,3 +98,37 @@ export const updateEnrollment = async (
     })
     return res.data || res
 }
+
+export interface SelfEnrollmentPayload {
+    class_id: string
+    notes?: string
+}
+
+export interface SelfEnrollmentResponse {
+    enrollment: ClassEnrollment
+    invoice_id: string
+    final_amount: number
+    due_date?: string | null
+    payment_status: string
+}
+
+export const getMyEnrollments = async (): Promise<ClassEnrollment[]> => {
+    const res = await api<ClassEnrollment[] | { data?: ClassEnrollment[] }>(
+        `${ENROLLMENTS_API_URL}/me`,
+        { method: 'GET' }
+    )
+    if (Array.isArray(res)) return res
+    return Array.isArray(res?.data) ? res.data : []
+}
+
+export const selfEnrollClass = async (
+    payload: SelfEnrollmentPayload
+): Promise<SelfEnrollmentResponse> => {
+    return await api<SelfEnrollmentResponse>(
+        `${ENROLLMENTS_API_URL}/self-enroll`,
+        {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        }
+    )
+}

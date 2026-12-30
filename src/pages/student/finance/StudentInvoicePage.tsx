@@ -9,6 +9,8 @@ import {
 } from '@/hooks/domain/useFinance'
 import { useDialog } from '@/hooks/useDialog'
 import { api } from '@/lib/api'
+import { getMe } from '@/lib/users'
+import { useSession } from '@/stores/session.store'
 import { useQueryClient } from '@tanstack/react-query'
 import s from './StudentInvoice.module.css'
 import type { InvoiceResponse, PaymentGateway } from '@/types/finance.types'
@@ -41,6 +43,32 @@ function PaymentModal({
         window.addEventListener('keydown', handleKeyDown)
         return () => window.removeEventListener('keydown', handleKeyDown)
     }, [onClose])
+
+    const refreshSessionAfterPayment = async (): Promise<boolean> => {
+        const prevRole = useSession.getState().user?.role
+        queryClient.invalidateQueries({ queryKey: ['my-invoices'] })
+        queryClient.invalidateQueries({ queryKey: ['my_invoices_preview'] })
+        queryClient.invalidateQueries({ queryKey: ['my-wallet-balance'] })
+        queryClient.invalidateQueries({ queryKey: ['my-classes'] })
+        queryClient.invalidateQueries({ queryKey: ['my_enrollments'] })
+        queryClient.invalidateQueries({ queryKey: ['payments'] })
+        try {
+            const refreshed = await getMe()
+            useSession.getState().setUser(refreshed)
+            if (prevRole === 'guest_student' && refreshed.role === 'student') {
+                await alert(
+                    'Thanh toán thành công! Tài khoản của bạn đã được nâng cấp thành Học viên chính thức.',
+                    'Chúc mừng'
+                )
+                onClose()
+                navigate('/dashboard')
+                return true
+            }
+        } catch {
+            // Non-blocking refresh
+        }
+        return false
+    }
 
     const handlePay = () => {
         if (gateway === 'INTERNAL_WALLET' && isInsufficient) {
@@ -89,12 +117,9 @@ function PaymentModal({
                                         'Giả lập thành công. Vui lòng kiểm tra lại trạng thái hóa đơn.',
                                         'Thông báo'
                                     )
-                                    queryClient.invalidateQueries({
-                                        queryKey: ['my-invoices'],
-                                    })
-                                    queryClient.invalidateQueries({
-                                        queryKey: ['payments'],
-                                    })
+                                    const upgraded =
+                                        await refreshSessionAfterPayment()
+                                    if (upgraded) return
                                 } catch (e: any) {
                                     let msg = 'Lỗi không xác định'
                                     if (e instanceof Error) msg = e.message
@@ -108,6 +133,8 @@ function PaymentModal({
                             window.location.href = payUrl
                         }
                     } else {
+                        const upgraded = await refreshSessionAfterPayment()
+                        if (upgraded) return
                         await alert(
                             'Thanh toán nội bộ thành công hoặc chưa có URL.'
                         )

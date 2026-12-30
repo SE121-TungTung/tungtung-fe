@@ -1,6 +1,14 @@
 import { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { leadsApi, type Lead, type PaginationResponse } from '@/lib/leads'
+import { publicApi, type PublicClass } from '@/lib/public'
+import { createEnrollment } from '@/lib/enrollments'
+import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
+import { Modal } from '@/components/core/Modal'
+import { SelectField } from '@/components/common/input/SelectField'
+import InputField from '@/components/common/input/InputField'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
 import s from './AdminLeadsPage.module.css'
 import { useDialog } from '@/hooks/useDialog'
 import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
@@ -56,7 +64,14 @@ export function AdminLeadsPage() {
     const [statusFilter, setStatusFilter] = useState('')
     const [searchTerm, setSearchTerm] = useState('')
     const [errorMsg, setErrorMsg] = useState<string | null>(null)
-    const { alert } = useDialog()
+    const [enrollTarget, setEnrollTarget] = useState<Lead | null>(null)
+    const [openClasses, setOpenClasses] = useState<PublicClass[]>([])
+    const [loadingClasses, setLoadingClasses] = useState(false)
+    const [selectedClassId, setSelectedClassId] = useState('')
+    const [enrollNotes, setEnrollNotes] = useState('')
+    const [enrolling, setEnrolling] = useState(false)
+    const [assigningLeadId, setAssigningLeadId] = useState<string | null>(null)
+    const { alert, confirm } = useDialog()
 
     const fetchLeads = useCallback(async () => {
         setLoading(true)
@@ -93,6 +108,85 @@ export function AdminLeadsPage() {
             fetchLeads()
         } catch {
             alert('Lỗi cập nhật trạng thái')
+        }
+    }
+
+    const openQuickEnroll = async (lead: Lead) => {
+        setEnrollTarget(lead)
+        setSelectedClassId('')
+        setEnrollNotes(`Ghi danh nhanh từ Lead: ${lead.full_name}`)
+        setLoadingClasses(true)
+        try {
+            const list = await publicApi.getClasses()
+            setOpenClasses(list.filter((c) => c.available_spots > 0))
+        } catch {
+            setOpenClasses([])
+        } finally {
+            setLoadingClasses(false)
+        }
+    }
+
+    const handleQuickEnrollSubmit = async (e: React.FormEvent) => {
+        e.preventDefault()
+        if (!enrollTarget?.user_id || !selectedClassId) {
+            await alert('Vui lòng chọn lớp học đang mở.')
+            return
+        }
+        setEnrolling(true)
+        try {
+            await createEnrollment({
+                class_id: selectedClassId,
+                student_id: enrollTarget.user_id,
+                notes: enrollNotes.trim() || undefined,
+            })
+            if (enrollTarget.status === 'new') {
+                await leadsApi
+                    .updateLeadStatus(enrollTarget.id, 'contacted')
+                    .catch(() => {})
+            }
+            setEnrollTarget(null)
+            await alert(
+                'Đã ghi danh nhanh học viên và tự động sinh hóa đơn chờ thanh toán.',
+                'Thành công'
+            )
+            fetchLeads()
+        } catch (err: unknown) {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể ghi danh nhanh lúc này.'
+            await alert(msg, 'Lỗi ghi danh')
+        } finally {
+            setEnrolling(false)
+        }
+    }
+
+    const handleAssignPlacement = async (lead: Lead) => {
+        if (!lead.user_id) return
+        const ok = await confirm({
+            title: 'Gán bài Kiểm tra xếp lớp',
+            message: `Mở quyền làm bài Placement Test đầu vào cho ${lead.full_name}? Học viên sẽ nhận thông báo trong hệ thống.`,
+            confirmText: 'Gán Placement',
+            cancelText: 'Hủy',
+            type: 'confirm',
+        })
+        if (!ok) return
+
+        setAssigningLeadId(lead.id)
+        try {
+            await adaptiveQuizApi.assignPlacementTest(lead.user_id, true)
+            await alert(
+                `Đã gán bài Kiểm tra xếp lớp cho ${lead.full_name}.`,
+                'Thành công'
+            )
+        } catch (err: unknown) {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể gán bài kiểm tra xếp lớp.'
+            await alert(msg, 'Lỗi')
+        } finally {
+            setAssigningLeadId(null)
         }
     }
 
@@ -256,22 +350,62 @@ export function AdminLeadsPage() {
                                                             </option>
                                                         </select>
                                                         {lead.user_id && (
-                                                            <button
-                                                                type="button"
-                                                                className={
-                                                                    s.chatBtn
-                                                                }
-                                                                onClick={() =>
-                                                                    navigate(
-                                                                        `/messages?centerLearnerId=${lead.user_id}`
-                                                                    )
-                                                                }
-                                                            >
-                                                                <ChatBubbleIcon />
-                                                                <span>
-                                                                    Nhắn tin
-                                                                </span>
-                                                            </button>
+                                                            <>
+                                                                <button
+                                                                    type="button"
+                                                                    className={
+                                                                        s.chatBtn
+                                                                    }
+                                                                    onClick={() =>
+                                                                        void openQuickEnroll(
+                                                                            lead
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <span>
+                                                                        Ghi danh
+                                                                        nhanh
+                                                                    </span>
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className={
+                                                                        s.chatBtn
+                                                                    }
+                                                                    disabled={
+                                                                        assigningLeadId ===
+                                                                        lead.id
+                                                                    }
+                                                                    onClick={() =>
+                                                                        void handleAssignPlacement(
+                                                                            lead
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <span>
+                                                                        {assigningLeadId ===
+                                                                        lead.id
+                                                                            ? 'Đang gán...'
+                                                                            : 'Gán Placement'}
+                                                                    </span>
+                                                                </button>
+                                                                <button
+                                                                    type="button"
+                                                                    className={
+                                                                        s.chatBtn
+                                                                    }
+                                                                    onClick={() =>
+                                                                        navigate(
+                                                                            `/messages?centerLearnerId=${lead.user_id}`
+                                                                        )
+                                                                    }
+                                                                >
+                                                                    <ChatBubbleIcon />
+                                                                    <span>
+                                                                        Nhắn tin
+                                                                    </span>
+                                                                </button>
+                                                            </>
                                                         )}
                                                     </div>
                                                 </td>
@@ -320,6 +454,66 @@ export function AdminLeadsPage() {
                     )}
                 </>
             )}
+
+            <Modal
+                isOpen={enrollTarget !== null}
+                onClose={() => setEnrollTarget(null)}
+                title={
+                    enrollTarget
+                        ? `Ghi danh nhanh: ${enrollTarget.full_name}`
+                        : 'Ghi danh nhanh'
+                }
+            >
+                <form
+                    onSubmit={handleQuickEnrollSubmit}
+                    className={s.quickEnrollForm}
+                >
+                    <SelectField
+                        id="leadQuickEnrollClass"
+                        label="Chọn lớp đang mở"
+                        value={selectedClassId}
+                        onChange={(e) => setSelectedClassId(e.target.value)}
+                        disabled={loadingClasses || enrolling}
+                        options={[
+                            {
+                                label: loadingClasses
+                                    ? 'Đang tải danh sách lớp...'
+                                    : openClasses.length === 0
+                                      ? 'Không có lớp đang mở còn chỗ'
+                                      : 'Chọn lớp học...',
+                                value: '',
+                            },
+                            ...openClasses.map((cls) => ({
+                                label: `${cls.name} — ${cls.course_name} (Còn ${cls.available_spots}/${cls.max_students}, ${new Intl.NumberFormat('vi-VN').format(cls.fee_amount)} đ)`,
+                                value: cls.id,
+                            })),
+                        ]}
+                    />
+                    <InputField
+                        id="leadQuickEnrollNotes"
+                        label="Ghi chú (tùy chọn)"
+                        value={enrollNotes}
+                        onChange={(e) => setEnrollNotes(e.target.value)}
+                        placeholder="Ghi chú ghi danh hoặc ưu đãi..."
+                    />
+                    <div className={s.quickEnrollActions}>
+                        <ButtonGhost
+                            type="button"
+                            onClick={() => setEnrollTarget(null)}
+                            disabled={enrolling}
+                        >
+                            Hủy
+                        </ButtonGhost>
+                        <ButtonPrimary
+                            type="submit"
+                            loading={enrolling}
+                            disabled={!selectedClassId || enrolling}
+                        >
+                            Ghi danh &amp; Tạo hóa đơn
+                        </ButtonPrimary>
+                    </div>
+                </form>
+            </Modal>
         </div>
     )
 }

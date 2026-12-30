@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import {
     GraduationCapIcon,
     ClockIcon,
@@ -22,6 +22,9 @@ import styles from './PlacementTestPage.module.css'
 
 export const PlacementTestPage: React.FC = () => {
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
+    const targetCourseName = searchParams.get('courseName')?.trim() || ''
+    const targetLevel = searchParams.get('level')?.trim() || ''
     const [recentPlacement, setRecentPlacement] =
         useState<AdaptiveSession | null>(null)
     const [isLoading, setIsLoading] = useState<boolean>(true)
@@ -130,6 +133,20 @@ export const PlacementTestPage: React.FC = () => {
                     để xác định chính xác Band IELTS hiện tại và đề xuất khóa
                     học phù hợp.
                 </p>
+                {(targetCourseName || targetLevel) && (
+                    <div
+                        className={styles.badge}
+                        style={{ marginTop: '0.75rem' }}
+                    >
+                        <span>
+                            Khóa học đang quan tâm:{' '}
+                            <strong>{targetCourseName || targetLevel}</strong>
+                            {targetCourseName && targetLevel
+                                ? ` (${targetLevel})`
+                                : ''}
+                        </span>
+                    </div>
+                )}
             </div>
 
             {/* Content Card */}

@@ -608,7 +608,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/finance/invoices',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <StudentInvoicePage />
                             </ProtectedRoute>
                         ),
@@ -616,7 +618,9 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/finance/callback',
                         element: (
-                            <ProtectedRoute allowedRoles={['student']}>
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
                                 <PaymentCallbackPage />
                             </ProtectedRoute>
                         ),

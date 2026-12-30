@@ -12,6 +12,8 @@ interface UpgradeConsultationModalProps {
     isOpen: boolean
     onClose: () => void
     sourceContext?: string
+    initialNotes?: string
+    initialTargetBand?: string
 }
 
 const BAND_OPTIONS = ['4.5+', '5.5+', '6.5+', '7.0+', '7.5+']
@@ -20,6 +22,8 @@ export default function UpgradeConsultationModal({
     isOpen,
     onClose,
     sourceContext = 'FREEMIUM_UPGRADE_MODAL',
+    initialNotes = '',
+    initialTargetBand,
 }: UpgradeConsultationModalProps) {
     const user = useSession((state) => state.user)
     const theme = useUIStore((state) => state.theme)
@@ -35,14 +39,22 @@ export default function UpgradeConsultationModal({
     const [submitted, setSubmitted] = useState(false)
 
     useEffect(() => {
-        if (isOpen && user) {
-            const derivedName =
-                `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim()
-            setFullName((prev) => prev || derivedName)
-            setEmail((prev) => prev || user.email || '')
-            setPhone((prev) => prev || user.phone || '')
+        if (isOpen) {
+            if (user) {
+                const derivedName =
+                    `${user.firstName ?? ''} ${user.lastName ?? ''}`.trim()
+                setFullName((prev) => prev || derivedName)
+                setEmail((prev) => prev || user.email || '')
+                setPhone((prev) => prev || user.phone || '')
+            }
+            if (initialNotes) {
+                setNotes(initialNotes)
+            }
+            if (initialTargetBand && BAND_OPTIONS.includes(initialTargetBand)) {
+                setTargetBand(initialTargetBand)
+            }
         }
-    }, [isOpen, user])
+    }, [isOpen, user, initialNotes, initialTargetBand])
 
     if (!isOpen) return null
 
