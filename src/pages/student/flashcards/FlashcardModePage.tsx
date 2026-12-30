@@ -1,6 +1,7 @@
 import { useMemo, useState, useCallback } from 'react'
 import { useParams, useNavigate, Navigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 import { getDeckDetail, getDeckCards, getDueCards } from '@/lib/flashcard'
 import { getCustomDeck, starCard, type CustomDeck } from '@/lib/self-study'
 import { QuizStudyMode } from '@/components/flashcard/modes/QuizStudyMode'
@@ -139,6 +140,40 @@ export default function FlashcardModePage({
     const basePath = isCustom
         ? `/student/flashcards/custom/${deckId}`
         : `/student/flashcards/${deckId}`
+
+    const deckTitleForCtx = isCustom ? customDeck?.title : systemDeck?.title
+    const modeLabelForCtx = isValidMode(mode) ? MODE_META[mode].label : mode
+    const totalCardsForCtx = cards.length
+    const dueCardsForCtx = dueCardsData?.length ?? 0
+    const starredForCtx = cards.filter((c) => c.isStarred).length
+
+    const flashcardContext = useMemo(
+        () => ({
+            page_name: 'Luyện tập Flashcards FSRS',
+            entity_type: 'flashcard_deck',
+            ...(deckId ? { entity_id: deckId } : {}),
+            ...(modeLabelForCtx ? { active_tab: modeLabelForCtx } : {}),
+            summary: `Bộ thẻ "${deckTitleForCtx || 'Flashcards'}", chế độ ${modeLabelForCtx || 'ôn tập'}. Tổng ${totalCardsForCtx} thẻ${mode === 'review' ? `, đến hạn ${dueCardsForCtx} thẻ` : ''}${onlyStarred ? ' (đang lọc thẻ gắn sao)' : ''}.`,
+            metrics: {
+                'Tổng thẻ': String(totalCardsForCtx),
+                'Thẻ gắn sao': String(starredForCtx),
+                ...(mode === 'review'
+                    ? { 'Thẻ đến hạn': String(dueCardsForCtx) }
+                    : {}),
+            },
+        }),
+        [
+            deckId,
+            deckTitleForCtx,
+            mode,
+            modeLabelForCtx,
+            totalCardsForCtx,
+            dueCardsForCtx,
+            starredForCtx,
+            onlyStarred,
+        ]
+    )
+    useRegisterPageContext(flashcardContext)
 
     if (!isValidMode(mode)) {
         return <Navigate to={basePath} replace />

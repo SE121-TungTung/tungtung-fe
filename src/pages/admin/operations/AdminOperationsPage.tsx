@@ -12,6 +12,7 @@ import {
     Legend,
 } from 'recharts'
 import { getOperationsOverview } from '@/lib/operations'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 import Card from '@/components/common/card/Card'
 
 const formatVND = (v: number) =>
@@ -61,6 +62,38 @@ export default function AdminOperationsPage() {
             accent: '#0f766e',
         },
     ]
+
+    useRegisterPageContext(
+        data
+            ? {
+                  page_name: 'Trung tâm vận hành ERP',
+                  entity_type: 'admin_operations',
+                  active_tab: month,
+                  summary: `Tháng ${month}: hoàn thành buổi học ${data.session_metrics.completion_rate}%, chuyên cần TB ${data.attendance_overview.average_attendance_rate}%.`,
+                  metrics: {
+                      Tháng: month,
+                      'Hoàn thành buổi học': `${data.session_metrics.completion_rate}%`,
+                      'Chuyên cần TB': `${data.attendance_overview.average_attendance_rate}%`,
+                      'Dạy thay chờ duyệt': String(
+                          data.pending_queues.pending_substitutions
+                      ),
+                      'Khiếu nại KPI': String(
+                          data.pending_queues.pending_kpi_disputes
+                      ),
+                      'KPI chờ duyệt': String(
+                          data.pending_queues.pending_kpi_approvals
+                      ),
+                      'Đơn nghỉ phép HV': String(
+                          data.pending_queues.pending_absence_requests
+                      ),
+                  },
+              }
+            : {
+                  page_name: 'Trung tâm vận hành ERP',
+                  entity_type: 'admin_operations',
+                  active_tab: month,
+              }
+    )
 
     return (
         <div

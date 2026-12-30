@@ -5,6 +5,7 @@ import { testApi } from '@/lib/test'
 import { getMyQuotas } from '@/lib/users'
 import { useSession } from '@/stores/session.store'
 import { useUIStore } from '@/stores/ui.store'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 import type { TestAttemptHistoryResponse } from '@/types/test.types'
 import Card from '@/components/common/card/Card'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
@@ -114,6 +115,18 @@ export default function GuestStudentDashboard() {
         if (!limit || limit <= 0) return 0
         return Math.min(100, Math.round((used / limit) * 100))
     }
+
+    useRegisterPageContext({
+        page_name: 'Bảng điều khiển tài khoản miễn phí',
+        entity_type: 'dashboard',
+        summary: `Đã làm ${attempts.length} bài thi thử gần đây. Hạn mức Chatbot ${chatbotUsed}/${chatbotLimit}, Phát âm AI ${pronUsed}/${pronLimit}.`,
+        metrics: {
+            'Bài thi gần đây': String(attempts.length),
+            'Chatbot hôm nay': `${chatbotUsed}/${chatbotLimit}`,
+            'Phát âm hôm nay': `${pronUsed}/${pronLimit}`,
+        },
+        highlights: UPGRADE_HIGHLIGHTS,
+    })
 
     return (
         <div className={s.dashboard}>

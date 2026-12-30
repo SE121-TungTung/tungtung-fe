@@ -10,6 +10,7 @@ import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import TextType from '@/components/common/text/TextType'
 import Skeleton from '@/components/effect/Skeleton'
 import { useUIStore } from '@/stores/ui.store'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 
 import BookOpenIcon from '@/assets/Book Open.svg'
 import ChartBarIcon from '@/assets/Chart Bar.svg'
@@ -244,6 +245,37 @@ export default function StudentDashboard() {
     }, [recData?.learning_path?.milestones])
 
     const suggestedCourse = recData?.recommendation_data?.suggested_course
+
+    const dashboardContext = useMemo(() => {
+        const metrics: Record<string, string> = {
+            'Buổi học hôm nay': String(todaySessions.length),
+            'Buổi sắp tới': String(upcomingSessionsCount),
+            'Kỹ năng cần ưu tiên': weakestSkillInfo.shortLabel,
+        }
+        skillScoreRows.forEach((row) => {
+            if (row.score > 0) {
+                metrics[row.shortLabel] = row.score.toFixed(1)
+            }
+        })
+        return {
+            page_name: 'Bảng điều khiển học viên',
+            entity_type: 'dashboard',
+            active_tab: selectedSkillTab,
+            summary: `Kỹ năng cần ưu tiên: ${weakestSkillInfo.shortLabel}. Hôm nay có ${todaySessions.length} buổi học, sắp tới ${upcomingSessionsCount} buổi.`,
+            metrics,
+            highlights: suggestedCourse?.name
+                ? [`Khóa học gợi ý: ${suggestedCourse.name}`]
+                : undefined,
+        }
+    }, [
+        todaySessions.length,
+        upcomingSessionsCount,
+        weakestSkillInfo.shortLabel,
+        skillScoreRows,
+        selectedSkillTab,
+        suggestedCourse?.name,
+    ])
+    useRegisterPageContext(dashboardContext)
 
     const segmentedItems = useMemo(
         () =>

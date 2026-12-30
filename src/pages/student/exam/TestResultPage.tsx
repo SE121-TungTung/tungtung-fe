@@ -4,6 +4,7 @@ import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { getAttemptStatusInfo, testApi } from '@/lib/test'
 import { useSession } from '@/stores/session.store'
 import { useUIStore } from '@/stores/ui.store'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 import { type AttemptDetail, AttemptStatus } from '@/types/test.types'
 import ObjectiveQuestionWorkspace from './result/ObjectiveQuestionWorkspace'
 import TextSelectionLookupPopover from './result/TextSelectionLookupPopover'
@@ -179,6 +180,47 @@ export default function TestResultPage() {
         selectedSkill && availableSkills.includes(selectedSkill)
             ? selectedSkill
             : availableSkills[0]
+
+    const resultPageContext = useMemo(() => {
+        if (!result) {
+            return {
+                page_name: 'Kết quả bài thi',
+                entity_type: 'attempt',
+                ...(attemptId ? { entity_id: attemptId } : {}),
+            }
+        }
+        const computedBand = computeBandDisplay(result)
+        const totalCorrect = result.details.filter((d) => d.isCorrect).length
+        const totalItems = result.details.length
+        const activeSkillItems = groupedBySkill[activeSkill] ?? []
+        const activeSkillCorrect = activeSkillItems.filter(
+            (d) => d.isCorrect
+        ).length
+        const statusText = getAttemptStatusInfo(result.status).label
+        return {
+            page_name: 'Kết quả bài thi',
+            entity_type: 'attempt',
+            entity_id: attemptId || result.id,
+            active_tab: activeSkill,
+            summary: `Đề "${result.testTitle || 'Bài thi IELTS'}", kỹ năng đang xem: ${getSkillDisplayLabel(activeSkill)}. Trạng thái: ${statusText}. Tổng đúng ${totalCorrect}/${totalItems} câu.`,
+            metrics: {
+                'Kỹ năng': getSkillDisplayLabel(activeSkill),
+                'Tổng đúng': `${totalCorrect}/${totalItems}`,
+                ...(activeSkillItems.length > 0
+                    ? {
+                          'Đúng kỹ năng này': `${activeSkillCorrect}/${activeSkillItems.length}`,
+                      }
+                    : {}),
+                ...(computedBand.label
+                    ? { Band: String(computedBand.label) }
+                    : {}),
+                ...(result.aiGradingStatus
+                    ? { 'Chấm AI': result.aiGradingStatus }
+                    : {}),
+            },
+        }
+    }, [result, attemptId, activeSkill, groupedBySkill])
+    useRegisterPageContext(resultPageContext)
 
     const skillDetails = useMemo(
         () => groupedBySkill[activeSkill],

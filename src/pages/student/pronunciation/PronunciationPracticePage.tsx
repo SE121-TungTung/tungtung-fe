@@ -40,6 +40,7 @@ import {
 import { IPA_PHONEMES } from '@/components/feature/pronunciation/ipaData'
 import { getIpaVideoUrl } from '@/components/feature/pronunciation/ipaVideoMap'
 import { useUIStore } from '@/stores/ui.store'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 import { notifyStreakUpdated } from '@/hooks/useSystemStreak'
 import {
     useIpaLookup,
@@ -179,6 +180,36 @@ export default function PronunciationPracticePage() {
         useState<PronunciationPracticeResponse | null>(null)
     const [errorMsg, setErrorMsg] = useState<string | null>(null)
     const [showIpaModal, setShowIpaModal] = useState(false)
+
+    const pronContext = useMemo(
+        () => ({
+            page_name: 'Luyện phát âm AI',
+            entity_type: 'pronunciation_practice',
+            active_tab: activeSidebarTab,
+            summary: `Đang luyện ${targetType} "${targetText}" (giọng ${accent}), âm IPA đang chọn: /${selectedPhonemeSymbol}/.`,
+            metrics: {
+                'Chế độ': practiceMode,
+                'Giọng chuẩn': accent,
+                'Loại mục tiêu': targetType,
+                'Âm IPA': `/${selectedPhonemeSymbol}/`,
+                ...(analysisResult
+                    ? {
+                          'Điểm gần nhất': `${Math.round(analysisResult.overall_score)}/100`,
+                      }
+                    : {}),
+            },
+        }),
+        [
+            activeSidebarTab,
+            targetType,
+            targetText,
+            accent,
+            selectedPhonemeSymbol,
+            practiceMode,
+            analysisResult,
+        ]
+    )
+    useRegisterPageContext(pronContext)
 
     // Tra cứu phiên âm US & UK thật qua API từ điển cho từ/câu đang chọn
     const activeIpa = useIpaLookup(targetText)

@@ -11,6 +11,7 @@ import { TextHorizontal } from '@/components/common/text/TextHorizontal'
 import TextType from '@/components/common/text/TextType'
 import Skeleton from '@/components/effect/Skeleton'
 import { useUIStore } from '@/stores/ui.store'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 
 // Assets (SVG only — no emojis)
 import ChartBarIcon from '@/assets/Chart Bar.svg'
@@ -114,6 +115,32 @@ export default function TeacherDashboard() {
     }, [userData, fullName])
 
     const pendingGradingCount = overviewData?.pending_grading_count ?? 0
+
+    const teacherDashCtx = useMemo(
+        () => ({
+            page_name: 'Bảng điều khiển giáo viên',
+            entity_type: 'dashboard',
+            summary: `Lớp phụ trách: ${overviewData?.active_classes ?? 0}, buổi dạy hôm nay: ${overviewData?.sessions_today ?? todayLessons.length}, bài chờ chấm: ${pendingGradingCount}, yêu cầu dạy thay chờ: ${pendingSubCount}.`,
+            metrics: {
+                'Lớp phụ trách': String(overviewData?.active_classes ?? 0),
+                'Học viên': String(overviewData?.total_students ?? 0),
+                'Buổi hôm nay': String(
+                    overviewData?.sessions_today ?? todayLessons.length
+                ),
+                'Bài chờ chấm': String(pendingGradingCount),
+                'Yêu cầu dạy thay': String(pendingSubCount),
+            },
+        }),
+        [
+            overviewData?.active_classes,
+            overviewData?.total_students,
+            overviewData?.sessions_today,
+            todayLessons.length,
+            pendingGradingCount,
+            pendingSubCount,
+        ]
+    )
+    useRegisterPageContext(teacherDashCtx)
 
     const kpiStatusLabel = (() => {
         const st = overviewData?.latest_kpi_status?.toUpperCase()

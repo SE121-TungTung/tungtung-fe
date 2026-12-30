@@ -1,5 +1,6 @@
 import { api } from './api'
 import type { ChatbotSourceCitation } from './chatbot'
+import type { PageContextPayload } from '@/stores/pageContext.store'
 
 export interface PublicCourse {
     id: string
@@ -116,14 +117,19 @@ export const publicApi = {
 
     chatbotAsk: async (
         message: string,
-        history: PublicChatbotHistoryItem[] = []
+        history: PublicChatbotHistoryItem[] = [],
+        pageContext?: PageContextPayload | null
     ): Promise<PublicChatbotAskResponse> => {
         const res = await api<
             | { success: boolean; data: PublicChatbotAskResponse }
             | PublicChatbotAskResponse
         >('/api/v1/public/chatbot/ask', {
             method: 'POST',
-            body: JSON.stringify({ message, history }),
+            body: JSON.stringify({
+                message,
+                history,
+                ...(pageContext ? { page_context: pageContext } : {}),
+            }),
         })
         if (
             res &&

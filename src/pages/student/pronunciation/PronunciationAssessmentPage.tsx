@@ -26,6 +26,7 @@ import type {
     PhonemeItem,
 } from '@/types/pronunciation.types'
 import { useUIStore } from '@/stores/ui.store'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 import s from './PronunciationAssessmentPage.module.css'
 
 interface AssessmentItem {
@@ -87,6 +88,35 @@ export default function PronunciationAssessmentPage() {
         items.length > 0
             ? ((currentIdx + (currentAnalysis ? 1 : 0)) / items.length) * 100
             : 0
+
+    useRegisterPageContext({
+        page_name: 'Đánh giá trình độ phát âm AI',
+        entity_type: 'pronunciation_assessment',
+        active_tab: step,
+        summary:
+            step === 'results' && assessmentResult
+                ? `Hoàn tất đánh giá: CEFR ${assessmentResult.cefr_level}, IELTS ước lượng ${assessmentResult.ielts_band_estimate}.`
+                : `Đang ở bước ${step}, tiến độ ${Math.round(progress)}% (${items.length} mục).`,
+        metrics: {
+            Bước: step,
+            'Tiến độ': `${Math.round(progress)}%`,
+            ...(assessmentResult
+                ? {
+                      CEFR: assessmentResult.cefr_level,
+                      'IELTS ước lượng': String(
+                          assessmentResult.ielts_band_estimate
+                      ),
+                  }
+                : {}),
+        },
+        ...(assessmentResult?.weak_phonemes?.length
+            ? {
+                  highlights: [
+                      `Âm cần cải thiện: ${assessmentResult.weak_phonemes.slice(0, 6).join(', ')}`,
+                  ],
+              }
+            : {}),
+    })
 
     // Speak target text using browser TTS
     const speakTarget = useCallback(() => {

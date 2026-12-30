@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import Skeleton from '@/components/effect/Skeleton'
 import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 import {
     completeDailyStep,
     completeRoadmapUnit,
@@ -158,6 +159,40 @@ export default function RoadmapPage() {
         dailySteps.length > 0
             ? Math.round((completedStepsCount / dailySteps.length) * 100)
             : 0
+
+    const roadmapPageContext = useMemo(() => {
+        if (!roadmap) {
+            return {
+                page_name: 'Lộ trình học AI',
+                entity_type: 'roadmap',
+            }
+        }
+        const pendingTitles = dailySteps
+            .filter((st) => !st.completed)
+            .slice(0, 3)
+            .map((st) => st.title)
+        const weakText =
+            SKILL_LABELS[roadmap.weakest_skill ?? 'reading'] ??
+            roadmap.weakest_skill ??
+            'Reading'
+        return {
+            page_name: 'Lộ trình học AI',
+            entity_type: 'roadmap',
+            summary: `Giai đoạn ${roadmap.current_stage}, mục tiêu Band ${roadmap.target_band}, kỹ năng yếu nhất: ${weakText}. Hoàn thành ${completedStepsCount}/${dailySteps.length} bước hôm nay (${dailyPct}%).`,
+            metrics: {
+                'Giai đoạn': String(roadmap.current_stage),
+                'Band mục tiêu': String(roadmap.target_band),
+                'Phút học/ngày': String(roadmap.daily_study_minutes),
+                'Bước hôm nay': `${completedStepsCount}/${dailySteps.length}`,
+                'Kỹ năng ưu tiên': weakText,
+                ...(roadmap.expected_exam_date
+                    ? { 'Ngày thi dự kiến': roadmap.expected_exam_date }
+                    : {}),
+            },
+            ...(pendingTitles.length > 0 ? { highlights: pendingTitles } : {}),
+        }
+    }, [roadmap, dailySteps, completedStepsCount, dailyPct])
+    useRegisterPageContext(roadmapPageContext)
 
     const openGoalEditor = () => {
         setTargetBandInput(String(roadmap?.target_band ?? 6.5))
