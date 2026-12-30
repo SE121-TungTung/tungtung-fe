@@ -96,6 +96,39 @@
     text-overflow: ellipsis;
 }
 
+.placementBadge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    width: fit-content;
+    margin-top: 2px;
+    padding: 2px 8px;
+    border-radius: var(--primitive-radius-full);
+    font-size: 11px;
+    font-weight: 600;
+    background: rgba(75, 163, 195, 0.14);
+    border: 1px solid rgba(75, 163, 195, 0.28);
+    color: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .placementBadge {
+    background: rgba(75, 163, 195, 0.2);
+    border-color: rgba(147, 200, 219, 0.32);
+    color: var(--primitive-cyan-700);
+}
+
+.actionsCell .placementActiveBtn,
+.placementActiveBtn {
+    color: var(--color-brand-primary) !important;
+    background: rgba(75, 163, 195, 0.14);
+}
+
+:global([data-theme='dark']) .actionsCell .placementActiveBtn,
+:global([data-theme='dark']) .placementActiveBtn {
+    color: var(--primitive-cyan-700) !important;
+    background: rgba(75, 163, 195, 0.2);
+}
+
 .contactCell {
     display: flex;
     flex-direction: column;

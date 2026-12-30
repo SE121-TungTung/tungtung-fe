@@ -8,6 +8,7 @@ interface AbilityGaugeProps {
     estimatedBand?: number | null
     title?: string
     showDetails?: boolean
+    hasResponses?: boolean
 }
 
 export const AbilityGauge: React.FC<AbilityGaugeProps> = ({
@@ -16,6 +17,7 @@ export const AbilityGauge: React.FC<AbilityGaugeProps> = ({
     estimatedBand,
     title = 'Năng Lực Hiện Tại',
     showDetails = true,
+    hasResponses = true,
 }) => {
     // Clamp theta to [-3.0, 3.0] for gauge angle calculation
     const clampedTheta = Math.max(-3.0, Math.min(3.0, theta))
@@ -49,7 +51,7 @@ export const AbilityGauge: React.FC<AbilityGaugeProps> = ({
                 </span>
                 <span className={styles.badge}>
                     <AwardIcon size={13} />
-                    Band {displayBand}
+                    {hasResponses ? `Band ${displayBand}` : 'Chưa ước lượng'}
                 </span>
             </div>
 
@@ -144,9 +146,17 @@ export const AbilityGauge: React.FC<AbilityGaugeProps> = ({
 
                 <div className={styles.centerValue}>
                     <span className={styles.thetaVal}>
-                        {theta >= 0 ? `+${theta.toFixed(2)}` : theta.toFixed(2)}
+                        {hasResponses
+                            ? theta >= 0
+                                ? `+${theta.toFixed(2)}`
+                                : theta.toFixed(2)
+                            : '--'}
                     </span>
-                    <span className={styles.thetaLabel}>Điểm năng lực</span>
+                    <span className={styles.thetaLabel}>
+                        {hasResponses
+                            ? 'Điểm năng lực'
+                            : 'Chờ câu trả lời đầu tiên'}
+                    </span>
                 </div>
             </div>
 

@@ -9,6 +9,7 @@ import type {
     AdaptiveSessionPurpose,
     AdaptiveSkillArea,
     AssessmentAssignment,
+    AssignPlacementResult,
     AssignmentReport,
     CalibrationStats,
     CatImportConfirmResult,
@@ -321,5 +322,19 @@ export const adaptiveQuizApi = {
             method: 'POST',
             body: JSON.stringify({ min_responses: minResponses }),
         })
+    },
+
+    assignPlacementTest(
+        studentId: string,
+        assigned: boolean = true,
+        note?: string
+    ): Promise<AssignPlacementResult> {
+        return api<AssignPlacementResult>(
+            `${BASE_URL}/admin/students/${studentId}/assign-placement`,
+            {
+                method: 'POST',
+                body: JSON.stringify({ assigned, note }),
+            }
+        )
     },
 }

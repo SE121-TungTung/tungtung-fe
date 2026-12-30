@@ -8,7 +8,12 @@ export type AdaptiveSessionPurpose =
     'practice' | 'placement' | 'progress_check' | 'roadmap_checkpoint'
 
 export type AdaptiveStopReason =
-    'se_threshold' | 'max_items' | 'timeout' | 'user_quit' | 'pool_exhausted'
+    | 'se_threshold'
+    | 'max_items'
+    | 'timeout'
+    | 'user_quit'
+    | 'pool_exhausted'
+    | 'no_responses'
 
 export type AdaptiveSkillArea =
     'reading' | 'listening' | 'grammar' | 'vocabulary' | 'mixed'
@@ -48,6 +53,8 @@ export interface SessionReport {
     prior_band?: number | null
     delta_theta?: number | null
     delta_band?: number | null
+    insufficient_data?: boolean
+    reason?: string | null
 }
 
 export interface InspectorInfo {
@@ -135,9 +142,9 @@ export interface FinishSessionResult {
     id: string
     status: string
     purpose?: AdaptiveSessionPurpose
-    theta_final: number
-    se_final: number
-    estimated_band: number
+    theta_final: number | null
+    se_final: number | null
+    estimated_band: number | null
     items_administered: number
     stop_reason: string
     started_at: string
@@ -145,6 +152,16 @@ export interface FinishSessionResult {
     theta_history: ThetaHistoryItem[]
     skill_breakdown?: Record<string, SkillBreakdownEntry> | null
     report?: SessionReport | null
+}
+
+export interface AssignPlacementResult {
+    student_id: string
+    student_email: string
+    student_name: string
+    placement_test_assigned: boolean
+    assigned_at?: string | null
+    assigned_by?: string | null
+    note?: string | null
 }
 
 export interface QuestionIRT {

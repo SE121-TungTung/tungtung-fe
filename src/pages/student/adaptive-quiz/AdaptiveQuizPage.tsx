@@ -486,18 +486,35 @@ export const AdaptiveQuizPage: React.FC = () => {
                                         <td>
                                             <span
                                                 className={`${styles.statusPill} ${
-                                                    s.status === 'completed'
+                                                    s.status === 'completed' &&
+                                                    s.items_administered > 0
                                                         ? styles.statusCompleted
-                                                        : styles.statusInProgress
+                                                        : s.status ===
+                                                                'expired' ||
+                                                            (s.status ===
+                                                                'completed' &&
+                                                                s.items_administered ===
+                                                                    0)
+                                                          ? styles.statusExpired
+                                                          : styles.statusInProgress
                                                 }`}
                                             >
-                                                {s.status === 'completed'
+                                                {s.status === 'completed' &&
+                                                s.items_administered > 0
                                                     ? 'Hoàn thành'
-                                                    : 'Đang làm dở'}
+                                                    : s.status === 'expired' ||
+                                                        (s.status ===
+                                                            'completed' &&
+                                                            s.items_administered ===
+                                                                0)
+                                                      ? 'Đã hủy'
+                                                      : 'Đang làm dở'}
                                             </span>
                                         </td>
                                         <td>
-                                            {s.estimated_band ? (
+                                            {s.status === 'completed' &&
+                                            s.items_administered > 0 &&
+                                            s.estimated_band ? (
                                                 <span
                                                     className={styles.bandBadge}
                                                 >

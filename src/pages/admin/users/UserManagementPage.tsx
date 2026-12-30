@@ -17,6 +17,7 @@ import Pagination from '@/components/common/menu/Pagination'
 
 // Imports Hooks
 import { useUsers, useDeleteUser } from '@/hooks/domain/useUsers'
+import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
 import { useTableParams } from '@/hooks/useTableParams'
 import { useQueryClient } from '@tanstack/react-query'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
@@ -27,9 +28,16 @@ export const UserManagementPage: React.FC = () => {
     const [editingUser, setEditingUser] = useState<User | null>(null)
     const [enrollmentUser, setEnrollmentUser] = useState<User | null>(null)
     const [financeUser, setFinanceUser] = useState<User | null>(null)
+    const [placementBusyUserId, setPlacementBusyUserId] = useState<
+        string | null
+    >(null)
     const { alert: showAlert, confirm: showConfirm } = useDialog()
-    const { canAny } = usePermissions()
+    const { canAny, role: currentUserRole } = usePermissions()
     const canCreateUser = canAny(['user:create:student', 'user:create:teacher'])
+    const canAssignPlacement =
+        currentUserRole === 'system_admin' ||
+        currentUserRole === 'center_admin' ||
+        currentUserRole === 'office_admin'
     const queryClient = useQueryClient()
 
     // 2. Setup Table Logic (Search, Sort, Filter, Pagination)
@@ -112,6 +120,35 @@ export const UserManagementPage: React.FC = () => {
 
     const handleViewFinance = (user: User) => {
         setFinanceUser(user)
+    }
+
+    const handleTogglePlacement = async (user: User, assign: boolean) => {
+        if (!user?.id || placementBusyUserId) return
+        const displayName = user.fullName || user.email
+        const msg = assign
+            ? `Chỉ định kiểm tra xếp lớp đầu vào cho ${displayName}? Học viên sẽ nhận thông báo và được phép làm bài ngay (bỏ qua giới hạn chờ 30 ngày / đang có lớp).`
+            : `Hủy chỉ định kiểm tra xếp lớp của ${displayName}?`
+        const confirmed = await showConfirm(msg)
+        if (!confirmed) return
+        setPlacementBusyUserId(user.id)
+        try {
+            await adaptiveQuizApi.assignPlacementTest(user.id, assign)
+            await queryClient.invalidateQueries({ queryKey: ['users'] })
+            showAlert(
+                assign
+                    ? `Đã chỉ định kiểm tra xếp lớp và gửi thông báo cho ${displayName}.`
+                    : `Đã hủy chỉ định kiểm tra xếp lớp của ${displayName}.`,
+                'Thành công'
+            )
+        } catch (err: unknown) {
+            const errMsg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể cập nhật chỉ định xếp lớp.'
+            showAlert(errMsg, 'Lỗi')
+        } finally {
+            setPlacementBusyUserId(null)
+        }
     }
 
     return (
@@ -215,6 +252,12 @@ export const UserManagementPage: React.FC = () => {
                         onLockUser={handleLockUser}
                         onViewEnrollments={handleViewEnrollments}
                         onViewFinance={handleViewFinance}
+                        onTogglePlacement={
+                            canAssignPlacement
+                                ? handleTogglePlacement
+                                : undefined
+                        }
+                        placementBusyUserId={placementBusyUserId}
                     />
                     <div className={s.paginationWrapper}>
                         <Pagination

@@ -42,6 +42,8 @@ interface UserTableProps {
     onLockUser: (user: User) => void
     onViewEnrollments?: (user: User) => void
     onViewFinance?: (user: User) => void
+    onTogglePlacement?: (user: User, assign: boolean) => void
+    placementBusyUserId?: string | null
     users: User[]
     isLoading?: boolean
 }
@@ -52,6 +54,8 @@ export const UserTable: React.FC<UserTableProps> = ({
     onLockUser,
     onViewEnrollments,
     onViewFinance,
+    onTogglePlacement,
+    placementBusyUserId,
     users,
     isLoading,
 }) => {
@@ -167,7 +171,15 @@ export const UserTable: React.FC<UserTableProps> = ({
                         const canDelete =
                             can('user:delete') && canActOnUser(user)
                         const isStudent = user.role === 'student'
+                        const isAnyStudent =
+                            user.role === 'student' ||
+                            user.role === 'guest_student'
                         const isTeacher = user.role === 'teacher'
+                        const isPlacementAssigned = Boolean(
+                            user.preferences?.placement_test_assigned ||
+                            user.preferences?.require_placement_test
+                        )
+                        const isPlacementBusy = placementBusyUserId === user.id
                         return (
                             <tr key={user.id}>
                                 <td>
@@ -190,6 +202,16 @@ export const UserTable: React.FC<UserTableProps> = ({
                                             <span className={s.userEmail}>
                                                 {user.email}
                                             </span>
+                                            {isAnyStudent &&
+                                                isPlacementAssigned && (
+                                                    <span
+                                                        className={
+                                                            s.placementBadge
+                                                        }
+                                                    >
+                                                        Đã chỉ định xếp lớp
+                                                    </span>
+                                                )}
                                         </div>
                                     </div>
                                 </td>
@@ -214,6 +236,49 @@ export const UserTable: React.FC<UserTableProps> = ({
                                 </td>
                                 <td>
                                     <div className={s.actionsCell}>
+                                        {isAnyStudent && onTogglePlacement && (
+                                            <ButtonPrimary
+                                                variant="ghost"
+                                                size="sm"
+                                                iconOnly
+                                                disabled={isPlacementBusy}
+                                                onClick={() =>
+                                                    onTogglePlacement(
+                                                        user,
+                                                        !isPlacementAssigned
+                                                    )
+                                                }
+                                                title={
+                                                    isPlacementAssigned
+                                                        ? 'Hủy chỉ định kiểm tra xếp lớp'
+                                                        : 'Chỉ định kiểm tra xếp lớp'
+                                                }
+                                                aria-label={
+                                                    isPlacementAssigned
+                                                        ? 'Hủy chỉ định kiểm tra xếp lớp'
+                                                        : 'Chỉ định kiểm tra xếp lớp'
+                                                }
+                                                className={
+                                                    isPlacementAssigned
+                                                        ? s.placementActiveBtn
+                                                        : undefined
+                                                }
+                                            >
+                                                <svg
+                                                    width="20"
+                                                    height="20"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="2"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                >
+                                                    <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                                                    <path d="M6 12v5c3 3 9 3 12 0v-5" />
+                                                </svg>
+                                            </ButtonPrimary>
+                                        )}
                                         {isStudent && onViewEnrollments && (
                                             <ButtonPrimary
                                                 variant="ghost"
