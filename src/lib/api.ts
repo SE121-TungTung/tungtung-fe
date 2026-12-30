@@ -173,6 +173,8 @@ async function parseBody<T>(res: Response): Promise<T> {
     }
 }
 
+const BUSINESS_RATE_LIMIT_CODES = new Set(['OTP_COOLDOWN', 'OTP_MAX_ATTEMPTS'])
+
 async function parseError(res: Response): Promise<never> {
     let msg = 'Đã có lỗi, vui lòng thử lại'
     let code: string | undefined
@@ -229,8 +231,13 @@ async function parseError(res: Response): Promise<never> {
     }
 
     if (res.status === 429) {
-        msg = 'Bạn thao tác quá nhanh, vui lòng thử lại sau.'
-        globalAlert(msg, 'Quá tải hệ thống')
+        const isBusinessRateLimit = Boolean(
+            code && BUSINESS_RATE_LIMIT_CODES.has(code)
+        )
+        if (!isBusinessRateLimit) {
+            msg = 'Bạn thao tác quá nhanh, vui lòng thử lại sau.'
+            globalAlert(msg, 'Quá tải hệ thống')
+        }
     }
 
     const error = new Error(msg) as Error & {

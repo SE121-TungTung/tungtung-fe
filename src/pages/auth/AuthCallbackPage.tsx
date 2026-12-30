@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
     POST_AUTH_REDIRECT_KEY,
@@ -16,33 +16,61 @@ import Button from '@/components/common/button/Button'
 import FieldMessage from '@/components/common/typography/FieldMessage'
 import s from './AuthCallbackPage.module.css'
 
+function extractOAuthError(search: string, hash: string): string | null {
+    const searchParams = new URLSearchParams(search)
+    const rawHash = hash.startsWith('#') ? hash.slice(1) : hash
+    const hashParams = new URLSearchParams(rawHash)
+    const rawError =
+        searchParams.get('error_description') ||
+        searchParams.get('error') ||
+        hashParams.get('error_description') ||
+        hashParams.get('error')
+    const trimmed = rawError?.trim()
+    return trimmed || null
+}
+
 export function AuthCallbackPage() {
     const navigate = useNavigate()
     const loginStore = useSession((st) => st.login)
     const setUser = useSession((st) => st.setUser)
-    const { guestSessionId, clearGuestSessionId } = useGuestSession()
 
     const [errorMsg, setErrorMsg] = useState<string | null>(null)
+    const hasProcessedRef = useRef(false)
+    const isMountedRef = useRef(true)
 
     useEffect(() => {
-        let cancelled = false
+        isMountedRef.current = true
+        return () => {
+            isMountedRef.current = false
+        }
+    }, [])
+
+    useEffect(() => {
+        if (hasProcessedRef.current) return
+        hasProcessedRef.current = true
 
         const runCallback = async () => {
             if (!supabase) {
-                setErrorMsg(
-                    'Đăng nhập Google chưa được cấu hình trên môi trường này.'
-                )
+                if (isMountedRef.current) {
+                    setErrorMsg(
+                        'Đăng nhập Google chưa được cấu hình trên môi trường này.'
+                    )
+                }
                 return
             }
 
+            let hasStoredAppSession = false
+
             try {
-                const params = new URLSearchParams(window.location.search)
-                const oauthErrorDesc =
-                    params.get('error_description') || params.get('error')
+                const oauthErrorDesc = extractOAuthError(
+                    window.location.search,
+                    window.location.hash
+                )
                 if (oauthErrorDesc) {
                     throw new Error(oauthErrorDesc)
                 }
 
+                const params = new URLSearchParams(window.location.search)
                 const { data: initialSessionData, error: sessionError } =
                     await supabase.auth.getSession()
 
@@ -69,7 +97,7 @@ export function AuthCallbackPage() {
                 }
 
                 const activeGuestSessionId =
-                    guestSessionId ||
+                    useGuestSession.getState().guestSessionId ||
                     localStorage.getItem('guest_session_id') ||
                     undefined
 
@@ -78,8 +106,9 @@ export function AuthCallbackPage() {
                     activeGuestSessionId
                 )
 
-                if (cancelled) return
+                if (!isMountedRef.current) return
 
+                hasStoredAppSession = true
                 loginStore(tokens.access_token, tokens.refresh_token, true)
                 if (tokens.is_first_login) {
                     localStorage.setItem('is_first_login', 'true')
@@ -88,14 +117,19 @@ export function AuthCallbackPage() {
                 }
 
                 const me = await getMe()
-                if (cancelled) return
+                if (!isMountedRef.current) return
 
                 setUser(me)
-                if (activeGuestSessionId) {
-                    clearGuestSessionId()
+
+                try {
+                    await supabase.auth.signOut({ scope: 'local' })
+                } catch {
+                    /* ignore local supabase signOut failure */
                 }
 
-                await supabase.auth.signOut({ scope: 'local' })
+                if (activeGuestSessionId) {
+                    useGuestSession.getState().clearGuestSessionId()
+                }
 
                 const storedRedirect = sessionStorage.getItem(
                     POST_AUTH_REDIRECT_KEY
@@ -107,8 +141,16 @@ export function AuthCallbackPage() {
 
                 navigate(safeTarget, { replace: true })
             } catch (err: unknown) {
-                if (cancelled) return
+                if (hasStoredAppSession) {
+                    useSession.getState().clear()
+                }
+                try {
+                    await supabase.auth.signOut({ scope: 'local' })
+                } catch {
+                    /* ignore local supabase signOut failure */
+                }
                 sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY)
+                if (!isMountedRef.current) return
                 const message =
                     err instanceof Error
                         ? err.message
@@ -118,11 +160,7 @@ export function AuthCallbackPage() {
         }
 
         void runCallback()
-
-        return () => {
-            cancelled = true
-        }
-    }, [clearGuestSessionId, guestSessionId, loginStore, navigate, setUser])
+    }, [loginStore, navigate, setUser])
 
     return (
         <AuthLayout

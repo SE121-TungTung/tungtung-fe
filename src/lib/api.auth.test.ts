@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import * as dialogContext from '@/context/DialogContext'
 import {
     api,
     decodeJwtExpMs,
@@ -151,5 +152,100 @@ describe('api auth & refresh lifecycle', () => {
         const data = await api<{ ok: boolean }>('/api/v1/users/me')
         expect(data).toEqual({ ok: true })
         expect(localStorage.getItem('access_token')).toBe(freshJwt)
+    })
+
+    it('preserves backend 429 error messages for OTP_COOLDOWN and OTP_MAX_ATTEMPTS without triggering generic alert', async () => {
+        const alertSpy = vi
+            .spyOn(dialogContext, 'globalAlert')
+            .mockResolvedValue(undefined)
+
+        const cooldownMsg =
+            'Vui lòng đợi 60 giây trước khi yêu cầu gửi lại mã OTP.'
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({
+                        success: false,
+                        error: {
+                            code: 'OTP_COOLDOWN',
+                            message: cooldownMsg,
+                        },
+                    }),
+                    {
+                        status: 429,
+                        headers: { 'Content-Type': 'application/json' },
+                    }
+                )
+            )
+        )
+
+        await expect(
+            api('/api/v1/auth/register/request-otp', {
+                method: 'POST',
+                body: JSON.stringify({
+                    email: 'a@example.com',
+                    full_name: 'Alice',
+                }),
+            })
+        ).rejects.toMatchObject({
+            message: cooldownMsg,
+            status: 429,
+            code: 'OTP_COOLDOWN',
+        })
+        expect(alertSpy).not.toHaveBeenCalled()
+
+        const maxAttemptsMsg =
+            'Bạn đã nhập sai mã OTP quá 5 lần. Vui lòng yêu cầu mã mới.'
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({
+                        success: false,
+                        error: {
+                            code: 'OTP_MAX_ATTEMPTS',
+                            message: maxAttemptsMsg,
+                        },
+                    }),
+                    {
+                        status: 429,
+                        headers: { 'Content-Type': 'application/json' },
+                    }
+                )
+            )
+        )
+
+        await expect(
+            api('/api/v1/auth/register', {
+                method: 'POST',
+                body: JSON.stringify({ email: 'a@example.com' }),
+            })
+        ).rejects.toMatchObject({
+            message: maxAttemptsMsg,
+            status: 429,
+            code: 'OTP_MAX_ATTEMPTS',
+        })
+        expect(alertSpy).not.toHaveBeenCalled()
+
+        // Generic infrastructure 429 still uses generic rate-limit message and alerts
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValueOnce(
+                new Response(
+                    JSON.stringify({ detail: 'Rate limit exceeded' }),
+                    {
+                        status: 429,
+                        headers: { 'Content-Type': 'application/json' },
+                    }
+                )
+            )
+        )
+
+        await expect(api('/api/v1/courses')).rejects.toMatchObject({
+            message: 'Bạn thao tác quá nhanh, vui lòng thử lại sau.',
+            status: 429,
+        })
+        expect(alertSpy).toHaveBeenCalledTimes(1)
     })
 })
