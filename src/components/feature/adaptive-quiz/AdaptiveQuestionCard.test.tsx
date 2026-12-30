@@ -104,4 +104,59 @@ describe('AdaptiveQuestionCard', () => {
             expect(onSubmit).toHaveBeenCalledWith('B')
         })
     })
+
+    it('highlights __target__, **bold**, and *italic* words without raw markdown markers', () => {
+        const { container } = render(
+            <AdaptiveQuestionCard
+                question={makeQuestion({
+                    skill_area: 'vocabulary',
+                    question_type: 'multiple_choice',
+                    question_text:
+                        "Choose the most appropriate academic synonym to replace the target word in the following sentence: 'The critic attempted to __validate__ the claim, **corroborate** the thesis, and *demonstrate* rigor.'",
+                    options: [
+                        { id: 'A', text: 'corroborate' },
+                        { id: 'B', text: 'undermine' },
+                    ],
+                })}
+                onSubmit={vi.fn()}
+                isSubmitting={false}
+            />
+        )
+
+        const marks = Array.from(container.querySelectorAll('mark')).map(
+            (el) => el.textContent
+        )
+        expect(marks).toEqual(['validate', 'corroborate', 'demonstrate'])
+        expect(container.textContent).not.toContain('__validate__')
+        expect(container.textContent).not.toContain('**corroborate**')
+        expect(container.textContent).not.toContain('*demonstrate*')
+        expect(screen.getByText(/Hướng dẫn:/i)).toBeInTheDocument()
+        expect(
+            screen.getByText(
+                /Choose the most appropriate academic synonym to replace the target word in the following sentence/i
+            )
+        ).toBeInTheDocument()
+    })
+
+    it('renders styled inline blank slot, trailing hint chip, and fallback instruction when missing', () => {
+        render(
+            <AdaptiveQuestionCard
+                question={makeQuestion({
+                    skill_area: 'grammar',
+                    question_type: 'sentence_completion',
+                    question_text:
+                        'The administration postponed _______ a final decision. (make)',
+                    instructions: null,
+                })}
+                onSubmit={vi.fn()}
+                isSubmitting={false}
+            />
+        )
+
+        expect(screen.getByLabelText('chỗ trống')).toBeInTheDocument()
+        expect(screen.getByText('(make)')).toBeInTheDocument()
+        expect(
+            screen.getByText(/Điền dạng đúng của từ trong ngoặc vào chỗ trống/i)
+        ).toBeInTheDocument()
+    })
 })
