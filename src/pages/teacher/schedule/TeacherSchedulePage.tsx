@@ -8,6 +8,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { startOfWeek, format, addWeeks, subWeeks } from 'date-fns'
 import type { WeeklySession } from '@/types/schedule.types'
 import { useSession } from '@/stores/session.store'
+import { useRegisterPageContext } from '@/stores/pageContext.store'
 import {
     getSubstitutionRequests,
     acceptSubstitution,
@@ -143,6 +144,25 @@ export default function TeacherSchedulePage() {
 
     const startWeek = startOfWeek(currentDate, { weekStartsOn: 1 })
     const endWeek = new Date(startWeek.getTime() + 6 * 24 * 60 * 60 * 1000)
+    const startWeekStr = format(startWeek, 'yyyy-MM-dd')
+
+    const scheduleCtx = useMemo(
+        () => ({
+            page_name: 'Lịch giảng dạy & dạy thế',
+            entity_type: 'teacher_schedule',
+            active_tab: activeTab,
+            summary: selectedSession
+                ? `Đang xem buổi học lớp ${selectedSession.class_name} (${selectedSession.session_date} ${selectedSession.start_time.slice(0, 5)}-${selectedSession.end_time.slice(0, 5)}).`
+                : `Tuần bắt đầu ${startWeekStr}, chế độ hiển thị ${viewMode}, tab ${activeTab}.`,
+            metrics: {
+                'Tuần bắt đầu': startWeekStr,
+                'Chế độ xem': viewMode,
+                Tab: activeTab,
+            },
+        }),
+        [activeTab, startWeekStr, viewMode, selectedSession]
+    )
+    useRegisterPageContext(scheduleCtx)
 
     const {
         data: weeklyData,

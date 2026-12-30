@@ -14,7 +14,8 @@ import {
 import { AgentToolStatusList } from './ChatbotMessageItems'
 import { useResizableChatWindow } from '@/hooks/useResizableChatWindow'
 import { useSession } from '@/stores/session.store'
-import { useNavigate } from 'react-router-dom'
+import { getEffectivePageContext } from '@/stores/pageContext.store'
+import { useLocation, useNavigate } from 'react-router-dom'
 import RobotIcon from '@/assets/Robot.svg'
 import BookOpenIcon from '@/assets/Book Open.svg'
 import CloseIcon from '@/assets/X Mark.svg'
@@ -96,6 +97,7 @@ const WidgetCitationBadge = ({
 
 export default function ChatbotWidget() {
     const navigate = useNavigate()
+    const location = useLocation()
     const { isAuthenticated, user } = useSession()
     const isFreemiumAccount =
         isAuthenticated &&
@@ -221,6 +223,7 @@ export default function ChatbotWidget() {
         try {
             const accessToken = getAccessToken()
             const streamUrl = `${API.replace(/\/$/, '')}/api/v1/public/chatbot/ask/stream`
+            const pageContext = getEffectivePageContext(location.pathname)
 
             const response = await fetch(streamUrl, {
                 method: 'POST',
@@ -237,6 +240,7 @@ export default function ChatbotWidget() {
                         content: m.content,
                     })),
                     retrieval_mode: 'hybrid_rerank',
+                    ...(pageContext ? { page_context: pageContext } : {}),
                 }),
                 signal: abortController.signal,
             })
@@ -319,7 +323,8 @@ export default function ChatbotWidget() {
             } else {
                 const fallback = await publicApi.chatbotAsk(
                     userMessage,
-                    messages
+                    messages,
+                    pageContext
                 )
                 setMessages([
                     ...newHistory,

@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { API, getAccessToken } from '@/lib/api'
 import { getMyQuotas } from '@/lib/users'
 import {
@@ -12,6 +12,10 @@ import {
 } from '@/lib/chatbot'
 import { useSession } from '@/stores/session.store'
 import { useUIStore } from '@/stores/ui.store'
+import {
+    getContextualQuickPrompts,
+    getEffectivePageContext,
+} from '@/stores/pageContext.store'
 
 export interface PortalChatMessage {
     id: string
@@ -141,6 +145,7 @@ export interface UseChatbotSessionOptions {
 export function useChatbotSession(options: UseChatbotSessionOptions = {}) {
     const { consumePendingPrompt = false } = options
     const navigate = useNavigate()
+    const location = useLocation()
     const user = useSession((state) => state.user)
     const userId = user?.id
     const userRole = user?.role
@@ -285,6 +290,7 @@ export function useChatbotSession(options: UseChatbotSessionOptions = {}) {
             try {
                 const accessToken = getAccessToken()
                 const url = `${API.replace(/\/$/, '')}/api/v1/chatbot/ask/stream`
+                const pageContext = getEffectivePageContext(location.pathname)
 
                 const response = await fetch(url, {
                     method: 'POST',
@@ -299,6 +305,7 @@ export function useChatbotSession(options: UseChatbotSessionOptions = {}) {
                         history: historyPayload,
                         retrieval_mode: retrievalMode,
                         top_k: 4,
+                        ...(pageContext ? { page_context: pageContext } : {}),
                     }),
                     signal: abortController.signal,
                 })
@@ -442,6 +449,7 @@ export function useChatbotSession(options: UseChatbotSessionOptions = {}) {
             isPending,
             retrievalMode,
             navigate,
+            location.pathname,
             persistMessages,
             isFreemiumUser,
             refreshQuota,
@@ -481,9 +489,7 @@ export function useChatbotSession(options: UseChatbotSessionOptions = {}) {
         persistMessages(defaultMsgs)
     }, [persistMessages])
 
-    const quickPrompts = isStudentAgent
-        ? STUDENT_QUICK_PROMPTS
-        : GENERAL_QUICK_PROMPTS
+    const quickPrompts = getContextualQuickPrompts(location.pathname, userRole)
     const showQuickPrompts = messages.length <= 1 && !isPending
 
     return {

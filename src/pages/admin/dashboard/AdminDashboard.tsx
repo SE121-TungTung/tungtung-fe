@@ -9,6 +9,10 @@ import { TextHorizontal } from '@/components/common/text/TextHorizontal'
 import TextType from '@/components/common/text/TextType'
 import Skeleton from '@/components/effect/Skeleton'
 import { useUIStore } from '@/stores/ui.store'
+import {
+    useRegisterPageContext,
+    type RegisterablePageContext,
+} from '@/stores/pageContext.store'
 
 // Assets (SVG only — no emojis)
 import ChartBarIcon from '@/assets/Chart Bar.svg'
@@ -166,6 +170,50 @@ export default function AdminDashboard() {
         healthData?.services.filter((svc) => svc.status === 'healthy').length ??
         0
     const totalServicesCount = healthData?.services.length ?? 0
+
+    const adminDashCtx = useMemo<RegisterablePageContext>(() => {
+        if (isSystemAdmin) {
+            const sysData = overviewData as SystemAdminOverviewStats | undefined
+            const metrics: Record<string, string> = {
+                'Tổng tài khoản': String(sysData?.total_users ?? 0),
+                'Lớp vận hành': String(sysData?.total_active_classes ?? 0),
+                'Khóa học': String(sysData?.total_courses ?? 0),
+                'Dịch vụ khỏe': `${healthyServicesCount}/${totalServicesCount}`,
+            }
+            return {
+                page_name: 'Bảng điều khiển quản trị hệ thống',
+                entity_type: 'dashboard',
+                summary: `Tổng tài khoản: ${sysData?.total_users ?? 0}, lớp đang vận hành: ${sysData?.total_active_classes ?? 0}, dịch vụ khỏe: ${healthyServicesCount}/${totalServicesCount}.`,
+                metrics,
+            }
+        }
+        const adminData = overviewData as AdminOverviewStats | undefined
+        const kpi = centerAnalytics?.kpi
+        const metrics: Record<string, string> = {
+            'Học viên đang học': String(
+                kpi?.active_students ?? adminData?.total_students ?? 0
+            ),
+            'Lớp vận hành': String(
+                kpi?.active_classes ?? adminData?.active_classes ?? 0
+            ),
+            'Chuyên cần TB': `${Math.round(kpi?.avg_attendance_rate ?? 0)}%`,
+            'Chờ phê duyệt': String(approvalsData?.total ?? 0),
+        }
+        return {
+            page_name: 'Bảng điều khiển quản trị',
+            entity_type: 'dashboard',
+            summary: `Học viên đang học: ${kpi?.active_students ?? adminData?.total_students ?? 0}, lớp vận hành: ${kpi?.active_classes ?? adminData?.active_classes ?? 0}, việc chờ phê duyệt: ${approvalsData?.total ?? 0}.`,
+            metrics,
+        }
+    }, [
+        isSystemAdmin,
+        overviewData,
+        healthyServicesCount,
+        totalServicesCount,
+        centerAnalytics?.kpi,
+        approvalsData?.total,
+    ])
+    useRegisterPageContext(adminDashCtx)
 
     const fullName = userData
         ? `${userData.firstName} ${userData.lastName}`.trim()
