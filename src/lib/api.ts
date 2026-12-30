@@ -173,7 +173,15 @@ async function parseBody<T>(res: Response): Promise<T> {
     }
 }
 
-const BUSINESS_RATE_LIMIT_CODES = new Set(['OTP_COOLDOWN', 'OTP_MAX_ATTEMPTS'])
+const BUSINESS_RATE_LIMIT_CODES = new Set([
+    'OTP_COOLDOWN',
+    'OTP_MAX_ATTEMPTS',
+    'GUEST_SESSION_LIMIT_EXCEEDED',
+    'ADAPTIVE_QUIZ_LIMIT_EXCEEDED',
+    'PLACEMENT_COOLDOWN',
+    'QUOTA_EXCEEDED',
+    'RATE_LIMIT_EXCEEDED',
+])
 
 async function parseError(res: Response): Promise<never> {
     let msg = 'Đã có lỗi, vui lòng thử lại'
