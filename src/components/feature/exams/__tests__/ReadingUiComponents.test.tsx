@@ -461,4 +461,119 @@ describe('Reading UI components refinement', () => {
         fireEvent.change(input3, { target: { value: 'stress' } })
         expect(onAnswerChange).toHaveBeenCalledWith('sq-3', 'stress')
     })
+
+    it('handles partial-overlap {{6}}..{{9}} with questions 4..7 without duplicate bindings', () => {
+        const noteChange = vi.fn()
+        render(
+            <NoteCompletionGroup
+                group={{
+                    id: 'grp-note-overlap',
+                    name: 'Notes',
+                    orderNumber: 1,
+                    questionType: QuestionType.NOTE_COMPLETION,
+                    instructions: 'Complete notes.',
+                    imageUrl: null,
+                    metadata: {
+                        template: '- A {{6}}\n- B {{7}}\n- C {{8}}\n- D {{9}}',
+                    },
+                    questions: [4, 5, 6, 7].map((n) => ({
+                        ...makeSummaryQuestion(`nq-${n}`, n, `Note ${n}`),
+                        questionType: QuestionType.NOTE_COMPLETION,
+                    })),
+                }}
+                answers={{}}
+                onAnswerChange={noteChange}
+                registerRef={vi.fn()}
+            />
+        )
+        const noteInputs = [4, 5, 6, 7].map((n) =>
+            screen.getByRole('textbox', { name: `Question ${n}` })
+        )
+        noteInputs.forEach((input, idx) => {
+            fireEvent.change(input, { target: { value: `nval-${idx + 4}` } })
+            expect(noteChange).toHaveBeenCalledWith(
+                `nq-${idx + 4}`,
+                `nval-${idx + 4}`
+            )
+        })
+
+        const tableInstructions = `| Item | Detail |
+| --- | --- |
+| A | {{6}} |
+| B | {{7}} |
+| C | {{8}} |
+| D | {{9}} |`
+        const parsedTable = parseMarkdownTableInstructions(tableInstructions)!
+        const tableChange = vi.fn()
+        const { unmount } = render(
+            <TableCompletionGroup
+                table={parsedTable}
+                group={{
+                    id: 'grp-table-overlap',
+                    name: 'Table',
+                    orderNumber: 2,
+                    questionType: QuestionType.SENTENCE_COMPLETION,
+                    instructions: tableInstructions,
+                    imageUrl: null,
+                    metadata: null,
+                    questions: [4, 5, 6, 7].map((n) =>
+                        makeSummaryQuestion(`tq-${n}`, n, `Row ${n}`)
+                    ),
+                }}
+                answers={{}}
+                onAnswerChange={tableChange}
+                registerRef={vi.fn()}
+            />
+        )
+        const tableInputs = [4, 5, 6, 7].map(
+            (n) => screen.getAllByRole('textbox', { name: `Question ${n}` })[1]
+        )
+        tableInputs.forEach((input, idx) => {
+            fireEvent.change(input, { target: { value: `tval-${idx + 4}` } })
+            expect(tableChange).toHaveBeenCalledWith(
+                `tq-${idx + 4}`,
+                `tval-${idx + 4}`
+            )
+        })
+        unmount()
+
+        const sumChange = vi.fn()
+        const { unmount: unmountSum } = render(
+            <SummaryCompletionGroup
+                group={{
+                    id: 'grp-sum-overlap',
+                    name: 'Summary',
+                    orderNumber: 3,
+                    questionType: QuestionType.SUMMARY_COMPLETION,
+                    instructions: 'Complete summary.',
+                    imageUrl: null,
+                    metadata: null,
+                    questions: [
+                        makeSummaryQuestion(
+                            'sq-4',
+                            4,
+                            'One {{6}}, two {{7}}, three {{8}}, four {{9}}.'
+                        ),
+                        makeSummaryQuestion('sq-5', 5, 'Gap 5'),
+                        makeSummaryQuestion('sq-6', 6, 'Gap 6'),
+                        makeSummaryQuestion('sq-7', 7, 'Gap 7'),
+                    ],
+                }}
+                answers={{}}
+                onAnswerChange={sumChange}
+                registerRef={vi.fn()}
+            />
+        )
+        const sumInputs = [4, 5, 6, 7].map(
+            (n) => screen.getAllByRole('textbox', { name: `Question ${n}` })[1]
+        )
+        sumInputs.forEach((input, idx) => {
+            fireEvent.change(input, { target: { value: `sval-${idx + 4}` } })
+            expect(sumChange).toHaveBeenCalledWith(
+                `sq-${idx + 4}`,
+                `sval-${idx + 4}`
+            )
+        })
+        unmountSum()
+    })
 })

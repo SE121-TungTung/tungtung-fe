@@ -40,6 +40,22 @@ export function parseSummaryGapTemplate<T extends Question>(
     }
     const sortedDistinctNums = Array.from(numericTokens).sort((a, b) => a - b)
 
+    const directIndexByNum = new Map<number, number>()
+    questions.forEach((q, idx) => {
+        if (typeof q.globalNumber === 'number') {
+            directIndexByNum.set(q.globalNumber, idx)
+        }
+        if (
+            typeof q.orderNumber === 'number' &&
+            !directIndexByNum.has(q.orderNumber)
+        ) {
+            directIndexByNum.set(q.orderNumber, idx)
+        }
+    })
+    const allDirectMatched =
+        sortedDistinctNums.length > 0 &&
+        sortedDistinctNums.every((n) => directIndexByNum.has(n))
+
     const segments: SummarySegment[] = []
     let lastIndex = 0
     let foundGap = false
@@ -67,16 +83,9 @@ export function parseSummaryGapTemplate<T extends Question>(
             }
         } else if (match[2] !== undefined) {
             const num = Number.parseInt(match[2], 10)
-            resolvedIndex = questions.findIndex(
-                (q, idx) =>
-                    q.globalNumber === num ||
-                    q.orderNumber === num ||
-                    idx + 1 === num
-            )
-            if (resolvedIndex === -1 && num >= 1 && num <= questions.length) {
-                resolvedIndex = num - 1
-            }
-            if (resolvedIndex === -1) {
+            if (allDirectMatched) {
+                resolvedIndex = directIndexByNum.get(num) ?? -1
+            } else {
                 const pos = sortedDistinctNums.indexOf(num)
                 if (pos >= 0 && pos < questions.length) {
                     resolvedIndex = pos

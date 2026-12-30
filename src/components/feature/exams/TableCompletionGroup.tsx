@@ -34,23 +34,20 @@ export default function TableCompletionGroup({
 }: TableCompletionGroupProps) {
     const inputRefs = useRef<Map<number, HTMLInputElement>>(new Map())
 
-    const questionByNumber = useMemo(() => {
+    const directLookup = useMemo(() => {
         const map = new Map<number, EnhancedTableQuestion>()
-        group.questions.forEach((q, idx) => {
+        group.questions.forEach((q) => {
             if (typeof q.globalNumber === 'number') {
                 map.set(q.globalNumber, q)
             }
             if (typeof q.orderNumber === 'number' && !map.has(q.orderNumber)) {
                 map.set(q.orderNumber, q)
             }
-            if (!map.has(idx + 1)) {
-                map.set(idx + 1, q)
-            }
         })
         return map
     }, [group.questions])
 
-    const positionalLookup = useMemo(() => {
+    const { positionalLookup, allDirectMatched } = useMemo(() => {
         const blankNums = new Set<number>()
         table.rows.forEach((row) => {
             row.forEach((cell) => {
@@ -61,16 +58,21 @@ export default function TableCompletionGroup({
                 })
             })
         })
-        const sortedNums = Array.from(blankNums).sort((a, b) => a - b)
+        const sortedBlankNums = Array.from(blankNums).sort((a, b) => a - b)
         const map = new Map<number, EnhancedTableQuestion>()
-        sortedNums.forEach((num, idx) => {
+        sortedBlankNums.forEach((num, idx) => {
             const q = group.questions[idx]
             if (q) {
                 map.set(num, q)
             }
         })
-        return map
-    }, [table.rows, group.questions])
+        return {
+            positionalLookup: map,
+            allDirectMatched:
+                sortedBlankNums.length > 0 &&
+                sortedBlankNums.every((n) => directLookup.has(n)),
+        }
+    }, [table.rows, group.questions, directLookup])
 
     const orderedNumbers = useMemo(
         () =>
@@ -125,13 +127,13 @@ export default function TableCompletionGroup({
                                                     )
                                                 }
 
-                                                const q =
-                                                    questionByNumber.get(
-                                                        seg.number
-                                                    ) ??
-                                                    positionalLookup.get(
-                                                        seg.number
-                                                    )
+                                                const q = allDirectMatched
+                                                    ? directLookup.get(
+                                                          seg.number
+                                                      )
+                                                    : positionalLookup.get(
+                                                          seg.number
+                                                      )
                                                 if (!q) {
                                                     return (
                                                         <span
