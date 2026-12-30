@@ -68,7 +68,7 @@
     display: none;
 }
 
-.container > * {
+.container > :not(dialog) {
     position: relative;
     z-index: 1;
 }
@@ -465,6 +465,12 @@
     background: rgba(75, 163, 195, 0.22);
     border-color: rgba(147, 200, 219, 0.32);
     color: var(--primitive-cyan-700);
+}
+
+.statusExpired {
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--color-border-medium);
+    color: var(--color-text-secondary);
 }
 
 :global([data-theme='monochrome']) .bandBadge,

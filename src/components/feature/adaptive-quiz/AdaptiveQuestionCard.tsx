@@ -29,8 +29,9 @@ export const AdaptiveQuestionCard: React.FC<AdaptiveQuestionCardProps> = ({
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault()
-        if (!selectedOption || isSubmitting) return
-        await onSubmit(selectedOption)
+        const trimmed = selectedOption.trim()
+        if (!trimmed || isSubmitting) return
+        await onSubmit(trimmed)
         setSelectedOption('')
     }
 
@@ -113,6 +114,22 @@ export const AdaptiveQuestionCard: React.FC<AdaptiveQuestionCardProps> = ({
             .filter(Boolean)
     }, [question.passage_text])
 
+    const isFreeTextQuestion = parsedOptions.length === 0
+
+    const formatSkillLabel = (skill?: string | null) => {
+        const key = (skill || '').toLowerCase()
+        const labels: Record<string, string> = {
+            reading: 'Reading',
+            listening: 'Listening',
+            grammar: 'Grammar',
+            vocabulary: 'Vocabulary',
+            writing: 'Writing',
+            speaking: 'Speaking',
+        }
+        if (labels[key]) return labels[key]
+        return key ? key.charAt(0).toUpperCase() + key.slice(1) : 'Khác'
+    }
+
     const formatQuestionType = (typeStr: string) => {
         switch (typeStr) {
             case 'multiple_choice':
@@ -121,6 +138,22 @@ export const AdaptiveQuestionCard: React.FC<AdaptiveQuestionCardProps> = ({
                 return 'True / False / Not Given'
             case 'yes_no_not_given':
                 return 'Yes / No / Not Given'
+            case 'sentence_completion':
+                return 'Hoàn thành câu'
+            case 'note_completion':
+                return 'Hoàn thành ghi chú'
+            case 'summary_completion':
+                return 'Hoàn thành tóm tắt'
+            case 'short_answer':
+                return 'Trả lời ngắn'
+            case 'matching_features':
+                return 'Nối đặc điểm'
+            case 'matching_headings':
+                return 'Nối tiêu đề'
+            case 'matching_information':
+                return 'Nối thông tin'
+            case 'diagram_labeling':
+                return 'Gán nhãn sơ đồ'
             default:
                 return typeStr.replace(/_/g, ' ')
         }
@@ -131,9 +164,7 @@ export const AdaptiveQuestionCard: React.FC<AdaptiveQuestionCardProps> = ({
             <div className={styles.cardHeader}>
                 <div className={styles.tags}>
                     <span className={styles.skillPill}>
-                        {question.skill_area === 'reading'
-                            ? 'Reading'
-                            : 'Listening'}
+                        {formatSkillLabel(question.skill_area)}
                     </span>
                     <span className={styles.typePill}>
                         {formatQuestionType(question.question_type)}
@@ -219,45 +250,71 @@ export const AdaptiveQuestionCard: React.FC<AdaptiveQuestionCardProps> = ({
                 </div>
             </div>
 
-            {/* Options list */}
-            <div className={styles.optionsList}>
-                {parsedOptions.map((opt) => {
-                    const isSelected =
-                        Boolean(selectedOption) && selectedOption === opt.id
-                    return (
-                        <button
-                            type="button"
-                            key={opt.id}
-                            aria-pressed={isSelected}
-                            className={`${styles.optionItem} ${
-                                isSelected ? styles.optionSelected : ''
-                            }`}
-                            onClick={() => setSelectedOption(opt.id)}
-                            disabled={isSubmitting}
-                        >
-                            <span className={styles.optionKey}>{opt.id}</span>
-                            <span className={styles.optionText}>
-                                {opt.text}
-                            </span>
-                            {isSelected && (
-                                <span className={styles.selectedIndicator}>
-                                    <CheckCircleIcon size={18} />
+            {/* Options list or Free-text input */}
+            {isFreeTextQuestion ? (
+                <div className={styles.textAnswerBox}>
+                    <label
+                        htmlFor={`adaptive-answer-${question.question_id}`}
+                        className={styles.textAnswerLabel}
+                    >
+                        Đáp án của bạn
+                    </label>
+                    <input
+                        id={`adaptive-answer-${question.question_id}`}
+                        type="text"
+                        className={styles.textAnswerInput}
+                        value={selectedOption}
+                        onChange={(e) => setSelectedOption(e.target.value)}
+                        placeholder="Nhập câu trả lời của bạn..."
+                        aria-label="Nhập câu trả lời"
+                        autoComplete="off"
+                        spellCheck={false}
+                        disabled={isSubmitting}
+                    />
+                </div>
+            ) : (
+                <div className={styles.optionsList}>
+                    {parsedOptions.map((opt) => {
+                        const isSelected =
+                            Boolean(selectedOption) && selectedOption === opt.id
+                        return (
+                            <button
+                                type="button"
+                                key={opt.id}
+                                aria-pressed={isSelected}
+                                className={`${styles.optionItem} ${
+                                    isSelected ? styles.optionSelected : ''
+                                }`}
+                                onClick={() => setSelectedOption(opt.id)}
+                                disabled={isSubmitting}
+                            >
+                                <span className={styles.optionKey}>
+                                    {opt.id}
                                 </span>
-                            )}
-                        </button>
-                    )
-                })}
-            </div>
+                                <span className={styles.optionText}>
+                                    {opt.text}
+                                </span>
+                                {isSelected && (
+                                    <span className={styles.selectedIndicator}>
+                                        <CheckCircleIcon size={18} />
+                                    </span>
+                                )}
+                            </button>
+                        )
+                    })}
+                </div>
+            )}
 
             <div className={styles.footer}>
                 <span className={styles.hintText}>
-                    Chọn một đáp án và bấm Xác nhận để tiếp tục câu hỏi tiếp
-                    theo.
+                    {isFreeTextQuestion
+                        ? 'Nhập câu trả lời vào ô trống và bấm Xác nhận (hoặc nhấn Enter) để tiếp tục.'
+                        : 'Chọn một đáp án và bấm Xác nhận để tiếp tục câu hỏi tiếp theo.'}
                 </span>
                 <button
                     type="submit"
                     className={styles.submitBtn}
-                    disabled={!selectedOption || isSubmitting}
+                    disabled={!selectedOption.trim() || isSubmitting}
                 >
                     {isSubmitting ? (
                         <>

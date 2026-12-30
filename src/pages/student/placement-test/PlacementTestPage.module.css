@@ -68,7 +68,7 @@
     display: none;
 }
 
-.container > * {
+.container > :not(dialog) {
     position: relative;
     z-index: 1;
 }

@@ -1,198 +1,318 @@
-.wrapper {
+.settingsGrid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.95fr);
+    gap: 20px;
+    align-items: start;
+}
+
+.editorForm {
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 20px;
+}
+
+.sectionBlock {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.subSectionLabel {
+    font-size: 0.78rem;
+    font-weight: var(--primitive-font-semibold, 600);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-text-muted);
+    padding-top: 12px;
+    border-top: 1px solid var(--glass-panel-border);
 }
 
 .formGrid {
     display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 16px 20px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 16px;
 }
 
 .fullWidth {
     grid-column: 1 / -1;
 }
 
+.passwordFields {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
 .formActions {
     display: flex;
     justify-content: flex-end;
-    margin-top: 12px;
+    padding-top: 8px;
 }
 
-/* --- Avatar Styles --- */
-.avatarSection {
+/* ── Avatar Banner ──────────────────────────────────────────────────────── */
+.avatarBanner {
     display: flex;
     align-items: center;
-    gap: 24px;
-    padding: 8px 0;
+    gap: 16px;
+    padding: 14px 16px;
+    border-radius: 16px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    flex-wrap: wrap;
+}
+
+.avatarTrigger {
+    position: relative;
+    width: 72px;
+    height: 72px;
+    padding: 0;
+    border: 1px solid var(--glass-panel-border);
+    border-radius: 50%;
+    overflow: hidden;
+    background: var(--surface-inset);
+    cursor: pointer;
+    flex-shrink: 0;
 }
 
 .avatar {
-    width: 100px;
-    height: 100px;
+    width: 72px;
+    height: 72px;
     border-radius: 50%;
     object-fit: cover;
-    border: 3px solid #fff;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-    background-color: #f3f4f6;
+    display: block;
 }
 
-.avatarControls {
+.avatarOverlay {
+    position: absolute;
+    inset: 0;
     display: flex;
-    flex-direction: column;
-    gap: 12px;
-}
-
-.uploadLabel {
-    display: inline-flex;
     align-items: center;
     justify-content: center;
-    padding: 8px 16px;
-    background-color: #fff;
-    border: 1px solid #d1d5db;
-    border-radius: 8px; /* Bo góc mềm hơn */
-    font-size: 14px;
-    font-weight: 500;
+    background: rgba(5, 17, 24, 0.56);
+    color: var(--color-text-on-primary);
+    font-size: 0.72rem;
+    font-weight: var(--primitive-font-medium, 500);
+    opacity: 0;
+    transition: opacity 0.18s ease;
+}
+
+.avatarTrigger:hover .avatarOverlay,
+.avatarTrigger:focus-visible .avatarOverlay {
+    opacity: 1;
+}
+
+.hiddenInput {
+    display: none;
+}
+
+.avatarMeta {
+    flex: 1;
+    min-width: 150px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.avatarName {
+    font-size: 1rem;
+    font-weight: var(--primitive-font-semibold, 600);
     color: var(--color-text-primary);
+}
+
+.emailPill {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    max-width: 100%;
+    padding: 3px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    color: var(--color-text-secondary);
+    background: var(--surface-inset);
+    border: 1px solid var(--glass-panel-border);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.avatarActions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+.clearAvatarBtn {
+    border: none;
+    background: transparent;
+    color: var(--color-text-muted);
+    font-family: inherit;
+    font-size: 0.8rem;
+    font-weight: var(--primitive-font-medium, 500);
+    padding: 6px 8px;
     cursor: pointer;
-    transition: all 0.2s;
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.05);
+    transition: color 0.15s ease;
 }
 
-.uploadLabel:hover {
-    background-color: #f9fafb;
-    border-color: #9ca3af;
-    transform: translateY(-1px);
+.clearAvatarBtn:hover {
+    color: var(--color-status-danger);
 }
 
-/* --- Password Strength Styles --- */
+/* ── Password Strength ──────────────────────────────────────────────────── */
 .passwordStrengthContainer {
-    margin-top: 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
 .strengthHeader {
     display: flex;
     justify-content: space-between;
-    margin-bottom: 6px;
-    font-size: 12px;
+    font-size: 0.76rem;
 }
 
 .strengthLabel {
-    color: #8c8c8c;
+    color: var(--color-text-muted);
 }
 
 .strengthValue {
-    font-weight: 600;
+    font-weight: var(--primitive-font-semibold, 600);
+}
+
+.tone_danger {
+    color: var(--color-status-danger);
+}
+
+.tone_warning {
+    color: var(--color-status-warning);
+}
+
+.tone_success {
+    color: var(--color-status-success);
+}
+
+.tone_neutral {
+    color: var(--color-text-muted);
 }
 
 .strengthBarBg {
     width: 100%;
     height: 6px;
-    background: #f0f0f0;
-    border-radius: 3px;
+    border-radius: 999px;
+    background: var(--surface-inset);
+    border: 1px solid var(--glass-panel-border);
     overflow: hidden;
 }
 
 .strengthBarFill {
     height: 100%;
-    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    border-radius: 999px;
+    transition: width 0.25s ease;
 }
 
-/* --- Password Requirements Styles --- */
+.fill_danger {
+    background: var(--color-status-danger);
+}
+
+.fill_warning {
+    background: var(--color-status-warning);
+}
+
+.fill_success {
+    background: var(--color-status-success);
+}
+
+.fill_neutral {
+    background: var(--color-text-muted);
+}
+
+/* ── Password Requirements ──────────────────────────────────────────────── */
 .passwordRequirements {
-    margin-top: 8px;
-    padding: 16px;
-    background: #fafafa;
-    border-radius: 8px;
-    border: 1px solid #f0f0f0;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
 }
 
 .reqTitle {
-    font-size: 13px;
-    color: #262626;
+    font-size: 0.8rem;
+    font-weight: var(--primitive-font-semibold, 600);
+    color: var(--color-text-primary);
     margin-bottom: 8px;
-    font-weight: 600;
 }
 
 .reqList {
     margin: 0;
-    padding-left: 0;
+    padding: 0;
     list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
 }
 
 .reqItem {
-    font-size: 12px;
-    color: #595959;
-    line-height: 1.8;
     display: flex;
     align-items: center;
     gap: 8px;
-    transition: color 0.2s;
+    font-size: 0.8rem;
+    color: var(--color-text-muted);
+    transition: color 0.18s ease;
 }
 
-.reqItem.valid {
-    color: #52c41a; /* Green */
-    font-weight: 500;
+.reqDot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-border-medium);
+    flex-shrink: 0;
+    transition: background-color 0.18s ease;
 }
 
-/* --- Alert Message --- */
+.reqValid {
+    color: var(--color-status-success);
+    font-weight: var(--primitive-font-medium, 500);
+}
+
+.reqValid .reqDot {
+    background: var(--color-status-success);
+}
+
+/* ── Alert Messages ─────────────────────────────────────────────────────── */
 .alertMessage {
-    margin-bottom: 1.25rem;
-    padding: 12px 16px;
-    border-radius: 8px;
-    font-size: 14px;
-    font-weight: 500;
+    margin-bottom: 14px;
+    padding: 10px 14px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+    font-weight: var(--primitive-font-medium, 500);
     display: flex;
     align-items: center;
 }
 
 .alertSuccess {
-    background-color: #f6ffed;
-    border: 1px solid #b7eb8f;
-    color: #389e0d;
+    background: var(--color-status-success-bg);
+    border: 1px solid var(--color-status-success);
+    color: var(--color-status-success);
 }
 
 .alertError {
-    background-color: #fff2f0;
-    border: 1px solid #ffccc7;
-    color: #cf1322;
+    background: var(--color-status-danger-bg);
+    border: 1px solid var(--color-status-danger);
+    color: var(--color-status-danger);
 }
 
-/* --- Responsive --- */
+@media (max-width: 960px) {
+    .settingsGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
 @media (max-width: 600px) {
     .formGrid {
         grid-template-columns: 1fr;
     }
-    .gridItem {
-        grid-column: 1 / -1;
-    }
-    .avatarSection {
+
+    .avatarBanner {
         flex-direction: column;
-        text-align: center;
+        align-items: flex-start;
     }
-    .avatarControls {
-        align-items: center;
-    }
-}
-
-.selectField {
-    width: 100%;
-    height: 40px;
-    padding: 0 12px;
-    background-color: var(--color-bg-soft);
-    border: 1px solid var(--color-border-soft);
-    border-radius: 8px;
-    font-size: 14px;
-    font-family: inherit;
-    color: var(--color-text-primary);
-    transition:
-        border-color 0.2s,
-        box-shadow 0.2s;
-    outline: none;
-}
-
-.selectField:focus {
-    border-color: var(--color-brand-primary-500);
-    box-shadow: 0 0 0 2px rgba(var(--color-brand-primary-rgb), 0.15);
 }

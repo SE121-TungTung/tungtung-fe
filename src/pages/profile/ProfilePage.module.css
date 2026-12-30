@@ -1,56 +1,113 @@
-.pageWrapperWithoutHeader {
+.pageWrapper {
+    position: relative;
     width: 100%;
+    min-height: 100%;
     display: flex;
     flex-direction: column;
     align-items: center;
+    padding: 8px 0 48px;
+    font-family: var(--primitive-font-sans);
+    isolation: isolate;
 }
 
-.header {
-    margin: 0 auto 32px;
-    position: relative;
-    z-index: 10;
-    width: min(100%, 1120px);
+.ambientBackdrop {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    overflow: hidden;
 }
 
-.avatar {
-    width: 36px;
-    height: 36px;
+.ambientOrb {
+    position: absolute;
     border-radius: 50%;
-    object-fit: cover;
-    display: block;
+    filter: blur(88px);
+    opacity: 0.4;
+}
+
+.orbPrimary {
+    width: 440px;
+    height: 440px;
+    top: -80px;
+    right: -60px;
+    background: radial-gradient(
+        circle,
+        rgba(36, 132, 181, 0.34) 0%,
+        rgba(75, 163, 195, 0.14) 55%,
+        transparent 75%
+    );
+}
+
+.orbSecondary {
+    width: 380px;
+    height: 380px;
+    top: 80px;
+    left: -80px;
+    background: radial-gradient(
+        circle,
+        rgba(214, 40, 57, 0.2) 0%,
+        rgba(209, 81, 109, 0.08) 55%,
+        transparent 75%
+    );
+}
+
+.orbCyan {
+    width: 460px;
+    height: 460px;
+    bottom: -140px;
+    left: 32%;
+    background: radial-gradient(
+        circle,
+        rgba(75, 163, 195, 0.26) 0%,
+        rgba(204, 230, 244, 0.1) 55%,
+        transparent 75%
+    );
+}
+
+:global([data-theme='dark']) .ambientOrb {
+    opacity: 0.25;
+}
+
+:global([data-theme='monochrome']) .ambientOrb {
+    display: none;
 }
 
 .mainContent {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 32px;
+    gap: 24px;
     width: 100%;
-    max-width: 1024px;
+    max-width: 1080px;
     margin: 0 auto;
+    padding: 0 20px;
+    box-sizing: border-box;
+}
+
+.pageHeader {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
 }
 
 .pageTitle {
-    font-size: clamp(2rem, 4vw, 3rem);
-    font-weight: 700;
+    margin: 0;
+    font-size: clamp(1.85rem, 3.2vw, 2.45rem);
+    font-weight: var(--primitive-font-bold, 700);
     text-align: center;
     color: var(--color-text-primary);
-    letter-spacing: -0.04em;
+    letter-spacing: -0.03em;
     line-height: 1.15;
     min-height: 1.15em;
     white-space: nowrap;
 }
 
 .gradientText {
-    background: var(
-        --gradient-text,
-        linear-gradient(
-            135deg,
-            var(--color-brand-secondary-500) 0%,
-            var(--color-brand-secondary) 69.5%,
-            var(--color-brand-primary) 141.42%
-        )
-    );
+    background: var(--gradient-text);
     background-clip: text;
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
@@ -58,26 +115,20 @@
 }
 
 .tabControls {
-    width: 100%;
     display: flex;
     justify-content: center;
-    padding: 12px 20px;
-    background: var(--color-surface-card);
-    border-radius: var(--primitive-radius-lg);
-    border: 1px solid var(--color-border-soft);
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
 }
 
 .tabContent {
     width: 100%;
     display: flex;
     flex-direction: column;
-    gap: 24px;
+    gap: 20px;
 }
 
-/* Responsive adjustments for AdminLayout header */
-@media (max-width: 768px) {
-    .header {
-        margin-bottom: 20px;
+@media (max-width: 640px) {
+    .mainContent {
+        padding: 0 12px;
+        gap: 18px;
     }
 }

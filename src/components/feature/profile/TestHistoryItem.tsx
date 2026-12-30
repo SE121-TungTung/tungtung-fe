@@ -1,18 +1,16 @@
 import React from 'react'
 import s from './TestHistoryItem.module.css'
-// import type { TestAttempt } from '@/types/exam.types'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import { useUIStore } from '@/stores/ui.store'
 
 import ExamIcon from '@/assets/Card Question.svg'
 import CalendarIcon from '@/assets/Calendar.svg'
 import ScoreIcon from '@/assets/Action Favourite 3.svg'
 
-// Định nghĩa kiểu dữ liệu (bạn nên chuyển vào file types chung)
-// Dựa trên bảng 4.1 test_attempts
 export interface TestAttempt {
     id: string
-    test_title: string // Giả sử chúng ta join để lấy tên
-    completed_at: string // (new Date()).toISOString()
+    test_title: string
+    completed_at: string
     scores: {
         listening: number
         reading: number
@@ -31,6 +29,9 @@ export const TestHistoryItem: React.FC<TestHistoryItemProps> = ({
     attempt,
     onViewDetails,
 }) => {
+    const theme = useUIStore((st) => st.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
+
     const formattedDate = new Date(attempt.completed_at).toLocaleDateString(
         'vi-VN',
         {
@@ -43,17 +44,17 @@ export const TestHistoryItem: React.FC<TestHistoryItemProps> = ({
     return (
         <li className={s.item}>
             <div className={s.iconWrapper}>
-                <img src={ExamIcon} alt="Exam" />
+                <img src={ExamIcon} alt="" aria-hidden="true" />
             </div>
             <div className={s.content}>
                 <h5 className={s.title}>{attempt.test_title}</h5>
                 <div className={s.meta}>
                     <span>
-                        <img src={CalendarIcon} alt="Date" />
+                        <img src={CalendarIcon} alt="" aria-hidden="true" />
                         {formattedDate}
                     </span>
                     <span>
-                        <img src={ScoreIcon} alt="Score" />
+                        <img src={ScoreIcon} alt="" aria-hidden="true" />
                         Overall:{' '}
                         <strong>{attempt.scores.overall.toFixed(1)}</strong>
                     </span>
@@ -62,7 +63,7 @@ export const TestHistoryItem: React.FC<TestHistoryItemProps> = ({
             <div className={s.actions}>
                 <ButtonGhost
                     size="sm"
-                    mode="light"
+                    mode={uiMode}
                     onClick={() => onViewDetails(attempt.id)}
                 >
                     Xem chi tiết

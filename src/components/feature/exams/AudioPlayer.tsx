@@ -73,32 +73,12 @@ export function AudioPlayer({
     const lastSavedSecRef = useRef<number>(-1)
     const onPlayingChangeRef = useRef(onPlayingChange)
     onPlayingChangeRef.current = onPlayingChange
+    const onTimeUpdateRef = useRef(onTimeUpdate)
+    onTimeUpdateRef.current = onTimeUpdate
 
     const isExamMode = mode === 'exam'
     const canSeek = allowSeek ?? !isExamMode
     const canChangeSpeed = allowSpeedControl ?? !isExamMode
-
-    // Hydrate persisted finished tracks once per storageKey in exam mode
-    useEffect(() => {
-        if (!isExamMode || !storageKey || typeof window === 'undefined') return
-        try {
-            const raw = localStorage.getItem(storageKey)
-            if (raw) {
-                const parsed = JSON.parse(raw)
-                if (Array.isArray(parsed)) {
-                    const nextSet = new Set(
-                        parsed.filter((u): u is string => typeof u === 'string')
-                    )
-                    finishedUrlsRef.current = nextSet
-                    if (audioUrl && nextSet.has(audioUrl)) {
-                        setHasFinishedExamTrack(true)
-                    }
-                }
-            }
-        } catch {
-            // ignore corrupted storage
-        }
-    }, [isExamMode, storageKey, audioUrl])
 
     const [isPlaying, setIsPlaying] = useState(false)
     const [currentTime, setCurrentTime] = useState(0)
@@ -110,6 +90,42 @@ export function AudioPlayer({
     const [hasFinishedExamTrack, setHasFinishedExamTrack] = useState(false)
     const [audioError, setAudioError] = useState(false)
     const [resumedFromSec, setResumedFromSec] = useState<number | null>(null)
+
+    const playbackRateRef = useRef(playbackRate)
+    playbackRateRef.current = playbackRate
+    const isExamModeRef = useRef(isExamMode)
+    isExamModeRef.current = isExamMode
+
+    // Sync persisted finished state when exam mode or source changes without resetting duration/playback
+    useEffect(() => {
+        if (!isExamMode || !audioUrl) {
+            setHasFinishedExamTrack(false)
+            return
+        }
+        let persistedFinished = false
+        if (storageKey && typeof window !== 'undefined') {
+            try {
+                const raw = localStorage.getItem(storageKey)
+                if (raw) {
+                    const parsed = JSON.parse(raw)
+                    if (Array.isArray(parsed)) {
+                        const nextSet = new Set(
+                            parsed.filter(
+                                (u): u is string => typeof u === 'string'
+                            )
+                        )
+                        finishedUrlsRef.current = nextSet
+                        persistedFinished = nextSet.has(audioUrl)
+                    }
+                }
+            } catch {
+                // ignore corrupted storage
+            }
+        }
+        setHasFinishedExamTrack(
+            persistedFinished || finishedUrlsRef.current.has(audioUrl)
+        )
+    }, [isExamMode, storageKey, audioUrl])
 
     useEffect(() => {
         onPlayingChangeRef.current?.(isPlaying)
@@ -129,47 +145,40 @@ export function AudioPlayer({
         duration > 0 ? Math.min(1, Math.max(0, currentTime / duration)) : 0
     const effectiveVolume = isMuted ? 0 : volume
 
-    // Reset transient playback state cleanly when switching audio source
+    // Reset transient playback state cleanly ONLY when switching audio source or storage key
     useEffect(() => {
         setIsPlaying(false)
         setCurrentTime(0)
-        setDuration(0)
         setAudioError(false)
         setResumedFromSec(null)
         lastSavedSecRef.current = -1
-        let persistedFinished = false
-        if (
-            isExamMode &&
-            storageKey &&
-            audioUrl &&
-            typeof window !== 'undefined'
-        ) {
-            try {
-                const raw = localStorage.getItem(storageKey)
-                if (raw) {
-                    const parsed = JSON.parse(raw)
-                    if (Array.isArray(parsed) && parsed.includes(audioUrl)) {
-                        finishedUrlsRef.current.add(audioUrl)
-                        persistedFinished = true
-                    }
-                }
-            } catch {
-                // ignore storage errors
-            }
-        }
-        setHasFinishedExamTrack(
-            Boolean(
-                audioUrl &&
-                (persistedFinished || finishedUrlsRef.current.has(audioUrl))
-            )
-        )
         const audio = audioRef.current
         if (audio) {
             audio.pause()
             audio.currentTime = 0
-            audio.playbackRate = isExamMode ? 1 : playbackRate
+            audio.playbackRate = isExamModeRef.current
+                ? 1
+                : playbackRateRef.current
+            if (
+                audio.readyState >= 1 &&
+                Number.isFinite(audio.duration) &&
+                audio.duration > 0
+            ) {
+                setDuration(audio.duration)
+            } else {
+                setDuration(0)
+            }
+        } else {
+            setDuration(0)
         }
-    }, [audioUrl, isExamMode, playbackRate, storageKey])
+    }, [audioUrl, storageKey])
+
+    // Apply speed / exam-mode playbackRate without pausing or resetting currentTime/duration
+    useEffect(() => {
+        const audio = audioRef.current
+        if (!audio) return
+        audio.playbackRate = isExamMode ? 1 : playbackRate
+    }, [isExamMode, playbackRate])
 
     useEffect(() => {
         const audio = audioRef.current
@@ -179,7 +188,9 @@ export function AudioPlayer({
             const dur = Number.isFinite(audio.duration) ? audio.duration : 0
             setDuration(dur)
             setAudioError(false)
-            audio.playbackRate = isExamMode ? 1 : playbackRate
+            audio.playbackRate = isExamModeRef.current
+                ? 1
+                : playbackRateRef.current
 
             if (
                 storageKey &&
@@ -200,9 +211,18 @@ export function AudioPlayer({
             }
         }
 
+        if (
+            audio.readyState >= 1 &&
+            Number.isFinite(audio.duration) &&
+            audio.duration > 0
+        ) {
+            setDuration(audio.duration)
+            setAudioError(false)
+        }
+
         const handleTimeUpdate = () => {
             setCurrentTime(audio.currentTime)
-            onTimeUpdate?.(audio.currentTime)
+            onTimeUpdateRef.current?.(audio.currentTime)
             if (storageKey && audioUrl) {
                 const secInt = Math.floor(audio.currentTime)
                 if (secInt !== lastSavedSecRef.current && secInt > 0) {
@@ -248,7 +268,7 @@ export function AudioPlayer({
             audio.removeEventListener('ended', handleEnded)
             audio.removeEventListener('error', handleError)
         }
-    }, [audioUrl, isExamMode, onTimeUpdate, playbackRate, storageKey])
+    }, [audioUrl, isExamMode, storageKey])
 
     const togglePlay = () => {
         const audio = audioRef.current

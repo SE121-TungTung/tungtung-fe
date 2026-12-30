@@ -15,8 +15,6 @@ import BookOpenIcon from '@/assets/Book Open.svg'
 import MicrophoneIcon from '@/assets/Microphone.svg'
 import ChartBarIcon from '@/assets/Chart Bar.svg'
 import CardIcon from '@/assets/Card.svg'
-import CheckCircleIcon from '@/assets/Check Circle.svg'
-import RotateLockIcon from '@/assets/Rotate Lock.svg'
 import s from './GuestStudentDashboard.module.css'
 
 interface LearningToolShortcut {
@@ -25,31 +23,28 @@ interface LearningToolShortcut {
     subtitle: string
     href: string
     icon: string
-    badge: string
+    badge?: string
 }
 
 const FREE_LEARNING_TOOLS: LearningToolShortcut[] = [
     {
         id: 'tests',
         title: 'Luyện thi IELTS thử',
-        subtitle: 'Làm bộ đề Listening, Reading, Writing và xem điểm ngay.',
+        subtitle: 'Listening, Reading, Writing chấm ngay',
         href: '/student/tests',
         icon: BookOpenIcon,
-        badge: 'Miễn phí',
     },
     {
         id: 'flashcards',
         title: 'Flashcards FSRS',
-        subtitle:
-            'Ghi nhớ từ vựng thông minh theo thuật toán lặp lại ngắt quãng.',
+        subtitle: 'Ôn từ vựng lặp lại ngắt quãng',
         href: '/student/flashcards',
         icon: CardIcon,
-        badge: 'Miễn phí',
     },
     {
         id: 'pronunciation',
         title: 'Luyện phát âm AI',
-        subtitle: 'Chấm điểm âm vị IPA chi tiết theo chuẩn quốc tế.',
+        subtitle: 'Chấm điểm âm vị IPA chi tiết',
         href: '/student/pronunciation',
         icon: MicrophoneIcon,
         badge: '10 lượt/ngày',
@@ -57,18 +52,16 @@ const FREE_LEARNING_TOOLS: LearningToolShortcut[] = [
     {
         id: 'adaptive',
         title: 'Đánh giá năng lực CAT',
-        subtitle: 'Kiểm tra thích ứng IRT ước lượng band điểm nhanh.',
+        subtitle: 'Ước lượng band điểm nhanh',
         href: '/student/adaptive-quiz',
         icon: ChartBarIcon,
-        badge: 'Miễn phí',
     },
 ]
 
-const LOCKED_BENEFITS = [
-    'Lớp học chính thức cùng giảng viên IELTS 8.5+ & điểm danh QR',
-    'Mở khóa phân tích lỗi Writing & Speaking AI không làm mờ',
-    'Trợ lý học tập AI Chatbot & Sổ tay từ vựng không giới hạn 24/7',
-    'Lộ trình học tập cá nhân hóa và sổ tay lỗi sai theo lớp',
+const UPGRADE_HIGHLIGHTS = [
+    'Lớp học IELTS 8.5+',
+    'Chấm Writing & Speaking đầy đủ',
+    'Lộ trình AI cá nhân hóa',
 ]
 
 function formatAttemptStatus(status: string): string {
@@ -132,9 +125,7 @@ export default function GuestStudentDashboard() {
 
             <main className={s.mainContent}>
                 <header className={s.heroHeader}>
-                    <span className={s.roleBadge}>
-                        Tài khoản Trải nghiệm Miễn phí
-                    </span>
+                    <span className={s.roleBadge}>Tài khoản miễn phí</span>
                     <h1 className={s.welcomeMessage}>
                         <TextType
                             text="Xin chào, "
@@ -144,10 +135,6 @@ export default function GuestStudentDashboard() {
                         />
                         <span className={s.gradientText}>{displayName}</span>
                     </h1>
-                    <p className={s.subtitle}>
-                        Trải nghiệm hệ thống luyện thi IELTS thông minh trước
-                        khi đăng ký lộ trình học chính thức.
-                    </p>
                 </header>
 
                 <div className={s.mainGrid}>
@@ -155,7 +142,7 @@ export default function GuestStudentDashboard() {
                         <Card
                             variant="glass"
                             mode={uiMode}
-                            title="Tính năng học tập miễn phí"
+                            title="Luyện tập nhanh"
                         >
                             <div className={s.toolsGrid}>
                                 {FREE_LEARNING_TOOLS.map((tool) => (
@@ -172,9 +159,11 @@ export default function GuestStudentDashboard() {
                                                 className={s.toolIcon}
                                                 aria-hidden="true"
                                             />
-                                            <span className={s.toolBadge}>
-                                                {tool.badge}
-                                            </span>
+                                            {tool.badge && (
+                                                <span className={s.toolBadge}>
+                                                    {tool.badge}
+                                                </span>
+                                            )}
                                         </div>
                                         <div className={s.toolTitle}>
                                             {tool.title}
@@ -190,38 +179,24 @@ export default function GuestStudentDashboard() {
                         <Card
                             variant="glass"
                             mode={uiMode}
-                            title="Mở khóa toàn bộ hệ sinh thái TungTung"
+                            title="Nâng cấp tài khoản chính thức"
                         >
-                            <ul className={s.benefitsList}>
-                                {LOCKED_BENEFITS.map((benefit) => (
-                                    <li key={benefit} className={s.benefitItem}>
-                                        <img
-                                            src={
-                                                attempts.length > 0 &&
-                                                benefit === LOCKED_BENEFITS[0]
-                                                    ? CheckCircleIcon
-                                                    : RotateLockIcon
-                                            }
-                                            alt=""
-                                            className={s.benefitIcon}
-                                            aria-hidden="true"
-                                        />
-                                        <span>{benefit}</span>
-                                    </li>
+                            <div className={s.highlightChips}>
+                                {UPGRADE_HIGHLIGHTS.map((label) => (
+                                    <span
+                                        key={label}
+                                        className={s.highlightChip}
+                                    >
+                                        {label}
+                                    </span>
                                 ))}
-                            </ul>
+                            </div>
                             <div className={s.upgradeActionRow}>
                                 <ButtonPrimary
                                     onClick={() => setShowUpgradeModal(true)}
                                 >
-                                    Đăng ký tư vấn & Nâng cấp khóa học
+                                    Đăng ký tư vấn & Nâng cấp
                                 </ButtonPrimary>
-                                <ButtonGhost
-                                    mode={uiMode}
-                                    onClick={() => navigate('/student/tests')}
-                                >
-                                    Tiếp tục thi thử miễn phí
-                                </ButtonGhost>
                             </div>
                         </Card>
                     </div>

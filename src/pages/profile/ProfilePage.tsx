@@ -1,9 +1,10 @@
 import { useState, useCallback, useEffect } from 'react'
 import s from './ProfilePage.module.css'
 import { useSession } from '@/stores/session.store'
+import { useUIStore } from '@/stores/ui.store'
 
 import TextType from '@/components/common/text/TextType'
-import TabMenu, { type TabItem } from '@/components/common/menu/TabMenu'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
 
 import { ProfileOverview } from '@/components/feature/profile/ProfileOverview'
 import { ProfileEditor } from '@/components/feature/profile/ProfileEditor'
@@ -11,14 +12,16 @@ import { getMe, updateMe } from '@/lib/users'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UserFormValues } from '@/forms/user.schema'
 
-const tabItems: TabItem[] = [
+const tabItems = [
     { label: 'Tổng quan', value: 'overview' },
-    { label: 'Cập nhật thông tin', value: 'edit' },
+    { label: 'Cài đặt & Chỉnh sửa', value: 'edit' },
 ]
 
 export default function ProfilePage() {
     const sessionState = useSession()
-    const setUser = useSession((s) => s.setUser)
+    const setUser = useSession((st) => st.setUser)
+    const theme = useUIStore((st) => st.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const queryClient = useQueryClient()
 
     const userRole = sessionState?.user?.role || 'student'
@@ -81,45 +84,54 @@ export default function ProfilePage() {
     }
 
     return (
-        <div className={s.pageWrapperWithoutHeader}>
-            {/* --- Main Content --- */}
+        <div className={s.pageWrapper}>
+            <div className={s.ambientBackdrop} aria-hidden="true">
+                <span className={`${s.ambientOrb} ${s.orbPrimary}`} />
+                <span className={`${s.ambientOrb} ${s.orbSecondary}`} />
+                <span className={`${s.ambientOrb} ${s.orbCyan}`} />
+            </div>
+
             <main className={s.mainContent}>
-                {/* Tiêu đề trang */}
-                <h1 className={s.pageTitle}>
-                    <TextType
-                        as="span"
-                        text="Hồ sơ "
-                        typingSpeed={50}
-                        loop={false}
-                        showCursor={!showGradientName}
-                        onSentenceComplete={handleGreetingComplete}
-                    />
-                    {showGradientName && (
+                <header className={s.pageHeader}>
+                    <h1 className={s.pageTitle}>
                         <TextType
                             as="span"
-                            className={s.gradientText}
-                            text="cá nhân"
-                            typingSpeed={70}
+                            text="Hồ sơ "
+                            typingSpeed={50}
                             loop={false}
+                            showCursor={!showGradientName}
+                            onSentenceComplete={handleGreetingComplete}
                         />
-                    )}
-                </h1>
+                        {showGradientName && (
+                            <TextType
+                                as="span"
+                                className={s.gradientText}
+                                text="cá nhân"
+                                typingSpeed={70}
+                                loop={false}
+                            />
+                        )}
+                    </h1>
 
-                {/* --- Thanh Tab Controls --- */}
-                <div className={s.tabControls}>
-                    <TabMenu
-                        items={tabItems}
-                        value={activeTab}
-                        onChange={(val) => setActiveTab(val)}
-                        variant="flat"
-                        activeStyle="filled"
-                    />
-                </div>
+                    <div className={s.tabControls}>
+                        <SegmentedControl
+                            items={tabItems}
+                            value={activeTab}
+                            onChange={(val) => setActiveTab(val)}
+                            variant="glass"
+                            mode={uiMode}
+                            size="md"
+                        />
+                    </div>
+                </header>
 
-                {/* --- Nội dung Tab --- */}
                 <div className={s.tabContent}>
                     {activeTab === 'overview' && (
-                        <ProfileOverview user={userData} role={userRole} />
+                        <ProfileOverview
+                            user={userData}
+                            role={userRole}
+                            onEditClick={() => setActiveTab('edit')}
+                        />
                     )}
                     {activeTab === 'edit' && (
                         <ProfileEditor

@@ -28,6 +28,18 @@ export function parseSummaryGapTemplate<T extends Question>(
     }
 
     const rawText = templateQuestion.questionText
+    const numericTokens = new Set<number>()
+    GAP_TOKEN_RE.lastIndex = 0
+    let preMatch: RegExpExecArray | null = GAP_TOKEN_RE.exec(rawText)
+    while (preMatch !== null) {
+        if (preMatch[2] !== undefined) {
+            const num = Number.parseInt(preMatch[2], 10)
+            if (!Number.isNaN(num)) numericTokens.add(num)
+        }
+        preMatch = GAP_TOKEN_RE.exec(rawText)
+    }
+    const sortedDistinctNums = Array.from(numericTokens).sort((a, b) => a - b)
+
     const segments: SummarySegment[] = []
     let lastIndex = 0
     let foundGap = false
@@ -63,6 +75,12 @@ export function parseSummaryGapTemplate<T extends Question>(
             )
             if (resolvedIndex === -1 && num >= 1 && num <= questions.length) {
                 resolvedIndex = num - 1
+            }
+            if (resolvedIndex === -1) {
+                const pos = sortedDistinctNums.indexOf(num)
+                if (pos >= 0 && pos < questions.length) {
+                    resolvedIndex = pos
+                }
             }
         }
 
