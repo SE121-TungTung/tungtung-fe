@@ -34,17 +34,14 @@ export default function NoteCompletionGroup({
 }: NoteCompletionGroupProps) {
     const inputRefs = useRef<Map<number, HTMLInputElement>>(new Map())
 
-    const questionLookup = useMemo(() => {
+    const directLookup = useMemo(() => {
         const map = new Map<number, EnhancedNoteQuestion>()
-        group.questions.forEach((q, idx) => {
+        group.questions.forEach((q) => {
             if (typeof q.globalNumber === 'number') {
                 map.set(q.globalNumber, q)
             }
             if (typeof q.orderNumber === 'number' && !map.has(q.orderNumber)) {
                 map.set(q.orderNumber, q)
-            }
-            if (!map.has(idx + 1)) {
-                map.set(idx + 1, q)
             }
         })
         return map
@@ -70,7 +67,7 @@ export default function NoteCompletionGroup({
         return parseFallbackNoteLines(group.questions)
     }, [template, group.questions])
 
-    const positionalLookup = useMemo(() => {
+    const { positionalLookup, allDirectMatched } = useMemo(() => {
         const blankNums = new Set<number>()
         parsedLines.forEach((line) => {
             if (line.kind === 'bullet' || line.kind === 'line') {
@@ -81,24 +78,33 @@ export default function NoteCompletionGroup({
                 })
             }
         })
-        const sortedNums = Array.from(blankNums).sort((a, b) => a - b)
+        const sortedBlankNums = Array.from(blankNums).sort((a, b) => a - b)
         const map = new Map<number, EnhancedNoteQuestion>()
-        sortedNums.forEach((num, idx) => {
+        sortedBlankNums.forEach((num, idx) => {
             const q = group.questions[idx]
             if (q) {
                 map.set(num, q)
             }
         })
-        return map
-    }, [parsedLines, group.questions])
+        return {
+            positionalLookup: map,
+            allDirectMatched:
+                sortedBlankNums.length > 0 &&
+                sortedBlankNums.every((n) => directLookup.has(n)),
+        }
+    }, [parsedLines, group.questions, directLookup])
 
     const resolveQuestion = (
         blankNum: number,
         isFallback: boolean
-    ): EnhancedNoteQuestion | undefined =>
-        questionLookup.get(blankNum) ??
-        positionalLookup.get(blankNum) ??
-        (isFallback ? group.questions[blankNum - 1] : undefined)
+    ): EnhancedNoteQuestion | undefined => {
+        if (isFallback) {
+            return directLookup.get(blankNum) ?? group.questions[blankNum - 1]
+        }
+        return allDirectMatched
+            ? directLookup.get(blankNum)
+            : positionalLookup.get(blankNum)
+    }
 
     const handleInputKeyDown = (
         e: React.KeyboardEvent<HTMLInputElement>,
