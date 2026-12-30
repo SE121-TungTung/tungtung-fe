@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import s from './ProfileEditor.module.css'
 import Card from '@/components/common/card/Card'
 import InputField from '@/components/common/input/InputField'
+import ButtonGlow from '@/components/common/button/ButtonGlow'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import type { User } from '@/types/auth'
 import type { UserFormValues } from '@/forms/user.schema'
@@ -9,6 +10,7 @@ import { SelectField } from '@/components/common/input/SelectField'
 import { useForm } from 'react-hook-form'
 import { changePassword } from '@/lib/users'
 import { useMutation } from '@tanstack/react-query'
+import { useUIStore } from '@/stores/ui.store'
 import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import FieldMessage from '@/components/common/typography/FieldMessage'
@@ -22,7 +24,6 @@ interface ProfileEditorProps {
     ) => Promise<void> | void
 }
 
-// Password validation schema
 const passwordSchema = z
     .object({
         currentPassword: z.string().min(1, 'Bắt buộc'),
@@ -41,7 +42,6 @@ const passwordSchema = z
 
 type PasswordFormValues = z.infer<typeof passwordSchema>
 
-// Helper: Format date for input type="date" (YYYY-MM-DD)
 const formatDateForInput = (isoString?: string | null) => {
     if (!isoString) return ''
     try {
@@ -56,6 +56,10 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
     isSubmitting,
     onSubmit,
 }) => {
+    const theme = useUIStore((st) => st.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
+    const fileInputRef = useRef<HTMLInputElement | null>(null)
+
     const [avatarFile, setAvatarFile] = useState<File | null>(null)
     const [previewUrl, setPreviewUrl] = useState<string | null>(null)
     const [passwordMessage, setPasswordMessage] = useState<{
@@ -63,7 +67,6 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
         text: string
     } | null>(null)
 
-    // Form Profile
     const {
         register,
         handleSubmit,
@@ -75,7 +78,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
             lastName: user?.lastName ?? '',
             phone: user?.phone ?? '',
             address: user?.address ?? '',
-            dateOfBirth: formatDateForInput(user?.dateOfBirth), // Set default value formatting
+            dateOfBirth: formatDateForInput(user?.dateOfBirth),
             preferences: {
                 target_band: user?.preferences?.target_band ?? '',
                 expected_exam_date: user?.preferences?.expected_exam_date ?? '',
@@ -83,7 +86,6 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
         },
     })
 
-    // Form Password
     const {
         register: registerPassword,
         handleSubmit: handlePasswordSubmit,
@@ -115,18 +117,19 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
                 resetPassword()
                 setTimeout(() => setPasswordMessage(null), 5000)
             },
-            onError: (error: any) => {
+            onError: (error: unknown) => {
+                const msg =
+                    error instanceof Error && error.message
+                        ? error.message
+                        : 'Đổi mật khẩu thất bại. Vui lòng kiểm tra mật khẩu cũ.'
                 setPasswordMessage({
                     type: 'error',
-                    text:
-                        error?.message ||
-                        'Đổi mật khẩu thất bại. Vui lòng kiểm tra mật khẩu cũ.',
+                    text: msg,
                 })
                 setTimeout(() => setPasswordMessage(null), 5000)
             },
         })
 
-    // Reset form when user data loads
     useEffect(() => {
         reset({
             firstName: user?.firstName ?? '',
@@ -166,6 +169,9 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
 
     const handleClearAvatar = () => {
         setAvatarFile(null)
+        if (fileInputRef.current) {
+            fileInputRef.current.value = ''
+        }
         if (previewUrl) {
             URL.revokeObjectURL(previewUrl)
             setPreviewUrl(null)
@@ -185,7 +191,7 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
     }
 
     const getPasswordStrength = (pwd: string) => {
-        if (!pwd) return { label: '', percent: 0, color: '' }
+        if (!pwd) return { label: '', percent: 0, tone: 'neutral' as const }
 
         let strength = 0
         if (pwd.length >= 8) strength += 25
@@ -194,17 +200,26 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
         if (/[0-9]/.test(pwd)) strength += 25
 
         if (strength <= 25)
-            return { label: 'Yếu', percent: 25, color: '#ff4d4f' }
+            return { label: 'Yếu', percent: 25, tone: 'danger' as const }
         if (strength <= 50)
-            return { label: 'Trung bình', percent: 50, color: '#faad14' }
+            return {
+                label: 'Trung bình',
+                percent: 50,
+                tone: 'warning' as const,
+            }
         if (strength <= 75)
-            return { label: 'Khá', percent: 75, color: '#52c41a' }
-        return { label: 'Mạnh', percent: 100, color: '#52c41a' }
+            return { label: 'Khá', percent: 75, tone: 'success' as const }
+        return { label: 'Mạnh', percent: 100, tone: 'success' as const }
     }
 
     const strength = getPasswordStrength(newPassword)
+    const showIeltsGoals =
+        user?.role === 'student' || user?.role === 'guest_student'
 
-    // Helper for Requirement Item
+    const fullName = user
+        ? `${user.firstName || ''} ${user.lastName || ''}`.trim() || user.email
+        : 'User'
+
     const RequirementItem = ({
         isValid,
         text,
@@ -212,14 +227,16 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
         isValid: boolean
         text: string
     }) => (
-        <li className={`${s.reqItem} ${isValid ? s.valid : ''}`}>
-            {isValid ? '✓' : '○'} {text}
+        <li className={`${s.reqItem} ${isValid ? s.reqValid : ''}`}>
+            <span className={s.reqDot} aria-hidden="true" />
+            <span>{text}</span>
         </li>
     )
 
     return (
-        <div className={s.wrapper}>
-            <Card title="Thông tin cá nhân" variant="flat" mode="light">
+        <div className={s.settingsGrid}>
+            {/* Left Column: Profile Identity & Preferences */}
+            <Card title="Hồ sơ cá nhân" variant="glass" mode={uiMode}>
                 <form
                     onSubmit={handleSubmit((v) =>
                         onSubmit({
@@ -227,164 +244,186 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
                             avatarFile: avatarFile,
                         })
                     )}
-                    className={s.formGrid}
+                    className={s.editorForm}
                 >
-                    <div className={s.fullWidth}>
-                        <label className={s.label}>Ảnh đại diện</label>
-
-                        <div className={s.avatarSection}>
+                    <div className={s.avatarBanner}>
+                        <button
+                            type="button"
+                            className={s.avatarTrigger}
+                            onClick={() => fileInputRef.current?.click()}
+                            aria-label="Chọn ảnh đại diện mới"
+                        >
                             <UserAvatar
                                 userId={user?.id}
                                 src={previewUrl || user?.avatarUrl}
-                                name={
-                                    user
-                                        ? `${user.firstName || ''} ${user.lastName || ''}`.trim() ||
-                                          user.email
-                                        : 'User'
-                                }
+                                name={fullName}
                                 className={s.avatar}
                                 alt="Avatar preview"
-                                size={100}
+                                size={72}
                                 animate
                             />
+                            <span className={s.avatarOverlay}>Đổi ảnh</span>
+                        </button>
 
-                            <div className={s.avatarControls}>
-                                <label className={s.uploadLabel}>
-                                    Thay ảnh mới
-                                    <input
-                                        type="file"
-                                        accept="image/*"
-                                        onChange={handleAvatarChange}
-                                        style={{ display: 'none' }}
-                                    />
-                                </label>
+                        <input
+                            ref={fileInputRef}
+                            type="file"
+                            accept="image/*"
+                            onChange={handleAvatarChange}
+                            className={s.hiddenInput}
+                        />
 
-                                <ButtonPrimary
-                                    type="button"
-                                    variant="subtle"
-                                    onClick={handleClearAvatar}
-                                    disabled={
-                                        !avatarFile &&
-                                        !previewUrl &&
-                                        !user?.avatarUrl
-                                    }
-                                >
-                                    Gỡ ảnh hiện tại
-                                </ButtonPrimary>
+                        <div className={s.avatarMeta}>
+                            <div className={s.avatarName}>{fullName}</div>
+                            <div
+                                className={s.emailPill}
+                                title="Email tài khoản"
+                            >
+                                {user?.email ?? ''}
                             </div>
+                        </div>
+
+                        <div className={s.avatarActions}>
+                            <ButtonGlow
+                                type="button"
+                                size="sm"
+                                variant="glass"
+                                mode={uiMode}
+                                glow={false}
+                                onClick={() => fileInputRef.current?.click()}
+                            >
+                                Tải ảnh lên
+                            </ButtonGlow>
+                            {(avatarFile || previewUrl) && (
+                                <button
+                                    type="button"
+                                    className={s.clearAvatarBtn}
+                                    onClick={handleClearAvatar}
+                                >
+                                    Hoàn tác
+                                </button>
+                            )}
                         </div>
                     </div>
 
-                    <InputField
-                        id="lastName"
-                        label="Họ"
-                        variant="soft"
-                        mode="light"
-                        className={s.gridItem}
-                        {...register('lastName', {
-                            required: 'Bắt buộc',
-                        })}
-                        error={errors.lastName?.message}
-                    />
-
-                    <InputField
-                        id="firstName"
-                        label="Tên"
-                        variant="soft"
-                        mode="light"
-                        className={s.gridItem}
-                        {...register('firstName', {
-                            required: 'Bắt buộc',
-                        })}
-                        error={errors.firstName?.message}
-                    />
-
-                    <InputField
-                        id="email"
-                        label="Email"
-                        variant="soft"
-                        mode="light"
-                        className={s.fullWidth}
-                        value={user?.email ?? ''}
-                        readOnly
-                        disabled
-                    />
-
-                    <InputField
-                        id="phone"
-                        label="Số điện thoại"
-                        variant="soft"
-                        mode="light"
-                        className={s.fullWidth}
-                        {...register('phone')}
-                    />
-
-                    <InputField
-                        id="dateOfBirth"
-                        label="Ngày sinh"
-                        type="date"
-                        variant="soft"
-                        mode="light"
-                        className={s.fullWidth}
-                        {...register('dateOfBirth')}
-                    />
-
-                    <InputField
-                        id="address"
-                        label="Địa chỉ"
-                        variant="soft"
-                        mode="light"
-                        className={s.fullWidth}
-                        {...register('address')}
-                    />
-
-                    {user?.role === 'student' && (
-                        <>
-                            <SelectField
-                                id="targetBand"
-                                label="Band mục tiêu IELTS"
+                    <div className={s.sectionBlock}>
+                        <div className={s.formGrid}>
+                            <InputField
+                                id="lastName"
+                                label="Họ"
                                 variant="soft"
-                                mode="light"
-                                className={s.fullWidth}
-                                options={[
-                                    {
-                                        label: 'Chọn band mục tiêu...',
-                                        value: '',
-                                    },
-                                    ...[
-                                        4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0, 7.5,
-                                        8.0, 8.5, 9.0,
-                                    ].map((val) => ({
-                                        label: val.toFixed(1),
-                                        value: val,
-                                    })),
-                                ]}
-                                registration={register(
-                                    'preferences.target_band'
-                                )}
-                                error={
-                                    (errors.preferences as any)?.target_band
-                                        ?.message
-                                }
+                                mode={uiMode}
+                                {...register('lastName', {
+                                    required: 'Bắt buộc',
+                                })}
+                                error={errors.lastName?.message}
                             />
 
                             <InputField
-                                id="expectedExamDate"
-                                label="Ngày dự kiến thi IELTS"
+                                id="firstName"
+                                label="Tên"
+                                variant="soft"
+                                mode={uiMode}
+                                {...register('firstName', {
+                                    required: 'Bắt buộc',
+                                })}
+                                error={errors.firstName?.message}
+                            />
+
+                            <InputField
+                                id="phone"
+                                label="Số điện thoại"
+                                variant="soft"
+                                mode={uiMode}
+                                {...register('phone')}
+                            />
+
+                            <InputField
+                                id="dateOfBirth"
+                                label="Ngày sinh"
                                 type="date"
                                 variant="soft"
-                                mode="light"
-                                className={s.fullWidth}
-                                {...register('preferences.expected_exam_date')}
-                                error={
-                                    (errors.preferences as any)
-                                        ?.expected_exam_date?.message
-                                }
+                                mode={uiMode}
+                                {...register('dateOfBirth')}
                             />
-                        </>
+
+                            <InputField
+                                id="address"
+                                label="Địa chỉ"
+                                variant="soft"
+                                mode={uiMode}
+                                className={s.fullWidth}
+                                {...register('address')}
+                            />
+                        </div>
+                    </div>
+
+                    {showIeltsGoals && (
+                        <div className={s.sectionBlock}>
+                            <div className={s.subSectionLabel}>
+                                Mục tiêu IELTS
+                            </div>
+                            <div className={s.formGrid}>
+                                <SelectField
+                                    id="targetBand"
+                                    label="Band mục tiêu"
+                                    variant="soft"
+                                    mode={uiMode}
+                                    options={[
+                                        {
+                                            label: 'Chọn band...',
+                                            value: '',
+                                        },
+                                        ...[
+                                            4.0, 4.5, 5.0, 5.5, 6.0, 6.5, 7.0,
+                                            7.5, 8.0, 8.5, 9.0,
+                                        ].map((val) => ({
+                                            label: val.toFixed(1),
+                                            value: val,
+                                        })),
+                                    ]}
+                                    registration={register(
+                                        'preferences.target_band'
+                                    )}
+                                    error={
+                                        (
+                                            errors.preferences as
+                                                | {
+                                                      target_band?: {
+                                                          message?: string
+                                                      }
+                                                  }
+                                                | undefined
+                                        )?.target_band?.message
+                                    }
+                                />
+
+                                <InputField
+                                    id="expectedExamDate"
+                                    label="Ngày dự kiến thi"
+                                    type="date"
+                                    variant="soft"
+                                    mode={uiMode}
+                                    {...register(
+                                        'preferences.expected_exam_date'
+                                    )}
+                                    error={
+                                        (
+                                            errors.preferences as
+                                                | {
+                                                      expected_exam_date?: {
+                                                          message?: string
+                                                      }
+                                                  }
+                                                | undefined
+                                        )?.expected_exam_date?.message
+                                    }
+                                />
+                            </div>
+                        </div>
                     )}
 
-                    <div className={`${s.formActions} ${s.fullWidth}`}>
+                    <div className={s.formActions}>
                         <ButtonPrimary
                             type="submit"
                             disabled={(!isDirty && !avatarFile) || isSubmitting}
@@ -395,7 +434,8 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
                 </form>
             </Card>
 
-            <Card title="Đổi mật khẩu" variant="flat" mode="light">
+            {/* Right Column: Security & Password */}
+            <Card title="Bảo mật & Mật khẩu" variant="glass" mode={uiMode}>
                 {passwordMessage && (
                     <div
                         className={`${s.alertMessage} ${
@@ -411,94 +451,81 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
 
                 <form
                     onSubmit={handlePasswordSubmit(onPasswordSubmit)}
-                    className={s.formGrid}
+                    className={s.editorForm}
                 >
-                    <InputField
-                        id="currentPassword"
-                        label="Mật khẩu cũ"
-                        type="password"
-                        variant="soft"
-                        mode="light"
-                        className={s.fullWidth}
-                        enablePasswordToggle
-                        {...registerPassword('currentPassword')}
-                    />
-                    {passwordErrors.currentPassword && (
-                        <div className={s.fullWidth}>
+                    <div className={s.passwordFields}>
+                        <InputField
+                            id="currentPassword"
+                            label="Mật khẩu hiện tại"
+                            type="password"
+                            variant="soft"
+                            mode={uiMode}
+                            enablePasswordToggle
+                            {...registerPassword('currentPassword')}
+                        />
+                        {passwordErrors.currentPassword && (
                             <FieldMessage tone="error" variant="chip">
                                 {passwordErrors.currentPassword.message}
                             </FieldMessage>
-                        </div>
-                    )}
+                        )}
 
-                    <InputField
-                        id="newPassword"
-                        label="Mật khẩu mới"
-                        type="password"
-                        variant="soft"
-                        mode="light"
-                        className={s.fullWidth}
-                        enablePasswordToggle
-                        {...registerPassword('newPassword')}
-                    />
+                        <InputField
+                            id="newPassword"
+                            label="Mật khẩu mới"
+                            type="password"
+                            variant="soft"
+                            mode={uiMode}
+                            enablePasswordToggle
+                            {...registerPassword('newPassword')}
+                        />
 
-                    {/* Updated Password Strength UI */}
-                    {newPassword && (
-                        <div
-                            className={`${s.passwordStrengthContainer} ${s.fullWidth}`}
-                        >
-                            <div className={s.strengthHeader}>
-                                <span className={s.strengthLabel}>
-                                    Độ mạnh mật khẩu:
-                                </span>
-                                <span
-                                    className={s.strengthValue}
-                                    style={{ color: strength.color }}
-                                >
-                                    {strength.label}
-                                </span>
+                        {newPassword && (
+                            <div className={s.passwordStrengthContainer}>
+                                <div className={s.strengthHeader}>
+                                    <span className={s.strengthLabel}>
+                                        Độ mạnh mật khẩu
+                                    </span>
+                                    <span
+                                        className={`${s.strengthValue} ${s[`tone_${strength.tone}`]}`}
+                                    >
+                                        {strength.label}
+                                    </span>
+                                </div>
+                                <div className={s.strengthBarBg}>
+                                    <div
+                                        className={`${s.strengthBarFill} ${s[`fill_${strength.tone}`]}`}
+                                        style={{
+                                            width: `${strength.percent}%`,
+                                        }}
+                                    />
+                                </div>
                             </div>
-                            <div className={s.strengthBarBg}>
-                                <div
-                                    className={s.strengthBarFill}
-                                    style={{
-                                        width: `${strength.percent}%`,
-                                        background: strength.color,
-                                    }}
-                                />
-                            </div>
-                        </div>
-                    )}
+                        )}
 
-                    {passwordErrors.newPassword && (
-                        <div className={s.fullWidth}>
+                        {passwordErrors.newPassword && (
                             <FieldMessage tone="error" variant="chip">
                                 {passwordErrors.newPassword.message}
                             </FieldMessage>
-                        </div>
-                    )}
+                        )}
 
-                    <InputField
-                        id="confirmPassword"
-                        label="Xác nhận mật khẩu mới"
-                        type="password"
-                        variant="soft"
-                        mode="light"
-                        className={s.fullWidth}
-                        enablePasswordToggle
-                        {...registerPassword('confirmPassword')}
-                    />
-                    {passwordErrors.confirmPassword && (
-                        <div className={s.fullWidth}>
+                        <InputField
+                            id="confirmPassword"
+                            label="Xác nhận mật khẩu mới"
+                            type="password"
+                            variant="soft"
+                            mode={uiMode}
+                            enablePasswordToggle
+                            {...registerPassword('confirmPassword')}
+                        />
+                        {passwordErrors.confirmPassword && (
                             <FieldMessage tone="error" variant="chip">
                                 {passwordErrors.confirmPassword.message}
                             </FieldMessage>
-                        </div>
-                    )}
+                        )}
+                    </div>
 
-                    {/* Updated Password Requirements UI */}
-                    <div className={`${s.passwordRequirements} ${s.fullWidth}`}>
-                        <div className={s.reqTitle}>Yêu cầu mật khẩu:</div>
+                    <div className={s.passwordRequirements}>
+                        <div className={s.reqTitle}>Yêu cầu mật khẩu</div>
                         <ul className={s.reqList}>
                             <RequirementItem
                                 isValid={Boolean(
@@ -527,13 +554,13 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
                         </ul>
                     </div>
 
-                    <div className={`${s.formActions} ${s.fullWidth}`}>
+                    <div className={s.formActions}>
                         <ButtonPrimary
                             type="submit"
                             disabled={!isPasswordDirty || isChangingPassword}
                         >
                             {isChangingPassword
-                                ? 'Đang đổi...'
+                                ? 'Đang cập nhật...'
                                 : 'Đổi mật khẩu'}
                         </ButtonPrimary>
                     </div>

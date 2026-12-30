@@ -116,6 +116,10 @@ export const AdaptiveQuizResultPage: React.FC = () => {
     const finalSE = session.se_final ?? session.se_current
     const purpose = session.purpose || 'practice'
     const report = session.report || null
+    const hasResponses =
+        totalCount > 0 &&
+        session.status !== 'expired' &&
+        !report?.insufficient_data
     const breakdownEntries = Object.entries(
         session.skill_breakdown || report?.skill_breakdown || {}
     )
@@ -163,11 +167,17 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                     <AdaptiveHelpButton />
                 </h1>
                 <p className={styles.subtitle}>
-                    Hoàn tất sau {totalCount} câu hỏi với sai số chuẩn SE ={' '}
-                    {finalSE.toFixed(2)}{' '}
-                    {session.stop_reason === 'se_threshold'
-                        ? '(đã đạt ngưỡng tin cậy SE < 0.30 nên bài thi dừng sớm).'
-                        : '.'}
+                    {hasResponses ? (
+                        <>
+                            Hoàn tất sau {totalCount} câu hỏi với sai số chuẩn
+                            SE = {finalSE.toFixed(2)}{' '}
+                            {session.stop_reason === 'se_threshold'
+                                ? '(đã đạt ngưỡng tin cậy SE < 0.30 nên bài thi dừng sớm).'
+                                : '.'}
+                        </>
+                    ) : (
+                        'Phiên đánh giá kết thúc khi chưa có câu hỏi nào được trả lời nên hệ thống chưa thể ước lượng Band IELTS.'
+                    )}
                 </p>
             </div>
 
@@ -180,21 +190,25 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                     <span
                         className={`${styles.scoreVal} ${styles.bandPrimary}`}
                     >
-                        {session.estimated_band
+                        {hasResponses && session.estimated_band
                             ? session.estimated_band.toFixed(1)
                             : '--'}
                     </span>
                     <span className={styles.scoreSub}>
-                        {session.estimated_band && session.estimated_band >= 7.0
-                            ? 'Trình độ Cao Cấp (C1/C2)'
+                        {!hasResponses
+                            ? 'Chưa đủ dữ liệu ước lượng'
                             : session.estimated_band &&
-                                session.estimated_band >= 5.5
-                              ? 'Trình độ Trung Cấp (B2)'
-                              : 'Trình độ Cơ Bản (A2/B1)'}
+                                session.estimated_band >= 7.0
+                              ? 'Trình độ Cao Cấp (C1/C2)'
+                              : session.estimated_band &&
+                                  session.estimated_band >= 5.5
+                                ? 'Trình độ Trung Cấp (B2)'
+                                : 'Trình độ Cơ Bản (A2/B1)'}
                     </span>
                 </div>
 
-                {purpose === 'progress_check' &&
+                {hasResponses &&
+                purpose === 'progress_check' &&
                 report &&
                 report.prior_band !== null &&
                 report.prior_band !== undefined ? (
@@ -224,12 +238,16 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                         <span
                             className={`${styles.scoreVal} ${styles.bandGreen}`}
                         >
-                            {finalTheta > 0
-                                ? `+${finalTheta.toFixed(2)}`
-                                : finalTheta.toFixed(2)}
+                            {hasResponses
+                                ? finalTheta > 0
+                                    ? `+${finalTheta.toFixed(2)}`
+                                    : finalTheta.toFixed(2)
+                                : '--'}
                         </span>
                         <span className={styles.scoreSub}>
-                            Thang năng lực [-4.0, +4.0]
+                            {hasResponses
+                                ? 'Thang năng lực [-4.0, +4.0]'
+                                : 'Cần ít nhất 1 câu trả lời'}
                         </span>
                     </div>
                 )}
@@ -239,10 +257,12 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                         Tỷ Lệ Trả Lời Đúng
                     </span>
                     <span className={`${styles.scoreVal} ${styles.bandAccent}`}>
-                        {accuracyPercent}%
+                        {hasResponses ? `${accuracyPercent}%` : '--'}
                     </span>
                     <span className={styles.scoreSub}>
-                        {correctCount}/{totalCount} câu đúng
+                        {hasResponses
+                            ? `${correctCount}/${totalCount} câu đúng`
+                            : '0/0 câu đã trả lời'}
                     </span>
                 </div>
 
@@ -252,9 +272,11 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                         &plusmn;{finalSE.toFixed(2)}
                     </span>
                     <span className={styles.scoreSub}>
-                        {session.stop_reason === 'se_threshold'
-                            ? 'Dừng sớm — đạt SE < 0.30'
-                            : 'Hoàn thành phiên đánh giá'}
+                        {!hasResponses
+                            ? 'Phiên đã hủy — không tính vào lịch sử Band'
+                            : session.stop_reason === 'se_threshold'
+                              ? 'Dừng sớm — đạt SE < 0.30'
+                              : 'Hoàn thành phiên đánh giá'}
                     </span>
                 </div>
             </div>
@@ -336,10 +358,36 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                     </div>
                 )}
 
-            {/* Ability Convergence & SE Charts */}
-            <div className={styles.section}>
-                <AbilityHistoryChart history={historyData} targetSE={0.3} />
-            </div>
+            {/* Ability Convergence & SE Charts (or insufficient data notice) */}
+            {hasResponses ? (
+                <div className={styles.section}>
+                    <AbilityHistoryChart history={historyData} targetSE={0.3} />
+                </div>
+            ) : (
+                <div className={styles.glassSection}>
+                    <h3 className={styles.sectionTitle}>
+                        <TargetIcon size={18} />
+                        Chưa có dữ liệu để phân tích năng lực
+                    </h3>
+                    <p className={styles.courseDesc}>
+                        {report?.reason ||
+                            'Bạn đã thoát hoặc kết thúc phiên trước khi trả lời câu hỏi đầu tiên. Hệ thống không ghi nhận điểm Band 6.5 mặc định, không tính lượt thi này vào giới hạn chờ 30 ngày và không cộng XP.'}
+                    </p>
+                    <div style={{ marginTop: 16 }}>
+                        <Link
+                            to={
+                                purpose === 'placement'
+                                    ? '/student/placement-test'
+                                    : '/student/assessments'
+                            }
+                            className={styles.primaryBtn}
+                        >
+                            Bắt đầu đánh giá lại
+                            <ArrowRightIcon size={16} />
+                        </Link>
+                    </div>
+                </div>
+            )}
 
             {/* Wrong CAT Answers -> 1-Click Flashcard */}
             {responses.some((r) => !r.is_correct) && (

@@ -409,10 +409,10 @@
     font-size: 14px;
     font-weight: var(--primitive-font-normal);
     color: var(--color-text-secondary);
-    line-height: 1.55;
+    line-height: 1.5;
     display: -webkit-box;
-    -webkit-line-clamp: 3;
-    line-clamp: 3;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
 }
@@ -430,6 +430,11 @@
     font-weight: var(--primitive-font-normal);
     color: var(--color-text-secondary);
     line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
 }
 
 .aiProgressWrap {

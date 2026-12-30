@@ -70,6 +70,36 @@ export default function NoteCompletionGroup({
         return parseFallbackNoteLines(group.questions)
     }, [template, group.questions])
 
+    const positionalLookup = useMemo(() => {
+        const blankNums = new Set<number>()
+        parsedLines.forEach((line) => {
+            if (line.kind === 'bullet' || line.kind === 'line') {
+                line.segments.forEach((seg) => {
+                    if (seg.kind === 'blank') {
+                        blankNums.add(seg.number)
+                    }
+                })
+            }
+        })
+        const sortedNums = Array.from(blankNums).sort((a, b) => a - b)
+        const map = new Map<number, EnhancedNoteQuestion>()
+        sortedNums.forEach((num, idx) => {
+            const q = group.questions[idx]
+            if (q) {
+                map.set(num, q)
+            }
+        })
+        return map
+    }, [parsedLines, group.questions])
+
+    const resolveQuestion = (
+        blankNum: number,
+        isFallback: boolean
+    ): EnhancedNoteQuestion | undefined =>
+        questionLookup.get(blankNum) ??
+        positionalLookup.get(blankNum) ??
+        (isFallback ? group.questions[blankNum - 1] : undefined)
+
     const handleInputKeyDown = (
         e: React.KeyboardEvent<HTMLInputElement>,
         currentNum: number
@@ -103,9 +133,7 @@ export default function NoteCompletionGroup({
                 return <span key={`txt-${segIdx}`}>{seg.value}</span>
             }
 
-            const targetQ =
-                questionLookup.get(seg.number) ??
-                (isFallback ? group.questions[seg.number - 1] : undefined)
+            const targetQ = resolveQuestion(seg.number, isFallback)
 
             if (!targetQ) {
                 return (
@@ -193,7 +221,7 @@ export default function NoteCompletionGroup({
                     const primaryBlankNum = blankNums[0]
                     const primaryQ =
                         typeof primaryBlankNum === 'number'
-                            ? questionLookup.get(primaryBlankNum)
+                            ? resolveQuestion(primaryBlankNum, isFallbackMode)
                             : undefined
                     const resolvedFlagNum =
                         primaryQ?.globalNumber ?? primaryBlankNum

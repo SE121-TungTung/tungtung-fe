@@ -377,6 +377,116 @@
     }
 }
 
+/* ── Glassmorphism Loading Skeleton ─────────────────────────────────────── */
+.skeletonGlassCard,
+.skeletonQuestionCard {
+    background: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border-radius: 20px;
+    padding: 1.25rem 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.skeletonQuestionCard {
+    padding: 1.75rem 2rem;
+    gap: 1.35rem;
+}
+
+.skeletonRow {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.skeletonSpaceBetween {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.skeletonCenter {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.75rem 0;
+}
+
+.skeletonArc {
+    border-radius: 999px 999px 12px 12px !important;
+}
+
+.skeletonMiniGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+}
+
+.skeletonSubCard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.85rem;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
+.skeletonStack {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    padding-top: 0.5rem;
+}
+
+.skeletonOptions {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.skeletonOptionRow {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    padding: 0.75rem 1.125rem;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
+.skeletonFooter {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding-top: 1.15rem;
+    border-top: 1px solid var(--glass-panel-border);
+    flex-wrap: wrap;
+}
+
+.skeletonPill {
+    border-radius: 9999px !important;
+}
+
+.skeletonBtn {
+    border-radius: 12px !important;
+}
+
+.skeletonKey {
+    border-radius: 9px !important;
+    flex-shrink: 0;
+}
+
 @media (prefers-reduced-motion: reduce) {
     .floatingToast,
     .modalBackdrop {

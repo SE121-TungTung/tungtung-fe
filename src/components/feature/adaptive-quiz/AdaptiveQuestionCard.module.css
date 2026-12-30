@@ -328,9 +328,65 @@
 
 .optionItem:focus-visible,
 .passageToggleBtn:focus-visible,
-.submitBtn:focus-visible {
+.submitBtn:focus-visible,
+.textAnswerInput:focus-visible {
     outline: 2px solid var(--color-focus-ring);
     outline-offset: 2px;
+}
+
+/* ── Free-text Input (Completion / Short Answer) ───────────────────────── */
+.textAnswerBox {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding: 1rem 1.25rem;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--surface-inset-shadow);
+}
+
+.textAnswerLabel {
+    font-size: 0.8125rem;
+    font-weight: 600;
+    color: var(--color-text-secondary);
+}
+
+.textAnswerInput {
+    width: 100%;
+    min-height: 46px;
+    padding: 0.75rem 1rem;
+    border-radius: 12px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--color-surface-card);
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 0.95rem;
+    font-weight: 500;
+    transition:
+        border-color 0.18s ease,
+        box-shadow 0.18s ease,
+        background-color 0.18s ease;
+}
+
+.textAnswerInput::placeholder {
+    color: var(--color-text-muted);
+    font-weight: 400;
+}
+
+.textAnswerInput:hover:not(:disabled) {
+    border-color: var(--color-brand-primary);
+}
+
+.textAnswerInput:focus {
+    outline: none;
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px rgba(75, 163, 195, 0.22);
+}
+
+.textAnswerInput:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
 }
 
 /* ── Footer & Submit ────────────────────────────────────────────────────── */

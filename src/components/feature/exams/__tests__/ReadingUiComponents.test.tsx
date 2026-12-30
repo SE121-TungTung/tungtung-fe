@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { QuestionType, SkillArea, type Question } from '@/types/test.types'
 import type { EnhancedSection } from '@/pages/student/exam/QuestionGroupRenderer'
 import SummaryCompletionGroup from '../SummaryCompletionGroup'
+import NoteCompletionGroup from '../NoteCompletionGroup'
 import TableCompletionGroup from '../TableCompletionGroup'
 import { parseMarkdownTableInstructions } from '../tableCompletionParser'
 import MatchingQuestion from '../MatchingQuestion'
@@ -349,5 +350,115 @@ describe('Reading UI components refinement', () => {
         expect(pauseBtn.getAttribute('title')).toBeNull()
         fireEvent.click(pauseBtn)
         expect(onPause).toHaveBeenCalledTimes(1)
+    })
+
+    it('maps renumbered single-part {{31}}..{{34}} NoteCompletionGroup placeholders to questions 1..4', () => {
+        const onAnswerChange = vi.fn()
+        render(
+            <NoteCompletionGroup
+                group={{
+                    id: 'grp-note-subset',
+                    name: 'Questions Group 1',
+                    orderNumber: 1,
+                    questionType: QuestionType.NOTE_COMPLETION,
+                    instructions: 'Complete the notes below.',
+                    imageUrl: null,
+                    metadata: {
+                        template:
+                            '# Lecture\n- First {{31}}\n- Second {{32}}\n- Third {{33}}\n- Fourth {{34}}',
+                    },
+                    questions: [1, 2, 3, 4].map((n) => ({
+                        ...makeSummaryQuestion(`q-${n}`, n, `Prompt ${n}`),
+                        questionType: QuestionType.NOTE_COMPLETION,
+                    })),
+                }}
+                answers={{}}
+                onAnswerChange={onAnswerChange}
+                registerRef={vi.fn()}
+            />
+        )
+
+        const input1 = screen.getByRole('textbox', { name: 'Question 1' })
+        const input4 = screen.getByRole('textbox', { name: 'Question 4' })
+        expect(input1).toBeInTheDocument()
+        expect(input4).toBeInTheDocument()
+
+        fireEvent.change(input1, { target: { value: 'containerization' } })
+        expect(onAnswerChange).toHaveBeenCalledWith('q-1', 'containerization')
+    })
+
+    it('maps renumbered single-part {{14}}..{{17}} TableCompletionGroup placeholders to questions 1..4', () => {
+        const instructions = `Complete the table below.
+
+| Year | Event |
+| --- | --- |
+| 1990 | Started {{14}} |
+| 1995 | Expanded {{15}} |
+| 2000 | Added {{16}} |
+| 2005 | Reached {{17}} |`
+        const parsed = parseMarkdownTableInstructions(instructions)
+        expect(parsed).not.toBeNull()
+
+        const onAnswerChange = vi.fn()
+        render(
+            <TableCompletionGroup
+                table={parsed!}
+                group={{
+                    id: 'grp-table-subset',
+                    name: 'Questions Group 2',
+                    orderNumber: 2,
+                    questionType: QuestionType.SENTENCE_COMPLETION,
+                    instructions,
+                    imageUrl: null,
+                    metadata: null,
+                    questions: [1, 2, 3, 4].map((n) =>
+                        makeSummaryQuestion(`tq-${n}`, n, `Row ${n}`)
+                    ),
+                }}
+                answers={{}}
+                onAnswerChange={onAnswerChange}
+                registerRef={vi.fn()}
+            />
+        )
+
+        const input2 = screen.getByRole('textbox', { name: 'Question 2' })
+        expect(input2).toBeInTheDocument()
+        fireEvent.change(input2, { target: { value: 'network' } })
+        expect(onAnswerChange).toHaveBeenCalledWith('tq-2', 'network')
+    })
+
+    it('maps renumbered single-part {{17}}..{{20}} SummaryCompletionGroup placeholders to questions 1..4', () => {
+        const onAnswerChange = vi.fn()
+        render(
+            <SummaryCompletionGroup
+                group={{
+                    id: 'grp-sum-subset',
+                    name: 'Summary',
+                    orderNumber: 1,
+                    questionType: QuestionType.SUMMARY_COMPLETION,
+                    instructions: 'Complete the summary.',
+                    imageUrl: null,
+                    metadata: null,
+                    questions: [
+                        makeSummaryQuestion(
+                            'sq-1',
+                            1,
+                            'Summary has {{17}}, {{18}}, {{19}}, and {{20}}.'
+                        ),
+                        makeSummaryQuestion('sq-2', 2, 'Gap 2'),
+                        makeSummaryQuestion('sq-3', 3, 'Gap 3'),
+                        makeSummaryQuestion('sq-4', 4, 'Gap 4'),
+                    ],
+                }}
+                answers={{}}
+                onAnswerChange={onAnswerChange}
+                registerRef={vi.fn()}
+            />
+        )
+
+        const input3 = screen.getByRole('textbox', { name: 'Question 3' })
+        expect(input3).toBeInTheDocument()
+        fireEvent.change(input3, { target: { value: 'stress' } })
+        expect(onAnswerChange).toHaveBeenCalledWith('sq-3', 'stress')
     })
 })

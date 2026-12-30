@@ -1,4 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import s from './ExamSessionModal.module.css'
 
 export interface ExamSessionModalProps {
@@ -123,7 +124,7 @@ export const ExamSessionModal: React.FC<ExamSessionModalProps> = ({
         }
     }, [])
 
-    return (
+    const modalContent = (
         <dialog ref={dialogRef} aria-labelledby={titleId} className={s.dialog}>
             <div className={s.header}>
                 <div className={s.titleGroup}>
@@ -245,6 +246,11 @@ export const ExamSessionModal: React.FC<ExamSessionModalProps> = ({
             </div>
         </dialog>
     )
+
+    if (typeof document === 'undefined') {
+        return modalContent
+    }
+    return createPortal(modalContent, document.body)
 }
 
 export default ExamSessionModal

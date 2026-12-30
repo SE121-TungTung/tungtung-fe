@@ -190,23 +190,18 @@ export default function StudentDashboard() {
     const activeTips = useMemo(() => {
         const rawTips = recData?.recommendation_data?.tips
         if (!rawTips) {
-            return [
-                'Luyện tập đề theo chuẩn thời gian thực để cải thiện phản xạ.',
-                'Ghi chú từ khóa học thuật vào bộ Flashcards cá nhân mỗi ngày.',
-            ]
+            return ['Luyện đề theo đúng thời gian thực.']
         }
         if (typeof rawTips === 'object' && !Array.isArray(rawTips)) {
             const list = (rawTips as Record<string, string[]>)[selectedSkillTab]
             if (Array.isArray(list) && list.length > 0) {
-                return list.slice(0, 2)
+                return list.slice(0, 1)
             }
         }
         if (Array.isArray(rawTips) && rawTips.length > 0) {
-            return rawTips.slice(0, 2)
+            return rawTips.slice(0, 1)
         }
-        return [
-            'Hoàn thành bài kiểm tra định kỳ để AI cập nhật gợi ý sát nhất.',
-        ]
+        return ['Làm bài kiểm tra để AI cập nhật gợi ý.']
     }, [recData?.recommendation_data?.tips, selectedSkillTab])
 
     const weakestSkillTip = useMemo(() => {
@@ -217,7 +212,7 @@ export default function StudentDashboard() {
             ]
             if (Array.isArray(wTips) && wTips.length > 0) return wTips[0]
         }
-        return 'Tập trung cải thiện kỹ năng này mỗi ngày để nâng nhanh điểm tổng.'
+        return 'Ưu tiên luyện kỹ năng này mỗi ngày.'
     }, [recData?.recommendation_data?.tips, weakestSkillInfo.key])
 
     const skillScoreRows = useMemo(() => {
@@ -807,9 +802,9 @@ export default function StudentDashboard() {
                             ) : todaySessions.length === 0 ? (
                                 <div className={s.scheduleEmpty}>
                                     <p className={s.scheduleEmptyText}>
-                                        Hôm nay không có ca học trên lớp.
+                                        Không có lịch học hôm nay.
                                         {upcomingSessionsCount > 0
-                                            ? ` Có ${upcomingSessionsCount} buổi sắp tới.`
+                                            ? ` · ${upcomingSessionsCount} buổi sắp tới`
                                             : ''}
                                     </p>
                                     <ButtonGlow

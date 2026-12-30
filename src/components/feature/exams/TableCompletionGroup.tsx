@@ -50,6 +50,28 @@ export default function TableCompletionGroup({
         return map
     }, [group.questions])
 
+    const positionalLookup = useMemo(() => {
+        const blankNums = new Set<number>()
+        table.rows.forEach((row) => {
+            row.forEach((cell) => {
+                splitTableCellSegments(cell).forEach((seg) => {
+                    if (seg.kind === 'blank') {
+                        blankNums.add(seg.number)
+                    }
+                })
+            })
+        })
+        const sortedNums = Array.from(blankNums).sort((a, b) => a - b)
+        const map = new Map<number, EnhancedTableQuestion>()
+        sortedNums.forEach((num, idx) => {
+            const q = group.questions[idx]
+            if (q) {
+                map.set(num, q)
+            }
+        })
+        return map
+    }, [table.rows, group.questions])
+
     const orderedNumbers = useMemo(
         () =>
             group.questions.map(
@@ -103,9 +125,13 @@ export default function TableCompletionGroup({
                                                     )
                                                 }
 
-                                                const q = questionByNumber.get(
-                                                    seg.number
-                                                )
+                                                const q =
+                                                    questionByNumber.get(
+                                                        seg.number
+                                                    ) ??
+                                                    positionalLookup.get(
+                                                        seg.number
+                                                    )
                                                 if (!q) {
                                                     return (
                                                         <span

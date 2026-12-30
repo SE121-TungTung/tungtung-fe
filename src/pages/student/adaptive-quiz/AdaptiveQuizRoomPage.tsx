@@ -22,6 +22,7 @@ import { AbilityGauge } from '@/components/feature/adaptive-quiz/AbilityGauge'
 import { CATProgressBar } from '@/components/feature/adaptive-quiz/CATProgressBar'
 import { AdaptiveQuestionCard } from '@/components/feature/adaptive-quiz/AdaptiveQuestionCard'
 import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
+import Skeleton from '@/components/effect/Skeleton'
 import { useExamExitGuard } from '@/hooks/useExamExitGuard'
 import styles from './AdaptiveQuizRoomPage.module.css'
 
@@ -86,7 +87,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                 const s = await adaptiveQuizApi.getSession(sessionId)
                 setSession(s)
 
-                if (s.status === 'completed') {
+                if (s.status === 'completed' || s.status === 'expired') {
                     markNavigationAllowed()
                     navigate(`/student/adaptive-quiz/${sessionId}/result`, {
                         replace: true,
@@ -197,9 +198,162 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
 
     if (isLoading || !session) {
         return (
-            <div className={styles.loadingWrapper}>
-                <LoaderIcon size={36} />
-                <span>Đang tải phòng thi thích ứng...</span>
+            <div
+                className={styles.roomContainer}
+                role="status"
+                aria-busy="true"
+                aria-label="Đang tải phòng thi thích ứng"
+            >
+                <span className="sr-only">Đang tải phòng thi thích ứng...</span>
+
+                {/* Top Bar Skeleton */}
+                <div className={styles.topBar}>
+                    <div className={styles.skeletonRow}>
+                        <Skeleton width={230} height={24} />
+                        <Skeleton
+                            width={110}
+                            height={24}
+                            className={styles.skeletonPill}
+                        />
+                    </div>
+                    <div className={styles.skeletonRow}>
+                        <Skeleton
+                            width={118}
+                            height={36}
+                            className={styles.skeletonBtn}
+                        />
+                        <Skeleton
+                            width={124}
+                            height={36}
+                            className={styles.skeletonBtn}
+                        />
+                    </div>
+                </div>
+
+                {/* Progress Bar Skeleton */}
+                <div className={styles.skeletonGlassCard}>
+                    <div className={styles.skeletonSpaceBetween}>
+                        <Skeleton width={180} height={18} />
+                        <Skeleton
+                            width={170}
+                            height={26}
+                            className={styles.skeletonPill}
+                        />
+                    </div>
+                    <Skeleton
+                        width="100%"
+                        height={10}
+                        className={styles.skeletonPill}
+                    />
+                    <div className={styles.skeletonSpaceBetween}>
+                        <Skeleton width={120} height={14} />
+                        <Skeleton width={140} height={14} />
+                    </div>
+                </div>
+
+                {/* Main Split Grid Skeleton */}
+                <div className={styles.mainGrid}>
+                    <div className={styles.gaugeSidebar}>
+                        <div className={styles.skeletonGlassCard}>
+                            <div className={styles.skeletonSpaceBetween}>
+                                <Skeleton width={135} height={16} />
+                                <Skeleton
+                                    width={76}
+                                    height={24}
+                                    className={styles.skeletonPill}
+                                />
+                            </div>
+                            <div className={styles.skeletonCenter}>
+                                <Skeleton
+                                    width={180}
+                                    height={96}
+                                    className={styles.skeletonArc}
+                                />
+                                <Skeleton width={90} height={30} />
+                                <Skeleton width={120} height={14} />
+                            </div>
+                            <div className={styles.skeletonMiniGrid}>
+                                <div className={styles.skeletonSubCard}>
+                                    <Skeleton width="70%" height={12} />
+                                    <Skeleton width="50%" height={20} />
+                                    <Skeleton
+                                        width="80%"
+                                        height={20}
+                                        className={styles.skeletonPill}
+                                    />
+                                </div>
+                                <div className={styles.skeletonSubCard}>
+                                    <Skeleton width="70%" height={12} />
+                                    <Skeleton width="65%" height={20} />
+                                    <Skeleton
+                                        width="80%"
+                                        height={20}
+                                        className={styles.skeletonPill}
+                                    />
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className={styles.hintCard}>
+                            <Skeleton width="72%" height={16} />
+                            <Skeleton width="100%" height={13} />
+                            <Skeleton width="92%" height={13} />
+                            <Skeleton width="68%" height={13} />
+                        </div>
+                    </div>
+
+                    <div className={styles.skeletonQuestionCard}>
+                        <div className={styles.skeletonSpaceBetween}>
+                            <div className={styles.skeletonRow}>
+                                <Skeleton
+                                    width={92}
+                                    height={26}
+                                    className={styles.skeletonPill}
+                                />
+                                <Skeleton
+                                    width={136}
+                                    height={26}
+                                    className={styles.skeletonPill}
+                                />
+                            </div>
+                            <Skeleton width={210} height={18} />
+                        </div>
+
+                        <div className={styles.skeletonStack}>
+                            <Skeleton width={96} height={14} />
+                            <Skeleton width="96%" height={20} />
+                            <Skeleton width="78%" height={20} />
+                        </div>
+
+                        <div className={styles.skeletonOptions}>
+                            {[0, 1, 2, 3].map((idx) => (
+                                <div
+                                    key={idx}
+                                    className={styles.skeletonOptionRow}
+                                >
+                                    <Skeleton
+                                        width={34}
+                                        height={34}
+                                        className={styles.skeletonKey}
+                                    />
+                                    <Skeleton
+                                        width={`${62 + idx * 7}%`}
+                                        height={16}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+
+                        <div className={styles.skeletonFooter}>
+                            <Skeleton width={240} height={14} />
+                            <Skeleton
+                                width={196}
+                                height={42}
+                                className={styles.skeletonBtn}
+                            />
+                        </div>
+                    </div>
+                </div>
             </div>
         )
     }
@@ -280,7 +434,9 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                         type="button"
                     >
                         <LogOutIcon size={16} />
-                        Nộp bài sớm
+                        {session.items_administered === 0
+                            ? 'Hủy phiên thi'
+                            : 'Nộp bài sớm'}
                     </button>
                 </div>
             </div>
@@ -302,6 +458,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                         se={session.se_current}
                         estimatedBand={session.estimated_band}
                         showDetails={true}
+                        hasResponses={session.items_administered > 0}
                     />
 
                     <div className={styles.hintCard}>
@@ -473,12 +630,14 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                         onClick={(e) => e.stopPropagation()}
                     >
                         <h3 className={styles.modalTitle}>
-                            Xác nhận nộp bài sớm
+                            {session.items_administered === 0
+                                ? 'Xác nhận hủy phiên đánh giá'
+                                : 'Xác nhận nộp bài sớm'}
                         </h3>
                         <p className={styles.modalDesc}>
-                            Bạn có chắc chắn muốn kết thúc bài thi ngay bây giờ?
-                            Hệ thống sẽ tổng kết năng lực IELTS dựa trên các câu
-                            hỏi bạn đã hoàn thành.
+                            {session.items_administered === 0
+                                ? 'Bạn chưa trả lời câu hỏi nào. Nếu kết thúc ngay bây giờ, phiên đánh giá sẽ bị hủy và không ghi nhận điểm Band IELTS.'
+                                : 'Bạn có chắc chắn muốn kết thúc bài thi ngay bây giờ? Hệ thống sẽ tổng kết năng lực IELTS dựa trên các câu hỏi bạn đã hoàn thành.'}
                         </p>
                         <div className={styles.modalActions}>
                             <button
@@ -497,7 +656,9 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                             >
                                 {isFinishing
                                     ? 'Đang kết thúc...'
-                                    : 'Xác nhận nộp bài'}
+                                    : session.items_administered === 0
+                                      ? 'Xác nhận hủy phiên'
+                                      : 'Xác nhận nộp bài'}
                             </button>
                         </div>
                     </div>
