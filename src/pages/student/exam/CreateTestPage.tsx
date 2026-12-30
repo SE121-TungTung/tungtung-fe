@@ -1,7 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { testApi } from '@/lib/test'
-import { TestStatus, type TestCreatePayload } from '@/types/test.types'
+import {
+    TestStatus,
+    type SkillArea,
+    type TestCreatePayload,
+    type TestSectionPartCreatePayload,
+} from '@/types/test.types'
 import { useCreateTest } from '@/hooks/useCreateTest'
 import { useDialog } from '@/hooks/useDialog'
 import {
@@ -20,6 +25,8 @@ import {
 import ImportFromFileModal, {
     type ImportApplyPayload,
 } from './builder/ImportFromFileModal'
+import BankPickerDrawer from './builder/BankPickerDrawer'
+import { mergeBankPartsIntoSections } from './builder/contentBankMapper'
 import TestPreviewModal from './builder/TestPreviewModal'
 import TestBuilderForm from './builder/TestBuilderForm'
 import {
@@ -56,6 +63,7 @@ export default function CreateTestPage() {
         []
     )
     const [importModalOpen, setImportModalOpen] = useState(false)
+    const [bankPickerOpen, setBankPickerOpen] = useState(false)
     const [previewOpen, setPreviewOpen] = useState(false)
 
     const [basicInfo, setBasicInfo] =
@@ -205,6 +213,16 @@ export default function CreateTestPage() {
                 ai_grading_enabled: basicInfo.aiGradingEnabled,
                 start_time: basicInfo.startTime || undefined,
                 end_time: basicInfo.endTime || undefined,
+                difficulty_override: Boolean(basicInfo.difficultyOverride),
+                difficulty_level: basicInfo.difficultyOverride
+                    ? (basicInfo.difficultyLevel ?? undefined)
+                    : undefined,
+                target_band_min: basicInfo.difficultyOverride
+                    ? (basicInfo.targetBandMin ?? null)
+                    : null,
+                target_band_max: basicInfo.difficultyOverride
+                    ? (basicInfo.targetBandMax ?? null)
+                    : null,
                 status: status || TestStatus.DRAFT,
                 sections,
             }
@@ -283,6 +301,14 @@ export default function CreateTestPage() {
         setValidationIssues([])
     }
 
+    const handleInsertBankParts = (
+        skill: SkillArea,
+        parts: TestSectionPartCreatePayload[]
+    ) => {
+        setSections((prev) => mergeBankPartsIntoSections(prev, skill, parts))
+        setValidationIssues([])
+    }
+
     return (
         <>
             <TestBuilderForm
@@ -298,11 +324,18 @@ export default function CreateTestPage() {
                 onSubmitPublish={() => void handleSubmit(TestStatus.PUBLISHED)}
                 onSubmitDraft={() => void handleSubmit(TestStatus.DRAFT)}
                 onResetAll={() => void handleResetForm()}
+                onOpenBankPicker={() => setBankPickerOpen(true)}
                 onOpenImportModal={() => setImportModalOpen(true)}
                 onOpenPreview={() => setPreviewOpen(true)}
                 onCancel={() => navigate(-1)}
                 validationIssues={validationIssues}
                 onClearValidationIssues={() => setValidationIssues([])}
+            />
+
+            <BankPickerDrawer
+                isOpen={bankPickerOpen}
+                onClose={() => setBankPickerOpen(false)}
+                onInsertParts={handleInsertBankParts}
             />
 
             <ImportFromFileModal

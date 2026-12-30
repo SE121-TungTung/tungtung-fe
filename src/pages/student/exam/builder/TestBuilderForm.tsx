@@ -45,6 +45,7 @@ export interface TestBuilderFormProps {
     onSubmitDraft?: () => void
     onSubmitSave?: () => void
     onResetAll?: () => void
+    onOpenBankPicker?: () => void
     onOpenImportModal?: () => void
     onOpenPreview?: () => void
     onCancel: () => void
@@ -70,6 +71,7 @@ export default function TestBuilderForm({
     onSubmitDraft,
     onSubmitSave,
     onResetAll,
+    onOpenBankPicker,
     onOpenImportModal,
     onOpenPreview,
     onCancel,
@@ -340,6 +342,16 @@ export default function TestBuilderForm({
                     </div>
 
                     <div className={s.topBarActions}>
+                        {onOpenBankPicker && (
+                            <ButtonGhost
+                                size="sm"
+                                leftIcon={<IconPlus size={14} />}
+                                disabled={isBusy}
+                                onClick={onOpenBankPicker}
+                            >
+                                Chọn từ Kho đề
+                            </ButtonGhost>
+                        )}
                         {onOpenImportModal && (
                             <ButtonGhost
                                 size="sm"

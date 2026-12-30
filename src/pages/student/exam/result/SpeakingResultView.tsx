@@ -1,7 +1,9 @@
-import React, { useId, useMemo, useRef, useState } from 'react'
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { useDialog } from '@/hooks/useDialog'
+import { addToPronunciationWordList } from '@/lib/pronunciation'
 import { getQuestionTypeLabel } from '@/lib/test'
 import type {
     PronunciationWordDetail,
@@ -10,12 +12,14 @@ import type {
 import s from '../TestResultPage.module.css'
 import {
     extractRubricEntries,
+    extractWeakPronunciationWords,
     formatDuration,
     normalizePronunciationScore,
 } from './resultHelpers'
 import {
     ArrowLeftIcon,
     ArrowRightIcon,
+    BookOpenIcon,
     LockIcon,
     MessageSquareIcon,
     MicIcon,
@@ -40,25 +44,106 @@ export const SpeakingResultView: React.FC<SpeakingResultViewProps> = ({
     attemptTeacherFeedback,
     isGuestStudent,
 }) => {
+    const navigate = useNavigate()
     const { alert: showAlert } = useDialog()
     const [activeTab, setActiveTab] = useState<SpeakingTabKey>('pronunciation')
     const [wordFilter, setWordFilter] = useState<'all' | 'needs_work'>('all')
     const [selectedWord, setSelectedWord] =
         useState<PronunciationWordDetail | null>(null)
+    const [isSavingWordList, setIsSavingWordList] = useState(false)
+    const [wordListFeedback, setWordListFeedback] = useState<string | null>(
+        null
+    )
+    const [wordListError, setWordListError] = useState<string | null>(null)
     const tabRefs = useRef<Record<string, HTMLButtonElement | null>>({})
     const baseId = useId()
 
     const detail = skillDetails[activeIndex] ?? null
+    const activeQidRef = useRef<string | null>(detail?.questionId ?? null)
+
+    useEffect(() => {
+        activeQidRef.current = detail?.questionId ?? null
+        setSelectedWord(null)
+        setWordListFeedback(null)
+        setWordListError(null)
+    }, [activeIndex, detail?.questionId])
 
     const breakdown = useMemo(() => {
         const raw = detail?.responseData?.pronunciation_breakdown
         return Array.isArray(raw) ? raw : []
     }, [detail])
 
+    const weakWords = useMemo(
+        () =>
+            extractWeakPronunciationWords(detail ? [detail] : skillDetails, 8),
+        [detail, skillDetails]
+    )
+
     const filteredWords = useMemo(() => {
         if (wordFilter === 'all') return breakdown
         return breakdown.filter((w) => !w.is_correct)
     }, [breakdown, wordFilter])
+
+    const handlePracticeWord = (word: string) => {
+        const clean = word.trim()
+        if (!clean) return
+        const params = new URLSearchParams({
+            text: clean,
+            type: 'word',
+            source: 'speaking',
+        })
+        if (weakWords.length > 0) {
+            params.set('weakWords', weakWords.map((w) => w.word).join(','))
+        }
+        navigate(`/student/pronunciation?${params.toString()}`)
+    }
+
+    const handleSaveWeakWordsToList = async () => {
+        if (isSavingWordList || weakWords.length === 0) return
+        const targetQid = detail?.questionId ?? null
+        setIsSavingWordList(true)
+        setWordListFeedback(null)
+        setWordListError(null)
+        try {
+            const results = await Promise.allSettled(
+                weakWords.map((item) =>
+                    addToPronunciationWordList({
+                        target_text: item.word,
+                        target_type: 'word',
+                        ipa: item.phonemesExpected || null,
+                    })
+                )
+            )
+            if (activeQidRef.current !== targetQid) return
+            const saved = results.filter((r) => r.status === 'fulfilled').length
+            const failed = results.length - saved
+            if (saved > 0 && failed === 0) {
+                setWordListFeedback(
+                    `Đã lưu ${saved} từ cần khắc phục vào danh sách luyện phát âm.`
+                )
+            } else if (saved > 0 && failed > 0) {
+                setWordListFeedback(
+                    `Đã lưu ${saved}/${results.length} từ cần khắc phục vào danh sách luyện phát âm.`
+                )
+                setWordListError(
+                    `${failed} từ chưa thể lưu, vui lòng thử lại sau.`
+                )
+            } else {
+                const firstErr = results.find((r) => r.status === 'rejected')
+                const reason =
+                    firstErr && firstErr.status === 'rejected'
+                        ? firstErr.reason
+                        : null
+                setWordListError(
+                    reason instanceof Error
+                        ? reason.message
+                        : 'Không thể lưu danh sách từ cá nhân.'
+                )
+            }
+        } finally {
+            setIsSavingWordList(false)
+        }
+    }
 
     if (!detail) {
         return (
@@ -585,8 +670,161 @@ export const SpeakingResultView: React.FC<SpeakingResultViewProps> = ({
                                                     </code>
                                                 </div>
                                             </div>
+                                            {!isGuestStudent && (
+                                                <div
+                                                    className={
+                                                        s.ipaInspectorActions
+                                                    }
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            s.bridgeActionSecondary
+                                                        }
+                                                        onClick={() =>
+                                                            handlePracticeWord(
+                                                                selectedWord.word
+                                                            )
+                                                        }
+                                                    >
+                                                        <MicIcon size={14} />
+                                                        <span>
+                                                            Luyện từ này ở
+                                                            Pronunciation
+                                                        </span>
+                                                    </button>
+                                                </div>
+                                            )}
                                         </div>
                                     )}
+
+                                    {!isGuestStudent &&
+                                        weakWords.length > 0 && (
+                                            <div
+                                                className={s.bridgeCard}
+                                                data-testid="speaking-weak-words-card"
+                                            >
+                                                <div
+                                                    className={
+                                                        s.bridgeCardHeader
+                                                    }
+                                                >
+                                                    <div>
+                                                        <h4
+                                                            className={
+                                                                s.bridgeCardTitle
+                                                            }
+                                                        >
+                                                            Từ &amp; âm vị cần
+                                                            khắc phục
+                                                        </h4>
+                                                        <p
+                                                            className={
+                                                                s.bridgeCardSubtitle
+                                                            }
+                                                        >
+                                                            Các từ có điểm phát
+                                                            âm thấp trong bài
+                                                            nói này được đồng bộ
+                                                            sang trang Luyện
+                                                            phát âm.
+                                                        </p>
+                                                    </div>
+                                                </div>
+
+                                                <div
+                                                    className={
+                                                        s.bridgeWordChipRow
+                                                    }
+                                                >
+                                                    {weakWords.map((item) => (
+                                                        <button
+                                                            key={item.word}
+                                                            type="button"
+                                                            className={
+                                                                s.bridgeWeakChip
+                                                            }
+                                                            onClick={() =>
+                                                                handlePracticeWord(
+                                                                    item.word
+                                                                )
+                                                            }
+                                                        >
+                                                            <span>
+                                                                {item.word}
+                                                            </span>
+                                                            <span
+                                                                className={
+                                                                    s.pronMiniScore
+                                                                }
+                                                            >
+                                                                {
+                                                                    item.normalizedScore
+                                                                }
+                                                                %
+                                                            </span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+
+                                                <div
+                                                    className={
+                                                        s.bridgeCardActions
+                                                    }
+                                                >
+                                                    <ButtonPrimary
+                                                        onClick={() =>
+                                                            handlePracticeWord(
+                                                                weakWords[0]
+                                                                    .word
+                                                            )
+                                                        }
+                                                    >
+                                                        Luyện phát âm ngay
+                                                    </ButtonPrimary>
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            s.bridgeActionSecondary
+                                                        }
+                                                        disabled={
+                                                            isSavingWordList
+                                                        }
+                                                        onClick={() =>
+                                                            void handleSaveWeakWordsToList()
+                                                        }
+                                                    >
+                                                        <BookOpenIcon
+                                                            size={14}
+                                                        />
+                                                        <span>
+                                                            {isSavingWordList
+                                                                ? 'Đang lưu...'
+                                                                : 'Lưu danh sách từ cá nhân'}
+                                                        </span>
+                                                    </button>
+                                                </div>
+
+                                                {wordListFeedback && (
+                                                    <p
+                                                        className={
+                                                            s.bridgeSuccessNote
+                                                        }
+                                                    >
+                                                        {wordListFeedback}
+                                                    </p>
+                                                )}
+                                                {wordListError && (
+                                                    <p
+                                                        className={
+                                                            s.bridgeErrorNote
+                                                        }
+                                                    >
+                                                        {wordListError}
+                                                    </p>
+                                                )}
+                                            </div>
+                                        )}
                                 </>
                             )}
                         </div>

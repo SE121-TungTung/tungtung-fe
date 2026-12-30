@@ -252,6 +252,11 @@ export interface BackendPartResponse {
     image_url: string | null
     audio_url: string | null
     instructions: string | null
+    question_types?: string[]
+    question_count?: number
+    difficulty_level?: string | null
+    target_band_min?: number | null
+    target_band_max?: number | null
     question_groups: BackendQuestionGroupResponse[]
 }
 
@@ -310,6 +315,11 @@ export interface BackendTestResponse {
     status: string // TestStatus
     ai_grading_enabled: boolean
     class_id?: string | null
+    visibility?: string | null
+    difficulty_level?: string | null
+    difficulty_override?: boolean
+    target_band_min?: number | null
+    target_band_max?: number | null
     sections: BackendSectionResponse[]
 }
 
@@ -342,6 +352,8 @@ export interface BackendTestListResponse {
     description: string | null
     skill: string
     difficulty: string
+    target_band_min?: number | null
+    target_band_max?: number | null
     test_type: string | null
     duration_minutes: number
     total_questions: number
@@ -376,6 +388,8 @@ export interface BackendStudentTestListItem {
     description: string | null
     skill: SkillArea
     difficulty: DifficultyLevel
+    target_band_min?: number | null
+    target_band_max?: number | null
     test_type: string | null
     time_limit_minutes: number | null
     total_questions: number
@@ -733,6 +747,10 @@ export interface BackendPassageResponse {
     audio_url: string | null
     image_url: string | null
     duration_seconds: number | null
+    difficulty_level?: string | null
+    target_band_min?: number | null
+    target_band_max?: number | null
+    tags?: Record<string, unknown> | null
 }
 
 // ============================================
@@ -820,6 +838,11 @@ export interface TestSectionPart {
     imageUrl: string | null
     audioUrl: string | null
     instructions: string | null
+    questionTypes?: string[]
+    questionCount?: number
+    difficultyLevel?: DifficultyLevel | null
+    targetBandMin?: number | null
+    targetBandMax?: number | null
     questionGroups: QuestionGroup[]
 }
 
@@ -875,6 +898,11 @@ export interface Test {
     status: TestStatus
     aiGradingEnabled: boolean
     classId?: string | null
+    visibility?: string | null
+    difficultyLevel?: DifficultyLevel | null
+    difficultyOverride?: boolean
+    targetBandMin?: number | null
+    targetBandMax?: number | null
     sections: TestSection[]
 }
 
@@ -904,6 +932,8 @@ export interface TestListItem {
     description: string | null
     skill: SkillArea
     difficulty: DifficultyLevel
+    targetBandMin?: number | null
+    targetBandMax?: number | null
     testType: TestType | null
     durationMinutes: number
     totalQuestions: number
@@ -984,6 +1014,8 @@ export interface StudentTestListItem {
     status: TestStatus
     skill: SkillArea
     difficulty: DifficultyLevel
+    targetBandMin?: number | null
+    targetBandMax?: number | null
     durationMinutes: number
     createdAt: string
 }
@@ -1184,6 +1216,10 @@ export interface Passage {
     audioUrl: string | null
     imageUrl: string | null
     durationSeconds: number | null
+    difficultyLevel?: DifficultyLevel | null
+    targetBandMin?: number | null
+    targetBandMax?: number | null
+    tags?: Record<string, unknown> | null
 }
 
 /**
@@ -1254,6 +1290,7 @@ export interface SubmitAttemptRequest {
  */
 export interface QuestionCreatePayload {
     id?: string | null
+    reuse_bank_question?: boolean
     title: string
     question_text: string
     question_type: QuestionType
@@ -1323,9 +1360,29 @@ export interface TestCreatePayload {
     exam_type_id?: string | null
     structure_id?: string | null
 
+    difficulty_level?: DifficultyLevel | null
+    difficulty_override?: boolean
+    target_band_min?: number | null
+    target_band_max?: number | null
+
     status?: TestStatus
 
     sections: TestSectionCreatePayload[]
+}
+
+export interface TestDifficultyUpdatePayload {
+    difficulty_level: DifficultyLevel
+    target_band_min?: number | null
+    target_band_max?: number | null
+    difficulty_override: boolean
+}
+
+export interface TestDifficultyUpdateResponse {
+    id: string
+    difficulty_level: DifficultyLevel | null
+    difficulty_override: boolean
+    target_band_min: number | null
+    target_band_max: number | null
 }
 
 // ============================================
@@ -1351,6 +1408,7 @@ export interface ListTestsParams {
     class_id?: string
     status?: TestStatus
     skill?: SkillArea
+    difficulty?: DifficultyLevel
     search?: string
     test_type?: string
     kind?: 'class' | 'practice'
@@ -1367,6 +1425,7 @@ export interface ListStudentTestsParams {
     limit?: number
     class_id?: string
     skill?: SkillArea
+    difficulty?: DifficultyLevel
 }
 
 export interface PassageCreatePayload {

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import TextType from '@/components/common/text/TextType'
 import Card from '@/components/common/card/Card'
@@ -54,6 +54,8 @@ import {
     type PracticeSetItem,
     type PracticeSetPayload,
 } from '@/lib/pronunciation'
+import { contentBankApi } from '@/lib/contentBank'
+import { SkillArea } from '@/types/test.types'
 import type {
     TargetType,
     PronunciationPracticeResponse,
@@ -233,26 +235,120 @@ export default function PronunciationPracticePage() {
         handleSelectTarget(customInput.trim(), targetType)
     }
 
-    // Deep link từ Flashcard / nơi khác: /student/pronunciation?text=...&type=word
+    // Deep link từ Flashcard / Speaking / nơi khác: /student/pronunciation?text=...&type=word&weakWords=...
+    const navigate = useNavigate()
     const [searchParams, setSearchParams] = useSearchParams()
     const queryClient = useQueryClient()
+    const [weakWordsFromSpeaking, setWeakWordsFromSpeaking] = useState<
+        string[]
+    >([])
+    const [isGeneratingSpeakingBridge, setIsGeneratingSpeakingBridge] =
+        useState(false)
+    const [speakingBridgeError, setSpeakingBridgeError] = useState<
+        string | null
+    >(null)
+
     useEffect(() => {
         const text = searchParams.get('text')?.trim()
-        if (!text) return
-        const rawType = searchParams.get('type')
-        const type: TargetType | undefined =
-            rawType === 'word'
-                ? 'word'
-                : rawType === 'phrase' || rawType === 'sentence'
-                  ? 'sentence'
-                  : undefined
-        handleSelectTarget(text.slice(0, 500), type)
-        setPracticeMode('self-guide')
-        setActiveSidebarTab('mylist')
+        const rawWeakWords = searchParams.get('weakWords')?.trim()
+        if (!text && !rawWeakWords) return
+
+        if (rawWeakWords) {
+            const parsed = Array.from(
+                new Set(
+                    rawWeakWords
+                        .split(',')
+                        .map((w) => w.trim().slice(0, 60))
+                        .filter(Boolean)
+                )
+            ).slice(0, 12)
+            setWeakWordsFromSpeaking(parsed)
+            setPracticeMode('self-guide')
+        }
+
+        if (text) {
+            const rawType = searchParams.get('type')
+            const type: TargetType | undefined =
+                rawType === 'word'
+                    ? 'word'
+                    : rawType === 'phrase' || rawType === 'sentence'
+                      ? 'sentence'
+                      : undefined
+            handleSelectTarget(text.slice(0, 500), type)
+            setPracticeMode('self-guide')
+            setActiveSidebarTab('mylist')
+        }
         // Dọn query để F5 / quay lại không reset bài đang luyện
         setSearchParams({}, { replace: true })
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [searchParams])
+
+    const handleStartSpeakingByTopic = async () => {
+        if (isGeneratingSpeakingBridge) return
+        setIsGeneratingSpeakingBridge(true)
+        setSpeakingBridgeError(null)
+        try {
+            let res
+            try {
+                res = await contentBankApi.generatePractice({
+                    skill: SkillArea.SPEAKING,
+                    mode: 'part_1_2',
+                    topics: [selectedDrillTopic],
+                    focus_weak_phonemes: true,
+                    unseen_only: true,
+                })
+            } catch (firstErr) {
+                const status =
+                    typeof firstErr === 'object' &&
+                    firstErr !== null &&
+                    'status' in firstErr
+                        ? (firstErr as { status?: number }).status
+                        : undefined
+                if (status === 400 || status === 404) {
+                    res = await contentBankApi.generatePractice({
+                        skill: SkillArea.SPEAKING,
+                        mode: 'part_1_2',
+                        focus_weak_phonemes: true,
+                        unseen_only: true,
+                    })
+                } else {
+                    throw firstErr
+                }
+            }
+            navigate(res.redirect_url)
+        } catch (err) {
+            setSpeakingBridgeError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tạo bài luyện Speaking lúc này.'
+            )
+        } finally {
+            setIsGeneratingSpeakingBridge(false)
+        }
+    }
+
+    const handleStartSpeakingWeakPhonemes = async () => {
+        if (isGeneratingSpeakingBridge) return
+        setIsGeneratingSpeakingBridge(true)
+        setSpeakingBridgeError(null)
+        try {
+            const res = await contentBankApi.generatePractice({
+                skill: SkillArea.SPEAKING,
+                mode: 'only_part_1',
+                focus_weak_phonemes: true,
+                unseen_only: true,
+            })
+            navigate(res.redirect_url)
+        } catch (err) {
+            setSpeakingBridgeError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tạo bài luyện Speaking tập trung âm vị yếu.'
+            )
+        } finally {
+            setIsGeneratingSpeakingBridge(false)
+        }
+    }
 
     // Nhận blob ghi âm từ MicRecorder và gửi lên API Backend kèm giọng accent
     const handleRecordingComplete = async (blob: Blob) => {
@@ -447,6 +543,7 @@ export default function PronunciationPracticePage() {
 
     useEffect(() => {
         setAiError(null)
+        setSpeakingBridgeError(null)
     }, [
         activeSidebarTab,
         selectedRoadmapLevel,
@@ -1216,6 +1313,32 @@ export default function PronunciationPracticePage() {
                                             </div>
                                         )}
                                     </div>
+
+                                    <div className={s.speakingBridgeBox}>
+                                        <button
+                                            type="button"
+                                            className={s.btnSpeakingBridge}
+                                            data-testid="pronunciation-phonemes-speaking-cta"
+                                            disabled={
+                                                isGeneratingSpeakingBridge
+                                            }
+                                            onClick={() =>
+                                                void handleStartSpeakingWeakPhonemes()
+                                            }
+                                        >
+                                            <span>
+                                                {isGeneratingSpeakingBridge
+                                                    ? 'Đang tạo đề Speaking...'
+                                                    : 'Luyện Speaking tập trung âm vị yếu'}
+                                            </span>
+                                            <ArrowRightIcon size={14} />
+                                        </button>
+                                        {speakingBridgeError && (
+                                            <p className={s.speakingBridgeErr}>
+                                                {speakingBridgeError}
+                                            </p>
+                                        )}
+                                    </div>
                                 </div>
                             )}
 
@@ -1666,6 +1789,32 @@ export default function PronunciationPracticePage() {
                                             </div>
                                         )}
                                     </div>
+
+                                    <div className={s.speakingBridgeBox}>
+                                        <button
+                                            type="button"
+                                            className={s.btnSpeakingBridge}
+                                            data-testid="pronunciation-drill-speaking-cta"
+                                            disabled={
+                                                isGeneratingSpeakingBridge
+                                            }
+                                            onClick={() =>
+                                                void handleStartSpeakingByTopic()
+                                            }
+                                        >
+                                            <span>
+                                                {isGeneratingSpeakingBridge
+                                                    ? 'Đang tạo đề Speaking...'
+                                                    : 'Áp dụng vào Speaking cùng chủ đề'}
+                                            </span>
+                                            <ArrowRightIcon size={14} />
+                                        </button>
+                                        {speakingBridgeError && (
+                                            <p className={s.speakingBridgeErr}>
+                                                {speakingBridgeError}
+                                            </p>
+                                        )}
+                                    </div>
                                 </div>
                             )}
                         </div>
@@ -1673,6 +1822,48 @@ export default function PronunciationPracticePage() {
 
                     {/* Khu vực trung tâm: Bảng thực hành & Chấm điểm */}
                     <main className={s.practiceArea}>
+                        {weakWordsFromSpeaking.length > 0 && (
+                            <div
+                                className={s.weakWordsBanner}
+                                data-testid="speaking-weak-words-banner"
+                            >
+                                <div className={s.weakWordsBannerTop}>
+                                    <span className={s.weakWordsBannerTitle}>
+                                        Từ cần khắc phục từ bài Speaking
+                                    </span>
+                                    <button
+                                        type="button"
+                                        className={s.weakWordsDismissBtn}
+                                        aria-label="Đóng gợi ý từ bài Speaking"
+                                        onClick={() =>
+                                            setWeakWordsFromSpeaking([])
+                                        }
+                                    >
+                                        Đóng
+                                    </button>
+                                </div>
+                                <div className={s.weakWordsChipRow}>
+                                    {weakWordsFromSpeaking.map((word) => (
+                                        <button
+                                            key={word}
+                                            type="button"
+                                            className={`${s.weakWordPill} ${
+                                                targetText.toLowerCase() ===
+                                                word.toLowerCase()
+                                                    ? s.weakWordPillActive
+                                                    : ''
+                                            }`}
+                                            onClick={() =>
+                                                handleSelectTarget(word, 'word')
+                                            }
+                                        >
+                                            {word}
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
+
                         {/* Thẻ hiển thị mục tiêu luyện tập */}
                         <div className={s.targetCard}>
                             <div className={s.targetHeaderRow}>

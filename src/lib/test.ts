@@ -47,6 +47,8 @@ import {
     // Request types
     type SubmitAttemptRequest,
     type TestCreatePayload,
+    type TestDifficultyUpdatePayload,
+    type TestDifficultyUpdateResponse,
     type ListTestsParams,
     type ListStudentTestsParams,
     type TestManageOverview,
@@ -273,6 +275,16 @@ function mapPart(dto: BackendPartResponse): TestSectionPart {
         imageUrl: dto.image_url,
         audioUrl: dto.audio_url,
         instructions: dto.instructions,
+        questionTypes: Array.isArray(dto.question_types)
+            ? dto.question_types
+            : undefined,
+        questionCount:
+            typeof dto.question_count === 'number'
+                ? dto.question_count
+                : undefined,
+        difficultyLevel: parseEnum(DifficultyLevel, dto.difficulty_level),
+        targetBandMin: dto.target_band_min ?? null,
+        targetBandMax: dto.target_band_max ?? null,
         questionGroups: dto.question_groups.map(mapQuestionGroup),
     }
 }
@@ -285,6 +297,10 @@ function mapPassage(dto: BackendPassageResponse): Passage {
         audioUrl: dto.audio_url,
         imageUrl: dto.image_url,
         durationSeconds: dto.duration_seconds,
+        difficultyLevel: parseEnum(DifficultyLevel, dto.difficulty_level),
+        targetBandMin: dto.target_band_min ?? null,
+        targetBandMax: dto.target_band_max ?? null,
+        tags: dto.tags ?? null,
     }
 }
 
@@ -304,6 +320,16 @@ function mapPartTeacher(
         imageUrl: dto.image_url,
         audioUrl: dto.audio_url,
         instructions: dto.instructions,
+        questionTypes: Array.isArray(dto.question_types)
+            ? dto.question_types
+            : undefined,
+        questionCount:
+            typeof dto.question_count === 'number'
+                ? dto.question_count
+                : undefined,
+        difficultyLevel: parseEnum(DifficultyLevel, dto.difficulty_level),
+        targetBandMin: dto.target_band_min ?? null,
+        targetBandMax: dto.target_band_max ?? null,
         structurePartId: dto.structure_part_id,
         questionGroups: dto.question_groups.map(mapQuestionGroupTeacher),
     }
@@ -363,6 +389,11 @@ function mapTest(dto: BackendTestResponse): Test {
         status: parseEnum(TestStatus, dto.status) || TestStatus.DRAFT,
         aiGradingEnabled: dto.ai_grading_enabled,
         classId: dto.class_id ?? null,
+        visibility: dto.visibility ?? null,
+        difficultyLevel: parseEnum(DifficultyLevel, dto.difficulty_level),
+        difficultyOverride: Boolean(dto.difficulty_override),
+        targetBandMin: dto.target_band_min ?? null,
+        targetBandMax: dto.target_band_max ?? null,
         sections: dto.sections.map(mapSection),
     }
 }
@@ -387,6 +418,11 @@ function mapTestTeacher(dto: BackendTestTeacherResponse): TestTeacher {
         endTime: dto.end_time,
         status: parseEnum(TestStatus, dto.status) || TestStatus.DRAFT,
         aiGradingEnabled: dto.ai_grading_enabled,
+        visibility: dto.visibility ?? null,
+        difficultyLevel: parseEnum(DifficultyLevel, dto.difficulty_level),
+        difficultyOverride: Boolean(dto.difficulty_override),
+        targetBandMin: dto.target_band_min ?? null,
+        targetBandMax: dto.target_band_max ?? null,
         // ✅ Teacher-specific fields
         classId: dto.class_id,
         courseId: dto.course_id,
@@ -414,6 +450,8 @@ function mapTestListItem(dto: BackendTestListResponse): TestListItem {
         difficulty:
             parseEnum(DifficultyLevel, dto.difficulty) ||
             DifficultyLevel.MEDIUM,
+        targetBandMin: dto.target_band_min ?? null,
+        targetBandMax: dto.target_band_max ?? null,
         testType: parseEnum(TestType, dto.test_type),
         durationMinutes: dto.duration_minutes,
         totalQuestions: dto.total_questions,
@@ -468,6 +506,8 @@ function mapStudentTestListItem(
         status: parseEnum(TestStatus, dto.status) || TestStatus.DRAFT,
         skill: dto.skill,
         difficulty: dto.difficulty,
+        targetBandMin: dto.target_band_min ?? null,
+        targetBandMax: dto.target_band_max ?? null,
         durationMinutes:
             (dto as any).duration_minutes ?? dto.time_limit_minutes ?? 0,
         createdAt: (dto as any).created_at ?? '',
@@ -999,6 +1039,8 @@ export const testApi = {
             if (params?.class_id) query.append('class_id', params.class_id)
             if (params?.status) query.append('status', params.status)
             if (params?.skill) query.append('skill', params.skill)
+            if (params?.difficulty)
+                query.append('difficulty', params.difficulty)
             if (params?.search) query.append('search', params.search)
             if (params?.test_type) query.append('test_type', params.test_type)
             if (params?.kind) query.append('kind', params.kind)
@@ -1057,6 +1099,8 @@ export const testApi = {
                 query.append('limit', String(params.limit))
             if (params?.class_id) query.append('class_id', params.class_id)
             if (params?.skill) query.append('skill', params.skill)
+            if (params?.difficulty)
+                query.append('difficulty', params.difficulty)
 
             const queryString = query.toString()
             const url = queryString
@@ -1111,6 +1155,8 @@ export const testApi = {
             if (params?.limit !== undefined)
                 query.append('limit', String(params.limit))
             if (params?.skill) query.append('skill', params.skill)
+            if (params?.difficulty)
+                query.append('difficulty', params.difficulty)
 
             const queryString = query.toString()
             const url = queryString
@@ -1883,6 +1929,19 @@ export const testApi = {
         )
     },
 
+    updateTestDifficulty: async (
+        testId: string,
+        payload: TestDifficultyUpdatePayload
+    ): Promise<TestDifficultyUpdateResponse> => {
+        return api<TestDifficultyUpdateResponse>(
+            `${BASE_URL}/${testId}/difficulty`,
+            {
+                method: 'PATCH',
+                body: JSON.stringify(payload),
+            }
+        )
+    },
+
     getAttemptGradingStatus: async (
         attemptId: string
     ): Promise<AttemptGradingStatusResponse> => {
@@ -1947,8 +2006,8 @@ export {
  * Remove temporary IDs from create payload before sending to backend
  * Backend will generate proper UUIDs
  */
-const UUID_V4_LIKE_RE =
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const UUID_LIKE_RE =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 /**
  * Remove temporary client IDs from payload while keeping genuine UUIDs (so PATCH updates existing QuestionBank rows in-place).
@@ -1960,14 +2019,14 @@ function cleanCreatePayload(payload: TestCreatePayload): TestCreatePayload {
             const { id: sectionId, ...sectionRest } = section
             return {
                 ...sectionRest,
-                ...(sectionId && UUID_V4_LIKE_RE.test(sectionId)
+                ...(sectionId && UUID_LIKE_RE.test(sectionId)
                     ? { id: sectionId }
                     : {}),
                 parts: section.parts.map((part) => {
                     const { id: partId, ...partRest } = part
                     return {
                         ...partRest,
-                        ...(partId && UUID_V4_LIKE_RE.test(partId)
+                        ...(partId && UUID_LIKE_RE.test(partId)
                             ? { id: partId }
                             : {}),
                         question_groups: part.question_groups.map((group) => {
@@ -1986,7 +2045,7 @@ function cleanCreatePayload(payload: TestCreatePayload): TestCreatePayload {
 
                             return {
                                 ...groupRest,
-                                ...(groupId && UUID_V4_LIKE_RE.test(groupId)
+                                ...(groupId && UUID_LIKE_RE.test(groupId)
                                     ? { id: groupId }
                                     : {}),
                                 questions: group.questions.map(
@@ -2028,7 +2087,8 @@ function cleanCreatePayload(payload: TestCreatePayload): TestCreatePayload {
                                                 ? { extra_metadata: nextMeta }
                                                 : {}),
                                             ...(questionId &&
-                                            UUID_V4_LIKE_RE.test(questionId)
+                                            (question.reuse_bank_question ||
+                                                UUID_LIKE_RE.test(questionId))
                                                 ? { id: questionId }
                                                 : {}),
                                         }

@@ -113,7 +113,9 @@ export default function ExamCard({
     const accent = resolveSkillAccent('skill' in exam ? exam.skill : null)
     const skillLabel = getSkillPillLabel('skill' in exam ? exam.skill : null)
     const difficultyMeta = getDifficultyBadgeMeta(
-        'difficulty' in exam ? exam.difficulty : null
+        'difficulty' in exam ? exam.difficulty : null,
+        exam.targetBandMin,
+        exam.targetBandMax
     )
     const testTypeLabel = getTestTypeBadgeLabel(
         'testType' in exam ? exam.testType : null
@@ -175,7 +177,7 @@ export default function ExamCard({
                         <span className={s.testTypePill}>{testTypeLabel}</span>
                     )}
                     <span className={`${s.difficultyPill} ${difficultyClass}`}>
-                        {difficultyMeta.label}
+                        {difficultyMeta.fullLabel}
                     </span>
                 </div>
             </header>

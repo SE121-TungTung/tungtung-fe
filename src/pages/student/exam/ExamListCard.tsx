@@ -213,7 +213,9 @@ export default function ExamListCard({
                         'skill' in exam ? exam.skill : null
                     )
                     const difficultyMeta = getDifficultyBadgeMeta(
-                        'difficulty' in exam ? exam.difficulty : null
+                        'difficulty' in exam ? exam.difficulty : null,
+                        exam.targetBandMin,
+                        exam.targetBandMax
                     )
                     const testTypeLabel = getTestTypeBadgeLabel(
                         'testType' in exam ? exam.testType : null
@@ -277,7 +279,7 @@ export default function ExamListCard({
                                         <span
                                             className={`${s.difficultyPill} ${difficultyClass}`}
                                         >
-                                            {difficultyMeta.label}
+                                            {difficultyMeta.fullLabel}
                                         </span>
 
                                         {isStudentView &&

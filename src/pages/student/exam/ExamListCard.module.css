@@ -290,6 +290,12 @@
     border: 1px solid rgba(214, 40, 57, 0.22);
 }
 
+.tone_expert {
+    color: var(--primitive-rose-500);
+    background: rgba(186, 50, 79, 0.16);
+    border: 1px solid rgba(186, 50, 79, 0.34);
+}
+
 .tone_neutral {
     color: var(--color-text-secondary);
     background: var(--glass-subcard-bg);
@@ -312,6 +318,12 @@
     color: var(--primitive-crimson-700);
     background: rgba(214, 40, 57, 0.22);
     border-color: rgba(231, 126, 136, 0.3);
+}
+
+:global([data-theme='dark']) .tone_expert {
+    color: var(--primitive-rose-600);
+    background: rgba(186, 50, 79, 0.28);
+    border-color: rgba(209, 81, 109, 0.42);
 }
 
 :global([data-theme='monochrome']) .difficultyPill {

@@ -17,14 +17,36 @@ export type ExamUserRole =
     | 'center_admin'
     | 'system_admin'
 
-export type DifficultyTone = 'easy' | 'medium' | 'hard' | 'neutral'
+export type DifficultyTone = 'easy' | 'medium' | 'hard' | 'expert' | 'neutral'
 
 export type AttemptStateTone =
     'inProgress' | 'graded' | 'submitted' | 'exhausted' | 'fresh'
 
 export interface DifficultyBadgeMeta {
     label: string
+    bandRange: string | null
+    fullLabel: string
     tone: DifficultyTone
+}
+
+export function formatTargetBandRange(
+    min?: number | null,
+    max?: number | null
+): string | null {
+    const hasMin = typeof min === 'number' && Number.isFinite(min)
+    const hasMax = typeof max === 'number' && Number.isFinite(max)
+    if (!hasMin && !hasMax) return null
+
+    const fmt = (val: number) =>
+        Number.isInteger(val) ? val.toFixed(1) : val.toFixed(1)
+
+    if (hasMin && hasMax) {
+        if (min >= 7.5 && max >= 8.5) return `${fmt(min)}+`
+        if (Math.abs(min - max) < 0.01) return fmt(min)
+        return `${fmt(min)}–${fmt(max)}`
+    }
+    if (hasMin) return `${fmt(min)}+`
+    return `≤${fmt(max as number)}`
 }
 
 export interface StudentExamState {
@@ -61,20 +83,42 @@ export function getSkillPillLabel(skill?: SkillArea | string | null): string {
 }
 
 export function getDifficultyBadgeMeta(
-    difficulty?: DifficultyLevel | string | null
+    difficulty?: DifficultyLevel | string | null,
+    targetBandMin?: number | null,
+    targetBandMax?: number | null
 ): DifficultyBadgeMeta {
+    const bandRange = formatTargetBandRange(targetBandMin, targetBandMax)
+    let label = 'Chuẩn IELTS'
+    let tone: DifficultyTone = 'neutral'
+
     switch (difficulty) {
         case DifficultyLevel.VERY_EASY:
         case DifficultyLevel.EASY:
-            return { label: 'Cơ bản', tone: 'easy' }
+            label = 'Cơ bản'
+            tone = 'easy'
+            break
         case DifficultyLevel.MEDIUM:
-            return { label: 'Trung bình', tone: 'medium' }
+            label = 'Trung bình'
+            tone = 'medium'
+            break
         case DifficultyLevel.HARD:
-            return { label: 'Nâng cao', tone: 'hard' }
+            label = 'Nâng cao'
+            tone = 'hard'
+            break
         case DifficultyLevel.VERY_HARD:
-            return { label: 'Chuyên sâu', tone: 'hard' }
+            label = 'Chuyên sâu'
+            tone = 'expert'
+            break
         default:
-            return { label: 'Chuẩn IELTS', tone: 'neutral' }
+            label = 'Chuẩn IELTS'
+            tone = 'neutral'
+    }
+
+    return {
+        label,
+        bandRange,
+        fullLabel: bandRange ? `${label} · ${bandRange}` : label,
+        tone,
     }
 }
 

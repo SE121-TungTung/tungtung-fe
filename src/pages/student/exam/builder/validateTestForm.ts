@@ -46,9 +46,9 @@ function hasAnyVisual(
 ): boolean {
     return Boolean(
         part.passage?.image_url?.trim() ||
-            part.image_url?.trim() ||
-            group.image_url?.trim() ||
-            question.image_url?.trim()
+        part.image_url?.trim() ||
+        group.image_url?.trim() ||
+        question.image_url?.trim()
     )
 }
 
@@ -220,6 +220,7 @@ export function collectTestValidationIssues(
             // Reading requires passage text; Listening transcript & Speaking cues are optional
             if (
                 section.skill_area === SkillArea.READING &&
+                !part.passage_id &&
                 !part.passage?.text_content?.trim()
             ) {
                 issues.push({
@@ -233,6 +234,7 @@ export function collectTestValidationIssues(
 
             if (
                 section.skill_area === SkillArea.LISTENING &&
+                !part.passage_id &&
                 !part.passage?.audio_url?.trim() &&
                 !part.audio_url?.trim()
             ) {

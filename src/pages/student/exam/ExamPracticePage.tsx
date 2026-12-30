@@ -1,34 +1,54 @@
 import { useState, useMemo, useCallback, useEffect } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import s from './ExamPracticePage.module.css'
 
 import TextType from '@/components/common/text/TextType'
-import SegmentedControl, {
-    type SegItem,
-} from '@/components/common/menu/SegmentedControl'
 import SkillCard from '@/components/common/card/SkillCard'
 import type { SkillAccent } from '@/components/common/card/SkillIllustrations'
 import ExamSectionHeader from '@/components/feature/exams/ExamSectionHeader'
 import Pagination from '@/components/common/menu/Pagination'
 import ExamListCard from './ExamListCard'
+import ExamGrid from '@/components/feature/exams/ExamGrid'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
+import { Modal } from '@/components/core/Modal'
+import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
+
+import ExamFilterBar, {
+    type ExamFilterState,
+    type FullTestSort,
+    type HubMode,
+} from '@/components/feature/exams/bank/ExamFilterBar'
+import SectionBundleCard from '@/components/feature/exams/bank/SectionBundleCard'
+import WritingBankCard from '@/components/feature/exams/bank/WritingBankCard'
+import {
+    SpeakingCueCardsGrid,
+    SpeakingTopicsGrid,
+} from '@/components/feature/exams/bank/SpeakingBankGrid'
+import CustomPracticeModal from '@/components/feature/exams/bank/CustomPracticeModal'
 
 import { useSession } from '@/stores/session.store'
 import { useUIStore } from '@/stores/ui.store'
-
-import { testApi } from '@/lib/test'
-import type { StudentTestListItem, TestListItem } from '@/types/test.types'
-import { SkillArea } from '@/types/test.types'
-import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
-import ExamGrid from '@/components/feature/exams/ExamGrid'
-import ButtonGhost from '@/components/common/button/ButtonGhost'
-import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useDialog } from '@/hooks/useDialog'
-import { Modal } from '@/components/core/Modal'
-import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
+import { testApi } from '@/lib/test'
+import { contentBankApi } from '@/lib/contentBank'
 import {
     fetchActiveStudentExamSessions,
     resumeExamSession,
     type ActiveExamSession,
 } from '@/lib/activeExamSession'
+import type { StudentTestListItem, TestListItem } from '@/types/test.types'
+import { DifficultyLevel, QuestionType, SkillArea } from '@/types/test.types'
+import type {
+    BankFacetsResponse,
+    PracticeGenerateRequest,
+    PracticeGenerateResponse,
+    SectionBundleBankItem,
+    SpeakingCueCardBankItem,
+    SpeakingPracticeMode,
+    SpeakingTopicBankItem,
+    WritingBankItem,
+} from '@/types/contentBank.types'
 
 type ExamItem = TestListItem | StudentTestListItem
 
@@ -46,107 +66,6 @@ interface SkillCardMeta {
     value: SkillArea
     accent: SkillAccent
 }
-
-const contentModeItems: SegItem[] = [
-    {
-        label: (
-            <>
-                <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                >
-                    <circle cx="12" cy="12" r="10" />
-                    <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
-                </svg>
-                <span>Theo Kỹ năng</span>
-            </>
-        ),
-        value: 'skill',
-    },
-    {
-        label: (
-            <>
-                <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                >
-                    <polygon points="12 2 2 7 12 12 22 7 12 2" />
-                    <polyline points="2 17 12 22 22 17" />
-                    <polyline points="2 12 12 17 22 12" />
-                </svg>
-                <span>Tất cả bài thi</span>
-            </>
-        ),
-        value: 'all',
-    },
-]
-
-const displayModeItems: SegItem[] = [
-    {
-        label: (
-            <>
-                <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                >
-                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                </svg>
-                <span>Lưới</span>
-            </>
-        ),
-        value: 'grid',
-    },
-    {
-        label: (
-            <>
-                <svg
-                    width="14"
-                    height="14"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                >
-                    <line x1="8" y1="6" x2="21" y2="6" />
-                    <line x1="8" y1="12" x2="21" y2="12" />
-                    <line x1="8" y1="18" x2="21" y2="18" />
-                    <line x1="3" y1="6" x2="3.01" y2="6" />
-                    <line x1="3" y1="12" x2="3.01" y2="12" />
-                    <line x1="3" y1="18" x2="3.01" y2="18" />
-                </svg>
-                <span>Danh sách</span>
-            </>
-        ),
-        value: 'list',
-    },
-]
 
 const SKILLS: SkillCardMeta[] = [
     {
@@ -182,6 +101,103 @@ const SKILLS: SkillCardMeta[] = [
     },
 ]
 
+const VALID_SKILLS = new Set<string>([
+    SkillArea.LISTENING,
+    SkillArea.READING,
+    SkillArea.WRITING,
+    SkillArea.SPEAKING,
+])
+
+const VALID_DIFFICULTIES = new Set<string>([
+    DifficultyLevel.VERY_EASY,
+    DifficultyLevel.EASY,
+    DifficultyLevel.MEDIUM,
+    DifficultyLevel.HARD,
+    DifficultyLevel.VERY_HARD,
+])
+
+const DIFFICULTY_RANK: Record<string, number> = {
+    [DifficultyLevel.VERY_EASY]: 1,
+    [DifficultyLevel.EASY]: 2,
+    [DifficultyLevel.MEDIUM]: 3,
+    [DifficultyLevel.HARD]: 4,
+    [DifficultyLevel.VERY_HARD]: 5,
+}
+
+const PAGE_SIZE_FULL = 6
+const PAGE_SIZE_BANK = 12
+
+function parseInitialFilterState(sp: URLSearchParams): ExamFilterState {
+    const rawMode = sp.get('mode')
+    const mode: HubMode = rawMode === 'section' ? 'section' : 'full'
+    const rawSkill = sp.get('skill')?.toLowerCase() ?? ''
+    const skill = VALID_SKILLS.has(rawSkill)
+        ? (rawSkill as SkillArea)
+        : mode === 'section'
+          ? SkillArea.READING
+          : null
+    const rawPart = Number.parseInt(sp.get('part') ?? '', 10)
+    const part =
+        Number.isFinite(rawPart) && rawPart >= 1 && rawPart <= 4
+            ? rawPart
+            : mode === 'section' && skill === SkillArea.SPEAKING
+              ? 1
+              : null
+    const rawDiff = sp.get('difficulty')?.toLowerCase() ?? ''
+    const difficulty = VALID_DIFFICULTIES.has(rawDiff)
+        ? (rawDiff as DifficultyLevel)
+        : null
+    const rawQt = sp.get('qtype') ?? ''
+    const questionTypes = rawQt
+        .split(',')
+        .map((x) => x.trim())
+        .filter(Boolean)
+    const rawStatus = sp.get('status')
+    const status =
+        rawStatus === 'unseen' || rawStatus === 'attempted' ? rawStatus : 'all'
+    const rawSort = sp.get('sort')
+    const sort: FullTestSort =
+        rawSort === 'difficulty_asc' || rawSort === 'difficulty_desc'
+            ? rawSort
+            : 'newest'
+
+    return {
+        mode,
+        skill,
+        part,
+        difficulty,
+        search: sp.get('q') ?? '',
+        questionTypes,
+        source: sp.get('source') || null,
+        status,
+        chartType: sp.get('chart_type') || null,
+        essayType: sp.get('essay_type') || null,
+        category: sp.get('category') || null,
+        hasSampleEssay: sp.get('sample') === '1',
+        sort,
+    }
+}
+
+function buildSearchParams(state: ExamFilterState): URLSearchParams {
+    const sp = new URLSearchParams()
+    if (state.mode === 'section') sp.set('mode', 'section')
+    if (state.skill) sp.set('skill', state.skill)
+    if (state.part !== null) sp.set('part', String(state.part))
+    if (state.difficulty) sp.set('difficulty', state.difficulty)
+    if (state.search.trim()) sp.set('q', state.search.trim())
+    if (state.questionTypes.length > 0) {
+        sp.set('qtype', state.questionTypes.join(','))
+    }
+    if (state.source) sp.set('source', state.source)
+    if (state.status !== 'all') sp.set('status', state.status)
+    if (state.chartType) sp.set('chart_type', state.chartType)
+    if (state.essayType) sp.set('essay_type', state.essayType)
+    if (state.category) sp.set('category', state.category)
+    if (state.hasSampleEssay) sp.set('sample', '1')
+    if (state.sort !== 'newest') sp.set('sort', state.sort)
+    return sp
+}
+
 function extractExamArray(raw: unknown): ExamItem[] {
     if (Array.isArray(raw)) {
         return raw as ExamItem[]
@@ -204,6 +220,8 @@ export default function ExamPracticePage() {
     const userRole = sessionState?.user?.role || 'student'
     const theme = useUIStore((state) => state.theme)
     const uiMode = theme === 'dark' ? 'dark' : 'light'
+    const isAuthenticated = Boolean(sessionState?.user)
+    const isStudentRole = userRole === 'student' || userRole === 'guest_student'
     const examUserRole: 'student' | 'teacher' | 'admin' =
         userRole === 'teacher' || userRole === 'ta'
             ? 'teacher'
@@ -214,32 +232,39 @@ export default function ExamPracticePage() {
               : 'student'
 
     const navigate = useNavigate()
-    const [searchParams] = useSearchParams()
+    const [searchParams, setSearchParams] = useSearchParams()
     const { alert } = useDialog()
 
-    const [contentMode, setContentMode] = useState<'skill' | 'all'>('skill')
+    const [filters, setFilters] = useState<ExamFilterState>(() =>
+        parseInitialFilterState(searchParams)
+    )
     const [displayMode, setDisplayMode] = useState<'grid' | 'list'>('grid')
-    const [selectedSkill, setSelectedSkill] = useState<SkillArea | null>(() => {
-        const paramSkill = searchParams.get('skill')?.toLowerCase()
-        if (
-            paramSkill === SkillArea.LISTENING ||
-            paramSkill === SkillArea.READING ||
-            paramSkill === SkillArea.WRITING ||
-            paramSkill === SkillArea.SPEAKING
-        ) {
-            return paramSkill
-        }
-        return null
-    })
-
-    const [searchTerm, setSearchTerm] = useState('')
     const [currentPage, setCurrentPage] = useState(0)
     const [showGradientName, setShowGradientName] = useState(false)
+    const [randomModalOpen, setRandomModalOpen] = useState(false)
 
-    // API state
+    // Full tests API state
     const [tests, setTests] = useState<ExamItem[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
+    const [loadingTests, setLoadingTests] = useState(true)
+    const [testsError, setTestsError] = useState<string | null>(null)
+
+    // Content Bank API state
+    const [facets, setFacets] = useState<BankFacetsResponse | null>(null)
+    const [bankLoading, setBankLoading] = useState(false)
+    const [bankError, setBankError] = useState<string | null>(null)
+    const [bankActionError, setBankActionError] = useState<string | null>(null)
+    const [launchingKey, setLaunchingKey] = useState<string | null>(null)
+
+    const [sections, setSections] = useState<SectionBundleBankItem[]>([])
+    const [sectionsTotal, setSectionsTotal] = useState(0)
+    const [writingItems, setWritingItems] = useState<WritingBankItem[]>([])
+    const [writingTotal, setWritingTotal] = useState(0)
+    const [speakingTopics, setSpeakingTopics] = useState<
+        SpeakingTopicBankItem[]
+    >([])
+    const [speakingCueCards, setSpeakingCueCards] = useState<
+        SpeakingCueCardBankItem[]
+    >([])
 
     // History Modal state
     const [historyModalOpen, setHistoryModalOpen] = useState(false)
@@ -252,10 +277,286 @@ export default function ExamPracticePage() {
     // Active session resume / conflict modal state
     const [resumeConflict, setResumeConflict] = useState<{
         activeSession: ActiveExamSession
-        targetExamId: string
-        targetExamTitle: string
+        pendingAction: () => Promise<void>
+        targetTitle: string
     } | null>(null)
     const [startingNewExam, setStartingNewExam] = useState(false)
+
+    const searchParamsString = searchParams.toString()
+    useEffect(() => {
+        setFilters(
+            parseInitialFilterState(new URLSearchParams(searchParamsString))
+        )
+    }, [searchParamsString])
+
+    const updateFilters = useCallback(
+        (patch: Partial<ExamFilterState>) => {
+            if (patch.mode === 'section' && !isAuthenticated) {
+                navigate('/login')
+                return
+            }
+            setFilters((prev) => {
+                const next = { ...prev, ...patch }
+                const sp = buildSearchParams(next)
+                setSearchParams(sp, { replace: true })
+                return next
+            })
+            setCurrentPage(0)
+            setBankActionError(null)
+        },
+        [isAuthenticated, navigate, setSearchParams]
+    )
+
+    const handleClearAllFilters = useCallback(() => {
+        const cleared: ExamFilterState = {
+            mode: filters.mode,
+            skill:
+                filters.mode === 'section'
+                    ? (filters.skill ?? SkillArea.READING)
+                    : null,
+            part:
+                filters.mode === 'section' &&
+                filters.skill === SkillArea.SPEAKING
+                    ? 1
+                    : null,
+            difficulty: null,
+            search: '',
+            questionTypes: [],
+            source: null,
+            status: 'all',
+            chartType: null,
+            essayType: null,
+            category: null,
+            hasSampleEssay: false,
+            sort: 'newest',
+        }
+        setFilters(cleared)
+        setSearchParams(buildSearchParams(cleared), { replace: true })
+        setCurrentPage(0)
+        setBankActionError(null)
+    }, [filters.mode, filters.skill, setSearchParams])
+
+    const activeFilterCount = useMemo(() => {
+        let count = 0
+        if (
+            filters.difficulty &&
+            !(
+                filters.mode === 'section' &&
+                filters.skill === SkillArea.SPEAKING
+            )
+        ) {
+            count += 1
+        }
+        if (filters.questionTypes.length > 0)
+            count += filters.questionTypes.length
+        if (filters.source) count += 1
+        if (filters.status !== 'all') count += 1
+        if (filters.chartType) count += 1
+        if (filters.essayType) count += 1
+        if (filters.category) count += 1
+        if (filters.hasSampleEssay) count += 1
+        return count
+    }, [filters])
+
+    const loadTests = useCallback(async () => {
+        setLoadingTests(true)
+        setTestsError(null)
+        try {
+            const raw: unknown = isStudentRole
+                ? await testApi.listStudentTests({ limit: 100 })
+                : await testApi.listTests({ limit: 100 })
+            setTests(extractExamArray(raw))
+        } catch (err: unknown) {
+            console.error('Failed to load tests:', err)
+            setTestsError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tải danh sách bài thi'
+            )
+        } finally {
+            setLoadingTests(false)
+        }
+    }, [isStudentRole])
+
+    useEffect(() => {
+        void loadTests()
+    }, [loadTests])
+
+    // Load facets for current bank skill
+    useEffect(() => {
+        if (filters.mode !== 'section' || !filters.skill) {
+            setFacets(null)
+            return
+        }
+        let cancelled = false
+        contentBankApi
+            .getBankFacets(filters.skill)
+            .then((data) => {
+                if (!cancelled) setFacets(data)
+            })
+            .catch(() => {
+                if (!cancelled) setFacets(null)
+            })
+        return () => {
+            cancelled = true
+        }
+    }, [filters.mode, filters.skill])
+
+    // Load bank items when in section mode
+    const loadBankItems = useCallback(async () => {
+        if (filters.mode !== 'section' || !filters.skill) return
+        setBankLoading(true)
+        setBankError(null)
+        try {
+            const skip = currentPage * PAGE_SIZE_BANK
+            if (
+                filters.skill === SkillArea.READING ||
+                filters.skill === SkillArea.LISTENING
+            ) {
+                const res = await contentBankApi.listSectionBundles({
+                    skill: filters.skill,
+                    part_number: filters.part ?? undefined,
+                    question_types:
+                        filters.questionTypes.length > 0
+                            ? filters.questionTypes
+                            : undefined,
+                    source: filters.source ?? undefined,
+                    difficulty: filters.difficulty ?? undefined,
+                    search: filters.search.trim() || undefined,
+                    status:
+                        filters.status === 'all' ? undefined : filters.status,
+                    skip,
+                    limit: PAGE_SIZE_BANK,
+                })
+                setSections(res.items)
+                setSectionsTotal(res.total)
+            } else if (filters.skill === SkillArea.WRITING) {
+                const task =
+                    filters.part === 1 || filters.part === 2
+                        ? filters.part
+                        : undefined
+                const res = await contentBankApi.listWritingPrompts({
+                    task,
+                    chart_type: filters.chartType ?? undefined,
+                    essay_type: filters.essayType ?? undefined,
+                    difficulty: filters.difficulty ?? undefined,
+                    source: filters.source ?? undefined,
+                    has_sample_essay: filters.hasSampleEssay ? true : undefined,
+                    search: filters.search.trim() || undefined,
+                    skip,
+                    limit: PAGE_SIZE_BANK,
+                })
+                setWritingItems(res.items)
+                setWritingTotal(res.total)
+            } else if (filters.skill === SkillArea.SPEAKING) {
+                if (filters.part === 2) {
+                    const items = await contentBankApi.listSpeakingCueCards({
+                        category: filters.category ?? undefined,
+                        source: filters.source ?? undefined,
+                        search: filters.search.trim() || undefined,
+                        include_part3: true,
+                    })
+                    setSpeakingCueCards(items)
+                } else {
+                    const items = await contentBankApi.listSpeakingTopics({
+                        source: filters.source ?? undefined,
+                        search: filters.search.trim() || undefined,
+                    })
+                    setSpeakingTopics(items)
+                }
+            }
+        } catch (err: unknown) {
+            setBankError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tải kho câu hỏi. Vui lòng thử lại.'
+            )
+        } finally {
+            setBankLoading(false)
+        }
+    }, [filters, currentPage])
+
+    useEffect(() => {
+        if (filters.mode === 'section') {
+            void loadBankItems()
+        }
+    }, [filters.mode, loadBankItems])
+
+    const handleGreetingComplete = useCallback(() => {
+        setShowGradientName(true)
+    }, [])
+
+    const navigateToGeneratedAttempt = useCallback(
+        (res: PracticeGenerateResponse) => {
+            localStorage.setItem(
+                `attempt_${res.attempt_id}`,
+                JSON.stringify({
+                    attemptId: res.attempt_id,
+                    testId: res.test_id,
+                    startedAt: new Date().toISOString(),
+                })
+            )
+            navigate(`/student/tests/${res.test_id}/take/${res.attempt_id}`)
+        },
+        [navigate]
+    )
+
+    const launchGeneratedPractice = useCallback(
+        async (
+            key: string,
+            payload: PracticeGenerateRequest,
+            targetTitle: string
+        ) => {
+            setLaunchingKey(key)
+            setBankActionError(null)
+            const run = async () => {
+                setStartingNewExam(true)
+                try {
+                    const res = await contentBankApi.generatePractice(payload)
+                    setResumeConflict(null)
+                    navigateToGeneratedAttempt(res)
+                } catch (err: unknown) {
+                    setBankActionError(
+                        err instanceof Error
+                            ? err.message
+                            : 'Không thể tạo phiên luyện tập lúc này.'
+                    )
+                } finally {
+                    setStartingNewExam(false)
+                }
+            }
+            try {
+                if (isStudentRole) {
+                    const activeSessions =
+                        await fetchActiveStudentExamSessions().catch(() => [])
+                    if (activeSessions.length > 0) {
+                        setResumeConflict({
+                            activeSession: activeSessions[0],
+                            pendingAction: run,
+                            targetTitle,
+                        })
+                        return
+                    }
+                }
+                await run()
+            } finally {
+                setLaunchingKey(null)
+            }
+        },
+        [isStudentRole, navigateToGeneratedAttempt]
+    )
+
+    const handleExamClick = async (examId: string) => {
+        if (isStudentRole) {
+            navigate(`/student/tests/${examId}`)
+        } else {
+            navigate(`/teacher/tests/${examId}/view`)
+        }
+    }
+
+    const handleGradingClick = (examId: string) => {
+        navigate(`/teacher/grading/${examId}`)
+    }
 
     const formatDateTime = (dateStr?: string | null) => {
         if (!dateStr) return 'N/A'
@@ -277,7 +578,6 @@ export default function ExamPracticePage() {
     const handleHistoryClick = async (examId: string) => {
         const testItem = tests.find((t) => t.id === examId)
         if (!testItem) return
-
         setHistoryTest(testItem)
         setHistoryModalOpen(true)
         setLoadingAttempts(true)
@@ -294,104 +594,10 @@ export default function ExamPracticePage() {
             setHistoryAttempts(sortedData)
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : ''
-            console.error('Failed to load my attempts:', err)
             alert('Không thể tải lịch sử làm bài: ' + msg)
         } finally {
             setLoadingAttempts(false)
         }
-    }
-
-    const loadTests = useCallback(async () => {
-        setLoading(true)
-        setError(null)
-        try {
-            const raw: unknown =
-                userRole === 'student' || userRole === 'guest_student'
-                    ? await testApi.listStudentTests({ limit: 100 })
-                    : await testApi.listTests({ limit: 100 })
-            setTests(extractExamArray(raw))
-        } catch (err: unknown) {
-            console.error('Failed to load tests:', err)
-            const msg =
-                err instanceof Error
-                    ? err.message
-                    : 'Không thể tải danh sách bài thi'
-            setError(msg)
-        } finally {
-            setLoading(false)
-        }
-    }, [userRole])
-
-    useEffect(() => {
-        loadTests()
-    }, [loadTests])
-
-    const handleGreetingComplete = useCallback(() => {
-        setShowGradientName(true)
-    }, [])
-
-    const handleSelectSkill = (skillValue: SkillArea) => {
-        setSelectedSkill(skillValue)
-        setSearchTerm('')
-    }
-
-    const handleBackFromList = () => {
-        setSelectedSkill(null)
-        setSearchTerm('')
-    }
-
-    const proceedStartExam = async (examId: string) => {
-        setStartingNewExam(true)
-        try {
-            const attempt = await testApi.startAttempt(examId)
-            localStorage.setItem(
-                `attempt_${attempt.attemptId}`,
-                JSON.stringify(attempt)
-            )
-            setResumeConflict(null)
-            navigate(`/student/tests/${examId}/take/${attempt.attemptId}`)
-        } catch (err: unknown) {
-            console.error('Failed to start exam:', err)
-            const msg =
-                err instanceof Error ? err.message : 'Không thể bắt đầu bài thi'
-            alert(msg)
-        } finally {
-            setStartingNewExam(false)
-        }
-    }
-
-    const handleExamClick = async (examId: string) => {
-        if (userRole === 'student' || userRole === 'guest_student') {
-            try {
-                const activeSessions = await fetchActiveStudentExamSessions()
-                if (activeSessions.length > 0) {
-                    const matching =
-                        activeSessions.find(
-                            (sess) =>
-                                sess.kind === 'ielts_test' &&
-                                sess.testId === examId
-                        ) ?? activeSessions[0]
-                    const targetTest = tests.find((t) => t.id === examId)
-                    setResumeConflict({
-                        activeSession: matching,
-                        targetExamId: examId,
-                        targetExamTitle:
-                            targetTest?.title || 'bài kiểm tra mới này',
-                    })
-                    return
-                }
-            } catch {
-                // Fall back to direct start if active-session lookup fails
-            }
-
-            await proceedStartExam(examId)
-        } else {
-            navigate(`/teacher/tests/${examId}/view`)
-        }
-    }
-
-    const handleGradingClick = (examId: string) => {
-        navigate(`/teacher/grading/${examId}`)
     }
 
     const skillCounts = useMemo(() => {
@@ -406,141 +612,184 @@ export default function ExamPracticePage() {
         }
         for (const exam of tests) {
             const sk = getExamSkill(exam)
-            if (
-                sk === SkillArea.LISTENING ||
-                sk === SkillArea.READING ||
-                sk === SkillArea.WRITING ||
-                sk === SkillArea.SPEAKING
-            ) {
-                counts[sk] += 1
+            if (sk && VALID_SKILLS.has(sk)) {
+                counts[sk as SkillArea] += 1
             }
         }
         return counts
     }, [tests])
 
     const filteredExams = useMemo(() => {
-        let examsToShow = tests
-
-        if (contentMode === 'skill' && selectedSkill) {
-            examsToShow = tests.filter(
-                (test) => getExamSkill(test) === selectedSkill
+        let list = [...tests]
+        if (filters.skill) {
+            list = list.filter((t) => getExamSkill(t) === filters.skill)
+        }
+        if (filters.difficulty) {
+            list = list.filter((t) => t.difficulty === filters.difficulty)
+        }
+        if (filters.search.trim()) {
+            const q = filters.search.trim().toLowerCase()
+            list = list.filter(
+                (t) =>
+                    t.title.toLowerCase().includes(q) ||
+                    (t.description ?? '').toLowerCase().includes(q)
             )
         }
-
-        if (searchTerm.trim()) {
-            const q = searchTerm.trim().toLowerCase()
-            examsToShow = examsToShow.filter(
-                (test) =>
-                    test.title.toLowerCase().includes(q) ||
-                    (test.description ?? '').toLowerCase().includes(q)
+        if (filters.sort === 'difficulty_asc') {
+            list.sort(
+                (a, b) =>
+                    (DIFFICULTY_RANK[a.difficulty] ?? 3) -
+                    (DIFFICULTY_RANK[b.difficulty] ?? 3)
+            )
+        } else if (filters.sort === 'difficulty_desc') {
+            list.sort(
+                (a, b) =>
+                    (DIFFICULTY_RANK[b.difficulty] ?? 3) -
+                    (DIFFICULTY_RANK[a.difficulty] ?? 3)
             )
         }
+        return list
+    }, [tests, filters])
 
-        return examsToShow
-    }, [tests, searchTerm, selectedSkill, contentMode])
+    const showSkillOverview =
+        filters.mode === 'full' &&
+        filters.skill === null &&
+        filters.difficulty === null &&
+        filters.search.trim().length === 0
 
-    const EXAMS_PER_PAGE = 6
-    useEffect(() => {
-        setCurrentPage(0)
-    }, [selectedSkill, contentMode, searchTerm, displayMode])
-
-    const totalPages = Math.ceil(filteredExams.length / EXAMS_PER_PAGE)
-    const safePage = totalPages > 0 ? Math.min(currentPage, totalPages - 1) : 0
+    const totalPagesFull = Math.ceil(filteredExams.length / PAGE_SIZE_FULL)
+    const safePageFull =
+        totalPagesFull > 0 ? Math.min(currentPage, totalPagesFull - 1) : 0
     const paginatedExams = useMemo(
         () =>
             filteredExams.slice(
-                safePage * EXAMS_PER_PAGE,
-                (safePage + 1) * EXAMS_PER_PAGE
+                safePageFull * PAGE_SIZE_FULL,
+                (safePageFull + 1) * PAGE_SIZE_FULL
             ),
-        [filteredExams, safePage]
+        [filteredExams, safePageFull]
     )
 
-    const renderLoadingSkeleton = () => {
-        if (contentMode === 'skill' && selectedSkill === null) {
+    const bankTotalItems =
+        filters.skill === SkillArea.READING ||
+        filters.skill === SkillArea.LISTENING
+            ? sectionsTotal
+            : filters.skill === SkillArea.WRITING
+              ? writingTotal
+              : filters.part === 2
+                ? speakingCueCards.length
+                : speakingTopics.length
+
+    const bankTotalPages = Math.ceil(bankTotalItems / PAGE_SIZE_BANK)
+
+    const pagedSpeakingTopics = useMemo(
+        () =>
+            speakingTopics.slice(
+                currentPage * PAGE_SIZE_BANK,
+                (currentPage + 1) * PAGE_SIZE_BANK
+            ),
+        [speakingTopics, currentPage]
+    )
+    const pagedSpeakingCueCards = useMemo(
+        () =>
+            speakingCueCards.slice(
+                currentPage * PAGE_SIZE_BANK,
+                (currentPage + 1) * PAGE_SIZE_BANK
+            ),
+        [speakingCueCards, currentPage]
+    )
+
+    const handlePracticeSection = (item: SectionBundleBankItem) => {
+        const sk =
+            item.skill.toLowerCase() === SkillArea.LISTENING
+                ? SkillArea.LISTENING
+                : SkillArea.READING
+        void launchGeneratedPractice(
+            `section:${item.passage_id}`,
+            {
+                skill: sk,
+                mode: 'single_part',
+                passage_ids: [item.passage_id],
+            },
+            item.title
+        )
+    }
+
+    const handlePracticeWriting = (item: WritingBankItem) => {
+        const isTask1 = item.question_type === QuestionType.WRITING_TASK_1
+        void launchGeneratedPractice(
+            `writing:${item.id}`,
+            {
+                skill: SkillArea.WRITING,
+                mode: isTask1 ? 'task_1' : 'task_2',
+                writing_question_ids: [item.id],
+            },
+            item.title
+        )
+    }
+
+    const handlePracticeSpeakingTopic = (topic: string) => {
+        void launchGeneratedPractice(
+            `topic:${topic}`,
+            {
+                skill: SkillArea.SPEAKING,
+                mode: 'only_part_1',
+                topics: [topic],
+            },
+            `Speaking Part 1: ${topic}`
+        )
+    }
+
+    const handlePracticeSpeakingCueCard = (
+        id: string,
+        mode: SpeakingPracticeMode
+    ) => {
+        void launchGeneratedPractice(
+            `cue:${id}:${mode}`,
+            {
+                skill: SkillArea.SPEAKING,
+                mode,
+                cue_card_ids: [id],
+            },
+            mode === 'only_part_2'
+                ? 'Speaking Part 2 Cue Card'
+                : 'Speaking Part 2 + 3'
+        )
+    }
+
+    const renderFullTestContent = () => {
+        if (loadingTests) {
             return (
                 <div
-                    className={s.skillGrid}
+                    className={s.examSkeletonGrid}
                     aria-busy="true"
-                    aria-label="Đang tải danh mục kỹ năng IELTS"
+                    aria-label="Đang tải danh sách bài thi"
                 >
-                    {[0, 1, 2, 3].map((idx) => (
-                        <div key={idx} className={s.skillSkeletonCard}>
-                            <div className={s.skeletonCol}>
-                                <div className={s.skeletonRow}>
-                                    <span
-                                        className={`${s.shimmerBar} ${s.shimmerEyebrow}`}
-                                    />
-                                    <span
-                                        className={`${s.shimmerBar} ${s.shimmerPill}`}
-                                    />
-                                </div>
-                                <span
-                                    className={`${s.shimmerBar} ${s.shimmerTitle}`}
-                                />
-                                <span
-                                    className={`${s.shimmerBar} ${s.shimmerDesc}`}
-                                />
-                                <span
-                                    className={`${s.shimmerBar} ${s.shimmerDescShort}`}
-                                />
-                                <span
-                                    className={`${s.shimmerBar} ${s.shimmerCta}`}
-                                />
-                            </div>
-                            <div className={s.shimmerVisual} />
+                    {[0, 1, 2, 3, 4, 5].map((idx) => (
+                        <div key={idx} className={s.examSkeletonCard}>
+                            <span
+                                className={`${s.shimmerBar} ${s.shimmerEyebrow}`}
+                            />
+                            <span
+                                className={`${s.shimmerBar} ${s.shimmerTitle}`}
+                            />
+                            <span
+                                className={`${s.shimmerBar} ${s.shimmerDesc}`}
+                            />
+                            <span
+                                className={`${s.shimmerBar} ${s.shimmerCta}`}
+                            />
                         </div>
                     ))}
                 </div>
             )
         }
 
-        return (
-            <div
-                className={s.examSkeletonGrid}
-                aria-busy="true"
-                aria-label="Đang tải danh sách bài thi"
-            >
-                {[0, 1, 2, 3, 4, 5].map((idx) => (
-                    <div key={idx} className={s.examSkeletonCard}>
-                        <span
-                            className={`${s.shimmerBar} ${s.shimmerEyebrow}`}
-                        />
-                        <span className={`${s.shimmerBar} ${s.shimmerTitle}`} />
-                        <span className={`${s.shimmerBar} ${s.shimmerDesc}`} />
-                        <span className={`${s.shimmerBar} ${s.shimmerCta}`} />
-                    </div>
-                ))}
-            </div>
-        )
-    }
-
-    const renderContent = () => {
-        if (loading) {
-            return renderLoadingSkeleton()
-        }
-
-        if (error) {
+        if (testsError) {
             return (
                 <div className={s.examListContainer}>
                     <div className={s.errorState}>
-                        <div className={s.errorIconWrap} aria-hidden="true">
-                            <svg
-                                width="22"
-                                height="22"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            >
-                                <circle cx="12" cy="12" r="10" />
-                                <line x1="12" y1="8" x2="12" y2="12" />
-                                <line x1="12" y1="16" x2="12.01" y2="16" />
-                            </svg>
-                        </div>
-                        <p className={s.errorText}>{error}</p>
-                        <ButtonPrimary onClick={loadTests}>
+                        <p className={s.errorText}>{testsError}</p>
+                        <ButtonPrimary onClick={() => void loadTests()}>
                             Thử lại
                         </ButtonPrimary>
                     </div>
@@ -548,130 +797,222 @@ export default function ExamPracticePage() {
             )
         }
 
-        if (contentMode === 'skill') {
-            if (selectedSkill === null) {
-                return (
-                    <div className={s.skillGrid}>
-                        {SKILLS.map((skill) => {
-                            const count = skillCounts[skill.value]
-                            return (
-                                <SkillCard
-                                    key={skill.value}
-                                    skillName={skill.name}
-                                    eyebrow={skill.eyebrow}
-                                    subtitle={skill.subtitle}
-                                    accent={skill.accent}
-                                    countLabel={`${count} đề thi`}
-                                    onClick={() =>
-                                        handleSelectSkill(skill.value)
-                                    }
-                                />
-                            )
-                        })}
-                    </div>
-                )
-            }
-
-            const skillInfo = SKILLS.find(
-                (item) => item.value === selectedSkill
-            )
-            const title = `Bài thi kỹ năng: ${skillInfo?.name || ''}`
-
+        if (showSkillOverview) {
             return (
-                <div className={s.examSection}>
-                    <ExamSectionHeader
-                        title={title}
-                        subtitle={skillInfo?.subtitle}
-                        accent={skillInfo?.accent}
-                        count={filteredExams.length}
-                        onBackClick={handleBackFromList}
-                    />
-                    {displayMode === 'grid' ? (
-                        <ExamGrid
-                            exams={paginatedExams}
-                            onExamClick={handleExamClick}
-                            onHistoryClick={handleHistoryClick}
-                            onGradingClick={
-                                userRole === 'teacher'
-                                    ? handleGradingClick
-                                    : undefined
+                <div className={s.skillGrid}>
+                    {SKILLS.map((skill) => (
+                        <SkillCard
+                            key={skill.value}
+                            skillName={skill.name}
+                            eyebrow={skill.eyebrow}
+                            subtitle={skill.subtitle}
+                            accent={skill.accent}
+                            countLabel={`${skillCounts[skill.value]} đề thi`}
+                            onClick={() =>
+                                updateFilters({ skill: skill.value })
                             }
-                            userRole={examUserRole}
-                            searchQuery={searchTerm}
-                            onClearSearch={() => setSearchTerm('')}
                         />
-                    ) : (
-                        <ExamListCard
-                            hideHeader
-                            title={title}
-                            exams={paginatedExams}
-                            onExamClick={handleExamClick}
-                            onHistoryClick={handleHistoryClick}
-                            onGradingClick={
-                                userRole === 'teacher'
-                                    ? handleGradingClick
-                                    : undefined
-                            }
-                            isLoading={false}
-                            viewMode="list"
-                            userRole={examUserRole}
-                            searchQuery={searchTerm}
-                            onClearSearch={() => setSearchTerm('')}
-                        />
-                    )}
-                    <Pagination
-                        currentPage={safePage}
-                        totalPages={totalPages}
-                        onPageChange={setCurrentPage}
-                    />
+                    ))}
                 </div>
             )
         }
 
+        const skillInfo = SKILLS.find((item) => item.value === filters.skill)
+        const title = skillInfo
+            ? `Bài thi kỹ năng: ${skillInfo.name}`
+            : 'Tất cả đề Full Test'
+
         return (
             <div className={s.examSection}>
                 <ExamSectionHeader
-                    title="Tất cả bài thi"
-                    subtitle="Tổng hợp đầy đủ các bộ đề Listening, Reading, Writing và Speaking chuẩn IELTS."
-                    accent="reading"
+                    title={title}
+                    subtitle={
+                        skillInfo?.subtitle ||
+                        'Đánh giá năng lực IELTS chuẩn 9.0 với độ khó và Target Band hiệu chuẩn thực tế.'
+                    }
+                    accent={skillInfo?.accent ?? 'reading'}
                     count={filteredExams.length}
+                    onBackClick={
+                        filters.skill
+                            ? () => updateFilters({ skill: null })
+                            : undefined
+                    }
                 />
                 {displayMode === 'grid' ? (
                     <ExamGrid
                         exams={paginatedExams}
-                        onExamClick={handleExamClick}
-                        onHistoryClick={handleHistoryClick}
+                        onExamClick={(id) => void handleExamClick(id)}
+                        onHistoryClick={(id) => void handleHistoryClick(id)}
                         onGradingClick={
-                            userRole === 'teacher'
+                            userRole === 'teacher' || userRole === 'ta'
                                 ? handleGradingClick
                                 : undefined
                         }
                         userRole={examUserRole}
-                        searchQuery={searchTerm}
-                        onClearSearch={() => setSearchTerm('')}
+                        searchQuery={filters.search}
+                        onClearSearch={handleClearAllFilters}
                     />
                 ) : (
                     <ExamListCard
                         hideHeader
-                        title="Tất cả bài thi"
+                        title={title}
                         exams={paginatedExams}
-                        onExamClick={handleExamClick}
-                        onHistoryClick={handleHistoryClick}
+                        onExamClick={(id) => void handleExamClick(id)}
+                        onHistoryClick={(id) => void handleHistoryClick(id)}
                         onGradingClick={
-                            userRole === 'teacher'
+                            userRole === 'teacher' || userRole === 'ta'
                                 ? handleGradingClick
                                 : undefined
                         }
                         isLoading={false}
                         viewMode="list"
                         userRole={examUserRole}
-                        searchQuery={searchTerm}
-                        onClearSearch={() => setSearchTerm('')}
+                        searchQuery={filters.search}
+                        onClearSearch={handleClearAllFilters}
                     />
                 )}
                 <Pagination
-                    currentPage={safePage}
-                    totalPages={totalPages}
+                    currentPage={safePageFull}
+                    totalPages={totalPagesFull}
+                    onPageChange={setCurrentPage}
+                />
+            </div>
+        )
+    }
+
+    const renderSectionBankContent = () => {
+        if (bankLoading) {
+            return (
+                <div
+                    className={s.examSkeletonGrid}
+                    aria-busy="true"
+                    aria-label="Đang tải kho bài luyện tập"
+                >
+                    {[0, 1, 2, 3, 4, 5].map((idx) => (
+                        <div key={idx} className={s.examSkeletonCard}>
+                            <span
+                                className={`${s.shimmerBar} ${s.shimmerEyebrow}`}
+                            />
+                            <span
+                                className={`${s.shimmerBar} ${s.shimmerTitle}`}
+                            />
+                            <span
+                                className={`${s.shimmerBar} ${s.shimmerDesc}`}
+                            />
+                            <span
+                                className={`${s.shimmerBar} ${s.shimmerCta}`}
+                            />
+                        </div>
+                    ))}
+                </div>
+            )
+        }
+
+        if (bankError) {
+            return (
+                <div className={s.bankEmptyState}>
+                    <p className={s.bankEmptyTitle}>Không tải được kho đề</p>
+                    <p className={s.bankEmptyDesc}>{bankError}</p>
+                    <ButtonPrimary onClick={() => void loadBankItems()}>
+                        Thử lại
+                    </ButtonPrimary>
+                </div>
+            )
+        }
+
+        const isReadingOrListening =
+            filters.skill === SkillArea.READING ||
+            filters.skill === SkillArea.LISTENING
+
+        return (
+            <div className={s.bankSection}>
+                {bankActionError && (
+                    <div className={s.inlineActionError} role="alert">
+                        {bankActionError}
+                    </div>
+                )}
+
+                <div className={s.bankCountBar}>
+                    <span>
+                        Hiển thị <strong>{bankTotalItems}</strong> mục trong kho{' '}
+                        {filters.skill === SkillArea.READING
+                            ? 'Reading'
+                            : filters.skill === SkillArea.LISTENING
+                              ? 'Listening'
+                              : filters.skill === SkillArea.WRITING
+                                ? 'Writing'
+                                : filters.part === 2
+                                  ? 'Speaking Part 2 & 3'
+                                  : 'Speaking Part 1'}
+                    </span>
+                </div>
+
+                {bankTotalItems === 0 ? (
+                    <div className={s.bankEmptyState}>
+                        <h3 className={s.bankEmptyTitle}>
+                            Không có bài phù hợp với bộ lọc hiện tại
+                        </h3>
+                        <p className={s.bankEmptyDesc}>
+                            Hãy thử xóa bớt điều kiện lọc hoặc bấm Tạo đề Random
+                            để hệ thống chọn bài tự động.
+                        </p>
+                        <ButtonGhost onClick={handleClearAllFilters}>
+                            Xóa bộ lọc
+                        </ButtonGhost>
+                    </div>
+                ) : (
+                    <div
+                        className={
+                            displayMode === 'list' ? s.bankList : s.bankGrid
+                        }
+                        data-view-mode={displayMode}
+                    >
+                        {isReadingOrListening ? (
+                            sections.map((item) => (
+                                <SectionBundleCard
+                                    key={item.passage_id}
+                                    item={item}
+                                    viewMode={displayMode}
+                                    busy={
+                                        launchingKey ===
+                                        `section:${item.passage_id}`
+                                    }
+                                    onPractice={handlePracticeSection}
+                                />
+                            ))
+                        ) : filters.skill === SkillArea.WRITING ? (
+                            writingItems.map((item) => (
+                                <WritingBankCard
+                                    key={item.id}
+                                    item={item}
+                                    viewMode={displayMode}
+                                    busy={launchingKey === `writing:${item.id}`}
+                                    onPractice={handlePracticeWriting}
+                                />
+                            ))
+                        ) : filters.part === 2 ? (
+                            <SpeakingCueCardsGrid
+                                cueCards={pagedSpeakingCueCards}
+                                busyKey={launchingKey}
+                                viewMode={displayMode}
+                                onPracticeCueCard={
+                                    handlePracticeSpeakingCueCard
+                                }
+                            />
+                        ) : (
+                            <SpeakingTopicsGrid
+                                topics={pagedSpeakingTopics}
+                                busyKey={launchingKey}
+                                viewMode={displayMode}
+                                onPracticeTopic={handlePracticeSpeakingTopic}
+                            />
+                        )}
+                    </div>
+                )}
+
+                <Pagination
+                    currentPage={currentPage}
+                    totalPages={bankTotalPages}
                     onPageChange={setCurrentPage}
                 />
             </div>
@@ -700,142 +1041,66 @@ export default function ExamPracticePage() {
                     )}
                 </h1>
 
-                <div className={s.controlsBar}>
-                    {selectedSkill !== null || contentMode === 'all' ? (
-                        <div className={s.searchWrapper} role="search">
-                            <div className={s.searchBox}>
-                                <svg
-                                    width="16"
-                                    height="16"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    className={s.searchIconSvg}
-                                    aria-hidden="true"
-                                >
-                                    <circle cx="11" cy="11" r="8" />
-                                    <line
-                                        x1="21"
-                                        y1="21"
-                                        x2="16.65"
-                                        y2="16.65"
-                                    />
-                                </svg>
-                                <input
-                                    type="search"
-                                    className={s.searchInput}
-                                    placeholder="Tìm kiếm tên đề thi, chủ đề..."
-                                    value={searchTerm}
-                                    onChange={(e) =>
-                                        setSearchTerm(e.target.value)
-                                    }
-                                    aria-label="Tìm kiếm bài thi"
-                                />
-                                {searchTerm.trim().length > 0 && (
-                                    <div className={s.searchTrailing}>
-                                        <span className={s.searchCountChip}>
-                                            {filteredExams.length} kết quả
-                                        </span>
-                                        <button
-                                            type="button"
-                                            className={s.searchClearBtn}
-                                            onClick={() => setSearchTerm('')}
-                                            aria-label="Xóa từ khóa tìm kiếm"
-                                        >
-                                            <svg
-                                                width="14"
-                                                height="14"
-                                                viewBox="0 0 24 24"
-                                                fill="none"
-                                                stroke="currentColor"
-                                                strokeWidth="2.1"
-                                                strokeLinecap="round"
-                                                strokeLinejoin="round"
-                                                aria-hidden="true"
-                                            >
-                                                <line
-                                                    x1="18"
-                                                    y1="6"
-                                                    x2="6"
-                                                    y2="18"
-                                                />
-                                                <line
-                                                    x1="6"
-                                                    y1="6"
-                                                    x2="18"
-                                                    y2="18"
-                                                />
-                                            </svg>
-                                        </button>
-                                    </div>
-                                )}
-                            </div>
-                        </div>
-                    ) : (
-                        <div className={s.toolbarHint}>
-                            <svg
-                                width="16"
-                                height="16"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                className={s.toolbarHintIcon}
-                                aria-hidden="true"
-                            >
-                                <circle cx="12" cy="12" r="10" />
-                                <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
-                            </svg>
-                            <span>
-                                Chọn kỹ năng để luyện tập chuyên sâu hoặc duyệt
-                                toàn bộ kho đề
-                            </span>
-                            {!loading && (
-                                <span className={s.totalCountChip}>
-                                    {tests.length} đề thi
-                                </span>
-                            )}
-                        </div>
-                    )}
+                <ExamFilterBar
+                    state={filters}
+                    facets={facets}
+                    displayMode={displayMode}
+                    uiMode={uiMode}
+                    activeFilterCount={activeFilterCount}
+                    showViewToggle={!showSkillOverview}
+                    onChange={updateFilters}
+                    onDisplayModeChange={setDisplayMode}
+                    onClearAll={handleClearAllFilters}
+                    onOpenRandomModal={() => {
+                        if (!isAuthenticated) {
+                            navigate('/login')
+                            return
+                        }
+                        setRandomModalOpen(true)
+                    }}
+                />
 
-                    <div className={s.viewControls}>
-                        <SegmentedControl
-                            items={contentModeItems}
-                            value={contentMode}
-                            onChange={(value) => {
-                                setContentMode(value as 'skill' | 'all')
-                                setSelectedSkill(null)
-                                setSearchTerm('')
-                            }}
-                            variant="glass"
-                            mode={uiMode}
-                            size="md"
-                            aria-label="Chế độ phân loại đề thi"
-                        />
-
-                        {(selectedSkill !== null || contentMode === 'all') && (
-                            <SegmentedControl
-                                items={displayModeItems}
-                                value={displayMode}
-                                onChange={(value) =>
-                                    setDisplayMode(value as 'grid' | 'list')
-                                }
-                                variant="glass"
-                                mode={uiMode}
-                                size="md"
-                                aria-label="Chế độ hiển thị danh sách"
-                            />
-                        )}
-                    </div>
+                <div className={s.contentArea}>
+                    {filters.mode === 'section'
+                        ? renderSectionBankContent()
+                        : renderFullTestContent()}
                 </div>
-
-                <div className={s.contentArea}>{renderContent()}</div>
             </main>
+
+            <CustomPracticeModal
+                isOpen={randomModalOpen}
+                initialSkill={filters.skill}
+                uiMode={uiMode}
+                isStudentRole={isStudentRole}
+                onClose={() => setRandomModalOpen(false)}
+                onGenerated={navigateToGeneratedAttempt}
+                onConflictDetected={(
+                    activeSession,
+                    pendingAction,
+                    targetTitle
+                ) => {
+                    setResumeConflict({
+                        activeSession,
+                        pendingAction: async () => {
+                            setStartingNewExam(true)
+                            try {
+                                await pendingAction()
+                                setResumeConflict(null)
+                            } catch (err: unknown) {
+                                setResumeConflict(null)
+                                setBankActionError(
+                                    err instanceof Error
+                                        ? err.message
+                                        : 'Không thể tạo phiên luyện tập.'
+                                )
+                            } finally {
+                                setStartingNewExam(false)
+                            }
+                        },
+                        targetTitle,
+                    })
+                }}
+            />
 
             <Modal
                 isOpen={historyModalOpen}
@@ -945,92 +1210,31 @@ export default function ExamPracticePage() {
                 isOpen={resumeConflict !== null}
                 tone="brand"
                 badgeText="Phiên làm bài đang diễn ra"
-                title={
-                    resumeConflict &&
-                    resumeConflict.activeSession.kind === 'ielts_test' &&
-                    resumeConflict.activeSession.testId ===
-                        resumeConflict.targetExamId
-                        ? 'Tiếp tục phiên làm bài đang dở?'
-                        : 'Bạn đang có bài kiểm tra chưa hoàn thành'
-                }
-                primaryLabel={
-                    resumeConflict &&
-                    resumeConflict.activeSession.kind === 'ielts_test' &&
-                    resumeConflict.activeSession.testId ===
-                        resumeConflict.targetExamId
-                        ? 'Tiếp tục làm bài'
-                        : 'Làm tiếp bài đang dở'
-                }
+                title="Bạn đang có bài kiểm tra chưa hoàn thành"
+                primaryLabel="Làm tiếp bài đang dở"
                 onPrimary={() => {
                     if (!resumeConflict) return
                     const target = resumeConflict.activeSession
                     setResumeConflict(null)
                     resumeExamSession(target, navigate)
                 }}
-                secondaryLabel={
-                    resumeConflict &&
-                    !(
-                        resumeConflict.activeSession.kind === 'ielts_test' &&
-                        resumeConflict.activeSession.testId ===
-                            resumeConflict.targetExamId
-                    )
-                        ? 'Bắt đầu đề mới này'
-                        : 'Đóng'
-                }
+                secondaryLabel="Bắt đầu phiên mới này"
                 secondaryDisabled={startingNewExam}
                 onSecondary={() => {
                     if (!resumeConflict) return
-                    const isSameTest =
-                        resumeConflict.activeSession.kind === 'ielts_test' &&
-                        resumeConflict.activeSession.testId ===
-                            resumeConflict.targetExamId
-                    if (isSameTest) {
-                        setResumeConflict(null)
-                    } else {
-                        void proceedStartExam(resumeConflict.targetExamId)
-                    }
+                    void resumeConflict.pendingAction()
                 }}
-                tertiaryLabel={
-                    resumeConflict &&
-                    !(
-                        resumeConflict.activeSession.kind === 'ielts_test' &&
-                        resumeConflict.activeSession.testId ===
-                            resumeConflict.targetExamId
-                    )
-                        ? 'Hủy'
-                        : undefined
-                }
+                tertiaryLabel="Hủy"
                 onTertiary={() => setResumeConflict(null)}
                 onDismiss={() => setResumeConflict(null)}
             >
                 {resumeConflict && (
                     <p>
-                        {resumeConflict.activeSession.kind === 'ielts_test' &&
-                        resumeConflict.activeSession.testId ===
-                            resumeConflict.targetExamId ? (
-                            <>
-                                Bạn đang có lượt làm dở cho{' '}
-                                <strong>
-                                    {resumeConflict.activeSession.title}
-                                </strong>{' '}
-                                ({resumeConflict.activeSession.progressLabel}).
-                                Bạn có muốn vào làm tiếp ngay không?
-                            </>
-                        ) : (
-                            <>
-                                Bạn đang làm dở{' '}
-                                <strong>
-                                    {resumeConflict.activeSession.title}
-                                </strong>{' '}
-                                ({resumeConflict.activeSession.progressLabel}).
-                                Bạn muốn quay lại làm tiếp bài đang dở hay bắt
-                                đầu{' '}
-                                <strong>
-                                    {resumeConflict.targetExamTitle}
-                                </strong>
-                                ?
-                            </>
-                        )}
+                        Bạn đang làm dở{' '}
+                        <strong>{resumeConflict.activeSession.title}</strong> (
+                        {resumeConflict.activeSession.progressLabel}). Bạn muốn
+                        quay lại làm tiếp hay bắt đầu{' '}
+                        <strong>{resumeConflict.targetTitle}</strong>?
                     </p>
                 )}
             </ExamSessionModal>

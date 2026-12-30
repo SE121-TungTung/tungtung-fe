@@ -1,7 +1,12 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { testApi } from '@/lib/test'
-import { TestStatus, type TestCreatePayload } from '@/types/test.types'
+import {
+    TestStatus,
+    type SkillArea,
+    type TestCreatePayload,
+    type TestSectionPartCreatePayload,
+} from '@/types/test.types'
 import { useEditTest } from '@/hooks/useEditTest'
 import { useDialog } from '@/hooks/useDialog'
 import {
@@ -20,6 +25,8 @@ import {
 import ImportFromFileModal, {
     type ImportApplyPayload,
 } from './builder/ImportFromFileModal'
+import BankPickerDrawer from './builder/BankPickerDrawer'
+import { mergeBankPartsIntoSections } from './builder/contentBankMapper'
 import TestPreviewModal from './builder/TestPreviewModal'
 import TestBuilderForm from './builder/TestBuilderForm'
 import {
@@ -104,6 +111,7 @@ export default function EditTestPage() {
         []
     )
     const [importModalOpen, setImportModalOpen] = useState(false)
+    const [bankPickerOpen, setBankPickerOpen] = useState(false)
     const [previewOpen, setPreviewOpen] = useState(false)
 
     const [basicInfo, setBasicInfo] = useState<TestBasicInfo>({
@@ -142,6 +150,10 @@ export default function EditTestPage() {
                 aiGradingEnabled: originalTest.aiGradingEnabled,
                 startTime: originalTest.startTime || '',
                 endTime: originalTest.endTime || '',
+                difficultyOverride: Boolean(originalTest.difficultyOverride),
+                difficultyLevel: originalTest.difficultyLevel ?? null,
+                targetBandMin: originalTest.targetBandMin ?? null,
+                targetBandMax: originalTest.targetBandMax ?? null,
             })
             if (!checkedRestoreRef.current) {
                 checkedRestoreRef.current = true
@@ -216,6 +228,16 @@ export default function EditTestPage() {
             ai_grading_enabled: basicInfo.aiGradingEnabled,
             start_time: basicInfo.startTime || undefined,
             end_time: basicInfo.endTime || undefined,
+            difficulty_override: Boolean(basicInfo.difficultyOverride),
+            difficulty_level: basicInfo.difficultyOverride
+                ? (basicInfo.difficultyLevel ?? undefined)
+                : undefined,
+            target_band_min: basicInfo.difficultyOverride
+                ? (basicInfo.targetBandMin ?? null)
+                : null,
+            target_band_max: basicInfo.difficultyOverride
+                ? (basicInfo.targetBandMax ?? null)
+                : null,
             status: originalTest?.status || TestStatus.DRAFT,
             sections,
         }
@@ -359,6 +381,14 @@ export default function EditTestPage() {
         return null
     }
 
+    const handleInsertBankParts = (
+        skill: SkillArea,
+        parts: TestSectionPartCreatePayload[]
+    ) => {
+        setSections((prev) => mergeBankPartsIntoSections(prev, skill, parts))
+        setValidationIssues([])
+    }
+
     return (
         <>
             <TestBuilderForm
@@ -373,6 +403,7 @@ export default function EditTestPage() {
                 savingLabel={savingLabel}
                 onSubmitSave={() => void handleUpdate()}
                 onSubmitPublish={() => void handlePublish()}
+                onOpenBankPicker={() => setBankPickerOpen(true)}
                 onOpenImportModal={() => setImportModalOpen(true)}
                 onOpenPreview={() => setPreviewOpen(true)}
                 onCancel={() => navigate(`/teacher/tests/${testId}/view`)}
@@ -381,6 +412,12 @@ export default function EditTestPage() {
                 isDraft={isDraft}
                 loading={loadingTest}
                 loadError={loadError}
+            />
+
+            <BankPickerDrawer
+                isOpen={bankPickerOpen}
+                onClose={() => setBankPickerOpen(false)}
+                onInsertParts={handleInsertBankParts}
             />
 
             <ImportFromFileModal

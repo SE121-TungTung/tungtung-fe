@@ -1,7 +1,8 @@
 import Card from '@/components/common/card/Card'
 import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
-import { TestType } from '@/types/test.types'
+import { DifficultyLevel, TestType } from '@/types/test.types'
+import { DIFFICULTY_FILTER_OPTIONS } from '@/components/feature/exams/bank/bankLabels'
 import { getBasicInfoPlaceholders, TEST_TYPE_OPTIONS } from './builderPresets'
 import type { TestBasicInfo } from './types'
 import s from '../CreateTestPage.module.css'
@@ -191,7 +192,91 @@ export default function TestBasicInfoCard({
                             />
                             <span>Bật chấm điểm AI (Writing / Speaking)</span>
                         </label>
+
+                        <label className={s.checkboxLabel}>
+                            <input
+                                type="checkbox"
+                                checked={Boolean(basicInfo.difficultyOverride)}
+                                onChange={(e) =>
+                                    onChange({
+                                        difficultyOverride: e.target.checked,
+                                        difficultyLevel: e.target.checked
+                                            ? (basicInfo.difficultyLevel ??
+                                              DifficultyLevel.MEDIUM)
+                                            : null,
+                                    })
+                                }
+                            />
+                            <span>
+                                Tự thiết lập độ khó / Target Band (ghi đè hiệu
+                                chuẩn tự động)
+                            </span>
+                        </label>
                     </div>
+
+                    {basicInfo.difficultyOverride && (
+                        <>
+                            <SelectField
+                                className={s.colSpan4}
+                                label="Mức độ khó"
+                                mode={mode}
+                                value={
+                                    basicInfo.difficultyLevel ??
+                                    DifficultyLevel.MEDIUM
+                                }
+                                onChange={(e) =>
+                                    onChange({
+                                        difficultyLevel: e.target
+                                            .value as DifficultyLevel,
+                                    })
+                                }
+                                options={DIFFICULTY_FILTER_OPTIONS.map(
+                                    (opt) => ({
+                                        value: opt.value,
+                                        label: `${opt.label} (${opt.band})`,
+                                    })
+                                )}
+                            />
+                            <InputField
+                                className={s.colSpan4}
+                                label="Band tối thiểu"
+                                type="number"
+                                mode={mode}
+                                min="0"
+                                max="9"
+                                step="0.5"
+                                value={basicInfo.targetBandMin ?? ''}
+                                onChange={(e) =>
+                                    onChange({
+                                        targetBandMin:
+                                            e.target.value === ''
+                                                ? null
+                                                : Number(e.target.value),
+                                    })
+                                }
+                                placeholder="5.5"
+                            />
+                            <InputField
+                                className={s.colSpan4}
+                                label="Band tối đa"
+                                type="number"
+                                mode={mode}
+                                min="0"
+                                max="9"
+                                step="0.5"
+                                value={basicInfo.targetBandMax ?? ''}
+                                onChange={(e) =>
+                                    onChange({
+                                        targetBandMax:
+                                            e.target.value === ''
+                                                ? null
+                                                : Number(e.target.value),
+                                    })
+                                }
+                                placeholder="6.5"
+                            />
+                        </>
+                    )}
                 </div>
             </Card>
         </div>

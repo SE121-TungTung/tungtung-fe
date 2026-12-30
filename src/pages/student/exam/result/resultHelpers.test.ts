@@ -16,11 +16,13 @@ import {
     detectQuestionSkill,
     extractRubricEntries,
     extractUserAnswerText,
+    extractWeakPronunciationWords,
     findEvidenceInPassage,
     formatDuration,
     inferPronunciationTargetType,
     normalizeBackendWordType,
     normalizePronunciationScore,
+    normalizeUkUsSpelling,
     parseLegacyWritingCorrections,
     splitPassageIntoParagraphs,
 } from './resultHelpers'
@@ -329,5 +331,188 @@ describe('resultHelpers', () => {
         expect(prompt).toContain('Câu trả lời của mình: TRUE')
         expect(prompt).toContain('Đáp án đúng: FALSE')
         expect(prompt).toContain('Valerios Stais')
+    })
+
+    it('locates exact Island Transport $49.99 line without splitting decimal or matching "the"', () => {
+        const transcript = [
+            'Brian: Welcome to Island Transport. How can I help you?',
+            'Customer: I want to rent a motor scooter for the day.',
+            'Brian: Daily, it’s $49.99. That includes a full tank of petrol, but you need to fill it up before you bring it back.',
+            'Customer: That sounds reasonable. What about E-Bikes?',
+            'Brian: To be honest, a lot of our customers these days prefer E-Bikes to motor scooters, because they are so quiet and peaceful. On some E-Bikes, the battery is really heavy, but on these bikes it is nice and light.',
+        ].join('\n\n')
+
+        const match = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Motor scooter: [_______] per day',
+            correctAnswerText: '49.99',
+            questionOrder: 1,
+            totalQuestionsInPart: 10,
+        })
+
+        expect(match).not.toBeNull()
+        expect(match?.paragraphIndex).toBe(2)
+        expect(match?.quote).toContain('$49.99.')
+        expect(match?.matchedKeywords).toContain('49.99')
+        expect(match?.matchedKeywords).not.toContain('the')
+        expect(match?.matchedKeywords).not.toContain('per')
+    })
+
+    it('handles spelled-out codes, UK/US spelling, comma numbers, dates, and abbreviations', () => {
+        expect(normalizeUkUsSpelling('behaviour')).toBe('behavior')
+        expect(normalizeUkUsSpelling('fertiliser')).toBe('fertilizer')
+        expect(normalizeUkUsSpelling('organise')).toBe('organize')
+
+        const transcript = [
+            'Clerk: Your booking reference is F-R-E-9-9-2 and Mr. Smith arrives at 9 a.m. on 14 November.',
+            'Scientist: Aggressive behavior was recorded when fertilizer levels reached 1,200 units.',
+        ].join('\n\n')
+
+        const codeHit = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Booking code: [_______]',
+            correctAnswerText: 'FRE992',
+        })
+        expect(codeHit?.paragraphIndex).toBe(0)
+        expect(codeHit?.quote).toContain('Mr. Smith arrives at 9 a.m.')
+
+        const dateHit = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Arrival date: [_______]',
+            correctAnswerText: '14th November',
+        })
+        expect(dateHit?.paragraphIndex).toBe(0)
+
+        const ukUsHit = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Which reaction increased with fertiliser?',
+            correctAnswerText: 'aggressive behaviour',
+        })
+        expect(ukUsHit?.paragraphIndex).toBe(1)
+        expect(ukUsHit?.matchedKeywords).toContain('behavior')
+
+        const commaHit = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Threshold units: [_______]',
+            correctAnswerText: '1200',
+        })
+        expect(commaHit?.paragraphIndex).toBe(1)
+    })
+
+    it('matches single-digit answers, May dates, multi-comma numbers, short turns, and non-UK -ise words', () => {
+        expect(normalizeUkUsSpelling('exercise')).toBe('exercise')
+        expect(normalizeUkUsSpelling('surprise')).toBe('surprise')
+
+        const transcript = [
+            'Clerk: Your room is number 3 right next to the lift on the ground floor.',
+            'Cost: $49.99.',
+            'Guide: The deadline is 5th May and the budget is $1,200,000 for the whole year (e.g. staffing).',
+            'Spell: B-A-T-T-E-N-B-U-R-G is our hotel name and reference is 0 5 4 4 3 C H I 7 7 1.',
+            'Host: The kayak rental is $49.99 per day too.',
+        ].join('\n\n')
+
+        const roomHit = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Room number: [_______]',
+            correctAnswerText: '3',
+        })
+        expect(roomHit?.paragraphIndex).toBe(0)
+
+        const mayHit = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Deadline: [_______]',
+            correctAnswerText: '5th May',
+        })
+        expect(mayHit?.paragraphIndex).toBe(2)
+
+        const bigNumHit = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Annual budget: [_______]',
+            correctAnswerText: '1200000',
+        })
+        expect(bigNumHit?.paragraphIndex).toBe(2)
+        expect(bigNumHit?.quote).toContain('(e.g. staffing).')
+
+        const spelledHit = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Hotel name: [_______]',
+            correctAnswerText: 'Battenburg',
+        })
+        expect(spelledHit?.paragraphIndex).toBe(3)
+
+        const spacedCodeHit = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Policy reference: [_______]',
+            correctAnswerText: '05443CHI771',
+        })
+        expect(spacedCodeHit?.paragraphIndex).toBe(3)
+
+        const shortTurnHit = findEvidenceInPassage({
+            passageContent: 'Cost: $49.99.',
+            questionText: 'Cost: [_______]',
+            correctAnswerText: '49.99',
+        })
+        expect(shortTurnHit?.quote).toBe('Cost: $49.99.')
+
+        // Disambiguate two identical $49.99 lines using preserved form label ("kayak")
+        const disambiguated = findEvidenceInPassage({
+            passageContent: transcript,
+            questionText: 'Kayak: [_______] per day',
+            correctAnswerText: '49.99',
+        })
+        expect(disambiguated?.paragraphIndex).toBe(4)
+    })
+
+    it('extracts and deduplicates weak pronunciation words sorted by lowest score', () => {
+        const details = [
+            makeDetail({
+                questionId: 'sp-1',
+                questionType: QuestionType.SPEAKING_PART_1,
+                responseData: {
+                    pronunciation_breakdown: [
+                        {
+                            word: 'Think,',
+                            score: 4.5, // legacy 0-10 -> 45
+                            is_correct: false,
+                            phonemes_expected: 'θɪŋk',
+                            phonemes_actual: 'tɪŋk',
+                        },
+                        {
+                            word: 'think',
+                            score: 60, // duplicate, higher score -> keep 45
+                            is_correct: false,
+                            phonemes_expected: 'θɪŋk',
+                            phonemes_actual: 'sɪŋk',
+                        },
+                        {
+                            word: 'clear',
+                            score: 92,
+                            is_correct: true,
+                            phonemes_expected: 'klɪə',
+                            phonemes_actual: 'klɪə',
+                        },
+                        {
+                            word: 'environment',
+                            score: 62,
+                            is_correct: false,
+                            phonemes_expected: 'ɪnˈvaɪrənmənt',
+                            phonemes_actual: 'ɪnˈvaɪmənt',
+                        },
+                        {
+                            word: 'a',
+                            score: 20,
+                            is_correct: false,
+                            phonemes_expected: 'ə',
+                            phonemes_actual: 'a',
+                        },
+                    ],
+                },
+            }),
+        ]
+
+        const weak = extractWeakPronunciationWords(details, 8)
+        expect(weak.map((w) => w.word)).toEqual(['Think', 'environment'])
+        expect(weak[0].normalizedScore).toBe(45)
+        expect(weak[1].normalizedScore).toBe(62)
     })
 })

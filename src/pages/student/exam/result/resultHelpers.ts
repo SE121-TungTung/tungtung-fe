@@ -682,6 +682,48 @@ const STOP_WORDS = new Set([
     'answer',
     'choose',
     'letter',
+    'the',
+    'and',
+    'for',
+    'are',
+    'but',
+    'not',
+    'you',
+    'all',
+    'any',
+    'can',
+    'had',
+    'her',
+    'was',
+    'one',
+    'our',
+    'out',
+    'per',
+    'has',
+    'his',
+    'how',
+    'its',
+    'new',
+    'now',
+    'old',
+    'see',
+    'two',
+    'way',
+    'who',
+    'did',
+    'get',
+    'let',
+    'put',
+    'say',
+    'she',
+    'too',
+    'use',
+    'yes',
+    'yet',
+    'via',
+    'well',
+    'really',
+    'quite',
 ])
 
 function reflowRawSingleLineTranscript(raw: string): string {
@@ -847,20 +889,267 @@ function stemSimpleToken(token: string): string {
     return token
 }
 
+const UK_TO_US_MAP: Record<string, string> = {
+    behaviour: 'behavior',
+    behavioural: 'behavioral',
+    behaviours: 'behaviors',
+    colour: 'color',
+    colours: 'colors',
+    coloured: 'colored',
+    favour: 'favor',
+    favourite: 'favorite',
+    harbour: 'harbor',
+    honour: 'honor',
+    labour: 'labor',
+    neighbour: 'neighbor',
+    neighbourhood: 'neighborhood',
+    centre: 'center',
+    centres: 'centers',
+    metre: 'meter',
+    metres: 'meters',
+    kilometre: 'kilometer',
+    kilometres: 'kilometers',
+    litre: 'liter',
+    theatre: 'theater',
+    fibre: 'fiber',
+    licence: 'license',
+    defence: 'defense',
+    offence: 'offense',
+    programme: 'program',
+    programmes: 'programs',
+    fertiliser: 'fertilizer',
+    fertilisers: 'fertilizers',
+    organisation: 'organization',
+    organisations: 'organizations',
+    organise: 'organize',
+    organised: 'organized',
+    organising: 'organizing',
+    realise: 'realize',
+    realised: 'realized',
+    recognise: 'recognize',
+    recognised: 'recognized',
+    summarise: 'summarize',
+    emphasise: 'emphasize',
+    analyse: 'analyze',
+    analysed: 'analyzed',
+    travelling: 'traveling',
+    travelled: 'traveled',
+    traveller: 'traveler',
+    travellers: 'travelers',
+    cancelled: 'canceled',
+    cancelling: 'canceling',
+    labelled: 'labeled',
+    labelling: 'labeling',
+    modelling: 'modeling',
+    grey: 'gray',
+    tyre: 'tire',
+    tyres: 'tires',
+    artefact: 'artifact',
+    artefacts: 'artifacts',
+    catalogue: 'catalog',
+    counsellor: 'counselor',
+    jewellery: 'jewelry',
+    cheque: 'check',
+    enrol: 'enroll',
+    fulfil: 'fulfill',
+    skilful: 'skillful',
+    archaeology: 'archeology',
+    archaeologist: 'archeologist',
+    paediatric: 'pediatric',
+    plough: 'plow',
+    tonne: 'ton',
+    tonnes: 'tons',
+    practise: 'practice',
+}
+
+const NON_UK_ISE_WORDS = new Set([
+    'advise',
+    'advised',
+    'adviser',
+    'compromise',
+    'compromised',
+    'cruise',
+    'despise',
+    'devise',
+    'devised',
+    'disguise',
+    'enterprise',
+    'enterprises',
+    'exercise',
+    'exercised',
+    'exercises',
+    'franchise',
+    'improvise',
+    'merchandise',
+    'noise',
+    'otherwise',
+    'paradise',
+    'please',
+    'praise',
+    'premise',
+    'promise',
+    'promised',
+    'promises',
+    'raise',
+    'raised',
+    'revise',
+    'revised',
+    'supervise',
+    'supervised',
+    'surprise',
+    'surprised',
+    'surprises',
+    'televise',
+    'televised',
+    'treatise',
+])
+
+const MONTH_ABBR_TO_FULL: Record<string, string> = {
+    jan: 'january',
+    feb: 'february',
+    mar: 'march',
+    apr: 'april',
+    jun: 'june',
+    jul: 'july',
+    aug: 'august',
+    sep: 'september',
+    sept: 'september',
+    oct: 'october',
+    nov: 'november',
+    dec: 'december',
+}
+
+export function normalizeUkUsSpelling(token: string): string {
+    const low = token.toLowerCase()
+    if (UK_TO_US_MAP[low]) return UK_TO_US_MAP[low]
+    if (NON_UK_ISE_WORDS.has(low)) return low
+    if (low.length > 5 && low.endsWith('isation'))
+        return `${low.slice(0, -7)}ization`
+    if (low.length > 5 && low.endsWith('isations'))
+        return `${low.slice(0, -8)}izations`
+    if (low.length > 5 && low.endsWith('ised')) return `${low.slice(0, -4)}ized`
+    if (low.length > 5 && low.endsWith('ising'))
+        return `${low.slice(0, -5)}izing`
+    if (low.length > 4 && low.endsWith('iser')) return `${low.slice(0, -4)}izer`
+    if (low.length > 5 && low.endsWith('isers'))
+        return `${low.slice(0, -5)}izers`
+    if (low.length > 4 && low.endsWith('ise')) return `${low.slice(0, -3)}ize`
+    if (low.length > 4 && low.endsWith('ises')) return `${low.slice(0, -4)}izes`
+    return low
+}
+
+function collapseSpelledSequences(text: string): string {
+    return text
+        .replace(/\b(?:[a-z0-9]-){2,}[a-z0-9]\b/gi, (m) => m.replace(/-/g, ''))
+        .replace(/\b(?:[a-z0-9]\s+){2,}[a-z0-9]\b/gi, (m) =>
+            m.replace(/\s+/g, '')
+        )
+}
+
 function extractContentTokens(text: string): string[] {
-    const matches = text.toLowerCase().match(/[a-z0-9]{3,}/g) ?? []
+    const cleaned = collapseSpelledSequences(text.toLowerCase())
+        .replace(/[$£€¥]\s*/g, '')
+        .replace(/(\d),(?=\d{3}(?!\d))/g, '$1')
+        .replace(/\b(\d+)(?:st|nd|rd|th)\b/g, '$1')
+
+    const matches = cleaned.match(/\d+\.\d+|[a-z0-9]+/g) ?? []
     const unique: string[] = []
-    for (const raw of matches) {
-        if (STOP_WORDS.has(raw)) continue
-        if (!unique.includes(raw)) unique.push(raw)
+    for (let idx = 0; idx < matches.length; idx += 1) {
+        const raw = matches[idx]
+        const isNumericOrDecimal = /^\d+(?:\.\d+)?$/.test(raw)
+        if (!isNumericOrDecimal && raw.length < 3) continue
+
+        // Treat 'may' as a content token only when adjacent to a number (date: "5 May" / "May 5")
+        if (raw === 'may') {
+            const prev = matches[idx - 1] ?? ''
+            const next = matches[idx + 1] ?? ''
+            if (!/^\d{1,2}$/.test(prev) && !/^\d{1,2}$/.test(next)) continue
+        }
+
+        const norm = isNumericOrDecimal
+            ? raw
+            : (MONTH_ABBR_TO_FULL[raw] ?? normalizeUkUsSpelling(raw))
+        if (STOP_WORDS.has(norm)) continue
+        if (!unique.includes(norm)) unique.push(norm)
     }
     return unique
 }
 
+const ABBREVIATION_END_RE =
+    /(?:^|[\s([])(?:mr|mrs|ms|dr|prof|st|jr|sr|vs|etc|e\.g|i\.e|a\.m|p\.m|no|fig|vol|approx|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|u\.s|u\.k|ph\.d)\.$/i
+
+function splitParagraphIntoSentences(
+    paraText: string,
+    paraStartOffset: number
+): Array<{ startOffset: number; endOffset: number; text: string }> {
+    const out: Array<{ startOffset: number; endOffset: number; text: string }> =
+        []
+    let segStart = 0
+
+    for (let i = 0; i < paraText.length; i += 1) {
+        const ch = paraText[i]
+        const isNewline = ch === '\n'
+        const isTerminator = ch === '.' || ch === '!' || ch === '?'
+        if (!isNewline && !isTerminator) continue
+
+        if (ch === '.') {
+            const prev = paraText[i - 1] ?? ''
+            const next = paraText[i + 1] ?? ''
+            // Do not split decimal numbers like $49.99 or 3.5
+            if (/\d/.test(prev) && /\d/.test(next)) continue
+            // Do not split dotted acronyms/times like a.m. or e.g.
+            if (/[A-Za-z]/.test(prev) && /[A-Za-z]/.test(next)) continue
+            const beforeDot = paraText.slice(segStart, i + 1)
+            if (ABBREVIATION_END_RE.test(beforeDot)) continue
+        }
+
+        let endIdx = i + 1
+        while (
+            endIdx < paraText.length &&
+            !isNewline &&
+            (paraText[endIdx] === '.' ||
+                paraText[endIdx] === '!' ||
+                paraText[endIdx] === '?')
+        ) {
+            endIdx += 1
+        }
+        const rawSlice = paraText.slice(segStart, endIdx)
+        const trimmed = rawSlice.trim()
+        if (trimmed.length >= 6) {
+            const lead = rawSlice.length - rawSlice.trimStart().length
+            const absStart = paraStartOffset + segStart + lead
+            out.push({
+                startOffset: absStart,
+                endOffset: absStart + trimmed.length,
+                text: trimmed,
+            })
+        }
+        segStart = endIdx
+        i = endIdx - 1
+    }
+
+    if (segStart < paraText.length) {
+        const rawSlice = paraText.slice(segStart)
+        const trimmed = rawSlice.trim()
+        if (trimmed.length >= 6) {
+            const lead = rawSlice.length - rawSlice.trimStart().length
+            const absStart = paraStartOffset + segStart + lead
+            out.push({
+                startOffset: absStart,
+                endOffset: absStart + trimmed.length,
+                text: trimmed,
+            })
+        }
+    }
+
+    return out
+}
+
 function stripRepeatedQuestionPrefix(text: string | null | undefined): string {
     const raw = (text ?? '').trim()
+    // Only strip genuinely redundant numbering/structural labels (e.g. "Q1:", "Paragraph A:", "Passage 2:")
     const m = raw.match(
-        /^\s*[‘'“"]?[^‘'“":–—-][^:–—]{1,52}?[’'”"]?\s*(?::|\s+[-–—]\s+)\s*(.+)$/
+        /^\s*(?:Q(?:uestion)?\s*\d+|Paragraph\s+[A-Z]|Passage\s+\d+|Part\s+\d+|Section\s+\d+)\s*[:–—-]\s*(.+)$/i
     )
     return m ? m[1].trim() : raw
 }
@@ -871,6 +1160,8 @@ export interface FindEvidenceParams {
     explanation?: string | null
     questionText?: string | null
     correctAnswerText?: string | null
+    questionOrder?: number | null
+    totalQuestionsInPart?: number | null
 }
 
 export function findEvidenceInPassage({
@@ -879,6 +1170,8 @@ export function findEvidenceInPassage({
     explanation,
     questionText,
     correctAnswerText,
+    questionOrder,
+    totalQuestionsInPart,
 }: FindEvidenceParams): PassageEvidenceMatch | null {
     if (!passageContent || !passageContent.trim()) return null
 
@@ -953,10 +1246,13 @@ export function findEvidenceInPassage({
 
     // 3. Sentence-level & 2-sentence sliding window content-word overlap fallback
     const answerTokens = extractContentTokens(correctAnswerText ?? '')
-    const explanationTokens = extractContentTokens(explanation ?? '')
+    const answerTokenSet = new Set(answerTokens)
+    const explanationTokens = extractContentTokens(explanation ?? '').filter(
+        (t) => !answerTokenSet.has(t)
+    )
     const questionTokens = extractContentTokens(
         stripRepeatedQuestionPrefix(questionText)
-    ).filter((t) => !explanationTokens.includes(t))
+    ).filter((t) => !answerTokenSet.has(t) && !explanationTokens.includes(t))
     if (
         answerTokens.length === 0 &&
         explanationTokens.length === 0 &&
@@ -981,7 +1277,10 @@ export function findEvidenceInPassage({
     } | null = null
 
     for (const para of paragraphs) {
-        const sentenceRe = /[^.!?\n]+(?:[.!?]+|$)/g
+        const rawSentences = splitParagraphIntoSentences(
+            para.text,
+            para.startOffset
+        )
         const sentences: Array<{
             startOffset: number
             endOffset: number
@@ -990,20 +1289,13 @@ export function findEvidenceInPassage({
             stemSet: Set<string>
         }> = []
 
-        let sMatch: RegExpExecArray | null
-        while ((sMatch = sentenceRe.exec(para.text)) !== null) {
-            const rawSent = sMatch[0]
-            const trimmed = rawSent.trim()
-            if (trimmed.length < 14) continue
-            const toks = extractContentTokens(trimmed)
+        for (const sItem of rawSentences) {
+            const toks = extractContentTokens(sItem.text)
             if (toks.length === 0) continue
-            const lead = rawSent.length - rawSent.trimStart().length
-            const startOffset = para.startOffset + sMatch.index + lead
-            const endOffset = startOffset + trimmed.length
             sentences.push({
-                startOffset,
-                endOffset,
-                len: endOffset - startOffset,
+                startOffset: sItem.startOffset,
+                endOffset: sItem.endOffset,
+                len: sItem.endOffset - sItem.startOffset,
                 tokenSet: new Set(toks),
                 stemSet: new Set(toks.map(stemSimpleToken)),
             })
@@ -1036,6 +1328,24 @@ export function findEvidenceInPassage({
             }
         }
 
+        const hasPositionHint =
+            typeof questionOrder === 'number' &&
+            typeof totalQuestionsInPart === 'number' &&
+            questionOrder >= 1 &&
+            totalQuestionsInPart > 1 &&
+            paragraphs.length > 1
+        const expectedRatio = hasPositionHint
+            ? Math.min(
+                  1,
+                  Math.max(0, (questionOrder - 1) / (totalQuestionsInPart - 1))
+              )
+            : 0
+        const paraRatio =
+            paragraphs.length > 1 ? para.index / (paragraphs.length - 1) : 0
+        const positionBonus = hasPositionHint
+            ? Math.max(0, 0.5 * (1 - Math.abs(expectedRatio - paraRatio)))
+            : 0
+
         for (const win of candidateWindows) {
             let score = 0
             let hasAnswerHit = false
@@ -1044,7 +1354,12 @@ export function findEvidenceInPassage({
 
             for (const tok of answerTokens) {
                 if (tokenMatchesSet(tok, win.tokenSet, win.stemSet)) {
-                    score += win.tokenSet.has(tok) ? 3.8 : 3.2
+                    const isExactNumOrCode = /\d/.test(tok)
+                    if (isExactNumOrCode) {
+                        score += 6.0
+                    } else {
+                        score += win.tokenSet.has(tok) ? 3.8 : 3.2
+                    }
                     hasAnswerHit = true
                     if (!matched.includes(tok)) matched.push(tok)
                 }
@@ -1067,6 +1382,8 @@ export function findEvidenceInPassage({
             if (hasAnswerHit && hasContextHit) {
                 score += 2.5
             }
+            // Subtle positional tie-breaker (never overrides an answer hit)
+            score += positionBonus
             // Slight penalty for 2-sentence window so a single exact sentence wins ties
             if (win.isWindow) {
                 score -= 0.4
@@ -1076,7 +1393,7 @@ export function findEvidenceInPassage({
                 hasAnswerHit &&
                 answerTokens.some(
                     (tok) =>
-                        (tok.length >= 4 || /^\d+$/.test(tok)) &&
+                        (tok.length >= 4 || /\d/.test(tok)) &&
                         tokenMatchesSet(tok, win.tokenSet, win.stemSet)
                 )
 
@@ -1162,6 +1479,58 @@ export function normalizeBackendWordType(
         return WORD_TYPE_ALIASES[key]
     }
     return selectedText.trim().includes(' ') ? 'phrase' : null
+}
+
+export interface WeakPronunciationWord {
+    word: string
+    normalizedScore: number
+    phonemesExpected: string
+    phonemesActual: string
+    errorType?: string
+}
+
+export function extractWeakPronunciationWords(
+    details: QuestionResultDetail[],
+    maxWords = 8
+): WeakPronunciationWord[] {
+    const byWord = new Map<string, WeakPronunciationWord>()
+
+    for (const detail of details) {
+        const rawList = detail?.responseData?.pronunciation_breakdown
+        if (!Array.isArray(rawList)) continue
+
+        for (const item of rawList) {
+            if (!item || typeof item.word !== 'string') continue
+            const cleanedWord = item.word
+                .trim()
+                .replace(/^[^A-Za-z']+|[^A-Za-z']+$/g, '')
+            if (!cleanedWord || cleanedWord.length < 2) continue
+
+            const normScore = normalizePronunciationScore(item.score)
+            if (item.is_correct && normScore >= 75) continue
+
+            const key = cleanedWord.toLowerCase()
+            const candidate: WeakPronunciationWord = {
+                word: cleanedWord,
+                normalizedScore: normScore,
+                phonemesExpected: item.phonemes_expected ?? '',
+                phonemesActual: item.phonemes_actual ?? '',
+                errorType: item.error_type ?? undefined,
+            }
+
+            const existing = byWord.get(key)
+            if (
+                !existing ||
+                candidate.normalizedScore < existing.normalizedScore
+            ) {
+                byWord.set(key, candidate)
+            }
+        }
+    }
+
+    return Array.from(byWord.values())
+        .sort((a, b) => a.normalizedScore - b.normalizedScore)
+        .slice(0, Math.max(0, maxWords))
 }
 
 export function inferPronunciationTargetType(

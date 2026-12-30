@@ -174,6 +174,33 @@ export const ObjectiveQuestionWorkspace: React.FC<
         [detail?.passageContent]
     )
 
+    const partPosition = useMemo(() => {
+        if (!detail) return { order: null, total: null }
+        const partKey =
+            detail.passageTitle?.trim() ||
+            detail.passageContent?.slice(0, 80) ||
+            null
+        if (!partKey) {
+            return {
+                order: activeIndex + 1,
+                total: allSkillDetails.length,
+            }
+        }
+        const siblings = allSkillDetails.filter(
+            (q) =>
+                (q.passageTitle?.trim() ||
+                    q.passageContent?.slice(0, 80) ||
+                    null) === partKey
+        )
+        const idx = siblings.findIndex(
+            (q) => q.questionId === detail.questionId
+        )
+        return {
+            order: idx >= 0 ? idx + 1 : 1,
+            total: siblings.length || 1,
+        }
+    }, [detail, allSkillDetails, activeIndex])
+
     const evidenceMatch = useMemo(() => {
         if (!detail?.passageContent) return null
         return findEvidenceInPassage({
@@ -182,11 +209,15 @@ export const ObjectiveQuestionWorkspace: React.FC<
             explanation: detail.explanation,
             questionText: detail.questionText,
             correctAnswerText: correctAnswerFormattedForEvidence,
+            questionOrder: partPosition.order,
+            totalQuestionsInPart: partPosition.total,
         })
     }, [
         detail,
         activeAiExplanation?.evidence_quote,
         correctAnswerFormattedForEvidence,
+        partPosition.order,
+        partPosition.total,
     ])
 
     const triggerEvidencePulse = () => {

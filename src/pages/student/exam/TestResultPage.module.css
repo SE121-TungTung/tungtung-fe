@@ -3420,6 +3420,158 @@
     color: var(--color-text-primary);
 }
 
+.ipaInspectorActions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding-top: 2px;
+}
+
+.bridgeCard {
+    margin-top: 14px;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary) 26%, transparent);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.bridgeCardHeader {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.bridgeCardTitle {
+    margin: 0;
+    font-size: 0.95rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.bridgeCardSubtitle {
+    margin: 4px 0 0;
+    font-size: 0.82rem;
+    color: var(--color-text-muted);
+    line-height: 1.45;
+}
+
+.bridgeWordChipRow {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.bridgeWeakChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 999px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--color-text-primary);
+    background: color-mix(
+        in oklab,
+        var(--color-brand-secondary, #d62839) 10%,
+        transparent
+    );
+    border: 1px solid
+        color-mix(
+            in oklab,
+            var(--color-brand-secondary, #d62839) 30%,
+            transparent
+        );
+    transition:
+        background-color 140ms ease,
+        border-color 140ms ease;
+}
+
+.bridgeWeakChip:hover {
+    background: color-mix(
+        in oklab,
+        var(--color-brand-secondary, #d62839) 18%,
+        transparent
+    );
+    border-color: color-mix(
+        in oklab,
+        var(--color-brand-secondary, #d62839) 50%,
+        transparent
+    );
+}
+
+.bridgeCardActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.bridgeActionSecondary {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    border-radius: 10px;
+    font-size: 0.84rem;
+    font-weight: 500;
+    cursor: pointer;
+    color: var(--color-text-primary);
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary) 10%,
+        transparent
+    );
+    border: 1px solid
+        color-mix(in oklab, var(--color-brand-primary) 28%, transparent);
+    transition:
+        background-color 140ms ease,
+        border-color 140ms ease;
+}
+
+.bridgeActionSecondary:hover:not(:disabled) {
+    background: color-mix(
+        in oklab,
+        var(--color-brand-primary) 18%,
+        transparent
+    );
+    border-color: color-mix(
+        in oklab,
+        var(--color-brand-primary) 48%,
+        transparent
+    );
+}
+
+.bridgeActionSecondary:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+.bridgeWeakChip:focus-visible,
+.bridgeActionSecondary:focus-visible {
+    outline: 2px solid var(--color-focus-ring, #4ba3c3);
+    outline-offset: 2px;
+}
+
+.bridgeSuccessNote {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--color-brand-primary);
+}
+
+.bridgeErrorNote {
+    margin: 0;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--color-brand-secondary, #d62839);
+}
+
 .transcriptCompareGrid {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));

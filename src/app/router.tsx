@@ -81,6 +81,9 @@ const StudentMistakesPage = lazy(
 const ExamPracticePage = lazy(
     () => import('@/pages/student/exam/ExamPracticePage')
 )
+const StudentTestDetailPage = lazy(
+    () => import('@/pages/student/exam/StudentTestDetailPage')
+)
 const TestResultPage = lazy(() => import('@/pages/student/exam/TestResultPage'))
 const TestDetailPage = lazy(() => import('@/pages/student/exam/TestDetailPage'))
 const CreateTestPage = lazy(() => import('@/pages/student/exam/CreateTestPage'))
@@ -495,6 +498,10 @@ export const router = createBrowserRouter([
                     {
                         path: '/student/tests',
                         element: <ExamPracticePage />,
+                    },
+                    {
+                        path: '/student/tests/:testId',
+                        element: <StudentTestDetailPage />,
                     },
                     {
                         path: '/student/exams/:testId/take/:attemptId/results',

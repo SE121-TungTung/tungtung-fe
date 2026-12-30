@@ -90,9 +90,9 @@ export default function TestQuestionCard({
 
     const hasSavedAuthoring = Boolean(
         question.explanation?.trim() ||
-            existingStructured?.evidence_quote?.trim() ||
-            existingStructured?.why_correct?.trim() ||
-            existingStructured?.exam_tip?.trim()
+        existingStructured?.evidence_quote?.trim() ||
+        existingStructured?.why_correct?.trim() ||
+        existingStructured?.exam_tip?.trim()
     )
 
     const [authoringOpen, setAuthoringOpen] = useState(hasSavedAuthoring)
@@ -372,6 +372,24 @@ export default function TestQuestionCard({
                             Đã rà soát
                         </button>
                     )}
+                    {question.reuse_bank_question && (
+                        <span
+                            style={{
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                padding: '3px 9px',
+                                borderRadius: 999,
+                                fontSize: 11,
+                                fontWeight: 500,
+                                color: 'var(--color-brand-primary)',
+                                background: 'rgba(23, 86, 118, 0.1)',
+                                border: '1px solid rgba(23, 86, 118, 0.22)',
+                                whiteSpace: 'nowrap',
+                            }}
+                        >
+                            Liên kết Kho đề (Chỉ đọc)
+                        </span>
+                    )}
                     <span
                         className={
                             hasSavedAuthoring
@@ -460,69 +478,124 @@ export default function TestQuestionCard({
                 </div>
             </div>
 
-            <div className={s.formGrid}>
-                <InputField
-                    label="Điểm"
-                    type="number"
-                    mode={mode}
-                    value={question.points ?? 1}
-                    onChange={(e) =>
-                        updateQuestion({
-                            points: parseFloat(e.target.value) || 0,
-                        })
-                    }
-                    step="0.5"
-                    min="0"
-                />
+            {question.reuse_bank_question ? (
+                <div
+                    style={{
+                        padding: '12px 14px',
+                        borderRadius: 12,
+                        background: 'var(--glass-subcard-bg)',
+                        border: '1px solid var(--glass-panel-border)',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 6,
+                        fontSize: 13,
+                        color: 'var(--color-text-secondary)',
+                    }}
+                    data-testid="bank-linked-readonly-card"
+                >
+                    <div
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            flexWrap: 'wrap',
+                        }}
+                    >
+                        <strong style={{ color: 'var(--color-text-primary)' }}>
+                            {question.title || `Câu ${qIndex + 1}`}
+                        </strong>
+                        <span>{question.points ?? 1} điểm</span>
+                    </div>
+                    <div
+                        style={{
+                            whiteSpace: 'pre-wrap',
+                            lineHeight: 1.5,
+                            color: 'var(--color-text-primary)',
+                        }}
+                    >
+                        {question.question_text}
+                    </div>
+                    <span
+                        style={{
+                            fontSize: 12,
+                            color: 'var(--color-text-muted)',
+                        }}
+                    >
+                        Câu hỏi được liên kết trực tiếp với Kho đề gốc. Nội dung
+                        và đáp án chỉ đọc tại đây để tránh làm thay đổi đề khác
+                        đang dùng chung.
+                    </span>
+                </div>
+            ) : (
+                <>
+                    <div className={s.formGrid}>
+                        <InputField
+                            label="Điểm"
+                            type="number"
+                            mode={mode}
+                            value={question.points ?? 1}
+                            onChange={(e) =>
+                                updateQuestion({
+                                    points: parseFloat(e.target.value) || 0,
+                                })
+                            }
+                            step="0.5"
+                            min="0"
+                        />
 
-                {!isSpeakingPart2 && (
-                    <InputField
-                        label="Nội dung câu hỏi"
-                        enableMarkdown={true}
-                        mode={mode}
-                        className={s.fullWidth}
-                        required={true}
-                        multiline={true}
-                        value={question.question_text}
-                        placeholder={
-                            getGroupCopy(question.question_type)
-                                .questionTextPlaceholder
-                        }
-                        onChange={(e) =>
-                            updateQuestion({ question_text: e.target.value })
-                        }
-                        markdownExtraActions={
-                            isSentenceCompletion ? (
-                                <button
-                                    type="button"
-                                    className={ed.chipActionBtn}
-                                    onClick={() =>
-                                        updateQuestion({
-                                            question_text: `${question.question_text || ''}${question.question_text ? ' ' : ''}_____`,
-                                        })
-                                    }
-                                    title="Chèn chỗ trống _____ vào cuối câu"
-                                >
-                                    <IconPlus size={12} />
-                                    <span>Chèn chỗ trống</span>
-                                </button>
-                            ) : undefined
-                        }
+                        {!isSpeakingPart2 && (
+                            <InputField
+                                label="Nội dung câu hỏi"
+                                enableMarkdown={true}
+                                mode={mode}
+                                className={s.fullWidth}
+                                required={true}
+                                multiline={true}
+                                value={question.question_text}
+                                placeholder={
+                                    getGroupCopy(question.question_type)
+                                        .questionTextPlaceholder
+                                }
+                                onChange={(e) =>
+                                    updateQuestion({
+                                        question_text: e.target.value,
+                                    })
+                                }
+                                markdownExtraActions={
+                                    isSentenceCompletion ? (
+                                        <button
+                                            type="button"
+                                            className={ed.chipActionBtn}
+                                            onClick={() =>
+                                                updateQuestion({
+                                                    question_text: `${question.question_text || ''}${question.question_text ? ' ' : ''}_____`,
+                                                })
+                                            }
+                                            title="Chèn chỗ trống _____ vào cuối câu"
+                                        >
+                                            <IconPlus size={12} />
+                                            <span>Chèn chỗ trống</span>
+                                        </button>
+                                    ) : undefined
+                                }
+                            />
+                        )}
+                    </div>
+
+                    {/* Specialized Answer / Criteria Editor for all 16 QuestionTypes */}
+                    <QuestionAnswerEditor
+                        question={question}
+                        onUpdate={updateQuestion}
+                        groupOptions={groupOptions}
+                        allowMultiple={allowMultiple}
+                        diagramWordBank={diagramWordBank}
+                        usedAnswers={usedAnswers}
                     />
-                )}
-            </div>
+                </>
+            )}
 
-            {/* Specialized Answer / Criteria Editor for all 16 QuestionTypes */}
-            <QuestionAnswerEditor
-                question={question}
-                onUpdate={updateQuestion}
-                groupOptions={groupOptions}
-                allowMultiple={allowMultiple}
-                diagramWordBank={diagramWordBank}
-                usedAnswers={usedAnswers}
-            />
-
-            {!isSubjective && (
+            {!isSubjective && !question.reuse_bank_question && (
                 <div style={{ marginBottom: 8 }}>
                     <ButtonGhost
                         size="xs"
@@ -593,7 +666,7 @@ export default function TestQuestionCard({
                 </div>
             )}
 
-            {isSpeakingPart2 && (
+            {isSpeakingPart2 && !question.reuse_bank_question && (
                 <div style={{ marginBottom: 8 }}>
                     <button
                         type="button"
@@ -626,7 +699,7 @@ export default function TestQuestionCard({
             )}
 
             {/* Writing / Speaking: Model Sample Answer instead of Evidence Toolbar */}
-            {isSubjective ? (
+            {question.reuse_bank_question ? null : isSubjective ? (
                 <div className={s.explanationAuthorBox}>
                     <div className={s.explanationAuthorHeader}>
                         <strong style={{ fontSize: 13 }}>

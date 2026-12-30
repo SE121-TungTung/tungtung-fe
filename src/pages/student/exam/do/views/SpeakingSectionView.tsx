@@ -6,7 +6,11 @@ import { SpeakingQuestion } from '@/components/feature/exams/SpeakingQuestion'
 import { useSpeakingUpload } from '@/hooks/useSpeakingUpload'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import type { EnhancedSection } from '../../QuestionGroupRenderer'
-import type { BatchSubmitSpeakingResponse, Question } from '@/types/test.types'
+import {
+    QuestionType,
+    type BatchSubmitSpeakingResponse,
+    type Question,
+} from '@/types/test.types'
 import { useDialog } from '@/hooks/useDialog'
 
 interface SpeakingSectionViewProps {
@@ -41,7 +45,15 @@ const SpeakingSectionView: React.FC<SpeakingSectionViewProps> = ({
         [section.parts]
     )
 
-    const partNumber = (partIndex + 1) as 1 | 2 | 3
+    const partNumber: 1 | 2 | 3 = useMemo(() => {
+        const qType =
+            currentPart?.questionGroups?.[0]?.questionType ||
+            currentQuestions[0]?.questionType
+        if (qType === QuestionType.SPEAKING_PART_1) return 1
+        if (qType === QuestionType.SPEAKING_PART_2) return 2
+        if (qType === QuestionType.SPEAKING_PART_3) return 3
+        return Math.min(3, Math.max(1, partIndex + 1)) as 1 | 2 | 3
+    }, [currentPart, currentQuestions, partIndex])
     const { alert } = useDialog()
 
     const [splitPercent, setSplitPercent] = useState(DEFAULT_SPLIT_PERCENT)

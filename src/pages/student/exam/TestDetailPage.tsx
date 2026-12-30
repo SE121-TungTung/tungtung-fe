@@ -12,12 +12,10 @@ import {
     type StatusBadgeVariant,
 } from '@/components/common/typography/StatusBadge'
 
-import {
-    testApi,
-    getSkillAreaLabel,
-    getDifficultyInfo,
-    getQuestionTypeLabel,
-} from '@/lib/test'
+import { testApi, getSkillAreaLabel, getQuestionTypeLabel } from '@/lib/test'
+import { getDifficultyBadgeMeta } from '@/components/feature/exams/examCardMeta'
+import { Modal } from '@/components/core/Modal'
+import { DIFFICULTY_FILTER_OPTIONS } from '@/components/feature/exams/bank/bankLabels'
 import type {
     TestAttemptSummaryResponse,
     TestTeacher,
@@ -25,17 +23,23 @@ import type {
 import {
     TestStatus,
     QuestionType,
+    DifficultyLevel,
     type SkillArea,
-    type DifficultyLevel,
 } from '@/types/test.types'
 import Skeleton from '@/components/effect/Skeleton'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ShareToClassModal } from '@/components/feature/classes/ShareToClassModal'
+import { useSession } from '@/stores/session.store'
 import { useDialog } from '@/hooks/useDialog'
 
 export default function TestDetailPage() {
     const { testId } = useParams<{ testId: string }>()
     const navigate = useNavigate()
+    const userRole = useSession((state) => state.user?.role)
+    const canEditDifficulty =
+        userRole === 'teacher' ||
+        userRole === 'center_admin' ||
+        userRole === 'system_admin'
 
     const { alert, confirm } = useDialog()
 
@@ -51,6 +55,58 @@ export default function TestDetailPage() {
 
     const [isPublishing, setIsPublishing] = useState(false)
     const [isShareModalOpen, setIsShareModalOpen] = useState(false)
+    const [diffModalOpen, setDiffModalOpen] = useState(false)
+    const [diffValue, setDiffValue] = useState<DifficultyLevel>(
+        DifficultyLevel.MEDIUM
+    )
+    const [diffBandMin, setDiffBandMin] = useState<string>('')
+    const [diffBandMax, setDiffBandMax] = useState<string>('')
+    const [diffOverride, setDiffOverride] = useState(true)
+    const [savingDiff, setSavingDiff] = useState(false)
+
+    const openDifficultyModal = () => {
+        if (!test) return
+        setDiffValue(test.difficultyLevel ?? DifficultyLevel.MEDIUM)
+        setDiffBandMin(
+            test.targetBandMin !== null && test.targetBandMin !== undefined
+                ? String(test.targetBandMin)
+                : ''
+        )
+        setDiffBandMax(
+            test.targetBandMax !== null && test.targetBandMax !== undefined
+                ? String(test.targetBandMax)
+                : ''
+        )
+        setDiffOverride(true)
+        setDiffModalOpen(true)
+    }
+
+    const handleSaveDifficulty = async () => {
+        if (!testId) return
+        setSavingDiff(true)
+        try {
+            const minNum =
+                diffBandMin.trim() === '' ? null : Number(diffBandMin)
+            const maxNum =
+                diffBandMax.trim() === '' ? null : Number(diffBandMax)
+            await testApi.updateTestDifficulty(testId, {
+                difficulty_level: diffValue,
+                target_band_min: Number.isFinite(minNum) ? minNum : null,
+                target_band_max: Number.isFinite(maxNum) ? maxNum : null,
+                difficulty_override: diffOverride,
+            })
+            setDiffModalOpen(false)
+            await loadTest()
+        } catch (err: unknown) {
+            alert(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể cập nhật độ khó bài thi.'
+            )
+        } finally {
+            setSavingDiff(false)
+        }
+    }
     const handlePublish = async () => {
         const confirmed = await confirm(
             'Bạn có chắc muốn xuất bản bài thi này? Học sinh sẽ có thể thấy và làm bài.'
@@ -157,18 +213,12 @@ export default function TestDetailPage() {
 
     const getDifficultyBadge = (difficulty: string | null) => {
         if (!difficulty) return null
-        const info = getDifficultyInfo(difficulty as DifficultyLevel)
-        return (
-            <span
-                className={s.difficultyBadge}
-                style={{
-                    background: `var(--color-${info.color}-100)`,
-                    color: `var(--color-${info.color}-700)`,
-                }}
-            >
-                {info.label}
-            </span>
+        const info = getDifficultyBadgeMeta(
+            difficulty,
+            test?.targetBandMin,
+            test?.targetBandMax
         )
+        return <span className={s.difficultyBadge}>{info.fullLabel}</span>
     }
 
     const formatDateTime = (dateString: string | null) => {
@@ -254,6 +304,9 @@ export default function TestDetailPage() {
                     <div className={s.titleRow}>
                         <h1 className={s.pageTitle}>{test.title}</h1>
                         {getStatusBadge(test.status)}
+                        {getDifficultyBadge(
+                            test.difficultyLevel ?? DifficultyLevel.MEDIUM
+                        )}
                     </div>
                     {test.description && (
                         <p className={s.description}>{test.description}</p>
@@ -263,6 +316,15 @@ export default function TestDetailPage() {
                             ← Quay lại
                         </ButtonGhost>
                         <div className={s.actions}>
+                            {canEditDifficulty && (
+                                <ButtonPrimary
+                                    variant="outline"
+                                    onClick={openDifficultyModal}
+                                >
+                                    Chỉnh độ khó / Band
+                                </ButtonPrimary>
+                            )}
+
                             <ButtonPrimary
                                 variant="outline"
                                 onClick={() => setIsShareModalOpen(true)}
@@ -974,6 +1036,158 @@ export default function TestDetailPage() {
                     test_type: test.testType,
                 }}
             />
+
+            <Modal
+                isOpen={diffModalOpen}
+                onClose={() => setDiffModalOpen(false)}
+                title="Cập nhật độ khó & Target Band"
+                size="sm"
+                footer={
+                    <div
+                        style={{
+                            display: 'flex',
+                            justifyContent: 'flex-end',
+                            gap: 10,
+                            width: '100%',
+                        }}
+                    >
+                        <ButtonGhost
+                            size="sm"
+                            disabled={savingDiff}
+                            onClick={() => setDiffModalOpen(false)}
+                        >
+                            Hủy
+                        </ButtonGhost>
+                        <ButtonPrimary
+                            size="sm"
+                            loading={savingDiff}
+                            disabled={savingDiff}
+                            onClick={() => void handleSaveDifficulty()}
+                        >
+                            Lưu thay đổi
+                        </ButtonPrimary>
+                    </div>
+                }
+            >
+                <div
+                    style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 14,
+                    }}
+                >
+                    <label
+                        style={{
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 6,
+                            fontSize: 13,
+                        }}
+                    >
+                        <span>Mức độ khó</span>
+                        <select
+                            value={diffValue}
+                            onChange={(e) =>
+                                setDiffValue(e.target.value as DifficultyLevel)
+                            }
+                            style={{
+                                minHeight: 38,
+                                padding: '0 10px',
+                                borderRadius: 10,
+                                border: '1px solid var(--color-border-medium)',
+                                background: 'var(--color-surface-card)',
+                                color: 'var(--color-text-primary)',
+                            }}
+                        >
+                            {DIFFICULTY_FILTER_OPTIONS.map((opt) => (
+                                <option key={opt.value} value={opt.value}>
+                                    {opt.label} ({opt.band})
+                                </option>
+                            ))}
+                        </select>
+                    </label>
+                    <div
+                        style={{
+                            display: 'grid',
+                            gridTemplateColumns: '1fr 1fr',
+                            gap: 10,
+                        }}
+                    >
+                        <label
+                            style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 6,
+                                fontSize: 13,
+                            }}
+                        >
+                            <span>Band tối thiểu</span>
+                            <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                max="9"
+                                value={diffBandMin}
+                                onChange={(e) => setDiffBandMin(e.target.value)}
+                                placeholder="5.5"
+                                style={{
+                                    minHeight: 38,
+                                    padding: '0 10px',
+                                    borderRadius: 10,
+                                    border: '1px solid var(--color-border-medium)',
+                                    background: 'var(--color-surface-card)',
+                                    color: 'var(--color-text-primary)',
+                                }}
+                            />
+                        </label>
+                        <label
+                            style={{
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 6,
+                                fontSize: 13,
+                            }}
+                        >
+                            <span>Band tối đa</span>
+                            <input
+                                type="number"
+                                step="0.5"
+                                min="0"
+                                max="9"
+                                value={diffBandMax}
+                                onChange={(e) => setDiffBandMax(e.target.value)}
+                                placeholder="6.5"
+                                style={{
+                                    minHeight: 38,
+                                    padding: '0 10px',
+                                    borderRadius: 10,
+                                    border: '1px solid var(--color-border-medium)',
+                                    background: 'var(--color-surface-card)',
+                                    color: 'var(--color-text-primary)',
+                                }}
+                            />
+                        </label>
+                    </div>
+                    <label
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 8,
+                            fontSize: 13,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        <input
+                            type="checkbox"
+                            checked={diffOverride}
+                            onChange={(e) => setDiffOverride(e.target.checked)}
+                        />
+                        <span>
+                            Giữ cố định (không ghi đè khi hiệu chuẩn lại)
+                        </span>
+                    </label>
+                </div>
+            </Modal>
         </div>
     )
 }

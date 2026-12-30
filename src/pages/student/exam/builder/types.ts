@@ -1,4 +1,5 @@
 import type {
+    DifficultyLevel,
     QuestionType,
     TestType,
     TestSectionCreatePayload,
@@ -77,6 +78,10 @@ export interface TestBasicInfo {
     aiGradingEnabled: boolean
     startTime: string
     endTime: string
+    difficultyOverride?: boolean
+    difficultyLevel?: DifficultyLevel | null
+    targetBandMin?: number | null
+    targetBandMax?: number | null
 }
 
 export interface TestBuilderActions {
