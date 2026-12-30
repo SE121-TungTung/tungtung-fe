@@ -1,11 +1,38 @@
 /* src/components/feature/adaptive-quiz/AbilityHistoryChart.module.css */
 
 .chartWrapper {
-    background: var(--color-surface-card, #ffffff);
-    border-radius: 12px;
-    padding: 1.5rem;
-    border: 1px solid var(--color-border-soft, #e2e8f0);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    --chart-primary-stroke: var(--color-brand-primary);
+    --chart-accent-stroke: var(--color-brand-accent);
+    --chart-danger-stroke: var(--color-brand-secondary);
+    --chart-grid-stroke: rgba(23, 86, 118, 0.14);
+    background: var(--glass-panel-bg);
+    border-radius: 20px;
+    padding: 1.5rem 1.75rem;
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    font-family: var(--primitive-font-sans);
+}
+
+:global([data-theme='dark']) .chartWrapper {
+    --chart-primary-stroke: var(--primitive-cyan-700);
+    --chart-accent-stroke: var(--primitive-cyan-700);
+    --chart-danger-stroke: #fda4af;
+    --chart-grid-stroke: rgba(147, 200, 219, 0.16);
+}
+
+:global([data-theme='monochrome']) .chartWrapper {
+    --chart-primary-stroke: var(--color-text-primary);
+    --chart-accent-stroke: var(--color-text-secondary);
+    --chart-danger-stroke: var(--color-text-primary);
+    --chart-grid-stroke: rgba(0, 0, 0, 0.12);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+    .chartWrapper {
+        background: var(--color-surface-card);
+    }
 }
 
 .chartHeader {
@@ -18,17 +45,19 @@
 }
 
 .chartTitle {
-    font-size: 1.1rem;
-    font-weight: 700;
-    color: var(--color-text-primary, #0f172a);
+    font-size: 1.08rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
     margin: 0;
 }
 
 .chartLegend {
     display: flex;
-    gap: 1.25rem;
-    font-size: 0.85rem;
-    color: var(--color-text-secondary, #64748b);
+    gap: 1.125rem;
+    flex-wrap: wrap;
+    font-size: 0.84rem;
+    font-weight: 400;
+    color: var(--color-text-secondary);
 }
 
 .legendItem {

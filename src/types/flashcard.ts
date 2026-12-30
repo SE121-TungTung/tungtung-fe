@@ -87,6 +87,12 @@ export interface BackendFlashcard {
     stability: number | null
     difficulty: number | null
     is_starred?: boolean
+    grading_source?: string | null
+    short_term_requeue?: boolean
+    retention_pct?: number | null
+    status_label_vi?: string | null
+    next_review_label_vi?: string | null
+    is_difficult?: boolean
 }
 
 /** Raw review response from backend */
@@ -100,7 +106,14 @@ export interface BackendFlashcardReview {
     lapses: number
     interval_days: number
     due_date: string
-    last_rating: string
+    last_rating: string | null
+    grading_source?: string
+    short_term_requeue?: boolean
+    last_inferred_prob?: number | null
+    retention_pct?: number | null
+    status_label_vi?: string | null
+    next_review_label_vi?: string | null
+    is_difficult?: boolean
 }
 
 /** Raw stats response from backend */
@@ -109,6 +122,10 @@ export interface BackendFlashcardStats {
     total_mastered: number
     streak_days: number
     due_today: number
+    avg_stability?: number
+    quiz_graded_count?: number
+    inferred_count?: number
+    requeue_count?: number
     heatmap: BackendDailyActivity[]
 }
 
@@ -153,6 +170,12 @@ export interface Flashcard {
     stability: number | null
     difficulty: number | null
     isStarred: boolean
+    gradingSource?: string | null
+    shortTermRequeue?: boolean
+    retentionPct?: number | null
+    statusLabelVi?: string | null
+    nextReviewLabelVi?: string | null
+    isDifficult?: boolean
 }
 
 export interface FlashcardReview {
@@ -166,6 +189,13 @@ export interface FlashcardReview {
     intervalDays: number
     dueDate: string
     lastRating: string
+    gradingSource: string
+    shortTermRequeue: boolean
+    lastInferredProb: number | null
+    retentionPct: number | null
+    statusLabelVi: string | null
+    nextReviewLabelVi: string | null
+    isDifficult: boolean
 }
 
 export interface DailyActivity {
@@ -179,6 +209,10 @@ export interface FlashcardStats {
     totalMastered: number
     streakDays: number
     dueToday: number
+    avgStability: number
+    quizGradedCount: number
+    inferredCount: number
+    requeueCount: number
     averageRetention?: number
     lapsesCount?: number
     heatmap: DailyActivity[]
@@ -248,6 +282,12 @@ export function mapCard(raw: BackendFlashcard): Flashcard {
         stability: raw.stability,
         difficulty: raw.difficulty,
         isStarred: raw.is_starred ?? false,
+        gradingSource: raw.grading_source ?? null,
+        shortTermRequeue: raw.short_term_requeue ?? false,
+        retentionPct: raw.retention_pct ?? null,
+        statusLabelVi: raw.status_label_vi ?? null,
+        nextReviewLabelVi: raw.next_review_label_vi ?? null,
+        isDifficult: raw.is_difficult ?? false,
     }
 }
 
@@ -262,7 +302,14 @@ export function mapReview(raw: BackendFlashcardReview): FlashcardReview {
         lapses: raw.lapses,
         intervalDays: raw.interval_days,
         dueDate: raw.due_date,
-        lastRating: raw.last_rating,
+        lastRating: raw.last_rating ?? '',
+        gradingSource: raw.grading_source ?? 'quiz',
+        shortTermRequeue: raw.short_term_requeue ?? false,
+        lastInferredProb: raw.last_inferred_prob ?? null,
+        retentionPct: raw.retention_pct ?? null,
+        statusLabelVi: raw.status_label_vi ?? null,
+        nextReviewLabelVi: raw.next_review_label_vi ?? null,
+        isDifficult: raw.is_difficult ?? false,
     }
 }
 
@@ -272,6 +319,10 @@ export function mapStats(raw: BackendFlashcardStats): FlashcardStats {
         totalMastered: raw.total_mastered,
         streakDays: raw.streak_days,
         dueToday: raw.due_today,
+        avgStability: raw.avg_stability ?? 0,
+        quizGradedCount: raw.quiz_graded_count ?? 0,
+        inferredCount: raw.inferred_count ?? 0,
+        requeueCount: raw.requeue_count ?? 0,
         heatmap: raw.heatmap.map((h) => ({ date: h.date, count: h.count })),
     }
 }
@@ -347,4 +398,99 @@ export interface StudyActivityPayload {
     mode: 'quiz' | 'write' | 'match' | 'blitz'
     cards_practiced: number
     score_pct?: number
+}
+
+// ── Phase 3: Exposure-only, Quick Check, Implicit Grading & Mistake->Card ────
+
+export interface ExposureSignalInput {
+    card_id: string
+    dwell_ms: number
+    audio_replays: number
+    hint_opened: boolean
+    went_back: boolean
+}
+
+export interface QuickCheckQuestion {
+    card_id: string
+    word: string
+    ipa: string | null
+    audio_url: string | null
+    question_type: 'meaning_mcq' | 'audio_mcq'
+    prompt: string
+    options: string[]
+    correct_index: number
+}
+
+export interface QuickCheckPrepareResponse {
+    deck_id: string
+    total_exposed: number
+    selected_count: number
+    questions: QuickCheckQuestion[]
+}
+
+export interface QuickCheckAnswerInput {
+    card_id: string
+    is_correct: boolean
+    response_ms: number
+    hint_opened: boolean
+}
+
+export interface QuickCheckCardOutcome {
+    card_id: string
+    word: string
+    grading_source: 'quiz' | 'inferred'
+    rating: string | null
+    predicted_prob: number | null
+    short_term_requeue: boolean
+    state: string
+    stability: number
+    difficulty: number
+    retrievability: number | null
+    interval_days: number
+    due_date: string | null
+    retention_pct: number | null
+    status_label_vi: string
+    next_review_label_vi: string
+    is_difficult: boolean
+}
+
+export interface QuickCheckCompleteResponse {
+    deck_id: string
+    session_offset: number
+    asked_count: number
+    inferred_count: number
+    requeued_count: number
+    avg_stability: number
+    next_due_days: number | null
+    asked_results: QuickCheckCardOutcome[]
+    inferred_results: QuickCheckCardOutcome[]
+}
+
+export interface ImplicitReviewPayload {
+    card_id: string
+    is_correct: boolean
+    response_ms: number
+    hint_opened?: boolean
+    mode?: 'review' | 'quiz' | 'write' | 'match' | 'blitz' | 'mistake_retry'
+}
+
+export interface FromMistakePayload {
+    mistake_id?: string
+    deck_id?: string
+    question_id?: string
+    skill?: string
+    word?: string
+    definition_vi?: string
+    definition_en?: string
+    example_sentence?: string
+}
+
+export interface FromMistakeResponse {
+    card_id: string
+    deck_id: string
+    deck_title: string
+    word: string
+    already_existed: boolean
+    next_review_label_vi: string
+    mistake_id: string | null
 }

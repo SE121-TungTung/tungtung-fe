@@ -11,6 +11,7 @@ import {
     CalendarIcon,
     TargetIcon,
     GraduationCapIcon,
+    ActivityIcon,
 } from '@/components/feature/adaptive-quiz/AdaptiveIcons'
 import { AdaptiveHelpButton } from '@/components/feature/adaptive-quiz/AdaptiveExplanationModal'
 import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
@@ -21,17 +22,38 @@ import {
 } from '@/lib/activeExamSession'
 import { getMyClasses } from '@/lib/users'
 import { useSession } from '@/stores/session.store'
-import type { AdaptiveSession, AdaptiveSkillArea } from '@/types/adaptive-quiz'
+import type {
+    AdaptiveSession,
+    AdaptiveSkillArea,
+    MyAssignmentItem,
+} from '@/types/adaptive-quiz'
 import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
 import styles from './AdaptiveQuizPage.module.css'
+
+const SKILL_LABELS: Record<AdaptiveSkillArea, string> = {
+    reading: 'Reading',
+    listening: 'Listening',
+    grammar: 'Grammar',
+    vocabulary: 'Vocabulary',
+    mixed: 'Tổng hợp 4 kỹ năng',
+}
+
+const PURPOSE_LABELS: Record<string, string> = {
+    placement: 'Xếp lớp',
+    progress_check: 'Bài GV giao',
+    roadmap_checkpoint: 'Cột mốc',
+    practice: 'Tự đánh giá',
+}
 
 export const AdaptiveQuizPage: React.FC = () => {
     const navigate = useNavigate()
     const user = useSession((state) => state.user)
     const [history, setHistory] = useState<AdaptiveSession[]>([])
+    const [assignments, setAssignments] = useState<MyAssignmentItem[]>([])
     const [canTakePlacement, setCanTakePlacement] = useState<boolean>(false)
-    const [isLoadingHistory, setIsLoadingHistory] = useState<boolean>(true)
-    const [isStarting, setIsStarting] = useState<AdaptiveSkillArea | null>(null)
+    const [isLoading, setIsLoading] = useState<boolean>(true)
+    const [isStarting, setIsStarting] = useState<string | null>(null)
+    const [actionError, setActionError] = useState<string | null>(null)
     const [activeConflict, setActiveConflict] = useState<{
         activeSession: ActiveExamSession
         targetSkill: AdaptiveSkillArea
@@ -40,11 +62,13 @@ export const AdaptiveQuizPage: React.FC = () => {
     useEffect(() => {
         const fetchInitialData = async () => {
             try {
-                const [res, classes] = await Promise.all([
+                const [res, myAssign, classes] = await Promise.all([
                     adaptiveQuizApi.listSessions(undefined, 1, 10),
+                    adaptiveQuizApi.listMyAssignments().catch(() => []),
                     getMyClasses().catch(() => []),
                 ])
                 setHistory(res.data || [])
+                setAssignments(Array.isArray(myAssign) ? myAssign : [])
                 const isAdminAssigned = Boolean(
                     user?.preferences?.placement_test_assigned ||
                     user?.preferences?.require_placement_test
@@ -53,9 +77,9 @@ export const AdaptiveQuizPage: React.FC = () => {
                     !Array.isArray(classes) || classes.length === 0
                 setCanTakePlacement(hasNoClass || isAdminAssigned)
             } catch (err) {
-                console.error('Failed to load adaptive quiz sessions', err)
+                console.error('Failed to load assessments hub', err)
             } finally {
-                setIsLoadingHistory(false)
+                setIsLoading(false)
             }
         }
         fetchInitialData()
@@ -63,14 +87,23 @@ export const AdaptiveQuizPage: React.FC = () => {
 
     const proceedStartSession = async (skill: AdaptiveSkillArea) => {
         setIsStarting(skill)
+        setActionError(null)
         try {
-            const session = await adaptiveQuizApi.startSession(skill, 20)
+            const session = await adaptiveQuizApi.startSession(
+                skill,
+                20,
+                'practice'
+            )
             if (session && session.id) {
                 setActiveConflict(null)
                 navigate(`/student/adaptive-quiz/${session.id}`)
             }
-        } catch (err) {
-            console.error('Failed to start session', err)
+        } catch (err: unknown) {
+            setActionError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể khởi tạo phiên đánh giá.'
+            )
         } finally {
             setIsStarting(null)
         }
@@ -95,228 +128,303 @@ export const AdaptiveQuizPage: React.FC = () => {
         } catch {
             // Fall back to direct start
         }
-
         await proceedStartSession(skill)
     }
 
+    const handleStartAssignment = async (item: MyAssignmentItem) => {
+        if (item.my_session_status === 'completed' && item.my_session_id) {
+            navigate(`/student/adaptive-quiz/${item.my_session_id}/result`)
+            return
+        }
+        setIsStarting(`assign-${item.id}`)
+        setActionError(null)
+        try {
+            const sess = await adaptiveQuizApi.startAssignment(item.id)
+            if (sess?.id) {
+                navigate(`/student/adaptive-quiz/${sess.id}`)
+            }
+        } catch (err: unknown) {
+            setActionError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể bắt đầu bài đánh giá được giao.'
+            )
+        } finally {
+            setIsStarting(null)
+        }
+    }
+
+    const practiceOptions: {
+        skill: AdaptiveSkillArea
+        title: string
+        description: string
+        icon: React.ReactNode
+    }[] = [
+        {
+            skill: 'reading',
+            title: 'IELTS Reading',
+            description:
+                'Đọc hiểu học thuật và suy luận thông tin với độ khó tự động điều chỉnh.',
+            icon: <BookOpenIcon size={22} />,
+        },
+        {
+            skill: 'listening',
+            title: 'IELTS Listening',
+            description:
+                'Nghe hiểu theo từng cấp độ khó, cập nhật ước lượng Band sau từng câu.',
+            icon: <HeadphonesIcon size={22} />,
+        },
+        {
+            skill: 'grammar',
+            title: 'Grammar',
+            description:
+                'Kiểm tra cấu trúc ngữ pháp cốt lõi đến học thuật (band 3.5–9.0).',
+            icon: <CheckCircleIcon size={22} />,
+        },
+        {
+            skill: 'vocabulary',
+            title: 'Vocabulary',
+            description:
+                'Collocation, từ vựng học thuật và nhận diện nghĩa theo ngữ cảnh.',
+            icon: <TargetIcon size={22} />,
+        },
+        {
+            skill: 'mixed',
+            title: 'Tổng hợp 4 kỹ năng',
+            description:
+                'Kết hợp Reading, Listening, Grammar và Vocabulary theo blueprint cân bằng.',
+            icon: <ActivityIcon size={22} />,
+        },
+    ]
+
     return (
         <div className={styles.container}>
-            {/* Centered Hero Header as per TungTung UI Guidelines */}
+            {/* Centered Hero Header */}
             <div className={styles.hero}>
                 <div className={styles.heroBadge}>
                     <SparklesIcon size={14} />
-                    Hệ Thống Đánh Giá Năng Lực Thông Minh
+                    Trung Tâm Đánh Giá Năng Lực Thích Ứng
                 </div>
-                <h1
-                    className={styles.heroTitle}
-                    style={{
-                        display: 'inline-flex',
-                        alignItems: 'center',
-                        justifyContent: 'center',
-                        gap: '0.625rem',
-                        flexWrap: 'wrap',
-                    }}
-                >
-                    <span>Kiểm Tra Năng Lực IELTS Thích Ứng</span>
+                <h1 className={styles.heroTitle}>
+                    <span>Đánh Giá Năng Lực</span>
                     <AdaptiveHelpButton />
                 </h1>
                 <p className={styles.heroSubtitle}>
-                    Hệ thống tự động điều chỉnh độ khó từng câu hỏi theo năng
-                    lực thực tế của bạn ngay trong lúc làm bài. Xác định chính
-                    xác Band điểm IELTS chỉ sau 15–20 câu hỏi thay vì 40 câu
-                    truyền thống.
+                    Hoàn thành bài kiểm tra xếp lớp đầu vào, các bài kiểm tra
+                    tiến độ do giáo viên giao, hoặc tự đánh giá trình độ theo
+                    từng kỹ năng.
                 </p>
             </div>
 
-            {canTakePlacement && (
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        gap: '1rem',
-                        flexWrap: 'wrap',
-                        padding: '1rem 1.25rem',
-                        marginBottom: '1.5rem',
-                        borderRadius: '12px',
-                        background: 'rgba(36, 132, 181, 0.08)',
-                        border: '1px solid rgba(36, 132, 181, 0.25)',
-                    }}
-                >
-                    <div
-                        style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '0.75rem',
-                        }}
-                    >
-                        <GraduationCapIcon
-                            size={22}
-                            color="var(--color-brand-primary, #2484b5)"
-                        />
+            {actionError && (
+                <div role="alert" className={styles.errorBanner}>
+                    {actionError}
+                </div>
+            )}
+
+            {/* Section 1: Teacher-Assigned Progress Checks */}
+            <section className={styles.section}>
+                <div className={styles.sectionHeader}>
+                    <h2 className={styles.sectionTitle}>
+                        <GraduationCapIcon size={20} />
+                        Bài Giáo Viên Giao
+                    </h2>
+                </div>
+                <div className={styles.historyTableCard}>
+                    {isLoading ? (
+                        <div className={styles.emptyState}>
+                            <LoaderIcon size={22} />
+                            <span>Đang tải danh sách bài được giao...</span>
+                        </div>
+                    ) : assignments.length === 0 ? (
+                        <div className={styles.emptyState}>
+                            <p>
+                                Hiện chưa có bài kiểm tra tiến độ nào được giao.
+                            </p>
+                        </div>
+                    ) : (
+                        <table className={styles.table}>
+                            <thead>
+                                <tr>
+                                    <th>Bài Đánh Giá</th>
+                                    <th>Lớp</th>
+                                    <th>Kỹ Năng</th>
+                                    <th>Hạn Nộp</th>
+                                    <th>Trạng Thái</th>
+                                    <th>Band</th>
+                                    <th>Hành Động</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {assignments.map((item) => {
+                                    const completed =
+                                        item.my_session_status === 'completed'
+                                    const inProgress =
+                                        item.my_session_status === 'in_progress'
+                                    const busy =
+                                        isStarting === `assign-${item.id}`
+                                    return (
+                                        <tr key={item.id}>
+                                            <td
+                                                className={
+                                                    styles.tableCellStrong
+                                                }
+                                            >
+                                                {item.title}
+                                            </td>
+                                            <td>{item.class_name}</td>
+                                            <td>
+                                                {SKILL_LABELS[
+                                                    item.skill_area
+                                                ] || item.skill_area}
+                                            </td>
+                                            <td>
+                                                {item.due_at
+                                                    ? new Date(
+                                                          item.due_at
+                                                      ).toLocaleDateString(
+                                                          'vi-VN'
+                                                      )
+                                                    : 'Không giới hạn'}
+                                            </td>
+                                            <td>
+                                                <span
+                                                    className={`${styles.statusPill} ${
+                                                        completed
+                                                            ? styles.statusCompleted
+                                                            : styles.statusInProgress
+                                                    }`}
+                                                >
+                                                    {completed
+                                                        ? 'Đã hoàn thành'
+                                                        : inProgress
+                                                          ? 'Đang làm dở'
+                                                          : 'Chưa làm'}
+                                                </span>
+                                            </td>
+                                            <td>
+                                                {item.my_estimated_band ? (
+                                                    <span
+                                                        className={
+                                                            styles.bandBadge
+                                                        }
+                                                    >
+                                                        Band{' '}
+                                                        {item.my_estimated_band.toFixed(
+                                                            1
+                                                        )}
+                                                    </span>
+                                                ) : (
+                                                    '--'
+                                                )}
+                                            </td>
+                                            <td>
+                                                <button
+                                                    type="button"
+                                                    className={styles.actionBtn}
+                                                    disabled={
+                                                        busy ||
+                                                        (item.status ===
+                                                            'closed' &&
+                                                            !completed)
+                                                    }
+                                                    onClick={() =>
+                                                        handleStartAssignment(
+                                                            item
+                                                        )
+                                                    }
+                                                >
+                                                    {completed
+                                                        ? 'Xem báo cáo'
+                                                        : inProgress
+                                                          ? 'Tiếp tục'
+                                                          : 'Bắt đầu'}
+                                                    <ArrowRightIcon size={14} />
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    )
+                                })}
+                            </tbody>
+                        </table>
+                    )}
+                </div>
+            </section>
+
+            {/* Section 2: Placement Test */}
+            <section className={styles.section}>
+                <div className={styles.placementBanner}>
+                    <div className={styles.placementInfo}>
+                        <span className={styles.placementIconWrap}>
+                            <GraduationCapIcon size={22} />
+                        </span>
                         <div>
-                            <div
-                                style={{
-                                    fontWeight: 700,
-                                    color: 'var(--color-text-primary, #0f172a)',
-                                }}
-                            >
-                                Kiểm tra xếp lớp đầu vào dành cho học viên mới
+                            <div className={styles.placementTitle}>
+                                Kiểm Tra Xếp Lớp Đầu Vào (Đa kỹ năng)
                             </div>
-                            <div
-                                style={{
-                                    fontSize: '0.875rem',
-                                    color: 'var(--color-text-secondary, #475569)',
-                                }}
-                            >
-                                Bạn chưa có lớp học hoặc được học vụ chỉ định
-                                kiểm tra trình độ đầu vào để xếp lớp phù hợp.
+                            <div className={styles.placementDesc}>
+                                {canTakePlacement
+                                    ? 'Bạn đủ điều kiện tham gia kiểm tra đầu vào để định vị Band và gợi ý khóa học.'
+                                    : 'Dành cho học viên mới chưa xếp lớp hoặc được Học vụ chỉ định kiểm tra lại.'}
                             </div>
                         </div>
                     </div>
                     <Link
                         to="/student/placement-test"
                         className={styles.actionLink}
-                        style={{ fontWeight: 600 }}
                     >
-                        Làm bài kiểm tra xếp lớp
+                        Mở Kiểm tra xếp lớp
                         <ArrowRightIcon size={16} />
                     </Link>
                 </div>
-            )}
+            </section>
 
-            {/* Assessment Skill Cards */}
-            <div className={styles.skillCardsGrid}>
-                {/* Reading Card */}
-                <div className={styles.skillCard}>
-                    <div className={styles.cardIconHeader}>
-                        <BookOpenIcon size={24} />
-                    </div>
-                    <div>
-                        <h2 className={styles.cardTitle}>
-                            Đánh Giá Kỹ Năng Đọc (IELTS Reading)
-                        </h2>
-                        <p className={styles.cardDescription}>
-                            Đánh giá khả năng đọc hiểu học thuật, suy luận và
-                            nhận diện thông tin với độ khó câu hỏi tự động điều
-                            chỉnh theo trình độ của bạn.
-                        </p>
-                    </div>
-
-                    <div className={styles.featureList}>
-                        <div className={styles.featureItem}>
-                            <CheckCircleIcon
-                                size={16}
-                                className={styles.featureIcon}
-                            />
-                            <span>
-                                15–20 câu hỏi tự động tăng/giảm độ khó theo câu
-                                trả lời
-                            </span>
-                        </div>
-                        <div className={styles.featureItem}>
-                            <CheckCircleIcon
-                                size={16}
-                                className={styles.featureIcon}
-                            />
-                            <span>
-                                Tự động hoàn thành sớm khi đã xác định rõ trình
-                                độ
-                            </span>
-                        </div>
-                        <div className={styles.featureItem}>
-                            <CheckCircleIcon
-                                size={16}
-                                className={styles.featureIcon}
-                            />
-                            <span>Thời gian trung bình: 15–20 phút</span>
-                        </div>
-                    </div>
-
-                    <button
-                        className={styles.startBtn}
-                        onClick={() => handleStartSession('reading')}
-                        disabled={isStarting !== null}
-                    >
-                        {isStarting === 'reading' ? (
-                            <>
-                                <LoaderIcon size={18} />
-                                Đang khởi tạo phòng thi...
-                            </>
-                        ) : (
-                            <>
-                                Bắt đầu bài kiểm tra Reading
-                                <ArrowRightIcon size={18} />
-                            </>
-                        )}
-                    </button>
+            {/* Section 3: Self-Practice Skill Picker */}
+            <section className={styles.section}>
+                <div className={styles.sectionHeader}>
+                    <h2 className={styles.sectionTitle}>
+                        <TargetIcon size={20} />
+                        Tự Đánh Giá Theo Kỹ Năng
+                    </h2>
                 </div>
-
-                {/* Listening Card */}
-                <div className={styles.skillCard}>
-                    <div
-                        className={`${styles.cardIconHeader} ${styles.cardIconListening}`}
-                    >
-                        <HeadphonesIcon size={24} />
-                    </div>
-                    <div>
-                        <h2 className={styles.cardTitle}>
-                            Đánh Giá Kỹ Năng Nghe (IELTS Listening)
-                        </h2>
-                        <p className={styles.cardDescription}>
-                            Kiểm tra khả năng nghe hiểu, nắm bắt ý chính và phân
-                            tích ngữ điệu qua ngân hàng bài nghe theo từng cấp
-                            độ.
-                        </p>
-                    </div>
-
-                    <div className={styles.featureList}>
-                        <div className={styles.featureItem}>
-                            <CheckCircleIcon
-                                size={16}
-                                className={styles.featureIcon}
-                            />
-                            <span>Audio bản xứ chuẩn định dạng thi IELTS</span>
+                <div className={styles.practiceGrid}>
+                    {practiceOptions.map((opt) => (
+                        <div key={opt.skill} className={styles.skillCard}>
+                            <div className={styles.cardIconHeader}>
+                                {opt.icon}
+                            </div>
+                            <div>
+                                <h3 className={styles.cardTitle}>
+                                    {opt.title}
+                                </h3>
+                                <p className={styles.cardDescription}>
+                                    {opt.description}
+                                </p>
+                            </div>
+                            <button
+                                type="button"
+                                className={styles.startBtn}
+                                onClick={() => handleStartSession(opt.skill)}
+                                disabled={isStarting !== null}
+                            >
+                                {isStarting === opt.skill ? (
+                                    <>
+                                        <LoaderIcon size={16} />
+                                        Đang khởi tạo...
+                                    </>
+                                ) : (
+                                    <>
+                                        Bắt đầu đánh giá
+                                        <ArrowRightIcon size={16} />
+                                    </>
+                                )}
+                            </button>
                         </div>
-                        <div className={styles.featureItem}>
-                            <CheckCircleIcon
-                                size={16}
-                                className={styles.featureIcon}
-                            />
-                            <span>
-                                Cập nhật ước lượng Band điểm ngay sau từng câu
-                            </span>
-                        </div>
-                        <div className={styles.featureItem}>
-                            <CheckCircleIcon
-                                size={16}
-                                className={styles.featureIcon}
-                            />
-                            <span>Thời gian trung bình: 15–20 phút</span>
-                        </div>
-                    </div>
-
-                    <button
-                        className={`${styles.startBtn} ${styles.startBtnListening}`}
-                        onClick={() => handleStartSession('listening')}
-                        disabled={isStarting !== null}
-                    >
-                        {isStarting === 'listening' ? (
-                            <>
-                                <LoaderIcon size={18} />
-                                Đang khởi tạo phòng thi...
-                            </>
-                        ) : (
-                            <>
-                                Bắt đầu bài kiểm tra Listening
-                                <ArrowRightIcon size={18} />
-                            </>
-                        )}
-                    </button>
+                    ))}
                 </div>
-            </div>
+            </section>
 
-            {/* Test History Section */}
+            {/* History Section */}
             <div className={styles.section}>
                 <div className={styles.sectionHeader}>
                     <h2 className={styles.sectionTitle}>
@@ -326,7 +434,7 @@ export const AdaptiveQuizPage: React.FC = () => {
                 </div>
 
                 <div className={styles.historyTableCard}>
-                    {isLoadingHistory ? (
+                    {isLoading ? (
                         <div className={styles.emptyState}>
                             <LoaderIcon size={24} />
                             <span>Đang tải lịch sử bài thi...</span>
@@ -337,44 +445,34 @@ export const AdaptiveQuizPage: React.FC = () => {
                             <p>
                                 Bạn chưa thực hiện bài kiểm tra thích ứng nào.
                             </p>
-                            <span>
-                                Chọn một kỹ năng ở trên để bắt đầu đánh giá năng
-                                lực đầu tiên của bạn!
-                            </span>
                         </div>
                     ) : (
                         <table className={styles.table}>
                             <thead>
                                 <tr>
                                     <th>Kỹ Năng</th>
+                                    <th>Loại</th>
                                     <th>Ngày Thi</th>
-                                    <th>Số Câu Đã Làm</th>
+                                    <th>Số Câu</th>
                                     <th>Trạng Thái</th>
-                                    <th>Ước Lượng Band</th>
+                                    <th>Band</th>
                                     <th>Hành Động</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 {history.map((s) => (
                                     <tr key={s.id}>
-                                        <td>
-                                            <span
-                                                style={{
-                                                    fontWeight: 600,
-                                                    textTransform: 'capitalize',
-                                                }}
-                                            >
-                                                {s.skill_area}
-                                            </span>
+                                        <td className={styles.tableCellStrong}>
+                                            {SKILL_LABELS[s.skill_area] ||
+                                                s.skill_area}
                                         </td>
                                         <td>
-                                            <span
-                                                style={{
-                                                    display: 'flex',
-                                                    alignItems: 'center',
-                                                    gap: '0.375rem',
-                                                }}
-                                            >
+                                            {PURPOSE_LABELS[
+                                                s.purpose || 'practice'
+                                            ] || 'Tự đánh giá'}
+                                        </td>
+                                        <td>
+                                            <span className={styles.dateInline}>
                                                 <CalendarIcon size={14} />
                                                 {new Date(
                                                     s.started_at

@@ -1,11 +1,32 @@
 /* src/components/feature/adaptive-quiz/ItemCharacteristicCurve.module.css */
 
 .iccContainer {
-    background: var(--color-surface-card, #ffffff);
-    border-radius: 12px;
+    --icc-curve-stroke: var(--color-brand-primary);
+    --icc-grid-stroke: rgba(23, 86, 118, 0.14);
+    background: var(--glass-panel-bg);
+    border-radius: 16px;
     padding: 1.25rem;
-    border: 1px solid var(--color-border-soft, #e2e8f0);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    font-family: var(--primitive-font-sans);
+}
+
+:global([data-theme='dark']) .iccContainer {
+    --icc-curve-stroke: var(--primitive-cyan-700);
+    --icc-grid-stroke: rgba(147, 200, 219, 0.16);
+}
+
+:global([data-theme='monochrome']) .iccContainer {
+    --icc-curve-stroke: var(--color-text-primary);
+    --icc-grid-stroke: rgba(0, 0, 0, 0.12);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+    .iccContainer {
+        background: var(--color-surface-card);
+    }
 }
 
 .header {
@@ -17,9 +38,9 @@
 }
 
 .itemTitle {
-    font-size: 0.95rem;
+    font-size: 0.94rem;
     font-weight: 600;
-    color: var(--color-text-primary, #1e293b);
+    color: var(--color-text-primary);
     margin: 0;
 }
 
@@ -27,21 +48,42 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.25rem 0.625rem;
+    padding: 0.25rem 0.65rem;
     border-radius: 9999px;
-    font-size: 0.8rem;
+    font-size: 0.78rem;
     font-weight: 600;
     flex-shrink: 0;
 }
 
 .correctBadge {
-    background: rgba(22, 163, 74, 0.12);
-    color: #15803d;
+    background: rgba(2, 188, 42, 0.12);
+    border: 1px solid rgba(2, 188, 42, 0.24);
+    color: #047857;
+}
+
+:global([data-theme='dark']) .correctBadge {
+    background: rgba(2, 188, 42, 0.2);
+    border-color: rgba(110, 231, 183, 0.3);
+    color: #6ee7b7;
 }
 
 .incorrectBadge {
     background: rgba(214, 40, 57, 0.12);
-    color: #b91c1c;
+    border: 1px solid rgba(214, 40, 57, 0.24);
+    color: var(--color-brand-secondary);
+}
+
+:global([data-theme='dark']) .incorrectBadge {
+    background: rgba(214, 40, 57, 0.2);
+    border-color: rgba(253, 164, 175, 0.3);
+    color: #fda4af;
+}
+
+:global([data-theme='monochrome']) .correctBadge,
+:global([data-theme='monochrome']) .incorrectBadge {
+    background: var(--glass-subcard-bg);
+    border-color: var(--color-border-medium);
+    color: var(--color-text-primary);
 }
 
 .paramRow {
@@ -49,11 +91,13 @@
     flex-wrap: wrap;
     gap: 1rem;
     font-size: 0.8rem;
-    color: var(--color-text-secondary, #64748b);
+    font-weight: 400;
+    color: var(--color-text-secondary);
     margin-bottom: 0.75rem;
+    font-variant-numeric: tabular-nums;
 }
 
 .paramValue {
     font-weight: 600;
-    color: var(--color-text-primary, #0f172a);
+    color: var(--color-text-primary);
 }

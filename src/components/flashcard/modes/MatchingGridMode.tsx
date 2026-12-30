@@ -1,5 +1,8 @@
 import { useState, useEffect, useCallback, useRef } from 'react'
-import { recordFlashcardStudyActivity } from '@/lib/flashcard'
+import {
+    recordFlashcardStudyActivity,
+    submitImplicitReview,
+} from '@/lib/flashcard'
 import {
     GridMatchIcon,
     TrophyIcon,
@@ -13,6 +16,7 @@ import styles from './MatchingGridMode.module.css'
 interface MatchingGridModeProps {
     deckId: string
     cards: Flashcard[]
+    isCustomDeck?: boolean
     onExitToFlip?: () => void
 }
 
@@ -26,6 +30,7 @@ interface MatchTile {
 export function MatchingGridMode({
     deckId,
     cards,
+    isCustomDeck = false,
     onExitToFlip,
 }: MatchingGridModeProps) {
     const [pairCount, setPairCount] = useState<6 | 8>(6)
@@ -132,6 +137,15 @@ export function MatchingGridMode({
             setMatchedIds(nextMatched)
             setSelectedUids([])
             setCombo((c) => c + 1)
+            if (!isCustomDeck) {
+                void submitImplicitReview({
+                    card_id: tile.cardId,
+                    is_correct: true,
+                    response_ms: 2500,
+                    hint_opened: false,
+                    mode: 'match',
+                }).catch(() => undefined)
+            }
 
             const totalPairsInRound = tiles.length / 2
             if (nextMatched.size === totalPairsInRound) {
@@ -154,6 +168,15 @@ export function MatchingGridMode({
                 }).catch(() => undefined)
             }
         } else {
+            if (!isCustomDeck) {
+                void submitImplicitReview({
+                    card_id: firstTile.cardId,
+                    is_correct: false,
+                    response_ms: 4000,
+                    hint_opened: false,
+                    mode: 'match',
+                }).catch(() => undefined)
+            }
             setMismatchUids([firstTile.uid, tile.uid])
             setSelectedUids([])
             setCombo(0)

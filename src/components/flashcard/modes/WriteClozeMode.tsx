@@ -1,6 +1,9 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import type { Flashcard } from '@/types/flashcard'
-import { recordFlashcardStudyActivity } from '@/lib/flashcard'
+import {
+    recordFlashcardStudyActivity,
+    submitImplicitReview,
+} from '@/lib/flashcard'
 import { AudioButton } from '../AudioButton'
 import {
     EditWriteIcon,
@@ -17,6 +20,7 @@ import styles from './WriteClozeMode.module.css'
 
 interface WriteClozeModeProps {
     cards: Flashcard[]
+    isCustomDeck?: boolean
 }
 
 type WriteSubMode = 'meaning' | 'cloze' | 'dictation'
@@ -29,7 +33,10 @@ function normalizeAnswer(value: string): string {
     return value.trim().toLowerCase().replace(/\s+/g, ' ')
 }
 
-export function WriteClozeMode({ cards }: WriteClozeModeProps) {
+export function WriteClozeMode({
+    cards,
+    isCustomDeck = false,
+}: WriteClozeModeProps) {
     const [subMode, setSubMode] = useState<WriteSubMode>('meaning')
     const [currentIdx, setCurrentIdx] = useState(0)
     const [typedValue, setTypedValue] = useState('')
@@ -40,6 +47,7 @@ export function WriteClozeMode({ cards }: WriteClozeModeProps) {
     const [score, setScore] = useState({ correct: 0, attempted: 0 })
     const [activityLogged, setActivityLogged] = useState(false)
     const inputRef = useRef<HTMLInputElement>(null)
+    const cardStartRef = useRef<number>(Date.now())
 
     const sessionCards = useMemo(() => {
         if (subMode === 'cloze') {
@@ -60,6 +68,7 @@ export function WriteClozeMode({ cards }: WriteClozeModeProps) {
         sessionCards.length > 0 && currentIdx >= sessionCards.length
 
     useEffect(() => {
+        cardStartRef.current = Date.now()
         inputRef.current?.focus()
         if (subMode === 'dictation' && currentCard && status === 'typing') {
             speakWord(currentCard.word)
@@ -101,11 +110,23 @@ export function WriteClozeMode({ cards }: WriteClozeModeProps) {
                 attempted: prev.attempted + 1,
             }))
             setStatus(isMatch ? 'correct' : 'wrong')
+            if (!isCustomDeck) {
+                void submitImplicitReview({
+                    card_id: currentCard.id,
+                    is_correct: isMatch,
+                    response_ms: Math.max(
+                        300,
+                        Date.now() - cardStartRef.current
+                    ),
+                    hint_opened: revealedChars > 0,
+                    mode: 'write',
+                }).catch(() => undefined)
+            }
             if (isMatch) {
                 speakWord(currentCard.word)
             }
         },
-        [currentCard, status, typedValue]
+        [currentCard, isCustomDeck, revealedChars, status, typedValue]
     )
 
     const handleNext = () => {

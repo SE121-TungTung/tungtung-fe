@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import {
     useParams,
@@ -6,16 +6,18 @@ import {
     useSearchParams,
     Navigate,
 } from 'react-router-dom'
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
     getDueCards,
     getDeckCards,
     getDeckDetail,
     getDeckList,
-    submitReview,
+    prepareQuickCheck,
+    completeQuickCheck,
 } from '@/lib/flashcard'
 import { getCustomDecks, starCard } from '@/lib/self-study'
 import { FlipCard } from '@/components/flashcard/FlipCard'
+import { QuickCheckModal } from '@/components/flashcard/QuickCheckModal'
 import { DeckStudySidebar } from '@/components/flashcard/DeckStudySidebar'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
@@ -39,8 +41,11 @@ import {
 import { shuffleArray } from '@/components/flashcard/modes/quizGenerator'
 import type {
     Flashcard,
-    FSRSRating,
     CardFaceOrientation,
+    ExposureSignalInput,
+    QuickCheckQuestion,
+    QuickCheckAnswerInput,
+    QuickCheckCompleteResponse,
 } from '@/types/flashcard'
 import styles from './FlipCardStudyPage.module.css'
 
@@ -111,6 +116,12 @@ export default function FlipCardStudyPage() {
         setIsAutoPlaying(false)
         setIsDeckDrawerOpen(false)
         setLoadedKey('')
+        exposuresRef.current = {}
+        setExposedCount(0)
+        setQcOpen(false)
+        setQcQuestions([])
+        setQcTotalExposed(0)
+        setQcResult(null)
     }, [deckId])
 
     // Hydrate session cards
@@ -144,9 +155,15 @@ export default function FlipCardStudyPage() {
         loadedKey,
     ])
 
-    const reviewMutation = useMutation({
-        mutationFn: submitReview,
-    })
+    const exposuresRef = useRef<Record<string, ExposureSignalInput>>({})
+    const [exposedCount, setExposedCount] = useState(0)
+    const [qcOpen, setQcOpen] = useState(false)
+    const [qcQuestions, setQcQuestions] = useState<QuickCheckQuestion[]>([])
+    const [qcTotalExposed, setQcTotalExposed] = useState(0)
+    const [qcResult, setQcResult] = useState<QuickCheckCompleteResponse | null>(
+        null
+    )
+    const [qcLoading, setQcLoading] = useState(false)
 
     const handleToggleStar = useCallback(
         async (cardId: string): Promise<boolean> => {
@@ -186,20 +203,83 @@ export default function FlipCardStudyPage() {
         [sessionCards]
     )
 
-    const handleRate = async (cardId: string, rating: FSRSRating) => {
-        await reviewMutation.mutateAsync({ card_id: cardId, rating })
-        const nextIndex = currentIndex + 1
-        setCurrentIndex(nextIndex)
+    const openQuickCheck = useCallback(
+        async (listOverride?: ExposureSignalInput[]) => {
+            if (!deckId || qcLoading) return
+            const list = listOverride ?? Object.values(exposuresRef.current)
+            if (list.length === 0) return
+            setQcLoading(true)
+            setQcResult(null)
+            try {
+                const prep = await prepareQuickCheck(deckId, list)
+                setQcQuestions(prep.questions)
+                setQcTotalExposed(prep.total_exposed)
+                setQcOpen(true)
+            } catch {
+                // Keep UI non-blocking if Quick Check cannot load
+                setCurrentIndex(activeCards.length)
+            } finally {
+                setQcLoading(false)
+            }
+        },
+        [activeCards.length, deckId, qcLoading]
+    )
 
-        if (nextIndex >= activeCards.length) {
+    const handleExposureAdvance = useCallback(
+        (
+            signal: ExposureSignalInput,
+            direction: 'prev' | 'next' | 'finish'
+        ) => {
+            exposuresRef.current = {
+                ...exposuresRef.current,
+                [signal.card_id]: signal,
+            }
+            const nextList = Object.values(exposuresRef.current)
+            setExposedCount(nextList.length)
             setIsAutoPlaying(false)
-            queryClient.invalidateQueries({
-                queryKey: ['flashcards-due', deckId],
-            })
-            queryClient.invalidateQueries({ queryKey: ['flashcard-decks'] })
-            queryClient.invalidateQueries({ queryKey: ['flashcards-stats'] })
-        }
-    }
+
+            if (direction === 'prev') {
+                setCurrentIndex((i) => Math.max(0, i - 1))
+                return
+            }
+            if (
+                direction === 'finish' ||
+                currentIndex + 1 >= activeCards.length
+            ) {
+                void openQuickCheck(nextList)
+                return
+            }
+            setCurrentIndex((i) => Math.min(activeCards.length - 1, i + 1))
+        },
+        [activeCards.length, currentIndex, openQuickCheck]
+    )
+
+    const handleSubmitQuickCheck = useCallback(
+        async (answers: QuickCheckAnswerInput[]) => {
+            if (!deckId) return
+            setQcLoading(true)
+            try {
+                const res = await completeQuickCheck(
+                    deckId,
+                    Object.values(exposuresRef.current),
+                    answers
+                )
+                setQcResult(res)
+                void queryClient.invalidateQueries({
+                    queryKey: ['flashcards-due', deckId],
+                })
+                void queryClient.invalidateQueries({
+                    queryKey: ['flashcard-decks'],
+                })
+                void queryClient.invalidateQueries({
+                    queryKey: ['flashcards-stats'],
+                })
+            } finally {
+                setQcLoading(false)
+            }
+        },
+        [deckId, queryClient]
+    )
 
     const handleSwitchStudyMode = (mode: 'due' | 'all') => {
         setStudyMode(mode)
@@ -294,6 +374,17 @@ export default function FlipCardStudyPage() {
                 </div>
 
                 <div className={styles.topRight}>
+                    {exposedCount >= 3 && (
+                        <button
+                            type="button"
+                            className={styles.modeSwitchPill}
+                            disabled={qcLoading}
+                            onClick={() => void openQuickCheck()}
+                        >
+                            <SparklesIcon size={13} />
+                            <span>Kiểm tra nhanh ({exposedCount})</span>
+                        </button>
+                    )}
                     <button
                         type="button"
                         className={styles.modeSwitchPill}
@@ -419,6 +510,10 @@ export default function FlipCardStudyPage() {
                                     onClick={() => {
                                         setCurrentIndex(0)
                                         setIsAutoPlaying(false)
+                                        exposuresRef.current = {}
+                                        setExposedCount(0)
+                                        setQcOpen(false)
+                                        setQcResult(null)
                                     }}
                                 >
                                     <RotateCwIcon size={15} />
@@ -449,7 +544,9 @@ export default function FlipCardStudyPage() {
                         card={currentCard}
                         index={currentIndex}
                         total={total}
-                        onRate={handleRate}
+                        exposureMode
+                        onExposureAdvance={handleExposureAdvance}
+                        isLastCard={currentIndex >= total - 1}
                         onToggleStar={handleToggleStar}
                         orientation={orientation}
                         isAutoPlaying={isAutoPlaying}
@@ -511,6 +608,20 @@ export default function FlipCardStudyPage() {
                     )}
                 </footer>
             )}
+
+            <QuickCheckModal
+                isOpen={qcOpen}
+                questions={qcQuestions}
+                totalExposed={qcTotalExposed}
+                result={qcResult}
+                isSubmitting={qcLoading}
+                onSubmitAnswers={handleSubmitQuickCheck}
+                onClose={() => setQcOpen(false)}
+                onFinishSession={() => {
+                    setQcOpen(false)
+                    setCurrentIndex(activeCards.length)
+                }}
+            />
 
             {/* ── Portaled Slide-Over Deck Switcher Drawer (Opaque High Contrast) */}
             {isDeckDrawerOpen &&

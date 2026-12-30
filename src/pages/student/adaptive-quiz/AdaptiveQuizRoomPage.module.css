@@ -3,11 +3,13 @@
 .roomContainer {
     max-width: 1200px;
     margin: 0 auto;
-    padding: 2rem 1.5rem;
+    padding: 2rem 1.5rem 3rem;
     display: flex;
     flex-direction: column;
     gap: 1.5rem;
     position: relative;
+    font-family: var(--primitive-font-sans);
+    color: var(--color-text-primary);
 }
 
 /* ── Floating Feedback Toast ─────────────────────────────────────────────── */
@@ -20,25 +22,36 @@
     align-items: center;
     gap: 0.625rem;
     padding: 0.75rem 1.125rem;
-    border-radius: 0.75rem;
+    border-radius: 14px;
     font-size: 0.875rem;
     font-weight: 600;
-    box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.18);
-    backdrop-filter: blur(8px);
+    box-shadow: var(--surface-elevated-shadow);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     pointer-events: none;
     animation: toastInOut 2.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .floatingToastCorrect {
-    background: #ecfdf5;
-    color: #065f46;
-    border: 1px solid #6ee7b7;
+    background: var(--surface-elevated);
+    color: #047857;
+    border: 1px solid rgba(2, 188, 42, 0.35);
+}
+
+:global([data-theme='dark']) .floatingToastCorrect {
+    color: #6ee7b7;
+    border-color: rgba(110, 231, 183, 0.36);
 }
 
 .floatingToastWrong {
-    background: #fef2f2;
-    color: #991b1b;
-    border: 1px solid #fca5a5;
+    background: var(--surface-elevated);
+    color: var(--color-brand-secondary);
+    border: 1px solid rgba(214, 40, 57, 0.35);
+}
+
+:global([data-theme='dark']) .floatingToastWrong {
+    color: #fda4af;
+    border-color: rgba(253, 164, 175, 0.36);
 }
 
 @keyframes toastInOut {
@@ -60,14 +73,28 @@
     }
 }
 
+.topBar,
+.hintCard {
+    background: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+    .topBar,
+    .hintCard {
+        background: var(--color-surface-card);
+    }
+}
+
 .topBar {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    background: var(--color-surface-card, #ffffff);
     padding: 1rem 1.5rem;
-    border-radius: 0.75rem;
-    border: 1px solid var(--color-border-soft, #e2e8f0);
+    border-radius: 16px;
 }
 
 .roomInfo {
@@ -79,19 +106,33 @@
 
 .roomTitle {
     font-size: 1.125rem;
-    font-weight: 700;
-    color: var(--color-text-primary, #0f172a);
+    font-weight: 600;
+    color: var(--color-text-primary);
     margin: 0;
 }
 
 .skillBadge {
-    padding: 0.25rem 0.625rem;
+    padding: 0.25rem 0.7rem;
     border-radius: 9999px;
     font-size: 0.75rem;
-    font-weight: 700;
+    font-weight: 600;
     text-transform: uppercase;
-    background: rgba(36, 132, 181, 0.1);
-    color: var(--color-brand-primary, #2484b5);
+    letter-spacing: 0.04em;
+    background: rgba(75, 163, 195, 0.16);
+    border: 1px solid rgba(75, 163, 195, 0.26);
+    color: var(--color-brand-primary);
+}
+
+:global([data-theme='dark']) .skillBadge {
+    background: rgba(75, 163, 195, 0.22);
+    border-color: rgba(147, 200, 219, 0.3);
+    color: var(--primitive-cyan-700);
+}
+
+:global([data-theme='monochrome']) .skillBadge {
+    background: var(--glass-subcard-bg);
+    border-color: var(--color-border-medium);
+    color: var(--color-text-primary);
 }
 
 .topBarActions {
@@ -105,45 +146,65 @@
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.5rem 0.9rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--color-brand-primary, #175676);
-    background: color-mix(in oklab, var(--color-brand-primary) 8%, transparent);
-    border: 1px solid
-        color-mix(in oklab, var(--color-brand-primary) 22%, transparent);
-    border-radius: 0.5rem;
+    min-height: 38px;
+    padding: 0.45rem 0.95rem;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--color-brand-primary);
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    border-radius: 10px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition:
+        border-color 0.18s ease,
+        background-color 0.18s ease;
+}
+
+:global([data-theme='dark']) .exitTempBtn {
+    color: var(--primitive-cyan-700);
 }
 
 .exitTempBtn:hover {
-    background: color-mix(
-        in oklab,
-        var(--color-brand-primary) 14%,
-        transparent
-    );
+    border-color: var(--color-brand-primary);
 }
 
 .finishEarlyBtn {
     display: inline-flex;
     align-items: center;
     gap: 0.375rem;
-    padding: 0.5rem 1rem;
-    font-size: 0.8125rem;
-    font-weight: 600;
-    color: var(--color-text-secondary, #64748b);
+    min-height: 38px;
+    padding: 0.45rem 1rem;
+    font-family: inherit;
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: var(--color-text-secondary);
     background: transparent;
-    border: 1px solid var(--color-border-soft, #e2e8f0);
-    border-radius: 0.5rem;
+    border: 1px solid var(--glass-panel-border);
+    border-radius: 10px;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition:
+        color 0.18s ease,
+        border-color 0.18s ease,
+        background-color 0.18s ease;
 }
 
 .finishEarlyBtn:hover {
-    color: var(--color-brand-secondary, #d62839);
-    border-color: rgba(214, 40, 57, 0.3);
-    background: rgba(214, 40, 57, 0.05);
+    color: var(--color-brand-secondary);
+    border-color: rgba(214, 40, 57, 0.35);
+    background: rgba(214, 40, 57, 0.08);
+}
+
+:global([data-theme='dark']) .finishEarlyBtn:hover {
+    color: #fda4af;
+}
+
+.exitTempBtn:focus-visible,
+.finishEarlyBtn:focus-visible,
+.cancelBtn:focus-visible,
+.confirmBtn:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
 }
 
 .mainGrid {
@@ -179,9 +240,7 @@
 }
 
 .hintCard {
-    background: rgba(36, 132, 181, 0.04);
-    border: 1px solid rgba(36, 132, 181, 0.15);
-    border-radius: 0.75rem;
+    border-radius: 16px;
     padding: 1.25rem;
     display: flex;
     flex-direction: column;
@@ -189,18 +248,23 @@
 }
 
 .hintTitle {
-    font-size: 0.8125rem;
-    font-weight: 700;
-    color: var(--color-brand-primary, #2484b5);
+    font-size: 0.84rem;
+    font-weight: 600;
+    color: var(--color-brand-primary);
     display: flex;
     align-items: center;
     gap: 0.375rem;
 }
 
+:global([data-theme='dark']) .hintTitle {
+    color: var(--primitive-cyan-700);
+}
+
 .hintDesc {
-    font-size: 0.8125rem;
-    color: var(--color-text-secondary, #475569);
-    line-height: 1.5;
+    font-size: 0.84rem;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+    line-height: 1.55;
     margin: 0;
 }
 
@@ -211,15 +275,16 @@
     align-items: center;
     justify-content: center;
     gap: 1rem;
-    color: var(--color-text-secondary, #64748b);
+    color: var(--color-text-secondary);
 }
 
 /* ── Confirm Modal ───────────────────────────────────────────────────────── */
 .modalBackdrop {
     position: fixed;
     inset: 0;
-    background: rgba(0, 0, 0, 0.5);
-    backdrop-filter: blur(4px);
+    background: var(--color-surface-overlay, rgba(5, 17, 24, 0.52));
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -228,14 +293,18 @@
     animation: fadeIn 0.2s ease;
 }
 
+:global([data-theme='dark']) .modalBackdrop {
+    background: rgba(5, 17, 24, 0.72);
+}
+
 .modalContent {
-    background: var(--color-surface-card, #ffffff);
-    border: 1px solid var(--color-border-soft, #e2e8f0);
-    border-radius: 1rem;
+    background: var(--surface-elevated);
+    border: 1px solid var(--glass-panel-border);
+    border-radius: 20px;
     padding: 1.75rem;
     max-width: 440px;
     width: 100%;
-    box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
+    box-shadow: var(--surface-elevated-shadow);
     display: flex;
     flex-direction: column;
     gap: 1rem;
@@ -243,15 +312,16 @@
 
 .modalTitle {
     font-size: 1.125rem;
-    font-weight: 700;
-    color: var(--color-text-primary, #0f172a);
+    font-weight: 600;
+    color: var(--color-text-primary);
     margin: 0;
 }
 
 .modalDesc {
-    font-size: 0.875rem;
-    color: var(--color-text-secondary, #64748b);
-    line-height: 1.5;
+    font-size: 0.9rem;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+    line-height: 1.55;
     margin: 0;
 }
 
@@ -263,35 +333,39 @@
 }
 
 .cancelBtn {
-    padding: 0.625rem 1.25rem;
-    border-radius: 0.5rem;
-    border: 1px solid var(--color-border-soft, #e2e8f0);
-    background: var(--color-surface-raised, #f8fafc);
-    color: var(--color-text-primary, #0f172a);
-    font-weight: 600;
+    min-height: 40px;
+    padding: 0.55rem 1.2rem;
+    border-radius: 10px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-weight: 500;
     font-size: 0.875rem;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: border-color 0.18s ease;
 }
 
 .cancelBtn:hover {
-    background: var(--color-surface-hover, #e2e8f0);
+    border-color: var(--color-border-strong);
 }
 
 .confirmBtn {
-    padding: 0.625rem 1.25rem;
-    border-radius: 0.5rem;
-    border: none;
-    background: var(--color-brand-secondary, #d62839);
+    min-height: 40px;
+    padding: 0.55rem 1.2rem;
+    border-radius: 10px;
+    border: 1px solid transparent;
+    background: var(--color-brand-secondary);
     color: #ffffff;
-    font-weight: 600;
+    font-family: inherit;
+    font-weight: 500;
     font-size: 0.875rem;
     cursor: pointer;
-    transition: all 0.2s ease;
+    transition: background-color 0.18s ease;
 }
 
 .confirmBtn:hover {
-    opacity: 0.9;
+    background: var(--color-brand-secondary-hover);
 }
 
 @keyframes fadeIn {
@@ -300,5 +374,19 @@
     }
     to {
         opacity: 1;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .floatingToast,
+    .modalBackdrop {
+        animation: none;
+    }
+
+    .exitTempBtn,
+    .finishEarlyBtn,
+    .cancelBtn,
+    .confirmBtn {
+        transition: none;
     }
 }

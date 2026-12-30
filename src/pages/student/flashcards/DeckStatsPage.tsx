@@ -52,11 +52,11 @@ export default function DeckStatsPage() {
         <div className={styles.container}>
             {/* ── Unified Student Hero Header ─────────────────────────────── */}
             <StudentPageHeader
-                badge="Phân tích tiến độ FSRS"
+                badge="Theo dõi trí nhớ"
                 badgeIcon={<SparklesIcon size={13} />}
-                title="Thống kê"
-                gradientTitle="Ghi nhớ Flashcard"
-                description="Theo dõi hiệu suất ôn tập, biểu đồ đường cong quên lãng và nhịp học từ vựng hằng ngày."
+                title="Tiến độ ghi nhớ"
+                gradientTitle="Từ vựng Flashcard"
+                description="Xem số từ bạn đã nhớ, lịch nhắc ôn hằng ngày và nhịp học đều đặn."
                 actions={
                     <>
                         <button
@@ -125,7 +125,7 @@ export default function DeckStatsPage() {
                     </div>
                     <p className={styles.kpiSub}>
                         {dueToday > 0
-                            ? 'Ôn ngay để giữ xác suất nhớ trên 90%'
+                            ? 'Ôn ngay trước khi từ bắt đầu mờ đi'
                             : 'Đã hoàn thành hết thẻ đến hạn hôm nay'}
                     </p>
                 </article>
@@ -144,18 +144,19 @@ export default function DeckStatsPage() {
                 </article>
             </section>
 
-            {/* ── Refined FSRS Insight Strip ──────────────────────────────── */}
+            {/* ── Plain-Vietnamese Schedule Strip ─────────────────────────── */}
             <section className={styles.insightStrip}>
                 <div className={styles.insightInfo}>
                     <div className={styles.insightTitleRow}>
                         <LayersIcon size={16} className={styles.iconPrimary} />
                         <h2 className={styles.insightTitle}>
-                            Thuật toán lặp lại ngắt quãng FSRS
+                            Lịch ôn tự động giãn dần
                         </h2>
                     </div>
                     <p className={styles.insightDesc}>
-                        Hệ thống tự động ước lượng đường cong trí nhớ từng thẻ
-                        và nhắc bạn ôn lại đúng thời điểm sắp quên.
+                        Những từ bạn đã nhớ vẫn sẽ được nhắc ôn lại sau khoảng
+                        thời gian giãn dần (1, 4, 11, 28 ngày...) để ghi nhớ lâu
+                        dài.
                     </p>
                 </div>
 
@@ -166,32 +167,51 @@ export default function DeckStatsPage() {
                     </div>
                     <div className={styles.metricDivider} aria-hidden="true" />
                     <div className={styles.metricBlock}>
-                        <span className={styles.metricLabel}>
-                            Tỷ lệ thuộc sâu
-                        </span>
+                        <span className={styles.metricLabel}>Tỷ lệ đã nhớ</span>
                         <span className={styles.metricValue}>
                             {masteryRate}%
                         </span>
                     </div>
                     <div className={styles.metricDivider} aria-hidden="true" />
                     <div className={styles.metricBlock}>
-                        <span className={styles.metricLabel}>Chu kỳ ôn</span>
-                        <span className={styles.metricValueText}>Tự động</span>
+                        <span className={styles.metricLabel}>Nhắc ôn</span>
+                        <span className={styles.metricValueText}>
+                            08:00 & 20:00
+                        </span>
                     </div>
                 </div>
             </section>
 
-            {/* ── Charts Section ──────────────────────────────────────────── */}
-            <section className={styles.chartsGrid}>
-                {stats?.heatmap && stats.heatmap.length > 0 && (
+            {/* ── Heatmap (Student-facing) ────────────────────────────────── */}
+            {stats?.heatmap && stats.heatmap.length > 0 && (
+                <section className={styles.chartsGrid}>
                     <StudyHeatmap data={stats.heatmap} />
-                )}
+                </section>
+            )}
 
-                <ForgettingCurveChart
-                    stability={7}
-                    dueDateDaysFromNow={dueToday > 0 ? 0 : 3}
-                />
-            </section>
+            {/* ── Collapsible Technical FSRS Panel (For Staff / Jury) ─────── */}
+            <details className={styles.algoDetails}>
+                <summary className={styles.algoSummary}>
+                    Phân tích thuật toán (FSRS v4)
+                </summary>
+                <div className={styles.algoBody}>
+                    <div className={styles.algoMeta}>
+                        Chấm trực tiếp (quiz):{' '}
+                        <strong>{stats?.quizGradedCount ?? 0}</strong> thẻ · Suy
+                        luận hành vi:{' '}
+                        <strong>{stats?.inferredCount ?? 0}</strong> thẻ · Cần
+                        ôn sớm: <strong>{stats?.requeueCount ?? 0}</strong> thẻ
+                        · Stability trung bình (S):{' '}
+                        <strong>
+                            {(stats?.avgStability ?? 0).toFixed(2)} ngày
+                        </strong>
+                    </div>
+                    <ForgettingCurveChart
+                        stability={Math.max(1, stats?.avgStability || 4.14)}
+                        dueDateDaysFromNow={dueToday > 0 ? 0 : 3}
+                    />
+                </div>
+            </details>
         </div>
     )
 }

@@ -1,11 +1,19 @@
 import React, { useEffect, useState, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import {
+    ResponsiveContainer,
+    LineChart,
+    Line,
+    YAxis,
+    ReferenceLine,
+} from 'recharts'
+import {
     LogOutIcon,
     LoaderIcon,
     InfoIcon,
     CheckCircleIcon,
     XCircleIcon,
+    ActivityIcon,
 } from '@/components/feature/adaptive-quiz/AdaptiveIcons'
 import { AdaptiveHelpButton } from '@/components/feature/adaptive-quiz/AdaptiveExplanationModal'
 import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
@@ -16,6 +24,14 @@ import { AdaptiveQuestionCard } from '@/components/feature/adaptive-quiz/Adaptiv
 import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
 import { useExamExitGuard } from '@/hooks/useExamExitGuard'
 import styles from './AdaptiveQuizRoomPage.module.css'
+
+const SKILL_BADGE_LABELS: Record<string, string> = {
+    reading: 'IELTS Reading',
+    listening: 'IELTS Listening',
+    grammar: 'Grammar',
+    vocabulary: 'Vocabulary',
+    mixed: 'Tổng hợp 4 kỹ năng',
+}
 
 export const AdaptiveQuizRoomPage: React.FC = () => {
     const { id: sessionId } = useParams<{ id: string }>()
@@ -29,6 +45,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
     const [isSubmitting, setIsSubmitting] = useState<boolean>(false)
     const [showConfirmModal, setShowConfirmModal] = useState<boolean>(false)
     const [isFinishing, setIsFinishing] = useState<boolean>(false)
+    const [inspectorOpen, setInspectorOpen] = useState<boolean>(false)
     const [toastFeedback, setToastFeedback] = useState<{
         id: number
         isCorrect: boolean
@@ -49,11 +66,10 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
             Boolean(session) &&
             session?.status === 'in_progress' &&
             !isFinishing,
-        fallbackExitPath: '/student/adaptive-quiz',
+        fallbackExitPath: '/student/assessments',
         sessionKey: sessionId,
     })
 
-    // Auto-dismiss floating feedback toast quickly (2.2s)
     useEffect(() => {
         if (!toastFeedback) return
         const timer = window.setTimeout(() => {
@@ -78,7 +94,6 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                     return
                 }
 
-                // Fetch next question
                 const q = await adaptiveQuizApi.getNextQuestion(sessionId)
                 setCurrentQuestion(q)
                 questionStartTimeRef.current = Date.now()
@@ -118,16 +133,25 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                 time_spent_seconds: timeSpent,
             })
 
-            // Trigger floating toast feedback that disappears automatically
             setToastFeedback({
                 id: Date.now(),
                 isCorrect: res.is_correct,
                 correctAnswer: res.correct_answer,
             })
 
-            // Update live session state
             setSession((prev) => {
                 if (!prev) return null
+                const nextHistory = [
+                    ...(prev.theta_history || []),
+                    {
+                        item_position: res.item_position,
+                        theta: res.theta_after,
+                        se: res.se_after,
+                        is_correct: res.is_correct,
+                        b: currentQuestion.inspector?.irt_b,
+                        skill_area: currentQuestion.skill_area,
+                    },
+                ]
                 return {
                     ...prev,
                     theta_current: res.theta_after,
@@ -135,6 +159,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                     items_administered: res.item_position,
                     estimated_band: res.estimated_band ?? prev.estimated_band,
                     status: res.is_finished ? 'completed' : prev.status,
+                    theta_history: nextHistory,
                 }
             })
 
@@ -146,7 +171,6 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                 return
             }
 
-            // Load next adaptive question
             const nextQ = await adaptiveQuizApi.getNextQuestion(sessionId)
             setCurrentQuestion(nextQ)
             questionStartTimeRef.current = Date.now()
@@ -179,6 +203,18 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
             </div>
         )
     }
+
+    const sessionSkillLabel =
+        SKILL_BADGE_LABELS[session.skill_area] || session.skill_area
+    const currentItemSkillLabel = currentQuestion
+        ? SKILL_BADGE_LABELS[currentQuestion.skill_area] ||
+          currentQuestion.skill_area
+        : null
+    const inspector = currentQuestion?.inspector
+    const sparklineData = (session.theta_history || []).map((h, idx) => ({
+        i: h.item_position || idx + 1,
+        theta: h.theta,
+    }))
 
     return (
         <div className={styles.roomContainer}>
@@ -221,9 +257,10 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                         Phòng Thi Đánh Giá Năng Lực
                     </h2>
                     <span className={styles.skillBadge}>
-                        {session.skill_area === 'reading'
-                            ? 'IELTS Reading'
-                            : 'IELTS Listening'}
+                        {sessionSkillLabel}
+                        {session.skill_area === 'mixed' && currentItemSkillLabel
+                            ? ` · ${currentItemSkillLabel}`
+                            : ''}
                     </span>
                     <AdaptiveHelpButton />
                 </div>
@@ -258,7 +295,7 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
 
             {/* Split Grid */}
             <div className={styles.mainGrid}>
-                {/* Left Sidebar: Live Ability Gauge */}
+                {/* Left Sidebar: Live Ability Gauge + Optional Algorithm Inspector */}
                 <div className={styles.gaugeSidebar}>
                     <AbilityGauge
                         theta={session.theta_current}
@@ -278,6 +315,134 @@ export const AdaptiveQuizRoomPage: React.FC = () => {
                             mức trình độ hiện tại của bạn.
                         </p>
                     </div>
+
+                    {inspector && (
+                        <div className={styles.hintCard}>
+                            <button
+                                type="button"
+                                onClick={() => setInspectorOpen((v) => !v)}
+                                aria-expanded={inspectorOpen}
+                                style={{
+                                    width: '100%',
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'space-between',
+                                    background: 'transparent',
+                                    border: 'none',
+                                    padding: 0,
+                                    cursor: 'pointer',
+                                    fontWeight: 600,
+                                    fontSize: '0.875rem',
+                                    color: 'var(--color-brand-primary, #175676)',
+                                }}
+                            >
+                                <span
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        gap: 6,
+                                    }}
+                                >
+                                    <ActivityIcon size={15} />
+                                    Quan sát thuật toán
+                                </span>
+                                <span>{inspectorOpen ? 'Ẩn' : 'Mở'}</span>
+                            </button>
+
+                            {inspectorOpen && (
+                                <div
+                                    style={{
+                                        marginTop: '0.75rem',
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: '0.5rem',
+                                        fontSize: '0.8rem',
+                                        color: '#334155',
+                                    }}
+                                >
+                                    <div
+                                        style={{
+                                            display: 'grid',
+                                            gridTemplateColumns: '1fr 1fr',
+                                            gap: '0.35rem 0.75rem',
+                                            fontVariantNumeric: 'tabular-nums',
+                                        }}
+                                    >
+                                        <span>
+                                            Độ khó b:{' '}
+                                            <strong>
+                                                {inspector.irt_b.toFixed(2)}
+                                            </strong>
+                                        </span>
+                                        <span>
+                                            Phân biệt a:{' '}
+                                            <strong>
+                                                {inspector.irt_a.toFixed(2)}
+                                            </strong>
+                                        </span>
+                                        <span>
+                                            Đoán mò c:{' '}
+                                            <strong>
+                                                {inspector.irt_c.toFixed(2)}
+                                            </strong>
+                                        </span>
+                                        <span>
+                                            I(θ̂):{' '}
+                                            <strong>
+                                                {inspector.fisher_info.toFixed(
+                                                    3
+                                                )}
+                                            </strong>
+                                        </span>
+                                    </div>
+                                    <div
+                                        style={{
+                                            fontSize: '0.72rem',
+                                            color: '#64748b',
+                                        }}
+                                    >
+                                        {inspector.selection_reason}
+                                    </div>
+                                    {sparklineData.length > 0 && (
+                                        <div
+                                            style={{
+                                                width: '100%',
+                                                height: 70,
+                                                marginTop: 4,
+                                            }}
+                                        >
+                                            <ResponsiveContainer
+                                                width="100%"
+                                                height="100%"
+                                            >
+                                                <LineChart data={sparklineData}>
+                                                    <YAxis
+                                                        domain={[-3, 3]}
+                                                        hide
+                                                    />
+                                                    <ReferenceLine
+                                                        y={0}
+                                                        stroke="#cbd5e1"
+                                                        strokeDasharray="3 3"
+                                                    />
+                                                    <Line
+                                                        type="monotone"
+                                                        dataKey="theta"
+                                                        stroke="#175676"
+                                                        strokeWidth={2}
+                                                        dot={{ r: 2.5 }}
+                                                        isAnimationActive={
+                                                            false
+                                                        }
+                                                    />
+                                                </LineChart>
+                                            </ResponsiveContainer>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </div>
+                    )}
                 </div>
 
                 {/* Main: Question Card */}

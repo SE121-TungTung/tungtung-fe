@@ -1,12 +1,13 @@
 import { useMemo, useState, useCallback } from 'react'
 import { useParams, useNavigate, Navigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { getDeckDetail, getDeckCards } from '@/lib/flashcard'
+import { getDeckDetail, getDeckCards, getDueCards } from '@/lib/flashcard'
 import { getCustomDeck, starCard, type CustomDeck } from '@/lib/self-study'
 import { QuizStudyMode } from '@/components/flashcard/modes/QuizStudyMode'
 import { WriteClozeMode } from '@/components/flashcard/modes/WriteClozeMode'
 import { MatchingGridMode } from '@/components/flashcard/modes/MatchingGridMode'
 import { ReflexBlitzMode } from '@/components/flashcard/modes/ReflexBlitzMode'
+import { DueMixedReviewMode } from '@/components/flashcard/modes/DueMixedReviewMode'
 import Skeleton from '@/components/effect/Skeleton'
 import {
     ArrowLeftIcon,
@@ -21,13 +22,18 @@ import {
 import type { Flashcard } from '@/types/flashcard'
 import styles from './FlashcardModePage.module.css'
 
-type PracticeMode = 'quiz' | 'write' | 'match' | 'blitz'
+type PracticeMode = 'review' | 'quiz' | 'write' | 'match' | 'blitz'
 
 interface FlashcardModePageProps {
     isCustom?: boolean
 }
 
 const MODE_META: Record<PracticeMode, { label: string; subtitle: string }> = {
+    review: {
+        label: 'Ôn thẻ đến hạn',
+        subtitle:
+            'Chuỗi câu hỏi trộn dạng giúp ghi nhớ bền vững không cần tự chấm',
+    },
     quiz: {
         label: 'Trắc nghiệm AI',
         subtitle: 'Kiểm tra hiểu nghĩa và ngữ cảnh qua câu hỏi 4 đáp án',
@@ -48,6 +54,7 @@ const MODE_META: Record<PracticeMode, { label: string; subtitle: string }> = {
 
 function isValidMode(value: string | undefined): value is PracticeMode {
     return (
+        value === 'review' ||
         value === 'quiz' ||
         value === 'write' ||
         value === 'match' ||
@@ -79,6 +86,13 @@ export default function FlashcardModePage({
             refetchOnWindowFocus: false,
         }
     )
+
+    const { data: dueCardsData, isLoading: isLoadingDueCards } = useQuery({
+        queryKey: ['flashcards-due', deckId],
+        queryFn: () => getDueCards(deckId, 20),
+        enabled: !!deckId && !isCustom && mode === 'review',
+        refetchOnWindowFocus: false,
+    })
 
     const { data: customDeck, isLoading: isLoadingCustom } = useQuery<
         CustomDeck | undefined
@@ -138,7 +152,9 @@ export default function FlashcardModePage({
 
     const isLoading = isCustom
         ? isLoadingCustom
-        : isLoadingSystemDeck || isLoadingSystemCards
+        : isLoadingSystemDeck ||
+          isLoadingSystemCards ||
+          (mode === 'review' && isLoadingDueCards)
     const deckTitle = isCustom ? customDeck?.title : systemDeck?.title
     const meta = MODE_META[mode]
 
@@ -235,6 +251,14 @@ export default function FlashcardModePage({
                     <div className={styles.loadingWrap}>
                         <Skeleton height="380px" />
                     </div>
+                ) : mode === 'review' ? (
+                    <DueMixedReviewMode
+                        deckId={deckId || ''}
+                        dueCards={dueCardsData ?? []}
+                        distractorPool={activePool}
+                        onOpenFlipStudy={() => navigate(`${basePath}/study`)}
+                        onBackToDeck={() => navigate(basePath)}
+                    />
                 ) : mode === 'quiz' ? (
                     <QuizStudyMode
                         deckId={deckId || ''}
@@ -243,11 +267,15 @@ export default function FlashcardModePage({
                         onToggleStar={handleToggleStar}
                     />
                 ) : mode === 'write' ? (
-                    <WriteClozeMode cards={activePool} />
+                    <WriteClozeMode
+                        cards={activePool}
+                        isCustomDeck={isCustom}
+                    />
                 ) : mode === 'match' ? (
                     <MatchingGridMode
                         deckId={deckId || ''}
                         cards={activePool}
+                        isCustomDeck={isCustom}
                         onExitToFlip={() => navigate(`${basePath}/study`)}
                     />
                 ) : (

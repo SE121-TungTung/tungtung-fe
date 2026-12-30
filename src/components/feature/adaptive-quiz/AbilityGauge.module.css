@@ -6,15 +6,21 @@
     align-items: center;
     justify-content: center;
     padding: 1.25rem;
-    background: var(--color-surface-card, #ffffff);
-    border: 1px solid var(--color-border-soft, #e2e8f0);
-    border-radius: 1rem;
-    box-shadow:
-        0 4px 6px -1px rgba(0, 0, 0, 0.05),
-        0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    background: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border-radius: 20px;
     position: relative;
     overflow: hidden;
-    transition: all 0.3s ease;
+    font-family: var(--primitive-font-sans);
+}
+
+@supports not (backdrop-filter: blur(1px)) {
+    .container {
+        background: var(--color-surface-card);
+    }
 }
 
 .header {
@@ -28,8 +34,8 @@
 
 .title {
     font-size: 0.75rem;
-    font-weight: 700;
-    color: var(--color-text-secondary, #475569);
+    font-weight: 600;
+    color: var(--color-text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     display: inline-flex;
@@ -42,15 +48,27 @@
     display: inline-flex;
     align-items: center;
     gap: 0.3rem;
-    padding: 0.25rem 0.625rem;
+    padding: 0.25rem 0.65rem;
     border-radius: 9999px;
     font-size: 0.75rem;
-    font-weight: 700;
-    background: rgba(13, 148, 136, 0.12);
-    color: #0d9488;
-    border: 1px solid rgba(13, 148, 136, 0.25);
+    font-weight: 600;
+    background: rgba(75, 163, 195, 0.14);
+    color: var(--color-brand-primary);
+    border: 1px solid rgba(75, 163, 195, 0.28);
     white-space: nowrap;
     flex-shrink: 0;
+}
+
+:global([data-theme='dark']) .badge {
+    background: rgba(75, 163, 195, 0.22);
+    border-color: rgba(147, 200, 219, 0.32);
+    color: var(--primitive-cyan-700);
+}
+
+:global([data-theme='monochrome']) .badge {
+    background: var(--glass-subcard-bg);
+    border-color: var(--color-border-medium);
+    color: var(--color-text-primary);
 }
 
 .gaugeWrapper {
@@ -71,13 +89,13 @@
 .scaleLabel {
     font-size: 10px;
     font-weight: 600;
-    fill: var(--color-text-tertiary, #94a3b8);
+    fill: var(--color-text-secondary);
     font-variant-numeric: tabular-nums;
 }
 
 .arcBg {
     fill: none;
-    stroke: var(--color-border-medium, #cbd5e1);
+    stroke: var(--color-border-medium);
     stroke-width: 12;
     stroke-linecap: round;
 }
@@ -103,20 +121,20 @@
 }
 
 .thetaVal {
-    font-size: 1.625rem;
-    font-weight: 800;
-    color: var(--color-text-primary, #0f172a);
+    font-size: 1.65rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
     line-height: 1.1;
     font-variant-numeric: tabular-nums;
 }
 
 .thetaLabel {
     font-size: 0.7rem;
-    font-weight: 700;
-    color: var(--color-text-secondary, #64748b);
+    font-weight: 600;
+    color: var(--color-text-secondary);
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    margin-top: 0.2rem;
+    margin-top: 0.25rem;
 }
 
 .statsFooter {
@@ -126,7 +144,7 @@
     width: 100%;
     margin-top: 1rem;
     padding-top: 0.875rem;
-    border-top: 1px dashed var(--color-border-soft, #cbd5e1);
+    border-top: 1px dashed var(--glass-panel-border);
 }
 
 .statItem {
@@ -135,24 +153,25 @@
     align-items: center;
     justify-content: space-between;
     text-align: center;
-    padding: 0.5rem 0.375rem;
-    border-radius: 0.625rem;
-    background: var(--color-surface-subtle, #f8fafc);
-    border: 1px solid var(--color-border-soft, #e2e8f0);
+    padding: 0.55rem 0.45rem;
+    border-radius: 12px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--surface-inset-shadow);
     gap: 0.25rem;
 }
 
 .statLabel {
     font-size: 0.7rem;
-    color: var(--color-text-secondary, #64748b);
+    color: var(--color-text-secondary);
     font-weight: 600;
     white-space: nowrap;
 }
 
 .statValue {
-    font-size: 0.85rem;
-    font-weight: 700;
-    color: var(--color-text-primary, #0f172a);
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
 }
@@ -160,10 +179,22 @@
 .confidenceRange {
     font-size: 0.6875rem;
     font-weight: 600;
-    color: var(--color-brand-primary, #0284c7);
-    background: rgba(36, 132, 181, 0.1);
-    padding: 0.125rem 0.5rem;
+    color: var(--color-brand-primary);
+    background: rgba(75, 163, 195, 0.12);
+    padding: 0.15rem 0.5rem;
     border-radius: 9999px;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+:global([data-theme='dark']) .confidenceRange {
+    color: var(--primitive-cyan-700);
+    background: rgba(75, 163, 195, 0.2);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .arcFill,
+    .needle {
+        transition: none;
+    }
 }

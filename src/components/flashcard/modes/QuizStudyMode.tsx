@@ -1,8 +1,9 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import type { Flashcard, AIStudyQuizQuestion } from '@/types/flashcard'
 import {
     generateAIStudyQuiz,
     recordFlashcardStudyActivity,
+    submitImplicitReview,
 } from '@/lib/flashcard'
 import { AudioButton } from '../AudioButton'
 import {
@@ -251,6 +252,12 @@ export function QuizStudyMode({
         }
     }, [isFinished, activityLogged, answers])
 
+    const questionStartedAtRef = useRef<number>(Date.now())
+
+    useEffect(() => {
+        questionStartedAtRef.current = Date.now()
+    }, [currentIdx, questions.length])
+
     const handleSelectOption = useCallback(
         (optIdx: number) => {
             if (!activeQuestion || selectedIdx !== null) return
@@ -260,8 +267,21 @@ export function QuizStudyMode({
                 ...prev,
                 { question: activeQuestion, chosen: optIdx, isCorrect },
             ])
+            if (!isCustomDeck && activeQuestion.card_id) {
+                const responseMs = Math.max(
+                    300,
+                    Date.now() - questionStartedAtRef.current
+                )
+                void submitImplicitReview({
+                    card_id: activeQuestion.card_id,
+                    is_correct: isCorrect,
+                    response_ms: responseMs,
+                    hint_opened: false,
+                    mode: 'quiz',
+                }).catch(() => undefined)
+            }
         },
-        [activeQuestion, selectedIdx]
+        [activeQuestion, isCustomDeck, selectedIdx]
     )
 
     const handleNext = useCallback(() => {

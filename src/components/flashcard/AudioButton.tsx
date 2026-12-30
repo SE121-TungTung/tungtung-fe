@@ -12,6 +12,8 @@ interface AudioButtonProps {
     size?: 'sm' | 'md' | 'lg'
     /** Auto-play on mount */
     autoPlay?: boolean
+    /** Optional callback fired when the user clicks to play audio */
+    onUserPlay?: () => void
 }
 
 export function AudioButton({
@@ -19,6 +21,7 @@ export function AudioButton({
     word,
     size = 'md',
     autoPlay = false,
+    onUserPlay,
 }: AudioButtonProps) {
     const audioRef = useRef<HTMLAudioElement | null>(null)
     const [isPlaying, setIsPlaying] = useState(false)
@@ -83,6 +86,7 @@ export function AudioButton({
                 className={`${styles.btn} ${styles[size]} ${isPlaying ? styles.playing : ''}`}
                 onClick={(e) => {
                     e.stopPropagation()
+                    onUserPlay?.()
                     playAudio()
                 }}
                 aria-label={`Phát âm từ ${word}`}

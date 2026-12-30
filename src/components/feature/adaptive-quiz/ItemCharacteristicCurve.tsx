@@ -10,6 +10,7 @@ import {
     ReferenceDot,
     ReferenceLine,
 } from 'recharts'
+import { buildIccIifSeries, pCorrect } from '@/utils/irt'
 import { CheckCircleIcon, XCircleIcon } from './AdaptiveIcons'
 import styles from './ItemCharacteristicCurve.module.css'
 
@@ -25,29 +26,14 @@ export interface ItemCharacteristicCurveProps {
 export const ItemCharacteristicCurve: React.FC<
     ItemCharacteristicCurveProps
 > = ({ title, a, b, c, isCorrect, thetaFinal }) => {
-    // Generate 3PL curve points: theta from -4 to +4
-    const data = useMemo(() => {
-        const points = []
-        const D = 1.7
-        for (let t = -4.0; t <= 4.05; t += 0.25) {
-            const expVal = Math.exp(-D * a * (t - b))
-            const p = c + (1 - c) / (1 + expVal)
-            points.push({
-                theta: Number(t.toFixed(2)),
-                probability: Number(p.toFixed(3)),
-            })
-        }
-        return points
-    }, [a, b, c])
+    const data = useMemo(() => buildIccIifSeries(a, b, c), [a, b, c])
 
-    // Compute P(theta_final)
-    const studentP = useMemo(() => {
-        const D = 1.7
-        const expVal = Math.exp(-D * a * (thetaFinal - b))
-        return Number((c + (1 - c) / (1 + expVal)).toFixed(3))
-    }, [a, b, c, thetaFinal])
+    const studentP = useMemo(
+        () => Number(pCorrect(thetaFinal, a, b, c).toFixed(3)),
+        [a, b, c, thetaFinal]
+    )
 
-    const strokeColor = isCorrect ? '#16a34a' : '#dc2626'
+    const strokeColor = isCorrect ? '#16a34a' : '#d62839'
 
     return (
         <div className={styles.iccContainer}>
@@ -72,21 +58,21 @@ export const ItemCharacteristicCurve: React.FC<
 
             <div className={styles.paramRow}>
                 <span>
-                    Mức độ khó:{' '}
+                    Mức độ khó (b):{' '}
                     <span className={styles.paramValue}>{b.toFixed(2)}</span>
                 </span>
                 <span>
-                    Độ phân loại:{' '}
+                    Độ phân biệt (a):{' '}
                     <span className={styles.paramValue}>{a.toFixed(2)}</span>
                 </span>
                 <span>
-                    Tỷ lệ đoán ngẫu nhiên:{' '}
+                    Đoán mò (c):{' '}
                     <span className={styles.paramValue}>
                         {Math.round(c * 100)}%
                     </span>
                 </span>
                 <span>
-                    Khả năng làm đúng:{' '}
+                    Xác suất đúng:{' '}
                     <span className={styles.paramValue}>
                         {(studentP * 100).toFixed(1)}%
                     </span>
@@ -99,48 +85,58 @@ export const ItemCharacteristicCurve: React.FC<
                         data={data}
                         margin={{ top: 10, right: 20, left: -20, bottom: 5 }}
                     >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" />
+                        <CartesianGrid
+                            strokeDasharray="3 3"
+                            stroke="var(--icc-grid-stroke, rgba(23, 86, 118, 0.14))"
+                        />
                         <XAxis
                             dataKey="theta"
                             domain={[-4, 4]}
                             type="number"
-                            tick={{ fontSize: 12, fill: '#64748b' }}
+                            tick={{
+                                fontSize: 12,
+                                fill: 'var(--color-text-secondary, #64748b)',
+                            }}
                             tickCount={9}
                         />
                         <YAxis
                             domain={[0, 1]}
-                            tick={{ fontSize: 12, fill: '#64748b' }}
+                            tick={{
+                                fontSize: 12,
+                                fill: 'var(--color-text-secondary, #64748b)',
+                            }}
                             tickFormatter={(v) => `${(v * 100).toFixed(0)}%`}
                         />
                         <Tooltip
                             formatter={(value) => [
                                 `${(Number(value) * 100).toFixed(1)}%`,
-                                'Khả năng làm đúng',
+                                'Xác suất làm đúng',
                             ]}
-                            labelFormatter={(label) =>
-                                `Điểm năng lực: ${label}`
-                            }
+                            labelFormatter={(label) => `Năng lực θ: ${label}`}
                             contentStyle={{
-                                borderRadius: 8,
+                                borderRadius: 10,
                                 fontSize: 12,
-                                border: '1px solid #e2e8f0',
+                                background: 'var(--surface-elevated)',
+                                color: 'var(--color-text-primary)',
+                                border: '1px solid var(--glass-panel-border)',
+                                boxShadow: 'var(--surface-elevated-shadow)',
                             }}
                         />
                         <ReferenceLine
                             x={b}
-                            stroke="#94a3b8"
+                            stroke="var(--color-text-secondary, #94a3b8)"
                             strokeDasharray="3 3"
                             label={{
-                                value: `Độ khó ${b.toFixed(1)}`,
+                                value: `b = ${b.toFixed(1)}`,
                                 position: 'insideTopLeft',
                                 fontSize: 12,
-                                fill: '#64748b',
+                                fill: 'var(--color-text-secondary, #64748b)',
                             }}
                         />
                         <Line
                             type="monotone"
                             dataKey="probability"
-                            stroke="var(--color-brand-primary, #2484b5)"
+                            stroke="var(--icc-curve-stroke, #175676)"
                             strokeWidth={2.5}
                             dot={false}
                             isAnimationActive={false}

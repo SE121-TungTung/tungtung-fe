@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
     createRetrySession,
     getMistakes,
@@ -7,6 +7,10 @@ import {
     type MistakeList,
     type RetrySession,
 } from '@/lib/self-study'
+import {
+    createFlashcardFromMistake,
+    submitImplicitReview,
+} from '@/lib/flashcard'
 import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
 import styles from './StudentMistakesPage.module.css'
 
@@ -44,6 +48,46 @@ export default function StudentMistakesPage() {
     const [corrected, setCorrected] = useState(0)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState('')
+    const [savingCardId, setSavingCardId] = useState<string | null>(null)
+    const [savedCardMap, setSavedCardMap] = useState<Record<string, string>>({})
+    const retryStartedAtRef = useRef<number>(Date.now())
+
+    const handleSaveToFlashcard = async (mistake: Mistake) => {
+        if (savingCardId) return
+        setSavingCardId(mistake.id)
+        try {
+            const res = await createFlashcardFromMistake({
+                mistake_id: mistake.id,
+            })
+            setSavedCardMap((prev) => ({ ...prev, [mistake.id]: res.deck_id }))
+            setData((prev) =>
+                prev
+                    ? {
+                          ...prev,
+                          items: prev.items.map((item) =>
+                              item.id === mistake.id
+                                  ? { ...item, flashcard_id: res.card_id }
+                                  : item
+                          ),
+                      }
+                    : prev
+            )
+            setSelected((prev) =>
+                prev && prev.id === mistake.id
+                    ? { ...prev, flashcard_id: res.card_id }
+                    : prev
+            )
+            setError('')
+        } catch (err) {
+            setError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể lưu câu sai thành Flashcard'
+            )
+        } finally {
+            setSavingCardId(null)
+        }
+    }
 
     const load = useCallback(async () => {
         setLoading(true)
@@ -87,6 +131,7 @@ export default function StudentMistakesPage() {
             setAnswer(null)
             setResult(null)
             setCorrected(0)
+            retryStartedAtRef.current = Date.now()
             setError('')
         } catch (err) {
             setError(
@@ -99,7 +144,23 @@ export default function StudentMistakesPage() {
     const checkAnswer = async () => {
         const question = retry?.questions[retryIndex]
         if (!question || answer === null || result) return
-        if (answer === question.correct_index) {
+        const isCorrect = answer === question.correct_index
+        const matchedMistake = data?.items.find(
+            (m) => m.id === question.mistake_id
+        )
+        if (matchedMistake?.flashcard_id) {
+            void submitImplicitReview({
+                card_id: matchedMistake.flashcard_id,
+                is_correct: isCorrect,
+                response_ms: Math.max(
+                    300,
+                    Date.now() - retryStartedAtRef.current
+                ),
+                hint_opened: false,
+                mode: 'mistake_retry',
+            }).catch(() => undefined)
+        }
+        if (isCorrect) {
             try {
                 await resolveMistake(question.mistake_id)
                 setResult('correct')
@@ -124,6 +185,7 @@ export default function StudentMistakesPage() {
         setRetryIndex((value) => value + 1)
         setAnswer(null)
         setResult(null)
+        retryStartedAtRef.current = Date.now()
     }
 
     if (retry) {
@@ -371,12 +433,61 @@ export default function StudentMistakesPage() {
                                             'Chưa trả lời'}
                                     </strong>
                                 </p>
-                                <button
-                                    className={styles.detailBtn}
-                                    onClick={() => setSelected(mistake)}
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                        flexWrap: 'wrap',
+                                        marginTop: 8,
+                                    }}
                                 >
-                                    Xem phân tích →
-                                </button>
+                                    <button
+                                        type="button"
+                                        className={styles.detailBtn}
+                                        onClick={() => setSelected(mistake)}
+                                    >
+                                        Xem phân tích →
+                                    </button>
+                                    {mistake.flashcard_id ||
+                                    savedCardMap[mistake.id] ? (
+                                        <span
+                                            style={{
+                                                fontSize: '0.78rem',
+                                                fontWeight: 600,
+                                                padding: '4px 10px',
+                                                borderRadius: 999,
+                                                color: '#166534',
+                                                background:
+                                                    'rgba(22, 163, 74, 0.12)',
+                                            }}
+                                        >
+                                            Đã lưu Flashcard
+                                        </span>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className={styles.detailBtn}
+                                            disabled={
+                                                savingCardId === mistake.id
+                                            }
+                                            onClick={() =>
+                                                void handleSaveToFlashcard(
+                                                    mistake
+                                                )
+                                            }
+                                            style={{
+                                                color: 'var(--color-brand-primary, #175676)',
+                                                borderColor:
+                                                    'var(--color-brand-primary, #175676)',
+                                            }}
+                                        >
+                                            {savingCardId === mistake.id
+                                                ? 'Đang lưu...'
+                                                : 'Lưu thành Flashcard ôn tập'}
+                                        </button>
+                                    )}
+                                </div>
                             </article>
                         ))}
                     </div>
@@ -461,12 +572,50 @@ export default function StudentMistakesPage() {
                                 <p>{selected.grammar_tip}</p>
                             </div>
                         )}
-                        <button
-                            className={styles.primary}
-                            onClick={() => setSelected(null)}
+                        <div
+                            style={{
+                                display: 'flex',
+                                gap: 10,
+                                flexWrap: 'wrap',
+                            }}
                         >
-                            Đã hiểu
-                        </button>
+                            {selected.flashcard_id ||
+                            savedCardMap[selected.id] ? (
+                                <span
+                                    style={{
+                                        display: 'inline-flex',
+                                        alignItems: 'center',
+                                        padding: '8px 14px',
+                                        borderRadius: 10,
+                                        fontSize: '0.85rem',
+                                        fontWeight: 600,
+                                        color: '#166534',
+                                        background: 'rgba(22, 163, 74, 0.12)',
+                                    }}
+                                >
+                                    Đã lưu Flashcard
+                                </span>
+                            ) : (
+                                <button
+                                    type="button"
+                                    className={styles.detailBtn}
+                                    disabled={savingCardId === selected.id}
+                                    onClick={() =>
+                                        void handleSaveToFlashcard(selected)
+                                    }
+                                >
+                                    {savingCardId === selected.id
+                                        ? 'Đang lưu...'
+                                        : 'Lưu thành Flashcard ôn tập'}
+                                </button>
+                            )}
+                            <button
+                                className={styles.primary}
+                                onClick={() => setSelected(null)}
+                            >
+                                Đã hiểu
+                            </button>
+                        </div>
                     </section>
                 </div>
             )}

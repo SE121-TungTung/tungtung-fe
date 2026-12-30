@@ -18,6 +18,13 @@ import type {
     AIStudyQuizResponse,
     AICardInsight,
     StudyActivityPayload,
+    ExposureSignalInput,
+    QuickCheckPrepareResponse,
+    QuickCheckAnswerInput,
+    QuickCheckCompleteResponse,
+    ImplicitReviewPayload,
+    FromMistakePayload,
+    FromMistakeResponse,
 } from '@/types/flashcard'
 import { mapDeck, mapCard, mapReview, mapStats } from '@/types/flashcard'
 
@@ -367,4 +374,77 @@ export async function recordFlashcardStudyActivity(
         window.dispatchEvent(new Event('self-study:updated'))
     }
     return res
+}
+
+/**
+ * POST /flashcards/quick-check/prepare
+ * Persists exposure telemetry only (never advances FSRS) and samples stratified Quick Check questions.
+ */
+export async function prepareQuickCheck(
+    deckId: string,
+    exposures: ExposureSignalInput[]
+): Promise<QuickCheckPrepareResponse> {
+    return api<QuickCheckPrepareResponse>(
+        `${BASE}/flashcards/quick-check/prepare`,
+        {
+            method: 'POST',
+            body: JSON.stringify({ deck_id: deckId, exposures }),
+        }
+    )
+}
+
+/**
+ * POST /flashcards/quick-check/complete
+ * Grades asked Quick Check cards and infers unasked cards via calibrated logistic model.
+ */
+export async function completeQuickCheck(
+    deckId: string,
+    exposures: ExposureSignalInput[],
+    answers: QuickCheckAnswerInput[]
+): Promise<QuickCheckCompleteResponse> {
+    const res = await api<QuickCheckCompleteResponse>(
+        `${BASE}/flashcards/quick-check/complete`,
+        {
+            method: 'POST',
+            body: JSON.stringify({ deck_id: deckId, exposures, answers }),
+        }
+    )
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('streak:updated'))
+        window.dispatchEvent(new Event('self-study:updated'))
+    }
+    return res
+}
+
+/**
+ * POST /flashcards/implicit-review
+ * Implicitly grades an objective question attempt (due review, quiz, write, match, mistake retry).
+ */
+export async function submitImplicitReview(
+    payload: ImplicitReviewPayload
+): Promise<FlashcardReview> {
+    const res = await api<BackendFlashcardReview>(
+        `${BASE}/flashcards/implicit-review`,
+        {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        }
+    )
+    if (typeof window !== 'undefined') {
+        window.dispatchEvent(new Event('streak:updated'))
+    }
+    return mapReview(res)
+}
+
+/**
+ * POST /flashcards/from-mistake
+ * 1-click save a mistake from Mistakes Notebook, CAT Result, or IELTS Test Result into personal FSRS deck.
+ */
+export async function createFlashcardFromMistake(
+    payload: FromMistakePayload
+): Promise<FromMistakeResponse> {
+    return api<FromMistakeResponse>(`${BASE}/flashcards/from-mistake`, {
+        method: 'POST',
+        body: JSON.stringify(payload),
+    })
 }

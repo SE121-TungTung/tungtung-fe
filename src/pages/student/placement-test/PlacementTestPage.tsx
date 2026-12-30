@@ -16,67 +16,59 @@ import {
     resumeExamSession,
     type ActiveExamSession,
 } from '@/lib/activeExamSession'
-import { getMyClasses } from '@/lib/users'
-import { useSession } from '@/stores/session.store'
 import type { AdaptiveSession } from '@/types/adaptive-quiz'
 import { ExamSessionModal } from '@/components/feature/exams/shared/ExamSessionModal'
 import styles from './PlacementTestPage.module.css'
 
 export const PlacementTestPage: React.FC = () => {
     const navigate = useNavigate()
-    const user = useSession((state) => state.user)
-    const [recentSession, setRecentSession] = useState<AdaptiveSession | null>(
-        null
-    )
-    const [hasActiveClass, setHasActiveClass] = useState<boolean>(false)
+    const [recentPlacement, setRecentPlacement] =
+        useState<AdaptiveSession | null>(null)
     const [isLoading, setIsLoading] = useState<boolean>(true)
     const [isStarting, setIsStarting] = useState<boolean>(false)
+    const [serverError, setServerError] = useState<string | null>(null)
     const [activeConflict, setActiveConflict] =
         useState<ActiveExamSession | null>(null)
 
-    const isAdminAssigned = Boolean(
-        user?.preferences?.placement_test_assigned ||
-        user?.preferences?.require_placement_test
-    )
-
     useEffect(() => {
-        const checkEligibility = async () => {
+        const loadRecent = async () => {
             try {
-                const [res, classes] = await Promise.all([
-                    adaptiveQuizApi.listSessions('reading', 1, 1),
-                    getMyClasses().catch(() => []),
-                ])
-                if (Array.isArray(classes) && classes.length > 0) {
-                    setHasActiveClass(true)
-                }
-                if (res.data && res.data.length > 0) {
-                    const latest = res.data[0]
-                    const daysAgo =
-                        (Date.now() - new Date(latest.started_at).getTime()) /
-                        (1000 * 3600 * 24)
-                    if (daysAgo < 30) {
-                        setRecentSession(latest)
-                    }
+                const res = await adaptiveQuizApi.listSessions(undefined, 1, 20)
+                const placement = (res.data || []).find(
+                    (s) => s.purpose === 'placement' && s.status === 'completed'
+                )
+                if (placement) {
+                    setRecentPlacement(placement)
                 }
             } catch (err) {
-                console.error('Failed to check placement eligibility', err)
+                console.error('Failed to load placement history', err)
             } finally {
                 setIsLoading(false)
             }
         }
-        checkEligibility()
+        loadRecent()
     }, [])
 
     const proceedStartPlacement = async () => {
         setIsStarting(true)
+        setServerError(null)
         try {
-            const session = await adaptiveQuizApi.startSession('reading', 20)
+            const session = await adaptiveQuizApi.startSession(
+                'mixed',
+                20,
+                'placement'
+            )
             if (session && session.id) {
                 setActiveConflict(null)
                 navigate(`/student/adaptive-quiz/${session.id}`)
             }
-        } catch (err) {
-            console.error('Failed to start placement test', err)
+        } catch (err: unknown) {
+            setActiveConflict(null)
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể bắt đầu bài kiểm tra xếp lớp lúc này.'
+            setServerError(msg)
         } finally {
             setIsStarting(false)
         }
@@ -111,30 +103,13 @@ export const PlacementTestPage: React.FC = () => {
         )
     }
 
-    const isAlreadyEnrolledNotAssigned = hasActiveClass && !isAdminAssigned
-    const isCooldownLocked =
-        !isAdminAssigned &&
-        recentSession !== null &&
-        recentSession.status === 'completed'
-    const daysRemaining = recentSession
-        ? Math.max(
-              0,
-              30 -
-                  Math.floor(
-                      (Date.now() -
-                          new Date(recentSession.started_at).getTime()) /
-                          (1000 * 3600 * 24)
-                  )
-          )
-        : 0
-
     return (
         <div className={styles.container}>
             {/* Hero Header */}
             <div className={styles.hero}>
                 <div className={styles.badge}>
                     <GraduationCapIcon size={16} />
-                    Bài Kiểm Tra Đầu Vào Chính Thức
+                    Bài Kiểm Tra Đầu Vào Đa Kỹ Năng
                 </div>
                 <h1
                     className={styles.title}
@@ -150,147 +125,104 @@ export const PlacementTestPage: React.FC = () => {
                     <AdaptiveHelpButton />
                 </h1>
                 <p className={styles.subtitle}>
-                    Bài thi đầu vào tự động điều chỉnh độ khó câu hỏi theo từng
-                    câu trả lời để xác định chuẩn xác trình độ IELTS hiện tại
-                    của bạn, phục vụ xếp lớp tối ưu tại Lotus English Center.
+                    Bài thi thích ứng tổng hợp Reading (30%), Listening (30%),
+                    Grammar (20%) và Vocabulary (20%) tự động điều chỉnh độ khó
+                    để xác định chính xác Band IELTS hiện tại và đề xuất khóa
+                    học phù hợp.
                 </p>
             </div>
 
             {/* Content Card */}
             <div className={styles.card}>
-                {isAlreadyEnrolledNotAssigned ? (
-                    <div className={styles.limitAlert}>
+                {serverError && (
+                    <div
+                        className={styles.limitAlert}
+                        role="alert"
+                        style={{ marginBottom: '1.25rem' }}
+                    >
                         <ShieldAlertIcon size={24} style={{ flexShrink: 0 }} />
                         <div>
                             <div className={styles.limitTitle}>
-                                Bài kiểm tra này chỉ dành cho học viên mới chưa
-                                xếp lớp
+                                Không đủ điều kiện bắt đầu bài kiểm tra xếp lớp
                             </div>
-                            <p className={styles.limitText}>
-                                Hiện tại bạn đã có lớp học chính thức trên hệ
-                                thống và chưa có yêu cầu kiểm tra xếp lớp lại từ
-                                Quản trị viên (Office Admin). Để tự đánh giá
-                                trình độ và theo dõi tiến bộ định kỳ bất kỳ lúc
-                                nào, vui lòng sử dụng tính năng{' '}
-                                <strong>Đánh giá năng lực thích ứng</strong>.
-                            </p>
-                        </div>
-                    </div>
-                ) : isCooldownLocked ? (
-                    <div className={styles.limitAlert}>
-                        <ShieldAlertIcon size={24} style={{ flexShrink: 0 }} />
-                        <div>
-                            <div className={styles.limitTitle}>
-                                Bạn đã hoàn thành bài kiểm tra xếp lớp gần đây
-                            </div>
-                            <p className={styles.limitText}>
-                                Kết quả ngày{' '}
-                                {new Date(
-                                    recentSession.started_at
-                                ).toLocaleDateString('vi-VN')}{' '}
-                                của bạn đạt{' '}
-                                <strong>
-                                    IELTS Band{' '}
-                                    {recentSession.estimated_band?.toFixed(1) ||
-                                        'N/A'}
-                                </strong>
-                                . Theo quy định học vụ, mỗi học viên chỉ được
-                                làm lại bài kiểm tra xếp lớp sau 30 ngày (còn{' '}
-                                {daysRemaining} ngày) trừ khi được Quản trị viên
-                                phân công làm lại.
-                            </p>
-                        </div>
-                    </div>
-                ) : (
-                    <div className={styles.rulesSection}>
-                        <div className={styles.ruleBox}>
-                            <div className={styles.ruleHeader}>
-                                <ClockIcon
-                                    size={18}
-                                    color="var(--color-brand-primary, #2484b5)"
-                                />
-                                15–20 Phút
-                            </div>
-                            <p className={styles.ruleText}>
-                                Số lượng câu hỏi được tối ưu tự động và hoàn
-                                thành sớm ngay khi hệ thống xác định rõ trình độ
-                                của bạn.
-                            </p>
-                        </div>
-
-                        <div className={styles.ruleBox}>
-                            <div className={styles.ruleHeader}>
-                                <CheckCircleIcon
-                                    size={18}
-                                    color="var(--color-brand-primary, #2484b5)"
-                                />
-                                Đánh Giá Khách Quan
-                            </div>
-                            <p className={styles.ruleText}>
-                                Đánh giá dựa trên mức độ khó của từng câu hỏi
-                                bạn vượt qua, đo lường chính xác từ Band 3.5 đến
-                                9.0.
-                            </p>
-                        </div>
-
-                        <div className={styles.ruleBox}>
-                            <div className={styles.ruleHeader}>
-                                <CalendarIcon
-                                    size={18}
-                                    color="var(--color-brand-primary, #2484b5)"
-                                />
-                                Dành Cho Học Viên Mới
-                            </div>
-                            <p className={styles.ruleText}>
-                                Dành cho học viên mới chưa có lớp hoặc được
-                                Admin chỉ định kiểm tra để tư vấn xếp lớp phù
-                                hợp.
-                            </p>
+                            <p className={styles.limitText}>{serverError}</p>
                         </div>
                     </div>
                 )}
 
+                <div className={styles.rulesSection}>
+                    <div className={styles.ruleBox}>
+                        <div className={styles.ruleHeader}>
+                            <ClockIcon size={18} />
+                            15–20 Phút
+                        </div>
+                        <p className={styles.ruleText}>
+                            Tự động dừng sớm ngay khi sai số chuẩn đạt độ tin
+                            cậy tối ưu (SE &lt; 0.30).
+                        </p>
+                    </div>
+
+                    <div className={styles.ruleBox}>
+                        <div className={styles.ruleHeader}>
+                            <CheckCircleIcon size={18} />
+                            Tổng Hợp 4 Kỹ Năng
+                        </div>
+                        <p className={styles.ruleText}>
+                            Phân bổ theo blueprint: Reading 30%, Listening 30%,
+                            Grammar 20%, Vocabulary 20% để đề xuất khóa học và
+                            lộ trình.
+                        </p>
+                    </div>
+
+                    <div className={styles.ruleBox}>
+                        <div className={styles.ruleHeader}>
+                            <CalendarIcon size={18} />
+                            Kiểm Tra Điều Kiện Tự Động
+                        </div>
+                        <p className={styles.ruleText}>
+                            Dành cho học viên mới chưa có lớp hoặc được Quản trị
+                            viên chỉ định kiểm tra lại. Chu kỳ làm lại là 30
+                            ngày.
+                        </p>
+                    </div>
+                </div>
+
                 <div className={styles.actionRow}>
-                    {isAlreadyEnrolledNotAssigned ? (
+                    <button
+                        type="button"
+                        className={styles.startBtn}
+                        onClick={handleStartPlacement}
+                        disabled={isStarting}
+                    >
+                        {isStarting ? (
+                            <>
+                                <LoaderIcon size={18} />
+                                Đang kiểm tra điều kiện &amp; mở đề thi...
+                            </>
+                        ) : (
+                            <>
+                                Bắt đầu làm bài kiểm tra xếp lớp
+                                <ArrowRightIcon size={18} />
+                            </>
+                        )}
+                    </button>
+
+                    {recentPlacement && (
                         <button
                             type="button"
                             className={styles.startBtn}
-                            onClick={() => navigate('/student/adaptive-quiz')}
-                        >
-                            Chuyển đến Đánh giá năng lực thích ứng
-                            <ArrowRightIcon size={18} />
-                        </button>
-                    ) : isCooldownLocked && recentSession ? (
-                        <button
-                            type="button"
-                            className={styles.startBtn}
+                            style={{
+                                background: 'transparent',
+                                color: 'var(--color-brand-primary, #175676)',
+                                border: '1px solid var(--color-brand-primary, #175676)',
+                            }}
                             onClick={() =>
                                 navigate(
-                                    `/student/adaptive-quiz/${recentSession.id}/result`
+                                    `/student/adaptive-quiz/${recentPlacement.id}/result`
                                 )
                             }
                         >
-                            Xem lại báo cáo xếp lớp đầu vào
-                            <ArrowRightIcon size={18} />
-                        </button>
-                    ) : (
-                        <button
-                            type="button"
-                            className={styles.startBtn}
-                            onClick={handleStartPlacement}
-                            disabled={isStarting}
-                        >
-                            {isStarting ? (
-                                <>
-                                    <LoaderIcon size={18} />
-                                    Đang mở đề thi...
-                                </>
-                            ) : (
-                                <>
-                                    Bắt đầu làm bài kiểm tra xếp lớp
-                                    <ArrowRightIcon size={18} />
-                                </>
-                            )}
+                            Xem báo cáo xếp lớp gần nhất
                         </button>
                     )}
                 </div>

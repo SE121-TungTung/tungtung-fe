@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import { AudioPlayer } from '@/components/feature/exams/AudioPlayer'
 import { getQuestionTypeLabel } from '@/lib/test'
 import { useUIStore } from '@/stores/ui.store'
+import { createFlashcardFromMistake } from '@/lib/flashcard'
 import type {
     DetailedQuestionExplanation,
     QuestionResultDetail,
@@ -70,6 +71,46 @@ export const ObjectiveQuestionWorkspace: React.FC<
     const [passageFontSize, setPassageFontSize] = useState<'sm' | 'md' | 'lg'>(
         'md'
     )
+    const [savingFlashcardQid, setSavingFlashcardQid] = useState<string | null>(
+        null
+    )
+    const [savedFlashcardQids, setSavedFlashcardQids] = useState<
+        Record<string, boolean>
+    >({})
+    const [saveFlashcardError, setSaveFlashcardError] = useState('')
+
+    const handleSaveQuestionToFlashcard = async (
+        item: QuestionResultDetail
+    ) => {
+        if (savingFlashcardQid) return
+        setSavingFlashcardQid(item.questionId)
+        setSaveFlashcardError('')
+        try {
+            await createFlashcardFromMistake({
+                question_id: item.questionId,
+                skill: item.skillArea ?? skill,
+                word: item.correctAnswer || `Câu ${item.orderNumber ?? ''}`,
+                definition_vi:
+                    item.explanation ||
+                    (item.correctAnswer
+                        ? `Đáp án đúng: ${item.correctAnswer}`
+                        : undefined),
+                example_sentence: item.questionText,
+            })
+            setSavedFlashcardQids((prev) => ({
+                ...prev,
+                [item.questionId]: true,
+            }))
+        } catch (err) {
+            setSaveFlashcardError(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể lưu câu hỏi thành Flashcard.'
+            )
+        } finally {
+            setSavingFlashcardQid(null)
+        }
+    }
     const [isEvidencePulsing, setIsEvidencePulsing] = useState(false)
 
     const evidenceMarkRef = useRef<HTMLElement | null>(null)
@@ -905,6 +946,60 @@ export const ObjectiveQuestionWorkspace: React.FC<
                                 <div className={s.examTipBanner}>
                                     <strong>Mẹo làm bài:</strong>{' '}
                                     {activeAiExplanation.exam_tip}
+                                </div>
+                            )}
+
+                            {/* 6. 1-Click Save Wrong Question to FSRS Flashcard */}
+                            {objectiveStatus === 'incorrect' && (
+                                <div style={{ marginTop: 12 }}>
+                                    {savedFlashcardQids[detail.questionId] ? (
+                                        <span
+                                            style={{
+                                                display: 'inline-flex',
+                                                alignItems: 'center',
+                                                padding: '6px 12px',
+                                                borderRadius: 999,
+                                                fontSize: '0.82rem',
+                                                fontWeight: 600,
+                                                color: '#166534',
+                                                background:
+                                                    'rgba(22, 163, 74, 0.12)',
+                                            }}
+                                        >
+                                            Đã lưu Flashcard
+                                        </span>
+                                    ) : (
+                                        <button
+                                            type="button"
+                                            className={s.stepperBtn}
+                                            disabled={
+                                                savingFlashcardQid ===
+                                                detail.questionId
+                                            }
+                                            onClick={() =>
+                                                void handleSaveQuestionToFlashcard(
+                                                    detail
+                                                )
+                                            }
+                                        >
+                                            {savingFlashcardQid ===
+                                            detail.questionId
+                                                ? 'Đang lưu...'
+                                                : 'Lưu thành Flashcard ôn tập'}
+                                        </button>
+                                    )}
+                                    {saveFlashcardError && (
+                                        <p
+                                            role="alert"
+                                            style={{
+                                                color: '#b91c1c',
+                                                fontSize: '0.82rem',
+                                                marginTop: 6,
+                                            }}
+                                        >
+                                            {saveFlashcardError}
+                                        </p>
+                                    )}
                                 </div>
                             )}
                         </div>

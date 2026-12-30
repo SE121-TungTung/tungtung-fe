@@ -6,15 +6,25 @@
 import { api } from '@/lib/api'
 import type {
     AdaptiveSession,
+    AdaptiveSessionPurpose,
     AdaptiveSkillArea,
+    AssessmentAssignment,
+    AssignmentReport,
     CalibrationStats,
+    CatImportConfirmResult,
+    CatImportJobSnapshot,
+    CatImportPreviewItem,
+    CreateAssignmentPayload,
+    CreateCATQuestionPayload,
     FinishSessionResult,
+    MyAssignmentItem,
     NextQuestion,
     PaginatedResult,
     QuestionIRT,
     SessionResponseDetail,
     SubmitResponsePayload,
     SubmitResponseResult,
+    UpdateCATQuestionPayload,
     UpdateQuestionIRTPayload,
 } from '@/types/adaptive-quiz'
 
@@ -26,13 +36,15 @@ export const adaptiveQuizApi = {
      */
     startSession(
         skillArea: AdaptiveSkillArea,
-        maxItems: number = 20
+        maxItems: number = 20,
+        purpose: AdaptiveSessionPurpose = 'practice'
     ): Promise<AdaptiveSession> {
         return api<AdaptiveSession>(`${BASE_URL}/sessions`, {
             method: 'POST',
             body: JSON.stringify({
                 skill_area: skillArea,
                 max_items: maxItems,
+                purpose,
             }),
         })
     },
@@ -117,22 +129,84 @@ export const adaptiveQuizApi = {
         )
     },
 
-    /**
-     * List questions with psychometric IRT parameters (Teacher/Admin)
-     */
+    // -----------------------------------------------------------------------
+    // Teacher-Assigned CAT Assessments
+    // -----------------------------------------------------------------------
+    createAssignment(
+        payload: CreateAssignmentPayload
+    ): Promise<AssessmentAssignment> {
+        return api<AssessmentAssignment>(`${BASE_URL}/assignments`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        })
+    },
+
+    listClassAssignments(classId: string): Promise<AssessmentAssignment[]> {
+        const params = new URLSearchParams({ class_id: classId })
+        return api<AssessmentAssignment[]>(
+            `${BASE_URL}/assignments?${params.toString()}`
+        )
+    },
+
+    listMyAssignments(): Promise<MyAssignmentItem[]> {
+        return api<MyAssignmentItem[]>(`${BASE_URL}/assignments/my`)
+    },
+
+    startAssignment(assignmentId: string): Promise<AdaptiveSession> {
+        return api<AdaptiveSession>(
+            `${BASE_URL}/assignments/${assignmentId}/start`,
+            { method: 'POST' }
+        )
+    },
+
+    getAssignmentReport(assignmentId: string): Promise<AssignmentReport> {
+        return api<AssignmentReport>(
+            `${BASE_URL}/assignments/${assignmentId}/report`
+        )
+    },
+
+    closeAssignment(assignmentId: string): Promise<AssessmentAssignment> {
+        return api<AssessmentAssignment>(
+            `${BASE_URL}/assignments/${assignmentId}/close`,
+            { method: 'POST' }
+        )
+    },
+
+    // -----------------------------------------------------------------------
+    // Calibration Dashboard
+    // -----------------------------------------------------------------------
     listQuestions(params?: {
         skillArea?: string
+        questionType?: string
         calibrated?: boolean
+        isCatEligible?: boolean
+        hasAudio?: boolean
+        bMin?: number
+        bMax?: number
         search?: string
+        sortBy?: string
+        sortDir?: 'asc' | 'desc'
         page?: number
         pageSize?: number
     }): Promise<PaginatedResult<QuestionIRT>> {
         const searchParams = new URLSearchParams()
         if (params?.skillArea)
             searchParams.append('skill_area', params.skillArea)
+        if (params?.questionType)
+            searchParams.append('question_type', params.questionType)
         if (params?.calibrated !== undefined)
             searchParams.append('calibrated', String(params.calibrated))
+        if (params?.isCatEligible !== undefined)
+            searchParams.append('is_cat_eligible', String(params.isCatEligible))
+        if (params?.hasAudio !== undefined)
+            searchParams.append('has_audio', String(params.hasAudio))
+        if (params?.bMin !== undefined)
+            searchParams.append('b_min', String(params.bMin))
+        if (params?.bMax !== undefined)
+            searchParams.append('b_max', String(params.bMax))
         if (params?.search) searchParams.append('search', params.search)
+        if (params?.sortBy) searchParams.append('sort_by', params.sortBy)
+        if (params?.sortDir) searchParams.append('sort_dir', params.sortDir)
         searchParams.append('page', String(params?.page || 1))
         searchParams.append('page_size', String(params?.pageSize || 20))
 
@@ -141,9 +215,85 @@ export const adaptiveQuizApi = {
         )
     },
 
-    /**
-     * Manually update question IRT parameters (Teacher/Admin)
-     */
+    createQuestion(payload: CreateCATQuestionPayload): Promise<QuestionIRT> {
+        return api<QuestionIRT>(`${BASE_URL}/questions`, {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        })
+    },
+
+    updateQuestion(
+        questionId: string,
+        payload: UpdateCATQuestionPayload
+    ): Promise<QuestionIRT> {
+        return api<QuestionIRT>(`${BASE_URL}/questions/${questionId}`, {
+            method: 'PUT',
+            body: JSON.stringify(payload),
+        })
+    },
+
+    deleteQuestion(
+        questionId: string
+    ): Promise<{ id: string; deleted: boolean }> {
+        return api<{ id: string; deleted: boolean }>(
+            `${BASE_URL}/questions/${questionId}`,
+            { method: 'DELETE' }
+        )
+    },
+
+    uploadQuestionAudio(questionId: string, file: File): Promise<QuestionIRT> {
+        const fd = new FormData()
+        fd.append('file', file)
+        return api<QuestionIRT>(`${BASE_URL}/questions/${questionId}/audio`, {
+            method: 'POST',
+            body: fd,
+        })
+    },
+
+    generateQuestionAudio(
+        questionId: string,
+        payload: { transcript?: string; voice?: string } = {}
+    ): Promise<QuestionIRT> {
+        return api<QuestionIRT>(
+            `${BASE_URL}/questions/${questionId}/generate-audio`,
+            {
+                method: 'POST',
+                body: JSON.stringify(payload),
+            }
+        )
+    },
+
+    createImportJob(
+        file: File,
+        skillHint?: string
+    ): Promise<CatImportJobSnapshot> {
+        const fd = new FormData()
+        fd.append('file', file)
+        if (skillHint) fd.append('skill_hint', skillHint)
+        return api<CatImportJobSnapshot>(`${BASE_URL}/questions/import-jobs`, {
+            method: 'POST',
+            body: fd,
+        })
+    },
+
+    pollImportJob(jobId: string): Promise<CatImportJobSnapshot> {
+        return api<CatImportJobSnapshot>(
+            `${BASE_URL}/questions/import-jobs/${jobId}`
+        )
+    },
+
+    confirmImport(
+        items: CatImportPreviewItem[]
+    ): Promise<CatImportConfirmResult> {
+        return api<CatImportConfirmResult>(
+            `${BASE_URL}/questions/import-confirm`,
+            {
+                method: 'POST',
+                body: JSON.stringify({ items }),
+            }
+        )
+    },
+
     updateQuestionIRT(
         questionId: string,
         payload: UpdateQuestionIRTPayload
@@ -154,16 +304,10 @@ export const adaptiveQuizApi = {
         })
     },
 
-    /**
-     * Fetch IRT calibration metrics and pool health (Teacher/Admin)
-     */
     getCalibrationStats(): Promise<CalibrationStats> {
         return api<CalibrationStats>(`${BASE_URL}/calibration-stats`)
     },
 
-    /**
-     * Trigger batch recalibration job (System Admin only)
-     */
     triggerBatchCalibration(minResponses: number = 50): Promise<{
         calibrated_items_count: number
         message: string

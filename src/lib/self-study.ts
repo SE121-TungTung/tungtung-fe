@@ -61,6 +61,7 @@ export interface Mistake {
     grammar_tip: string | null
     is_resolved: boolean
     resolved_at: string | null
+    flashcard_id?: string | null
     created_at: string
 }
 

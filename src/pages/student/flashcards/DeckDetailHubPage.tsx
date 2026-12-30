@@ -167,16 +167,26 @@ export default function DeckDetailHubPage({
     }
 
     const studyModes = [
+        ...(!isCustom && dueCount > 0
+            ? [
+                  {
+                      key: 'review',
+                      title: 'Ôn thẻ đến hạn',
+                      desc: `${dueCount} từ sắp quên — hỏi trộn dạng`,
+                      icon: <BrainQuizIcon size={19} />,
+                      path: `${basePath}/review`,
+                      primary: true,
+                  },
+              ]
+            : []),
         {
             key: 'study',
-            title: 'Thẻ ghi nhớ',
-            desc:
-                dueCount > 0
-                    ? `${dueCount} thẻ đến hạn hôm nay`
-                    : 'Lật thẻ tập trung không sao nhãng',
+            title:
+                dueCount > 0 && !isCustom ? 'Lật thẻ làm quen' : 'Thẻ ghi nhớ',
+            desc: 'Lật xem nhanh + kiểm tra cuối phiên',
             icon: <LayersIcon size={19} />,
             path: `${basePath}/study`,
-            primary: true,
+            primary: isCustom || dueCount === 0,
         },
         {
             key: 'quiz',

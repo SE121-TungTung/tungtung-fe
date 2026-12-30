@@ -38,6 +38,7 @@ import { ClassScheduleTab } from './tabs/ClassScheduleTab'
 import { ClassCertificatesTab } from './tabs/ClassCertificatesTab'
 import { ClassReportsTab } from './tabs/ClassReportsTab'
 import { ClassMaterialsLibraryTab } from './tabs/ClassMaterialsLibraryTab'
+import { ClassAdaptiveAssessmentsTab } from './tabs/ClassAdaptiveAssessmentsTab'
 import { ClassStreakAnalyticsTab } from '@/components/feature/streak/ClassStreakAnalyticsTab'
 
 // Modals
@@ -417,6 +418,7 @@ export default function TeacherClassDetailPage() {
             { label: 'Bảng tin & Học liệu', value: 'content' },
             { label: 'Lịch học & Điểm danh', value: 'schedule' },
             { label: 'Báo cáo & Tiến độ', value: 'analytics' },
+            { label: 'Đánh giá năng lực', value: 'assessments' },
         ]
         if (classDetail?.status === 'completed') {
             items.push({ label: 'Chứng chỉ', value: 'certificates' })
@@ -843,6 +845,10 @@ export default function TeacherClassDetailPage() {
                             )
                         )}
                     </div>
+                )}
+
+                {activeTab === 'assessments' && classId && (
+                    <ClassAdaptiveAssessmentsTab classId={classId} />
                 )}
 
                 {activeTab === 'certificates' && (

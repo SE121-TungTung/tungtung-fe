@@ -22,6 +22,7 @@ import {
     type Flashcard,
     type AICardInsight,
     type CardFaceOrientation,
+    type ExposureSignalInput,
     FSRSRating,
     FSRSState,
 } from '@/types/flashcard'
@@ -48,6 +49,12 @@ export interface FlipCardProps {
     canNext?: boolean
     /** Custom deck linear review callback (when onRate is omitted) */
     onCustomReview?: (cardId: string) => void | Promise<void>
+    /** Phase 3: exposure-only mode — never renders Again/Hard/Good/Easy rating buttons */
+    exposureMode?: boolean
+    onExposureAdvance?: (
+        signal: ExposureSignalInput,
+        direction: 'prev' | 'next' | 'finish'
+    ) => void
     isLastCard?: boolean
     isCustomCard?: boolean
 }
@@ -112,6 +119,8 @@ export function FlipCard({
     canPrev = false,
     canNext = false,
     onCustomReview,
+    exposureMode = false,
+    onExposureAdvance,
     isLastCard = false,
     isCustomCard = false,
 }: FlipCardProps) {
@@ -124,6 +133,13 @@ export function FlipCard({
     const [swipeExit, setSwipeExit] = useState<'left' | 'right' | null>(null)
     const [isPlayingSentence, setIsPlayingSentence] = useState(false)
     const [slowSentence, setSlowSentence] = useState(false)
+
+    // Phase 3 silent exposure telemetry refs (never updates FSRS directly)
+    const mountTimeRef = useRef<number>(Date.now())
+    const dwellMsRef = useRef<number>(0)
+    const audioReplaysRef = useRef<number>(0)
+    const hintOpenedRef = useRef<boolean>(false)
+    const wentBackRef = useRef<boolean>(false)
 
     const [insightCache, setInsightCache] = useState<
         Record<string, AICardInsight>
@@ -146,6 +162,11 @@ export function FlipCard({
         setSwipeExit(null)
         setIsStarred(card.isStarred)
         setIsPlayingSentence(false)
+        mountTimeRef.current = Date.now()
+        dwellMsRef.current = 0
+        audioReplaysRef.current = 0
+        hintOpenedRef.current = false
+        wentBackRef.current = false
         if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
             window.speechSynthesis.cancel()
         }
@@ -203,10 +224,54 @@ export function FlipCard({
         [card.id, isSavingStar, onToggleStar]
     )
 
+    const buildExposureSignal = useCallback((): ExposureSignalInput => {
+        const currentDwell =
+            dwellMsRef.current > 0
+                ? dwellMsRef.current
+                : Math.max(0, Date.now() - mountTimeRef.current)
+        return {
+            card_id: card.id,
+            dwell_ms: Math.min(300000, currentDwell),
+            audio_replays: audioReplaysRef.current,
+            hint_opened: hintOpenedRef.current,
+            went_back: wentBackRef.current,
+        }
+    }, [card.id])
+
     const handleFlip = useCallback(() => {
         if (isDragging || isSubmitting) return
-        setPhase((prev) => (prev === 'idle' ? 'flipped' : 'idle'))
+        setPhase((prev) => {
+            if (prev === 'idle' && dwellMsRef.current === 0) {
+                dwellMsRef.current = Math.max(
+                    100,
+                    Date.now() - mountTimeRef.current
+                )
+            }
+            return prev === 'idle' ? 'flipped' : 'idle'
+        })
     }, [isDragging, isSubmitting])
+
+    const handleExposureNav = useCallback(
+        (direction: 'prev' | 'next' | 'finish') => {
+            if (direction === 'prev') wentBackRef.current = true
+            const signal = buildExposureSignal()
+            if (onExposureAdvance) {
+                onExposureAdvance(signal, direction)
+            } else if (direction === 'prev' && onPrev && canPrev) {
+                onPrev()
+            } else if (direction === 'next' && onNext && canNext) {
+                onNext()
+            }
+        },
+        [
+            buildExposureSignal,
+            canNext,
+            canPrev,
+            onExposureAdvance,
+            onNext,
+            onPrev,
+        ]
+    )
 
     const handleRate = useCallback(
         async (rating: FSRSRating) => {
@@ -320,7 +385,16 @@ export function FlipCard({
         setIsDragging(false)
         dragStartRef.current = null
 
-        if (onRate && dx < -SWIPE_THRESHOLD) {
+        if (exposureMode) {
+            setDragOffset({ x: 0, y: 0 })
+            if (dx < -SWIPE_THRESHOLD && canNext) {
+                handleExposureNav(isLastCard ? 'finish' : 'next')
+            } else if (dx > SWIPE_THRESHOLD && canPrev) {
+                handleExposureNav('prev')
+            } else if (!hasDraggedPastClickRef.current || Math.abs(dx) < 12) {
+                handleFlip()
+            }
+        } else if (onRate && dx < -SWIPE_THRESHOLD) {
             setSwipeExit('left')
             window.setTimeout(() => void handleRate(FSRSRating.AGAIN), 170)
         } else if (onRate && dx > SWIPE_THRESHOLD) {
@@ -373,7 +447,8 @@ export function FlipCard({
                 canPrev
             ) {
                 e.preventDefault()
-                onPrev()
+                if (exposureMode) handleExposureNav('prev')
+                else onPrev()
                 return
             }
 
@@ -384,11 +459,12 @@ export function FlipCard({
                 canNext
             ) {
                 e.preventDefault()
-                onNext()
+                if (exposureMode) handleExposureNav('next')
+                else onNext()
                 return
             }
 
-            if (onRate && phase === 'flipped') {
+            if (!exposureMode && onRate && phase === 'flipped') {
                 const ratingMap: Record<string, FSRSRating> = {
                     '1': FSRSRating.AGAIN,
                     '2': FSRSRating.HARD,
@@ -400,6 +476,19 @@ export function FlipCard({
                     void handleRate(ratingMap[e.key])
                 }
             }
+            if (exposureMode && phase === 'flipped' && e.key === 'ArrowRight') {
+                e.preventDefault()
+                handleExposureNav(isLastCard ? 'finish' : 'next')
+            }
+            if (
+                exposureMode &&
+                phase === 'flipped' &&
+                e.key === 'ArrowLeft' &&
+                canPrev
+            ) {
+                e.preventDefault()
+                handleExposureNav('prev')
+            }
         }
 
         window.addEventListener('keydown', onKeyDown)
@@ -408,8 +497,11 @@ export function FlipCard({
         card.word,
         canNext,
         canPrev,
+        exposureMode,
+        handleExposureNav,
         handleFlip,
         handleRate,
+        isLastCard,
         isSubmitting,
         onNext,
         onPrev,
@@ -429,19 +521,21 @@ export function FlipCard({
     const stampAgainOpacity =
         swipeExit === 'left'
             ? 1
-            : onRate
+            : !exposureMode && onRate
               ? Math.min(1, Math.max(0, -dragOffset.x / 70))
               : 0
     const stampGoodOpacity =
         swipeExit === 'right'
             ? 1
-            : onRate
+            : !exposureMode && onRate
               ? Math.min(1, Math.max(0, dragOffset.x / 70))
               : 0
 
     const cleanIpa = card.ipa ? `/${card.ipa.replace(/^\/|\/$/g, '')}/` : null
     const stateLabel =
-        FSRS_STATE_LABEL[card.reviewState || FSRSState.NEW] || 'Thẻ mới'
+        card.statusLabelVi ||
+        FSRS_STATE_LABEL[card.reviewState || FSRSState.NEW] ||
+        'Thẻ mới'
     const hintText = `${card.word.slice(0, Math.min(2, card.word.length))}${'•'.repeat(Math.max(1, card.word.length - 2))} (${card.word.length} ký tự)`
     const currentInsight = insightCache[card.id]
 
@@ -482,7 +576,7 @@ export function FlipCard({
                 onPointerUp={handlePointerUp}
                 onPointerCancel={handlePointerUp}
             >
-                {onRate && (
+                {!exposureMode && onRate && (
                     <>
                         <div
                             className={`${styles.swipeStamp} ${styles.swipeStampAgain}`}
@@ -548,6 +642,9 @@ export function FlipCard({
                                     audioUrl={card.audioUrl}
                                     word={card.word}
                                     size="sm"
+                                    onUserPlay={() => {
+                                        audioReplaysRef.current += 1
+                                    }}
                                 />
                                 {renderStarBtn()}
                             </div>
@@ -584,6 +681,7 @@ export function FlipCard({
                                     className={styles.hintLink}
                                     onClick={(e) => {
                                         e.stopPropagation()
+                                        hintOpenedRef.current = true
                                         setShowFrontHint(true)
                                     }}
                                 >
@@ -642,6 +740,9 @@ export function FlipCard({
                                         !isAutoPlaying &&
                                         orientation === 'term-first'
                                     }
+                                    onUserPlay={() => {
+                                        audioReplaysRef.current += 1
+                                    }}
                                 />
                                 {renderStarBtn()}
                             </div>
@@ -861,7 +962,11 @@ export function FlipCard({
                             type="button"
                             className={styles.navCircleBtn}
                             disabled={!canPrev}
-                            onClick={onPrev}
+                            onClick={() =>
+                                exposureMode
+                                    ? handleExposureNav('prev')
+                                    : onPrev?.()
+                            }
                             aria-label="Thẻ trước"
                             title="Thẻ trước (←)"
                         >
@@ -882,7 +987,53 @@ export function FlipCard({
                             type="button"
                             className={styles.navCircleBtn}
                             disabled={!canNext}
-                            onClick={onNext}
+                            onClick={() =>
+                                exposureMode
+                                    ? handleExposureNav('next')
+                                    : onNext?.()
+                            }
+                            aria-label="Thẻ tiếp theo"
+                            title="Thẻ tiếp theo (→)"
+                        >
+                            <ArrowRightIcon size={17} />
+                        </button>
+                    </div>
+                ) : exposureMode ? (
+                    <div className={styles.idleControls}>
+                        <button
+                            type="button"
+                            className={styles.navCircleBtn}
+                            disabled={!canPrev}
+                            onClick={() => handleExposureNav('prev')}
+                            aria-label="Thẻ trước"
+                            title="Thẻ trước (←)"
+                        >
+                            <ArrowLeftIcon size={17} />
+                        </button>
+
+                        <button
+                            type="button"
+                            className={styles.primaryContinueBtn}
+                            disabled={isSubmitting}
+                            onClick={() =>
+                                handleExposureNav(
+                                    isLastCard ? 'finish' : 'next'
+                                )
+                            }
+                        >
+                            <CheckCircleIcon size={16} />
+                            <span>
+                                {isLastCard
+                                    ? 'Hoàn thành & Kiểm tra nhanh'
+                                    : 'Thẻ tiếp theo'}
+                            </span>
+                        </button>
+
+                        <button
+                            type="button"
+                            className={styles.navCircleBtn}
+                            disabled={!canNext}
+                            onClick={() => handleExposureNav('next')}
                             aria-label="Thẻ tiếp theo"
                             title="Thẻ tiếp theo (→)"
                         >

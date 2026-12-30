@@ -1,5 +1,20 @@
 import React, { useCallback, useEffect, useState } from 'react'
+import {
+    ResponsiveContainer,
+    BarChart,
+    Bar,
+    XAxis,
+    YAxis,
+    CartesianGrid,
+    Tooltip,
+} from 'recharts'
 import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
+import {
+    CAT_QUESTION_TYPE_LABELS,
+    DIFFICULTY_PRESETS,
+    getDifficultyPresetBounds,
+    parseSortOption,
+} from '@/utils/catBank'
 import type { CalibrationStats, QuestionIRT } from '@/types/adaptive-quiz'
 import { useDialog } from '@/hooks/useDialog'
 import {
@@ -7,33 +22,14 @@ import {
     XCircleIcon,
     LoaderIcon,
     SparklesIcon,
+    HeadphonesIcon,
 } from '@/components/feature/adaptive-quiz/AdaptiveIcons'
 import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import { CatQuestionEditorModal } from './components/CatQuestionEditorModal'
+import { CatQuestionImportModal } from './components/CatQuestionImportModal'
 import styles from './CalibrationDashboardPage.module.css'
 
 const PAGE_SIZE = 15
-
-const CloseIcon: React.FC = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <line x1="18" y1="6" x2="6" y2="18" />
-        <line x1="6" y1="6" x2="18" y2="18" />
-    </svg>
-)
-
-const parseNumericInput = (raw: string, fallback: number): number => {
-    const parsed = parseFloat(raw)
-    return Number.isFinite(parsed) ? parsed : fallback
-}
 
 export const CalibrationDashboardPage: React.FC = () => {
     const { alert, confirm } = useDialog()
@@ -44,36 +40,67 @@ export const CalibrationDashboardPage: React.FC = () => {
     const [isLoading, setIsLoading] = useState<boolean>(true)
     const [isCalibrating, setIsCalibrating] = useState<boolean>(false)
 
-    // Filters
+    // Filters & sorting
     const [skillFilter, setSkillFilter] = useState<string>('')
+    const [typeFilter, setTypeFilter] = useState<string>('')
+    const [bPreset, setBPreset] = useState<string>('')
     const [calibratedFilter, setCalibratedFilter] = useState<string>('')
+    const [eligibleFilter, setEligibleFilter] = useState<string>('')
+    const [audioFilter, setAudioFilter] = useState<string>('')
+    const [sortKey, setSortKey] = useState<string>('newest')
+    const [searchInput, setSearchInput] = useState<string>('')
     const [searchQuery, setSearchQuery] = useState<string>('')
     const [page, setPage] = useState<number>(1)
 
-    // Edit modal
-    const [selectedQuestion, setSelectedQuestion] =
-        useState<QuestionIRT | null>(null)
-    const [editA, setEditA] = useState<number>(1.0)
-    const [editB, setEditB] = useState<number>(0.0)
-    const [editC, setEditC] = useState<number>(0.2)
-    const [editEligible, setEditEligible] = useState<boolean>(true)
-    const [isSaving, setIsSaving] = useState<boolean>(false)
+    // Modals
+    const [editorOpen, setEditorOpen] = useState<boolean>(false)
+    const [editingQuestion, setEditingQuestion] = useState<QuestionIRT | null>(
+        null
+    )
+    const [importOpen, setImportOpen] = useState<boolean>(false)
+
+    // Debounce search input 300ms
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            setSearchQuery(searchInput)
+            setPage(1)
+        }, 300)
+        return () => window.clearTimeout(timer)
+    }, [searchInput])
 
     const hasActiveFilters = Boolean(
-        skillFilter || calibratedFilter || searchQuery.trim()
+        skillFilter ||
+        typeFilter ||
+        bPreset ||
+        calibratedFilter ||
+        eligibleFilter ||
+        audioFilter ||
+        searchQuery.trim()
     )
 
     const loadData = useCallback(async () => {
         setIsLoading(true)
         try {
+            const { bMin, bMax } = getDifficultyPresetBounds(bPreset)
+            const { sortBy, sortDir } = parseSortOption(sortKey)
+
             const [statsRes, questionsRes] = await Promise.all([
                 adaptiveQuizApi.getCalibrationStats().catch(() => null),
                 adaptiveQuizApi.listQuestions({
                     skillArea: skillFilter || undefined,
+                    questionType: typeFilter || undefined,
                     calibrated: calibratedFilter
                         ? calibratedFilter === 'true'
                         : undefined,
+                    isCatEligible: eligibleFilter
+                        ? eligibleFilter === 'true'
+                        : undefined,
+                    hasAudio: audioFilter ? audioFilter === 'true' : undefined,
+                    bMin,
+                    bMax,
                     search: searchQuery || undefined,
+                    sortBy,
+                    sortDir,
                     page,
                     pageSize: PAGE_SIZE,
                 }),
@@ -92,26 +119,31 @@ export const CalibrationDashboardPage: React.FC = () => {
         } finally {
             setIsLoading(false)
         }
-    }, [skillFilter, calibratedFilter, searchQuery, page])
+    }, [
+        skillFilter,
+        typeFilter,
+        bPreset,
+        calibratedFilter,
+        eligibleFilter,
+        audioFilter,
+        sortKey,
+        searchQuery,
+        page,
+    ])
 
     useEffect(() => {
         loadData()
     }, [loadData])
 
-    useEffect(() => {
-        if (!selectedQuestion) return
-        const handleKeyDown = (e: KeyboardEvent) => {
-            if (e.key === 'Escape' && !isSaving) {
-                setSelectedQuestion(null)
-            }
-        }
-        window.addEventListener('keydown', handleKeyDown)
-        return () => window.removeEventListener('keydown', handleKeyDown)
-    }, [selectedQuestion, isSaving])
-
     const handleResetFilters = () => {
         setSkillFilter('')
+        setTypeFilter('')
+        setBPreset('')
         setCalibratedFilter('')
+        setEligibleFilter('')
+        setAudioFilter('')
+        setSortKey('newest')
+        setSearchInput('')
         setSearchQuery('')
         setPage(1)
     }
@@ -120,7 +152,7 @@ export const CalibrationDashboardPage: React.FC = () => {
         const confirmed = await confirm({
             title: 'Chạy hiệu chuẩn IRT',
             message:
-                'Hệ thống sẽ chạy thuật toán EM / Joint Maximum Likelihood để hiệu chỉnh lại toàn bộ câu hỏi có tối thiểu 30 lượt làm bài. Bạn có muốn tiếp tục?',
+                'Hệ thống sẽ chạy thuật toán hiệu chỉnh lại toàn bộ câu hỏi có tối thiểu 30 lượt làm bài. Bạn có muốn tiếp tục?',
             confirmText: 'Tiếp tục',
             cancelText: 'Hủy',
             type: 'warning',
@@ -140,38 +172,14 @@ export const CalibrationDashboardPage: React.FC = () => {
         }
     }
 
+    const handleOpenCreate = () => {
+        setEditingQuestion(null)
+        setEditorOpen(true)
+    }
+
     const handleOpenEdit = (q: QuestionIRT) => {
-        setSelectedQuestion(q)
-        setEditA(q.irt_discrimination)
-        setEditB(q.irt_difficulty)
-        setEditC(q.irt_guessing)
-        setEditEligible(q.is_cat_eligible)
-    }
-
-    const handleCloseModal = () => {
-        if (!isSaving) {
-            setSelectedQuestion(null)
-        }
-    }
-
-    const handleSaveEdit = async () => {
-        if (!selectedQuestion) return
-        setIsSaving(true)
-        try {
-            await adaptiveQuizApi.updateQuestionIRT(selectedQuestion.id, {
-                irt_discrimination: Number(editA),
-                irt_difficulty: Number(editB),
-                irt_guessing: Number(editC),
-                is_cat_eligible: editEligible,
-            })
-            setSelectedQuestion(null)
-            loadData()
-        } catch (err) {
-            console.error('Failed to update question IRT', err)
-            await alert('Không thể lưu tham số IRT')
-        } finally {
-            setIsSaving(false)
-        }
+        setEditingQuestion(q)
+        setEditorOpen(true)
     }
 
     const rangeStart = totalItems === 0 ? 0 : (page - 1) * PAGE_SIZE + 1
@@ -190,31 +198,64 @@ export const CalibrationDashboardPage: React.FC = () => {
                 <header className={styles.headerCard}>
                     <div className={styles.headerText}>
                         <h1 className={styles.title}>
-                            Quản Lý Đo Lường Tâm Lý Học &amp; IRT Calibration
+                            Ngân Hàng Câu Hỏi CAT &amp; IRT Calibration
                         </h1>
                         <p className={styles.subtitle}>
-                            Hiệu chỉnh và giám sát các thông số 3-Parameter
-                            Logistic (3PL) của ngân hàng câu hỏi thích ứng CAT.
+                            Quản lý, tìm kiếm, nhập từ file (AI / JSON / CSV),
+                            gắn audio Cloudinary và hiệu chỉnh tham số 3PL-IRT.
                         </p>
                     </div>
-                    <button
-                        type="button"
-                        className={styles.calibrateBtn}
-                        onClick={handleTriggerBatchCalibration}
-                        disabled={isCalibrating}
+                    <div
+                        style={{
+                            display: 'flex',
+                            gap: '0.6rem',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                        }}
                     >
-                        {isCalibrating ? (
-                            <>
-                                <LoaderIcon size={16} />
-                                Đang chạy hiệu chuẩn...
-                            </>
-                        ) : (
-                            <>
-                                <SparklesIcon size={16} />
-                                Hiệu Chuẩn Hàng Loạt (EM Batch)
-                            </>
-                        )}
-                    </button>
+                        <button
+                            type="button"
+                            className={styles.editBtn}
+                            onClick={() => setImportOpen(true)}
+                            style={{
+                                padding: '0.6rem 1rem',
+                                fontWeight: 600,
+                            }}
+                        >
+                            Nhập từ file (AI / JSON / CSV)
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.calibrateBtn}
+                            onClick={handleOpenCreate}
+                        >
+                            + Thêm câu hỏi CAT
+                        </button>
+                        <button
+                            type="button"
+                            className={styles.editBtn}
+                            onClick={handleTriggerBatchCalibration}
+                            disabled={isCalibrating}
+                            style={{
+                                padding: '0.6rem 0.9rem',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 6,
+                            }}
+                        >
+                            {isCalibrating ? (
+                                <>
+                                    <LoaderIcon size={15} />
+                                    Đang hiệu chuẩn...
+                                </>
+                            ) : (
+                                <>
+                                    <SparklesIcon size={15} />
+                                    Hiệu Chuẩn EM Batch
+                                </>
+                            )}
+                        </button>
+                    </div>
                 </header>
 
                 {/* Metrics Overview */}
@@ -258,6 +299,12 @@ export const CalibrationDashboardPage: React.FC = () => {
                                     {stats.reading.total} · Listening:{' '}
                                     {stats.listening.calibrated}/
                                     {stats.listening.total}
+                                    {stats.grammar
+                                        ? ` · Grammar: ${stats.grammar.calibrated}/${stats.grammar.total}`
+                                        : ''}
+                                    {stats.vocabulary
+                                        ? ` · Vocab: ${stats.vocabulary.calibrated}/${stats.vocabulary.total}`
+                                        : ''}
                                 </div>
                             </div>
                             <div className={styles.statCard}>
@@ -290,10 +337,64 @@ export const CalibrationDashboardPage: React.FC = () => {
                     )
                 )}
 
-                {/* Filters */}
+                {/* Difficulty Distribution Histogram */}
+                {stats?.difficulty_bins && stats.difficulty_bins.length > 0 && (
+                    <section
+                        className={styles.filterCard}
+                        style={{ display: 'block' }}
+                        aria-label="Phân bố độ khó b"
+                    >
+                        <div
+                            style={{
+                                fontSize: '0.9rem',
+                                fontWeight: 600,
+                                marginBottom: '0.75rem',
+                                color: 'var(--color-text-primary, #0f172a)',
+                            }}
+                        >
+                            Phân Bố Độ Khó Ngân Hàng Câu Hỏi CAT (b ∈ [-2.5,
+                            +2.5])
+                        </div>
+                        <div style={{ width: '100%', height: 200 }}>
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={stats.difficulty_bins}>
+                                    <CartesianGrid
+                                        strokeDasharray="3 3"
+                                        vertical={false}
+                                    />
+                                    <XAxis
+                                        dataKey="range_label"
+                                        tick={{ fontSize: 12 }}
+                                    />
+                                    <YAxis allowDecimals={false} />
+                                    <Tooltip
+                                        formatter={(value) => [
+                                            `${value} câu`,
+                                            'Số lượng',
+                                        ]}
+                                    />
+                                    <Bar
+                                        dataKey="count"
+                                        fill="var(--color-brand-primary, #175676)"
+                                        radius={[6, 6, 0, 0]}
+                                    />
+                                </BarChart>
+                            </ResponsiveContainer>
+                        </div>
+                    </section>
+                )}
+
+                {/* Rich Search / Filter / Sort Bar */}
                 <section
                     className={styles.filterCard}
                     aria-label="Bộ lọc câu hỏi"
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns:
+                            'repeat(auto-fit, minmax(150px, 1fr))',
+                        gap: '0.75rem',
+                        alignItems: 'end',
+                    }}
                 >
                     <div className={styles.filterGroup}>
                         <label
@@ -314,6 +415,81 @@ export const CalibrationDashboardPage: React.FC = () => {
                             <option value="">Tất cả kỹ năng</option>
                             <option value="reading">Reading</option>
                             <option value="listening">Listening</option>
+                            <option value="grammar">Grammar</option>
+                            <option value="vocabulary">Vocabulary</option>
+                        </select>
+                    </div>
+
+                    <div className={styles.filterGroup}>
+                        <label
+                            htmlFor="irt-type-filter"
+                            className={styles.filterLabel}
+                        >
+                            Dạng câu hỏi
+                        </label>
+                        <select
+                            id="irt-type-filter"
+                            className={styles.select}
+                            value={typeFilter}
+                            onChange={(e) => {
+                                setTypeFilter(e.target.value)
+                                setPage(1)
+                            }}
+                        >
+                            <option value="">Tất cả dạng</option>
+                            {Object.entries(CAT_QUESTION_TYPE_LABELS).map(
+                                ([val, lbl]) => (
+                                    <option key={val} value={val}>
+                                        {lbl}
+                                    </option>
+                                )
+                            )}
+                        </select>
+                    </div>
+
+                    <div className={styles.filterGroup}>
+                        <label
+                            htmlFor="irt-b-filter"
+                            className={styles.filterLabel}
+                        >
+                            Khoảng độ khó b
+                        </label>
+                        <select
+                            id="irt-b-filter"
+                            className={styles.select}
+                            value={bPreset}
+                            onChange={(e) => {
+                                setBPreset(e.target.value)
+                                setPage(1)
+                            }}
+                        >
+                            {DIFFICULTY_PRESETS.map((p) => (
+                                <option key={p.value || 'all'} value={p.value}>
+                                    {p.label}
+                                </option>
+                            ))}
+                        </select>
+                    </div>
+
+                    <div className={styles.filterGroup}>
+                        <label
+                            htmlFor="irt-audio-filter"
+                            className={styles.filterLabel}
+                        >
+                            Audio
+                        </label>
+                        <select
+                            id="irt-audio-filter"
+                            className={styles.select}
+                            value={audioFilter}
+                            onChange={(e) => {
+                                setAudioFilter(e.target.value)
+                                setPage(1)
+                            }}
+                        >
+                            <option value="">Tất cả</option>
+                            <option value="true">Có audio</option>
+                            <option value="false">Chưa có audio</option>
                         </select>
                     </div>
 
@@ -322,7 +498,7 @@ export const CalibrationDashboardPage: React.FC = () => {
                             htmlFor="irt-status-filter"
                             className={styles.filterLabel}
                         >
-                            Trạng thái
+                            Hiệu chuẩn
                         </label>
                         <select
                             id="irt-status-filter"
@@ -333,15 +509,63 @@ export const CalibrationDashboardPage: React.FC = () => {
                                 setPage(1)
                             }}
                         >
-                            <option value="">Tất cả trạng thái</option>
-                            <option value="true">
-                                Đã hiệu chuẩn (Calibrated)
-                            </option>
+                            <option value="">Tất cả</option>
+                            <option value="true">Đã hiệu chuẩn</option>
                             <option value="false">Chưa hiệu chuẩn</option>
                         </select>
                     </div>
 
-                    <div className={styles.filterSearchGroup}>
+                    <div className={styles.filterGroup}>
+                        <label
+                            htmlFor="irt-eligible-filter"
+                            className={styles.filterLabel}
+                        >
+                            CAT Pool
+                        </label>
+                        <select
+                            id="irt-eligible-filter"
+                            className={styles.select}
+                            value={eligibleFilter}
+                            onChange={(e) => {
+                                setEligibleFilter(e.target.value)
+                                setPage(1)
+                            }}
+                        >
+                            <option value="">Tất cả</option>
+                            <option value="true">Eligible</option>
+                            <option value="false">Disabled</option>
+                        </select>
+                    </div>
+
+                    <div className={styles.filterGroup}>
+                        <label
+                            htmlFor="irt-sort-select"
+                            className={styles.filterLabel}
+                        >
+                            Sắp xếp
+                        </label>
+                        <select
+                            id="irt-sort-select"
+                            className={styles.select}
+                            value={sortKey}
+                            onChange={(e) => {
+                                setSortKey(e.target.value)
+                                setPage(1)
+                            }}
+                        >
+                            <option value="newest">Mới nhất</option>
+                            <option value="b_asc">Độ khó b tăng dần</option>
+                            <option value="b_desc">Độ khó b giảm dần</option>
+                            <option value="a_desc">Độ phân biệt a giảm</option>
+                            <option value="usage_desc">Lượt dùng giảm</option>
+                            <option value="title_asc">Tiêu đề A–Z</option>
+                        </select>
+                    </div>
+
+                    <div
+                        className={styles.filterSearchGroup}
+                        style={{ gridColumn: 'span 2' }}
+                    >
                         <label
                             htmlFor="irt-search-input"
                             className={styles.filterLabel}
@@ -351,15 +575,23 @@ export const CalibrationDashboardPage: React.FC = () => {
                         <input
                             id="irt-search-input"
                             type="text"
-                            placeholder="Tìm kiếm theo tiêu đề hoặc nội dung câu hỏi..."
+                            placeholder="Tìm theo tiêu đề hoặc nội dung câu hỏi..."
                             className={styles.input}
-                            value={searchQuery}
-                            onChange={(e) => {
-                                setSearchQuery(e.target.value)
-                                setPage(1)
-                            }}
+                            value={searchInput}
+                            onChange={(e) => setSearchInput(e.target.value)}
                         />
                     </div>
+
+                    {hasActiveFilters && (
+                        <button
+                            type="button"
+                            className={styles.editBtn}
+                            onClick={handleResetFilters}
+                            style={{ height: 40 }}
+                        >
+                            Đặt lại lọc
+                        </button>
+                    )}
                 </section>
 
                 {/* Question Table */}
@@ -398,13 +630,14 @@ export const CalibrationDashboardPage: React.FC = () => {
                                     <thead>
                                         <tr>
                                             <th>Tiêu Đề Câu Hỏi</th>
-                                            <th>Kỹ Năng</th>
-                                            <th>Độ Phân Biệt (a)</th>
-                                            <th>Độ Khó (b)</th>
-                                            <th>Đoán Mò (c)</th>
+                                            <th>Kỹ Năng / Dạng</th>
+                                            <th>Audio</th>
+                                            <th>a</th>
+                                            <th>b</th>
+                                            <th>c</th>
                                             <th>Trạng Thái</th>
                                             <th>CAT Pool</th>
-                                            <th>Lượt Dùng</th>
+                                            <th>Lượt</th>
                                             <th>Hành Động</th>
                                         </tr>
                                     </thead>
@@ -417,13 +650,67 @@ export const CalibrationDashboardPage: React.FC = () => {
                                                     {q.title}
                                                 </td>
                                                 <td>
-                                                    <span
-                                                        className={
-                                                            styles.skillBadge
-                                                        }
+                                                    <div
+                                                        style={{
+                                                            display: 'flex',
+                                                            flexDirection:
+                                                                'column',
+                                                            gap: 2,
+                                                        }}
                                                     >
-                                                        {q.skill_area}
-                                                    </span>
+                                                        <span
+                                                            className={
+                                                                styles.skillBadge
+                                                            }
+                                                        >
+                                                            {q.skill_area}
+                                                        </span>
+                                                        <span
+                                                            style={{
+                                                                fontSize:
+                                                                    '0.72rem',
+                                                                color: '#64748b',
+                                                            }}
+                                                        >
+                                                            {CAT_QUESTION_TYPE_LABELS[
+                                                                q.question_type
+                                                            ] ||
+                                                                q.question_type}
+                                                        </span>
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    {q.audio_url ? (
+                                                        <span
+                                                            title={q.audio_url}
+                                                            style={{
+                                                                display:
+                                                                    'inline-flex',
+                                                                alignItems:
+                                                                    'center',
+                                                                gap: 4,
+                                                                fontSize:
+                                                                    '0.75rem',
+                                                                color: '#15803d',
+                                                                fontWeight: 600,
+                                                            }}
+                                                        >
+                                                            <HeadphonesIcon
+                                                                size={14}
+                                                            />
+                                                            MP3
+                                                        </span>
+                                                    ) : (
+                                                        <span
+                                                            style={{
+                                                                fontSize:
+                                                                    '0.75rem',
+                                                                color: '#94a3b8',
+                                                            }}
+                                                        >
+                                                            —
+                                                        </span>
+                                                    )}
                                                 </td>
                                                 <td className={styles.numCell}>
                                                     <span
@@ -552,150 +839,21 @@ export const CalibrationDashboardPage: React.FC = () => {
                 </section>
             </div>
 
-            {/* Edit Modal */}
-            {selectedQuestion && (
-                <div
-                    className={styles.modalBackdrop}
-                    onClick={handleCloseModal}
-                >
-                    <div
-                        className={styles.modal}
-                        role="dialog"
-                        aria-modal="true"
-                        aria-labelledby="irt-modal-title"
-                        onClick={(e) => e.stopPropagation()}
-                    >
-                        <div className={styles.modalHeader}>
-                            <h2
-                                id="irt-modal-title"
-                                className={styles.modalTitle}
-                            >
-                                Hiệu Chỉnh Tham Số IRT (3PL)
-                            </h2>
-                            <button
-                                type="button"
-                                className={styles.modalCloseBtn}
-                                onClick={handleCloseModal}
-                                disabled={isSaving}
-                                aria-label="Đóng hộp thoại"
-                            >
-                                <CloseIcon />
-                            </button>
-                        </div>
-                        <p className={styles.modalDesc}>
-                            Câu hỏi: <strong>{selectedQuestion.title}</strong>
-                        </p>
-
-                        <div className={styles.formGroup}>
-                            <label
-                                htmlFor="irt-param-a"
-                                className={styles.formLabel}
-                            >
-                                Độ phân biệt (a): Slope của đường cong [0.1 –
-                                4.0]
-                            </label>
-                            <input
-                                id="irt-param-a"
-                                type="number"
-                                step="0.05"
-                                min="0.1"
-                                max="4.0"
-                                className={styles.input}
-                                value={editA}
-                                onChange={(e) =>
-                                    setEditA(
-                                        parseNumericInput(e.target.value, 0)
-                                    )
-                                }
-                            />
-                        </div>
-
-                        <div className={styles.formGroup}>
-                            <label
-                                htmlFor="irt-param-b"
-                                className={styles.formLabel}
-                            >
-                                Độ khó (b): Vị trí trung tâm trên thang theta
-                                [-4.0 – 4.0]
-                            </label>
-                            <input
-                                id="irt-param-b"
-                                type="number"
-                                step="0.05"
-                                min="-4.0"
-                                max="4.0"
-                                className={styles.input}
-                                value={editB}
-                                onChange={(e) =>
-                                    setEditB(
-                                        parseNumericInput(e.target.value, 0)
-                                    )
-                                }
-                            />
-                        </div>
-
-                        <div className={styles.formGroup}>
-                            <label
-                                htmlFor="irt-param-c"
-                                className={styles.formLabel}
-                            >
-                                Đoán mò (c): Giới hạn dưới xác suất đoán mò [0.0
-                                – 0.5]
-                            </label>
-                            <input
-                                id="irt-param-c"
-                                type="number"
-                                step="0.01"
-                                min="0.0"
-                                max="0.5"
-                                className={styles.input}
-                                value={editC}
-                                onChange={(e) =>
-                                    setEditC(
-                                        parseNumericInput(e.target.value, 0)
-                                    )
-                                }
-                            />
-                        </div>
-
-                        <div className={styles.formGroup}>
-                            <label className={styles.checkboxLabel}>
-                                <input
-                                    type="checkbox"
-                                    className={styles.checkboxInput}
-                                    checked={editEligible}
-                                    onChange={(e) =>
-                                        setEditEligible(e.target.checked)
-                                    }
-                                />
-                                <span className={styles.checkboxText}>
-                                    Đủ điều kiện đưa vào thuật toán chọn lọc CAT
-                                    (is_cat_eligible)
-                                </span>
-                            </label>
-                        </div>
-
-                        <div className={styles.modalActions}>
-                            <button
-                                type="button"
-                                className={`${styles.editBtn} ${styles.modalCancelBtn}`}
-                                onClick={handleCloseModal}
-                                disabled={isSaving}
-                            >
-                                Hủy
-                            </button>
-                            <button
-                                type="button"
-                                className={styles.calibrateBtn}
-                                onClick={handleSaveEdit}
-                                disabled={isSaving}
-                            >
-                                {isSaving ? 'Đang lưu...' : 'Lưu Thay Đổi'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+            {editorOpen && (
+                <CatQuestionEditorModal
+                    key={editingQuestion?.id ?? 'create'}
+                    question={editingQuestion}
+                    isOpen={editorOpen}
+                    onClose={() => setEditorOpen(false)}
+                    onSaved={loadData}
+                />
             )}
+
+            <CatQuestionImportModal
+                isOpen={importOpen}
+                onClose={() => setImportOpen(false)}
+                onImported={loadData}
+            />
         </div>
     )
 }

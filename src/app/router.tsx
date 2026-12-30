@@ -593,6 +593,16 @@ export const router = createBrowserRouter([
                         ),
                     },
                     {
+                        path: '/student/assessments',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['student', 'guest_student']}
+                            >
+                                <AdaptiveQuizPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
                         path: '/student/adaptive-quiz',
                         element: (
                             <ProtectedRoute
