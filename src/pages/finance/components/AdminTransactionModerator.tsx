@@ -1,5 +1,6 @@
 import { useRef } from 'react'
 import Card from '@/components/common/card/Card'
+import { useUIStore } from '@/stores/ui.store'
 import { EmptyState } from '@/components/common/state/EmptyState'
 import {
     useAdminWalletTransactions,
@@ -46,6 +47,8 @@ export function AdminTransactionModerator({
     onFilterChange,
     onPageChange,
 }: AdminTransactionModeratorProps) {
+    const theme = useUIStore((state) => state.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const noteRef = useRef('')
     const { alert, confirm } = useDialog()
 
@@ -221,7 +224,7 @@ export function AdminTransactionModerator({
                 </div>
             </div>
 
-            <Card variant="outline" style={{ padding: 0 }}>
+            <Card variant="glass" mode={uiMode} style={{ padding: 0 }}>
                 {isLoading ? (
                     <div>
                         {Array.from({ length: 4 }).map((_, i) => (

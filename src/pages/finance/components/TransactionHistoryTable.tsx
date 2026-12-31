@@ -1,4 +1,5 @@
 import Card from '@/components/common/card/Card'
+import { useUIStore } from '@/stores/ui.store'
 import { EmptyState } from '@/components/common/state/EmptyState'
 import type { WalletTransaction } from '@/types/finance.types'
 import s from '../Wallet.module.css'
@@ -44,8 +45,15 @@ export function TransactionHistoryTable({
     totalPages,
     onPageChange,
 }: TransactionHistoryTableProps) {
+    const theme = useUIStore((state) => state.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
+
     return (
-        <Card variant="outline" style={{ height: '100%', padding: 0 }}>
+        <Card
+            variant="glass"
+            mode={uiMode}
+            style={{ height: '100%', padding: 0 }}
+        >
             <div className={s.cardHeader}>
                 <h3 className={s.formTitle}>Lịch sử giao dịch ví</h3>
             </div>
@@ -112,7 +120,10 @@ export function TransactionHistoryTable({
                                             }
                                         >
                                             {isCredit ? '+' : '-'}
-                                            {tx.amount.toLocaleString()} đ
+                                            {Number(tx.amount).toLocaleString(
+                                                'vi-VN'
+                                            )}{' '}
+                                            đ
                                         </td>
                                         <td>
                                             <span

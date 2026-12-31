@@ -152,12 +152,18 @@ export const ClassEnrollmentTab: React.FC<ClassEnrollmentTabProps> = ({
                                         'neutral'
                                     let statusLabel: string =
                                         e.status || 'Chưa rõ'
-                                    if (e.status === 'active') {
+                                    if (e.status === 'pending_approval') {
+                                        statusBadgeVar = 'warning'
+                                        statusLabel = 'Chờ duyệt'
+                                    } else if (e.status === 'active') {
                                         statusBadgeVar = 'success'
                                         statusLabel = 'Đang học'
                                     } else if (e.status === 'completed') {
                                         statusBadgeVar = 'neutral'
                                         statusLabel = 'Đã hoàn thành'
+                                    } else if (e.status === 'rejected') {
+                                        statusBadgeVar = 'danger'
+                                        statusLabel = 'Đã từ chối'
                                     } else if (e.status === 'dropped') {
                                         statusBadgeVar = 'danger'
                                         statusLabel = 'Bỏ học'

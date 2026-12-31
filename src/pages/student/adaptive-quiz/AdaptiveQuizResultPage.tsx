@@ -44,6 +44,17 @@ const formatVnd = (amount: number): string => {
     }).format(amount)
 }
 
+const formatStartDate = (dateStr?: string | null): string => {
+    if (!dateStr) return 'Đang cập nhật'
+    const parsed = new Date(dateStr)
+    if (Number.isNaN(parsed.getTime())) return dateStr
+    return parsed.toLocaleDateString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+    })
+}
+
 export const AdaptiveQuizResultPage: React.FC = () => {
     const { id: sessionId } = useParams<{ id: string }>()
     const navigate = useNavigate()
@@ -137,15 +148,15 @@ export const AdaptiveQuizResultPage: React.FC = () => {
     }, [sessionId])
 
     const suggestedCourse = session?.report?.suggested_course ?? null
-    const enrolledClassIds = useMemo(
-        () =>
-            new Set(
-                myEnrollments
-                    .filter((e) => e.status !== 'dropped')
-                    .map((e) => e.class_id)
-            ),
-        [myEnrollments]
-    )
+    const enrollmentStatusByClass = useMemo(() => {
+        const map = new Map<string, string>()
+        for (const e of myEnrollments) {
+            if (e.status !== 'dropped' && e.status !== 'rejected') {
+                map.set(e.class_id, e.status)
+            }
+        }
+        return map
+    }, [myEnrollments])
 
     const matchedClasses = useMemo(() => {
         if (!suggestedCourse) return []
@@ -192,9 +203,9 @@ export const AdaptiveQuizResultPage: React.FC = () => {
 
     const handleSelfEnroll = async (cls: PublicClass) => {
         const accepted = await confirm({
-            title: 'Xác nhận tự ghi danh lớp học',
-            message: `Bạn muốn tự ghi danh lớp "${cls.name}" (${formatVnd(cls.fee_amount)})? Hệ thống sẽ tạo hóa đơn chờ thanh toán và tự nâng cấp tài khoản sau khi thanh toán.`,
-            confirmText: 'Tự ghi danh & Tạo hóa đơn',
+            title: 'Gửi yêu cầu ghi danh lớp học',
+            message: `Bạn muốn gửi yêu cầu ghi danh lớp "${cls.name}" (khai giảng dự kiến ${formatStartDate(cls.start_date)}, học phí ${formatVnd(cls.fee_amount)})? Sau khi Học vụ duyệt, hóa đơn sẽ xuất hiện ở mục Tài chính.`,
+            confirmText: 'Gửi yêu cầu ghi danh',
             cancelText: 'Hủy',
             type: 'confirm',
         })
@@ -205,19 +216,20 @@ export const AdaptiveQuizResultPage: React.FC = () => {
             await selfEnrollClass({
                 class_id: cls.id,
                 notes: session.estimated_band
-                    ? `Tự ghi danh từ kết quả Placement Band ${session.estimated_band.toFixed(1)}`
+                    ? `Đăng ký từ kết quả Placement Band ${session.estimated_band.toFixed(1)}`
                     : undefined,
             })
+            const updatedEnrollments = await getMyEnrollments().catch(() => [])
+            setMyEnrollments(updatedEnrollments)
             await alert(
-                'Tự ghi danh thành công! Vui lòng thanh toán hóa đơn để kích hoạt tài khoản Học viên chính thức.',
-                'Đã tạo hóa đơn'
+                'Đã gửi yêu cầu ghi danh! Vui lòng chờ Học vụ duyệt để nhận hóa đơn học phí và tiến hành thanh toán.',
+                'Đang chờ duyệt'
             )
-            navigate('/student/finance/invoices')
         } catch (err: unknown) {
             const msg =
                 err instanceof Error
                     ? err.message
-                    : 'Không thể tự ghi danh lớp học lúc này.'
+                    : 'Không thể gửi yêu cầu ghi danh lớp học lúc này.'
             await alert(msg, 'Không thể ghi danh')
         } finally {
             setEnrollingClassId(null)
@@ -529,7 +541,14 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                     ) : (
                         <div className={styles.placementClassGrid}>
                             {visiblePlacementClasses.map((cls) => {
-                                const isEnrolled = enrolledClassIds.has(cls.id)
+                                const enrollStatus =
+                                    enrollmentStatusByClass.get(cls.id)
+                                const isPendingApproval =
+                                    enrollStatus === 'pending_approval'
+                                const isEnrolled = Boolean(
+                                    enrollStatus &&
+                                    enrollStatus !== 'pending_approval'
+                                )
                                 const isFull = cls.available_spots <= 0
                                 const isMatched = matchedClasses.some(
                                     (m) => m.id === cls.id
@@ -561,6 +580,15 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                                                     Phù hợp trình độ
                                                 </span>
                                             )}
+                                            {isPendingApproval && (
+                                                <span
+                                                    className={
+                                                        styles.classPendingPill
+                                                    }
+                                                >
+                                                    Chờ duyệt ghi danh
+                                                </span>
+                                            )}
                                             {isEnrolled && (
                                                 <span
                                                     className={
@@ -580,6 +608,17 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                                         </div>
                                         <div className={styles.courseDesc}>
                                             {cls.course_name}
+                                        </div>
+                                        <div
+                                            className={styles.placementStartRow}
+                                        >
+                                            Khai giảng dự kiến:{' '}
+                                            <strong>
+                                                {formatStartDate(
+                                                    cls.start_date
+                                                )}
+                                            </strong>{' '}
+                                            · {cls.sessions_per_week} buổi/tuần
                                         </div>
                                         <div
                                             className={
@@ -611,6 +650,16 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                                                     Xem hóa đơn
                                                     <ArrowRightIcon size={16} />
                                                 </Link>
+                                            ) : isPendingApproval ? (
+                                                <button
+                                                    type="button"
+                                                    className={
+                                                        styles.secondaryBtn
+                                                    }
+                                                    disabled
+                                                >
+                                                    Đang chờ Học vụ duyệt
+                                                </button>
                                             ) : (
                                                 <button
                                                     type="button"
@@ -625,10 +674,10 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                                                     }
                                                 >
                                                     {isBusy
-                                                        ? 'Đang xử lý...'
+                                                        ? 'Đang gửi...'
                                                         : isFull
                                                           ? 'Đã đủ sĩ số'
-                                                          : 'Tự ghi danh & Tạo hóa đơn'}
+                                                          : 'Đăng ký chờ duyệt'}
                                                 </button>
                                             )}
                                         </div>

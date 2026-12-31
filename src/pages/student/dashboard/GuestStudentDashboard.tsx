@@ -93,6 +93,17 @@ function formatVnd(amount: number): string {
     }).format(amount)
 }
 
+function formatStartDate(dateStr?: string | null): string {
+    if (!dateStr) return 'Đang cập nhật'
+    const parsed = new Date(dateStr)
+    if (Number.isNaN(parsed.getTime())) return dateStr
+    return parsed.toLocaleDateString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+    })
+}
+
 function formatAttemptStatus(status: string): string {
     const normalized = status?.toLowerCase()
     if (normalized === 'graded') return 'Đã chấm'
@@ -181,13 +192,20 @@ export default function GuestStudentDashboard() {
 
     const suggestedCourse = latestPlacement?.report?.suggested_course ?? null
 
-    const myEnrolledClassIds = useMemo(() => {
-        return new Set(
-            myEnrollments
-                .filter((e) => e.status !== 'dropped')
-                .map((e) => e.class_id)
-        )
+    const enrollmentStatusByClass = useMemo(() => {
+        const map = new Map<string, string>()
+        for (const e of myEnrollments) {
+            if (e.status !== 'dropped' && e.status !== 'rejected') {
+                map.set(e.class_id, e.status)
+            }
+        }
+        return map
     }, [myEnrollments])
+
+    const pendingApprovalEnrollments = useMemo(
+        () => myEnrollments.filter((e) => e.status === 'pending_approval'),
+        [myEnrollments]
+    )
 
     const pendingInvoice = useMemo(() => {
         return (invoicesRes?.data ?? []).find(
@@ -225,9 +243,9 @@ export default function GuestStudentDashboard() {
 
     const handleSelfEnroll = async (cls: PublicClass) => {
         const accepted = await confirm({
-            title: 'Xác nhận tự ghi danh lớp học',
-            message: `Bạn muốn ghi danh vào lớp "${cls.name}" với học phí ${formatVnd(cls.fee_amount)}? Hệ thống sẽ tạo hóa đơn chờ thanh toán và tự nâng cấp tài khoản ngay sau khi thanh toán.`,
-            confirmText: 'Ghi danh & Tạo hóa đơn',
+            title: 'Gửi yêu cầu ghi danh lớp học',
+            message: `Bạn muốn đăng ký lớp "${cls.name}" (khai giảng dự kiến ${formatStartDate(cls.start_date)}, học phí ${formatVnd(cls.fee_amount)})? Sau khi Học vụ duyệt, hóa đơn học phí sẽ xuất hiện ở mục Tài chính.`,
+            confirmText: 'Gửi yêu cầu ghi danh',
             cancelText: 'Hủy',
             type: 'confirm',
         })
@@ -246,20 +264,16 @@ export default function GuestStudentDashboard() {
                 queryClient.invalidateQueries({
                     queryKey: ['public_classes_open'],
                 }),
-                queryClient.invalidateQueries({
-                    queryKey: ['my-invoices'],
-                }),
             ])
             await alert(
-                'Tự ghi danh thành công! Vui lòng thanh toán hóa đơn để kích hoạt tài khoản Học viên chính thức.',
-                'Đã tạo hóa đơn'
+                'Đã gửi yêu cầu ghi danh! Vui lòng chờ Học vụ duyệt để nhận hóa đơn học phí và tiến hành thanh toán.',
+                'Đang chờ duyệt'
             )
-            navigate('/student/finance/invoices')
         } catch (err: unknown) {
             const msg =
                 err instanceof Error
                     ? err.message
-                    : 'Không thể tự ghi danh lúc này. Vui lòng thử lại.'
+                    : 'Không thể gửi yêu cầu ghi danh lúc này. Vui lòng thử lại.'
             await alert(msg, 'Không thể ghi danh')
         } finally {
             setEnrollingClassId(null)
@@ -323,7 +337,7 @@ export default function GuestStudentDashboard() {
                     </h1>
                 </header>
 
-                {pendingInvoice && (
+                {pendingInvoice ? (
                     <div className={s.pendingInvoiceBar} role="status">
                         <div className={s.pendingInvoiceInfo}>
                             <span className={s.pendingInvoiceTitle}>
@@ -342,6 +356,24 @@ export default function GuestStudentDashboard() {
                             Thanh toán hóa đơn ngay
                         </ButtonPrimary>
                     </div>
+                ) : (
+                    pendingApprovalEnrollments.length > 0 && (
+                        <div className={s.pendingApprovalBar} role="status">
+                            <div className={s.pendingInvoiceInfo}>
+                                <span className={s.pendingInvoiceTitle}>
+                                    Bạn có {pendingApprovalEnrollments.length}{' '}
+                                    yêu cầu ghi danh đang chờ Học vụ duyệt
+                                </span>
+                                <span className={s.pendingInvoiceSub}>
+                                    {pendingApprovalEnrollments
+                                        .map((e) => e.class_name || 'Lớp học')
+                                        .join(', ')}{' '}
+                                    — Hóa đơn sẽ được phát hành ngay sau khi
+                                    duyệt.
+                                </span>
+                            </div>
+                        </div>
+                    )
                 )}
 
                 <div className={s.catalogSection}>
@@ -444,8 +476,13 @@ export default function GuestStudentDashboard() {
                             <div className={s.classesGrid}>
                                 {sortedOpenClasses.map((cls) => {
                                     const recommended = isClassRecommended(cls)
-                                    const enrolled = myEnrolledClassIds.has(
-                                        cls.id
+                                    const enrollStatus =
+                                        enrollmentStatusByClass.get(cls.id)
+                                    const isPendingApproval =
+                                        enrollStatus === 'pending_approval'
+                                    const enrolled = Boolean(
+                                        enrollStatus &&
+                                        enrollStatus !== 'pending_approval'
                                     )
                                     const isFull = cls.available_spots <= 0
                                     const isBusy = enrollingClassId === cls.id
@@ -479,6 +516,15 @@ export default function GuestStudentDashboard() {
                                                             Phù hợp trình độ
                                                         </span>
                                                     )}
+                                                    {isPendingApproval && (
+                                                        <span
+                                                            className={
+                                                                s.pendingApprovalBadge
+                                                            }
+                                                        >
+                                                            Chờ duyệt ghi danh
+                                                        </span>
+                                                    )}
                                                     {enrolled && (
                                                         <span
                                                             className={
@@ -495,6 +541,56 @@ export default function GuestStudentDashboard() {
                                                 <p className={s.classCourse}>
                                                     {cls.course_name}
                                                 </p>
+                                            </div>
+
+                                            <div className={s.classDateRow}>
+                                                <svg
+                                                    width="14"
+                                                    height="14"
+                                                    viewBox="0 0 24 24"
+                                                    fill="none"
+                                                    stroke="currentColor"
+                                                    strokeWidth="1.8"
+                                                    strokeLinecap="round"
+                                                    strokeLinejoin="round"
+                                                    aria-hidden="true"
+                                                >
+                                                    <rect
+                                                        x="3"
+                                                        y="4"
+                                                        width="18"
+                                                        height="18"
+                                                        rx="2"
+                                                    />
+                                                    <line
+                                                        x1="16"
+                                                        y1="2"
+                                                        x2="16"
+                                                        y2="6"
+                                                    />
+                                                    <line
+                                                        x1="8"
+                                                        y1="2"
+                                                        x2="8"
+                                                        y2="6"
+                                                    />
+                                                    <line
+                                                        x1="3"
+                                                        y1="10"
+                                                        x2="21"
+                                                        y2="10"
+                                                    />
+                                                </svg>
+                                                <span>
+                                                    Khai giảng dự kiến:{' '}
+                                                    <strong>
+                                                        {formatStartDate(
+                                                            cls.start_date
+                                                        )}
+                                                    </strong>{' '}
+                                                    · {cls.sessions_per_week}{' '}
+                                                    buổi/tuần
+                                                </span>
                                             </div>
 
                                             <div className={s.classMetaRow}>
@@ -526,6 +622,10 @@ export default function GuestStudentDashboard() {
                                                     >
                                                         Xem hóa đơn
                                                     </ButtonPrimary>
+                                                ) : isPendingApproval ? (
+                                                    <ButtonPrimary disabled>
+                                                        Đang chờ Học vụ duyệt
+                                                    </ButtonPrimary>
                                                 ) : latestPlacement ? (
                                                     <ButtonPrimary
                                                         disabled={
@@ -538,10 +638,10 @@ export default function GuestStudentDashboard() {
                                                         }
                                                     >
                                                         {isBusy
-                                                            ? 'Đang xử lý...'
+                                                            ? 'Đang gửi...'
                                                             : isFull
                                                               ? 'Đã đủ sĩ số'
-                                                              : 'Tự ghi danh'}
+                                                              : 'Đăng ký chờ duyệt'}
                                                     </ButtonPrimary>
                                                 ) : (
                                                     <ButtonPrimary

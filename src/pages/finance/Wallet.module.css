@@ -3,13 +3,89 @@
    Light / Dark / Monochrome themes, WCAG AA/AAA contrast, tabular numerals
    ============================================================================ */
 
+.pageShell {
+    position: relative;
+    min-height: calc(100vh - 64px);
+    isolation: isolate;
+}
+
+.ambientBackdrop {
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    z-index: -1;
+    overflow: hidden;
+}
+
+.ambientOrb {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(88px);
+    opacity: 0.34;
+}
+
+.orbPrimary {
+    width: 420px;
+    height: 420px;
+    top: -80px;
+    right: -60px;
+    background: radial-gradient(
+        circle,
+        rgba(36, 132, 181, 0.3) 0%,
+        rgba(75, 163, 195, 0.12) 55%,
+        transparent 75%
+    );
+}
+
+.orbSecondary {
+    width: 360px;
+    height: 360px;
+    bottom: -80px;
+    left: -60px;
+    background: radial-gradient(
+        circle,
+        rgba(214, 40, 57, 0.18) 0%,
+        rgba(209, 81, 109, 0.08) 55%,
+        transparent 75%
+    );
+}
+
+.orbCyan {
+    width: 380px;
+    height: 380px;
+    top: 38%;
+    left: 28%;
+    background: radial-gradient(
+        circle,
+        rgba(75, 163, 195, 0.2) 0%,
+        transparent 72%
+    );
+}
+
+:global([data-theme='dark']) .ambientOrb {
+    opacity: 0.22;
+}
+
+:global([data-theme='monochrome']) .ambientOrb {
+    display: none;
+}
+
+.headerActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
 .container {
+    position: relative;
+    z-index: 1;
     display: flex;
     flex-direction: column;
     gap: 24px;
     max-width: 1200px;
     margin: 0 auto;
-    padding: 8px 0 32px;
+    padding: 16px 20px 32px;
     width: 100%;
     box-sizing: border-box;
     font-family: var(--primitive-font-sans, 'Inter', sans-serif);
@@ -120,10 +196,12 @@
 
 .actionTabsHeader {
     display: flex;
-    background: var(--color-surface-raised);
+    background: var(--glass-panel-bg, var(--color-surface-raised));
+    backdrop-filter: var(--glass-blur, blur(16px));
+    -webkit-backdrop-filter: var(--glass-blur, blur(16px));
     padding: 4px;
-    border-radius: 10px;
-    border: 1px solid var(--color-border-soft);
+    border-radius: 12px;
+    border: 1px solid var(--glass-panel-border, var(--color-border-soft));
     gap: 4px;
 }
 
@@ -560,10 +638,13 @@
     align-items: center;
     flex-wrap: wrap;
     gap: 12px;
-    background: var(--color-surface-raised);
+    background: var(--glass-panel-bg, var(--color-surface-raised));
+    backdrop-filter: var(--glass-blur, blur(16px));
+    -webkit-backdrop-filter: var(--glass-blur, blur(16px));
     padding: 14px 18px;
-    border-radius: 12px;
-    border: 1px solid var(--color-border-soft);
+    border-radius: 16px;
+    border: 1px solid var(--glass-panel-border, var(--color-border-soft));
+    box-shadow: var(--glass-panel-shadow);
 }
 
 .filterBtnGroup {

@@ -574,6 +574,50 @@
     font-weight: var(--primitive-font-semibold);
 }
 
+.classDateRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.81rem;
+    color: var(--color-text-secondary);
+}
+
+.classDateRow strong {
+    color: var(--color-text-primary);
+    font-weight: var(--primitive-font-semibold);
+}
+
+.pendingApprovalBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: var(--glass-panel-bg);
+    border: 1px solid rgba(75, 163, 195, 0.35);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+}
+
+.pendingApprovalBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: var(--primitive-font-medium);
+    color: #92400e;
+    background: rgba(245, 158, 11, 0.16);
+}
+
+:global([data-theme='dark']) .pendingApprovalBadge {
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.22);
+}
+
 .classActions {
     display: flex;
     flex-wrap: wrap;
