@@ -66,13 +66,22 @@ export const ClassDetailModal: React.FC<Props> = ({
     })
     const enrollments = enrollmentsData?.data ?? []
 
-    // 2. Fetch students for dropdown selection
+    // 2. Fetch students & guest_students for quick enrollment dropdown
     const { data: studentsData, isLoading: isLoadingStudents } = useQuery({
         queryKey: ['users', { role: 'student', limit: 200 }],
         queryFn: () => listUsers({ role: 'student', limit: 200 }),
         enabled: isOpen && classItem?.status === 'open',
     })
-    const students = studentsData?.users ?? []
+    const { data: guestStudentsData, isLoading: isLoadingGuestStudents } =
+        useQuery({
+            queryKey: ['users', { role: 'guest_student', limit: 200 }],
+            queryFn: () => listUsers({ role: 'guest_student', limit: 200 }),
+            enabled: isOpen && classItem?.status === 'open',
+        })
+    const students = [
+        ...(studentsData?.users ?? []),
+        ...(guestStudentsData?.users ?? []),
+    ]
 
     // 3. Fetch certificate eligibility (only if class is completed)
     const {
@@ -166,7 +175,10 @@ export const ClassDetailModal: React.FC<Props> = ({
     const studentOptions = [
         { label: 'Chọn học viên...', value: '' },
         ...availableStudents.map((s) => ({
-            label: `${s.lastName} ${s.firstName} (${s.email})`,
+            label:
+                s.role === 'guest_student'
+                    ? `${s.lastName} ${s.firstName} (${s.email}) — Tài khoản miễn phí`
+                    : `${s.lastName} ${s.firstName} (${s.email})`,
             value: s.id,
         })),
     ]
@@ -230,7 +242,9 @@ export const ClassDetailModal: React.FC<Props> = ({
                             enrollNotes={enrollNotes}
                             setEnrollNotes={setEnrollNotes}
                             studentOptions={studentOptions}
-                            isLoadingStudents={isLoadingStudents}
+                            isLoadingStudents={
+                                isLoadingStudents || isLoadingGuestStudents
+                            }
                             isLoadingEnrollments={isLoadingEnrollments}
                             isSubmittingEnrollment={
                                 createEnrollmentMutation.isPending

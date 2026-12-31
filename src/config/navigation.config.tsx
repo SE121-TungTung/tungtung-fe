@@ -680,6 +680,11 @@ const guestStudyMenuItems: ExtendedSideMenuItem[] = [
         href: '/student/tests',
     },
     {
+        id: 'placement-test',
+        label: 'Kiểm tra xếp lớp',
+        href: '/student/placement-test',
+    },
+    {
         id: 'adaptive-quiz',
         label: 'Đánh giá năng lực thích ứng',
         href: '/student/adaptive-quiz',
@@ -712,6 +717,22 @@ const guestStudentNavItems: AppNavItem[] = [
         label: 'Tin nhắn Trung tâm',
         href: '/messages',
         rightIcon: <UnreadBadge />,
+    },
+    {
+        id: 'finance',
+        label: 'Tài chính',
+        dropdownItems: [
+            {
+                id: 'invoices',
+                label: 'Hóa đơn học phí',
+                href: '/student/finance/invoices',
+            },
+            {
+                id: 'wallet',
+                label: 'Ví điện tử nội bộ',
+                href: '/finance/wallet',
+            },
+        ],
     },
 ]
 

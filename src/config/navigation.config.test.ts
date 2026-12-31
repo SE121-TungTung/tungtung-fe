@@ -15,7 +15,7 @@ describe('navigation.config guest_student & guest', () => {
         const items = getNavItems('guest_student', '/messages', navigate)
 
         const ids = items.map((item) => item.id)
-        expect(ids).toEqual(['dashboard', 'study', 'messages'])
+        expect(ids).toEqual(['dashboard', 'study', 'messages', 'finance'])
 
         const messagesItem = items.find((item) => item.id === 'messages')
         expect(messagesItem?.label).toBe('Tin nhắn Trung tâm')
@@ -27,9 +27,16 @@ describe('navigation.config guest_student & guest', () => {
         const studyDropdownIds = studyItem?.dropdownItems?.map((d) => d.id)
         expect(studyDropdownIds).toEqual([
             'exams',
+            'placement-test',
             'adaptive-quiz',
             'pronunciation',
             'flashcards',
+        ])
+
+        const financeItem = items.find((item) => item.id === 'finance')
+        expect(financeItem?.dropdownItems?.map((d) => d.href)).toEqual([
+            '/student/finance/invoices',
+            '/finance/wallet',
         ])
     })
 
