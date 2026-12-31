@@ -379,3 +379,248 @@
     background: rgba(75, 163, 195, 0.16);
     color: var(--primitive-cyan-600);
 }
+
+.pendingInvoiceBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: var(--glass-panel-bg);
+    border: 1px solid rgba(214, 40, 57, 0.28);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+}
+
+.pendingInvoiceInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+
+.pendingInvoiceTitle {
+    font-size: 0.92rem;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+}
+
+.pendingInvoiceSub {
+    font-size: 0.84rem;
+    color: var(--color-text-secondary);
+}
+
+.catalogSection {
+    margin-bottom: 24px;
+}
+
+.placementStrip {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
+.placementSummary {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.placementPill {
+    display: inline-flex;
+    align-items: center;
+    padding: 4px 10px;
+    border-radius: 999px;
+    font-size: 0.78rem;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-brand-primary);
+    background: rgba(23, 86, 118, 0.12);
+}
+
+:global([data-theme='dark']) .placementPill {
+    color: var(--primitive-cyan-600);
+    background: rgba(75, 163, 195, 0.18);
+}
+
+.placementText {
+    font-size: 0.86rem;
+    color: var(--color-text-secondary);
+}
+
+.placementActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}
+
+.classesGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 14px;
+}
+
+.classCard {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    transition:
+        border-color 0.18s ease,
+        transform 0.18s ease;
+}
+
+.classCard:hover {
+    border-color: var(--color-brand-accent);
+    transform: translateY(-1px);
+}
+
+.classHeader {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.classBadges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.levelBadge,
+.modeBadge,
+.recommendedBadge,
+.enrolledBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: var(--primitive-font-medium);
+}
+
+.levelBadge {
+    color: var(--color-brand-primary);
+    background: rgba(23, 86, 118, 0.1);
+}
+
+.modeBadge {
+    color: var(--color-text-secondary);
+    background: rgba(148, 163, 184, 0.16);
+}
+
+.recommendedBadge {
+    color: var(--color-brand-secondary);
+    background: rgba(214, 40, 57, 0.1);
+}
+
+.enrolledBadge {
+    color: #047857;
+    background: rgba(16, 185, 129, 0.14);
+}
+
+:global([data-theme='dark']) .levelBadge {
+    color: var(--primitive-cyan-600);
+    background: rgba(75, 163, 195, 0.18);
+}
+
+:global([data-theme='dark']) .recommendedBadge {
+    color: var(--primitive-rose-600);
+    background: rgba(186, 50, 79, 0.22);
+}
+
+:global([data-theme='dark']) .enrolledBadge {
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.2);
+}
+
+.classTitle {
+    margin: 2px 0 0;
+    font-size: 0.98rem;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+}
+
+.classCourse {
+    margin: 0;
+    font-size: 0.84rem;
+    color: var(--color-text-secondary);
+}
+
+.classMetaRow {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.82rem;
+    color: var(--color-text-secondary);
+}
+
+.classMetaRow strong {
+    color: var(--color-text-primary);
+    font-weight: var(--primitive-font-semibold);
+}
+
+.classDateRow {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.81rem;
+    color: var(--color-text-secondary);
+}
+
+.classDateRow strong {
+    color: var(--color-text-primary);
+    font-weight: var(--primitive-font-semibold);
+}
+
+.pendingApprovalBar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 20px;
+    padding: 14px 18px;
+    border-radius: 16px;
+    background: var(--glass-panel-bg);
+    border: 1px solid rgba(75, 163, 195, 0.35);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+}
+
+.pendingApprovalBadge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: var(--primitive-font-medium);
+    color: #92400e;
+    background: rgba(245, 158, 11, 0.16);
+}
+
+:global([data-theme='dark']) .pendingApprovalBadge {
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.22);
+}
+
+.classActions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+}

@@ -248,4 +248,83 @@ describe('api auth & refresh lifecycle', () => {
         })
         expect(alertSpy).toHaveBeenCalledTimes(1)
     })
+
+    it('preserves backend 429 messages for expanded business rate-limit codes without triggering generic alert', async () => {
+        const alertSpy = vi
+            .spyOn(dialogContext, 'globalAlert')
+            .mockResolvedValue(undefined)
+
+        const cases = [
+            {
+                code: 'GUEST_SESSION_LIMIT_EXCEEDED',
+                message:
+                    'Tài khoản miễn phí chỉ được làm tối đa 3 bài đánh giá thích ứng mỗi ngày.',
+            },
+            {
+                code: 'ADAPTIVE_QUIZ_LIMIT_EXCEEDED',
+                message:
+                    'Bạn đã đạt giới hạn 10 bài kiểm tra thích ứng hôm nay. Vui lòng thử lại vào ngày mai.',
+            },
+            {
+                code: 'PLACEMENT_COOLDOWN',
+                message:
+                    'Bạn đã hoàn thành bài kiểm tra xếp lớp trong vòng 30 ngày qua.',
+            },
+            {
+                code: 'QUOTA_EXCEEDED',
+                message: 'Bạn đã dùng hết lượt miễn phí trong ngày hôm nay.',
+            },
+            {
+                code: 'RATE_LIMIT_EXCEEDED',
+                message: 'Đã vượt giới hạn sử dụng tính năng trong hôm nay.',
+            },
+        ]
+
+        for (const item of cases) {
+            vi.stubGlobal(
+                'fetch',
+                vi.fn().mockResolvedValueOnce(
+                    new Response(
+                        JSON.stringify({
+                            success: false,
+                            error: {
+                                code: item.code,
+                                message: item.message,
+                            },
+                        }),
+                        {
+                            status: 429,
+                            headers: { 'Content-Type': 'application/json' },
+                        }
+                    )
+                )
+            )
+
+            await expect(
+                api('/api/v1/adaptive-quiz/sessions', { method: 'POST' })
+            ).rejects.toMatchObject({
+                message: item.message,
+                status: 429,
+                code: item.code,
+            })
+        }
+        expect(alertSpy).not.toHaveBeenCalled()
+
+        // Generic infrastructure 429 still replaces message and alerts
+        vi.stubGlobal(
+            'fetch',
+            vi.fn().mockResolvedValueOnce(
+                new Response(JSON.stringify({ detail: 'Too many requests' }), {
+                    status: 429,
+                    headers: { 'Content-Type': 'application/json' },
+                })
+            )
+        )
+
+        await expect(api('/api/v1/courses')).rejects.toMatchObject({
+            message: 'Bạn thao tác quá nhanh, vui lòng thử lại sau.',
+            status: 429,
+        })
+        expect(alertSpy).toHaveBeenCalledTimes(1)
+    })
 })

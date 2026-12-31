@@ -595,3 +595,125 @@
         transform: none;
     }
 }
+
+.placementCtaRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+}
+
+.placementClassHeader {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 1rem;
+}
+
+.placementClassGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+.placementClassCard {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 1.125rem;
+    border-radius: 14px;
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    box-shadow: var(--surface-inset-shadow);
+}
+
+.placementClassBadges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.classMetaPill,
+.classMatchPill,
+.classEnrolledPill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 500;
+}
+
+.classMetaPill {
+    color: var(--color-text-secondary);
+    background: rgba(148, 163, 184, 0.16);
+}
+
+.classMatchPill {
+    color: var(--color-brand-secondary);
+    background: rgba(214, 40, 57, 0.1);
+}
+
+.classEnrolledPill {
+    color: #047857;
+    background: rgba(16, 185, 129, 0.14);
+}
+
+:global([data-theme='dark']) .classMatchPill {
+    color: var(--primitive-rose-600);
+    background: rgba(186, 50, 79, 0.22);
+}
+
+:global([data-theme='dark']) .classEnrolledPill {
+    color: #6ee7b7;
+    background: rgba(16, 185, 129, 0.2);
+}
+
+.placementClassName {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.placementClassMeta {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 0.84rem;
+    color: var(--color-text-secondary);
+}
+
+.placementClassMeta strong {
+    color: var(--color-text-primary);
+    font-weight: 600;
+}
+
+.placementStartRow {
+    font-size: 0.81rem;
+    color: var(--color-text-secondary);
+}
+
+.placementStartRow strong {
+    color: var(--color-text-primary);
+    font-weight: 600;
+}
+
+.classPendingPill {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    font-size: 0.72rem;
+    font-weight: 500;
+    color: #92400e;
+    background: rgba(245, 158, 11, 0.16);
+}
+
+:global([data-theme='dark']) .classPendingPill {
+    color: #fcd34d;
+    background: rgba(245, 158, 11, 0.22);
+}

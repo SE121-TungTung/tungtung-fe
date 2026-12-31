@@ -3,7 +3,13 @@ import { api } from '@/lib/api'
 const ENROLLMENTS_API_URL = '/api/v1/classenrollments'
 
 export type EnrollmentStatus =
-    'active' | 'completed' | 'dropped' | 'suspended' | 'transferred'
+    | 'pending_approval'
+    | 'active'
+    | 'completed'
+    | 'dropped'
+    | 'suspended'
+    | 'transferred'
+    | 'rejected'
 
 export type ClassEnrollment = {
     id: string
@@ -20,6 +26,7 @@ export type ClassEnrollment = {
     created_at: string
     updated_at: string
     student_name?: string
+    student_email?: string | null
     class_name?: string
 }
 
@@ -97,4 +104,72 @@ export const updateEnrollment = async (
         body: JSON.stringify(body),
     })
     return res.data || res
+}
+
+export interface SelfEnrollmentPayload {
+    class_id: string
+    notes?: string
+}
+
+export interface SelfEnrollmentResponse {
+    enrollment: ClassEnrollment
+    invoice_id?: string | null
+    final_amount: number
+    due_date?: string | null
+    status?: EnrollmentStatus
+    payment_status: string
+}
+
+export interface ApproveEnrollmentResponse {
+    enrollment: ClassEnrollment
+    invoice_id: string
+    final_amount: number
+    due_date?: string | null
+}
+
+export const getMyEnrollments = async (): Promise<ClassEnrollment[]> => {
+    const res = await api<ClassEnrollment[] | { data?: ClassEnrollment[] }>(
+        `${ENROLLMENTS_API_URL}/me`,
+        { method: 'GET' }
+    )
+    if (Array.isArray(res)) return res
+    return Array.isArray(res?.data) ? res.data : []
+}
+
+export const selfEnrollClass = async (
+    payload: SelfEnrollmentPayload
+): Promise<SelfEnrollmentResponse> => {
+    return await api<SelfEnrollmentResponse>(
+        `${ENROLLMENTS_API_URL}/self-enroll`,
+        {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        }
+    )
+}
+
+export const approveEnrollment = async (
+    enrollmentId: string,
+    payload: { discount_amount?: number; notes?: string } = {}
+): Promise<ApproveEnrollmentResponse> => {
+    return await api<ApproveEnrollmentResponse>(
+        `${ENROLLMENTS_API_URL}/${enrollmentId}/approve`,
+        {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        }
+    )
+}
+
+export const rejectEnrollment = async (
+    enrollmentId: string,
+    payload: { reason?: string } = {}
+): Promise<ClassEnrollment> => {
+    return await api<ClassEnrollment>(
+        `${ENROLLMENTS_API_URL}/${enrollmentId}/reject`,
+        {
+            method: 'POST',
+            body: JSON.stringify(payload),
+        }
+    )
 }

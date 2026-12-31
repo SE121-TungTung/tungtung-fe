@@ -1,7 +1,16 @@
-import React, { useEffect, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import { useParams, useNavigate, Link } from 'react-router-dom'
 import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
 import { createFlashcardFromMistake } from '@/lib/flashcard'
+import { publicApi, type PublicClass } from '@/lib/public'
+import {
+    getMyEnrollments,
+    selfEnrollClass,
+    type ClassEnrollment,
+} from '@/lib/enrollments'
+import { useSession } from '@/stores/session.store'
+import { useDialog } from '@/hooks/useDialog'
+import UpgradeConsultationModal from '@/components/feature/guest/UpgradeConsultationModal'
 import type {
     AdaptiveSession,
     SessionResponseDetail,
@@ -26,13 +35,42 @@ const SKILL_LABELS: Record<string, string> = {
     mixed: 'Tổng hợp 4 kỹ năng',
 }
 
+const formatVnd = (amount: number): string => {
+    if (!Number.isFinite(amount) || amount <= 0) return 'Liên hệ'
+    return new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND',
+        maximumFractionDigits: 0,
+    }).format(amount)
+}
+
+const formatStartDate = (dateStr?: string | null): string => {
+    if (!dateStr) return 'Đang cập nhật'
+    const parsed = new Date(dateStr)
+    if (Number.isNaN(parsed.getTime())) return dateStr
+    return parsed.toLocaleDateString('vi-VN', {
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+    })
+}
+
 export const AdaptiveQuizResultPage: React.FC = () => {
     const { id: sessionId } = useParams<{ id: string }>()
     const navigate = useNavigate()
+    const user = useSession((state) => state.user)
+    const { alert, confirm } = useDialog()
 
     const [session, setSession] = useState<AdaptiveSession | null>(null)
     const [responses, setResponses] = useState<SessionResponseDetail[]>([])
     const [isLoading, setIsLoading] = useState<boolean>(true)
+    const [openClasses, setOpenClasses] = useState<PublicClass[]>([])
+    const [myEnrollments, setMyEnrollments] = useState<ClassEnrollment[]>([])
+    const [showAllClasses, setShowAllClasses] = useState<boolean>(false)
+    const [enrollingClassId, setEnrollingClassId] = useState<string | null>(
+        null
+    )
+    const [showConsultModal, setShowConsultModal] = useState<boolean>(false)
     const [savingRespId, setSavingRespId] = useState<string | null>(null)
     const [savedFlashcardIds, setSavedFlashcardIds] = useState<
         Record<string, string>
@@ -87,6 +125,18 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                 ])
                 setSession(sessionData)
                 setResponses(responseList)
+                if (
+                    sessionData?.purpose === 'placement' &&
+                    (responseList.length > 0 ||
+                        sessionData.items_administered > 0)
+                ) {
+                    const [classes, enrollments] = await Promise.all([
+                        publicApi.getClasses().catch(() => []),
+                        getMyEnrollments().catch(() => []),
+                    ])
+                    setOpenClasses(classes)
+                    setMyEnrollments(enrollments)
+                }
             } catch (err) {
                 console.error('Failed to load session results', err)
             } finally {
@@ -96,6 +146,28 @@ export const AdaptiveQuizResultPage: React.FC = () => {
 
         fetchResults()
     }, [sessionId])
+
+    const suggestedCourse = session?.report?.suggested_course ?? null
+    const enrollmentStatusByClass = useMemo(() => {
+        const map = new Map<string, string>()
+        for (const e of myEnrollments) {
+            if (e.status !== 'dropped' && e.status !== 'rejected') {
+                map.set(e.class_id, e.status)
+            }
+        }
+        return map
+    }, [myEnrollments])
+
+    const matchedClasses = useMemo(() => {
+        if (!suggestedCourse) return []
+        return openClasses.filter(
+            (cls) =>
+                (suggestedCourse.id && cls.course_id === suggestedCourse.id) ||
+                (suggestedCourse.level &&
+                    cls.course_level.toLowerCase() ===
+                        suggestedCourse.level.toLowerCase())
+        )
+    }, [openClasses, suggestedCourse])
 
     if (isLoading || !session) {
         return (
@@ -123,6 +195,46 @@ export const AdaptiveQuizResultPage: React.FC = () => {
     const breakdownEntries = Object.entries(
         session.skill_breakdown || report?.skill_breakdown || {}
     )
+
+    const visiblePlacementClasses =
+        showAllClasses || matchedClasses.length === 0
+            ? openClasses
+            : matchedClasses
+
+    const handleSelfEnroll = async (cls: PublicClass) => {
+        const accepted = await confirm({
+            title: 'Gửi yêu cầu ghi danh lớp học',
+            message: `Bạn muốn gửi yêu cầu ghi danh lớp "${cls.name}" (khai giảng dự kiến ${formatStartDate(cls.start_date)}, học phí ${formatVnd(cls.fee_amount)})? Sau khi Học vụ duyệt, hóa đơn sẽ xuất hiện ở mục Tài chính.`,
+            confirmText: 'Gửi yêu cầu ghi danh',
+            cancelText: 'Hủy',
+            type: 'confirm',
+        })
+        if (!accepted) return
+
+        setEnrollingClassId(cls.id)
+        try {
+            await selfEnrollClass({
+                class_id: cls.id,
+                notes: session.estimated_band
+                    ? `Đăng ký từ kết quả Placement Band ${session.estimated_band.toFixed(1)}`
+                    : undefined,
+            })
+            const updatedEnrollments = await getMyEnrollments().catch(() => [])
+            setMyEnrollments(updatedEnrollments)
+            await alert(
+                'Đã gửi yêu cầu ghi danh! Vui lòng chờ Học vụ duyệt để nhận hóa đơn học phí và tiến hành thanh toán.',
+                'Đang chờ duyệt'
+            )
+        } catch (err: unknown) {
+            const msg =
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể gửi yêu cầu ghi danh lớp học lúc này.'
+            await alert(msg, 'Không thể ghi danh')
+        } finally {
+            setEnrollingClassId(null)
+        }
+    }
 
     // Enrich history with per-item difficulty b from responses or theta_history
     const bByPos = new Map<number, number>()
@@ -346,17 +458,236 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                                             </div>
                                         )}
                                     </div>
-                                    <Link
-                                        to="/student/roadmap"
-                                        className={styles.primaryBtn}
-                                    >
-                                        Xem lộ trình học tập
-                                        <ArrowRightIcon size={16} />
-                                    </Link>
+                                    {user?.role === 'student' ? (
+                                        <Link
+                                            to="/student/roadmap"
+                                            className={styles.primaryBtn}
+                                        >
+                                            Xem lộ trình học tập
+                                            <ArrowRightIcon size={16} />
+                                        </Link>
+                                    ) : (
+                                        <div className={styles.placementCtaRow}>
+                                            <a
+                                                href="#placement-open-classes"
+                                                className={styles.primaryBtn}
+                                            >
+                                                Chọn lớp phù hợp
+                                                <ArrowRightIcon size={16} />
+                                            </a>
+                                            <button
+                                                type="button"
+                                                className={styles.secondaryBtn}
+                                                onClick={() =>
+                                                    setShowConsultModal(true)
+                                                }
+                                            >
+                                                Liên hệ tư vấn
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             )}
                     </div>
                 )}
+
+            {/* Placement: Self-enroll into matching OPEN classes */}
+            {purpose === 'placement' && hasResponses && (
+                <section
+                    id="placement-open-classes"
+                    className={styles.glassSection}
+                >
+                    <div className={styles.placementClassHeader}>
+                        <h3
+                            className={styles.sectionTitle}
+                            style={{ margin: 0 }}
+                        >
+                            <TargetIcon size={18} />
+                            Lớp đang mở phù hợp với kết quả xếp lớp
+                        </h3>
+                        {matchedClasses.length > 0 &&
+                            openClasses.length > matchedClasses.length && (
+                                <button
+                                    type="button"
+                                    className={styles.secondaryBtn}
+                                    onClick={() =>
+                                        setShowAllClasses((prev) => !prev)
+                                    }
+                                >
+                                    {showAllClasses
+                                        ? 'Chỉ xem lớp phù hợp'
+                                        : `Xem tất cả lớp đang mở (${openClasses.length})`}
+                                </button>
+                            )}
+                    </div>
+
+                    {visiblePlacementClasses.length === 0 ? (
+                        <div className={styles.courseBanner}>
+                            <div>
+                                <div className={styles.courseDesc}>
+                                    Hiện chưa có lớp mở tuyển sinh phù hợp. Bạn
+                                    có thể liên hệ tư vấn để Admin mở lớp hoặc
+                                    xếp lịch thủ công.
+                                </div>
+                            </div>
+                            <button
+                                type="button"
+                                className={styles.primaryBtn}
+                                onClick={() => setShowConsultModal(true)}
+                            >
+                                Liên hệ Admin tư vấn
+                            </button>
+                        </div>
+                    ) : (
+                        <div className={styles.placementClassGrid}>
+                            {visiblePlacementClasses.map((cls) => {
+                                const enrollStatus =
+                                    enrollmentStatusByClass.get(cls.id)
+                                const isPendingApproval =
+                                    enrollStatus === 'pending_approval'
+                                const isEnrolled = Boolean(
+                                    enrollStatus &&
+                                    enrollStatus !== 'pending_approval'
+                                )
+                                const isFull = cls.available_spots <= 0
+                                const isMatched = matchedClasses.some(
+                                    (m) => m.id === cls.id
+                                )
+                                const isBusy = enrollingClassId === cls.id
+                                return (
+                                    <div
+                                        key={cls.id}
+                                        className={styles.placementClassCard}
+                                    >
+                                        <div
+                                            className={
+                                                styles.placementClassBadges
+                                            }
+                                        >
+                                            <span
+                                                className={styles.classMetaPill}
+                                            >
+                                                {cls.is_online
+                                                    ? 'Online'
+                                                    : 'Offline'}
+                                            </span>
+                                            {isMatched && (
+                                                <span
+                                                    className={
+                                                        styles.classMatchPill
+                                                    }
+                                                >
+                                                    Phù hợp trình độ
+                                                </span>
+                                            )}
+                                            {isPendingApproval && (
+                                                <span
+                                                    className={
+                                                        styles.classPendingPill
+                                                    }
+                                                >
+                                                    Chờ duyệt ghi danh
+                                                </span>
+                                            )}
+                                            {isEnrolled && (
+                                                <span
+                                                    className={
+                                                        styles.classEnrolledPill
+                                                    }
+                                                >
+                                                    Đã ghi danh
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div
+                                            className={
+                                                styles.placementClassName
+                                            }
+                                        >
+                                            {cls.name}
+                                        </div>
+                                        <div className={styles.courseDesc}>
+                                            {cls.course_name}
+                                        </div>
+                                        <div
+                                            className={styles.placementStartRow}
+                                        >
+                                            Khai giảng dự kiến:{' '}
+                                            <strong>
+                                                {formatStartDate(
+                                                    cls.start_date
+                                                )}
+                                            </strong>{' '}
+                                            · {cls.sessions_per_week} buổi/tuần
+                                        </div>
+                                        <div
+                                            className={
+                                                styles.placementClassMeta
+                                            }
+                                        >
+                                            <span>
+                                                Học phí:{' '}
+                                                <strong>
+                                                    {formatVnd(cls.fee_amount)}
+                                                </strong>
+                                            </span>
+                                            <span>
+                                                Còn trống:{' '}
+                                                <strong>
+                                                    {cls.available_spots}/
+                                                    {cls.max_students}
+                                                </strong>
+                                            </span>
+                                        </div>
+                                        <div className={styles.placementCtaRow}>
+                                            {isEnrolled ? (
+                                                <Link
+                                                    to="/student/finance/invoices"
+                                                    className={
+                                                        styles.primaryBtn
+                                                    }
+                                                >
+                                                    Xem hóa đơn
+                                                    <ArrowRightIcon size={16} />
+                                                </Link>
+                                            ) : isPendingApproval ? (
+                                                <button
+                                                    type="button"
+                                                    className={
+                                                        styles.secondaryBtn
+                                                    }
+                                                    disabled
+                                                >
+                                                    Đang chờ Học vụ duyệt
+                                                </button>
+                                            ) : (
+                                                <button
+                                                    type="button"
+                                                    className={
+                                                        styles.primaryBtn
+                                                    }
+                                                    disabled={isFull || isBusy}
+                                                    onClick={() =>
+                                                        void handleSelfEnroll(
+                                                            cls
+                                                        )
+                                                    }
+                                                >
+                                                    {isBusy
+                                                        ? 'Đang gửi...'
+                                                        : isFull
+                                                          ? 'Đã đủ sĩ số'
+                                                          : 'Đăng ký chờ duyệt'}
+                                                </button>
+                                            )}
+                                        </div>
+                                    </div>
+                                )
+                            })}
+                        </div>
+                    )}
+                </section>
+            )}
 
             {/* Ability Convergence & SE Charts (or insufficient data notice) */}
             {hasResponses ? (
@@ -502,11 +833,20 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                 <Link to="/student/assessments" className={styles.secondaryBtn}>
                     Quay lại Đánh giá năng lực
                 </Link>
-                {purpose === 'placement' ? (
+                {purpose === 'placement' && user?.role === 'student' ? (
                     <Link to="/student/roadmap" className={styles.primaryBtn}>
                         Mở lộ trình cá nhân
                         <ArrowRightIcon size={16} />
                     </Link>
+                ) : purpose === 'placement' ? (
+                    <button
+                        type="button"
+                        className={styles.primaryBtn}
+                        onClick={() => setShowConsultModal(true)}
+                    >
+                        Liên hệ tư vấn xếp lớp
+                        <ArrowRightIcon size={16} />
+                    </button>
                 ) : (
                     <button
                         type="button"
@@ -518,6 +858,21 @@ export const AdaptiveQuizResultPage: React.FC = () => {
                     </button>
                 )}
             </div>
+
+            <UpgradeConsultationModal
+                isOpen={showConsultModal}
+                onClose={() => setShowConsultModal(false)}
+                sourceContext="PLACEMENT_RESULT_CONSULT"
+                initialNotes={
+                    suggestedCourse
+                        ? `Kết quả Placement Band ${
+                              session.estimated_band?.toFixed(1) ?? '--'
+                          }. Khóa đề xuất: ${suggestedCourse.name}. Nhờ Admin tư vấn lớp học phù hợp.`
+                        : `Kết quả Placement Band ${
+                              session.estimated_band?.toFixed(1) ?? '--'
+                          }. Nhờ Admin tư vấn lớp học phù hợp.`
+                }
+            />
         </div>
     )
 }

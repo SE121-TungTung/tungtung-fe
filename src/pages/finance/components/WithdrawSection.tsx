@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Card from '@/components/common/card/Card'
+import { useUIStore } from '@/stores/ui.store'
 import { useRequestWalletWithdrawal } from '@/hooks/domain/useFinance'
 import { useDialog } from '@/hooks/useDialog'
 import s from '../Wallet.module.css'
@@ -17,6 +18,8 @@ const BANK_OPTIONS = [
 ]
 
 export function WithdrawSection({ balance }: WithdrawSectionProps) {
+    const theme = useUIStore((state) => state.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [withdrawAmount, setWithdrawAmount] = useState<string>('')
     const [bankName, setBankName] = useState<string>('Momo Mock')
     const [bankAccount, setBankAccount] = useState<string>('')
@@ -74,7 +77,7 @@ export function WithdrawSection({ balance }: WithdrawSectionProps) {
     }
 
     return (
-        <Card variant="outline" className={s.formCard}>
+        <Card variant="glass" mode={uiMode} className={s.formCard}>
             <h3 className={s.formTitle}>Rút tiền về tài khoản ngân hàng</h3>
             <form onSubmit={handleWithdraw} className={s.form}>
                 <div>

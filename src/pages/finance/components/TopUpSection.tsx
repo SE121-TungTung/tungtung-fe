@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import Card from '@/components/common/card/Card'
+import { useUIStore } from '@/stores/ui.store'
 import { useRequestWalletTopUp } from '@/hooks/domain/useFinance'
 import { useDialog } from '@/hooks/useDialog'
 import { api } from '@/lib/api'
@@ -16,6 +17,8 @@ const QUICK_AMOUNTS = [
 ]
 
 export function TopUpSection() {
+    const theme = useUIStore((state) => state.theme)
+    const uiMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [topupAmount, setTopupAmount] = useState<string>('200000')
     const [topupGateway, setTopupGateway] = useState<'VNPAY' | 'MOMO'>('VNPAY')
 
@@ -86,7 +89,7 @@ export function TopUpSection() {
     }
 
     return (
-        <Card variant="outline" className={s.formCard}>
+        <Card variant="glass" mode={uiMode} className={s.formCard}>
             <h3 className={s.formTitle}>Nạp tiền vào ví</h3>
             <form onSubmit={handleTopUp} className={s.form}>
                 <div>
