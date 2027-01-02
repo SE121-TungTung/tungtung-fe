@@ -23,6 +23,9 @@ export interface User {
     email: string
     role: Role
     status: UserStatus
+    authProvider?: string | null
+    hasPassword?: boolean
+    googleLinked?: boolean
     firstName: string
     lastName: string
     phone?: string

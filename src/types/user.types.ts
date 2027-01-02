@@ -58,6 +58,9 @@ export interface BackendUser {
     last_name: string
     role: Role
     status: string
+    auth_provider?: string | null
+    has_password?: boolean
+    google_linked?: boolean
     phone?: string | null
     address?: string | null
     date_of_birth?: string | null
@@ -83,6 +86,9 @@ export interface User {
     fullName: string
     role: Role
     status: UserStatus
+    authProvider?: string | null
+    hasPassword?: boolean
+    googleLinked?: boolean
     phone: string
     address: string
     dateOfBirth: string

@@ -38,6 +38,9 @@ export const mapUser = (u: BackendUser): User => ({
     address: u.address ?? '',
     role: u.role,
     status: u.status as User['status'],
+    authProvider: u.auth_provider ?? null,
+    hasPassword: u.has_password ?? true,
+    googleLinked: u.google_linked ?? false,
     avatarUrl: u.avatar_url ?? '',
     lastLogin: u.last_login ?? '',
     createdAt: u.created_at,
@@ -267,6 +270,41 @@ export async function changePassword(body: ChangePasswordPayload) {
         method: 'POST',
         body: JSON.stringify(body),
     })
+}
+
+export async function requestPasswordSetupOtp() {
+    return api<{ sent: boolean; expires_in_seconds: number }>(
+        `/api/v1/users/me/password-setup/request-otp`,
+        { method: 'POST' }
+    )
+}
+
+export async function confirmPasswordSetup(body: {
+    otp_code: string
+    new_password: string
+}): Promise<User> {
+    const res = await api<BackendUser>(`/api/v1/users/me/password-setup`, {
+        method: 'POST',
+        body: JSON.stringify(body),
+    })
+    return mapUser(res)
+}
+
+export async function linkGoogleAccount(
+    supabaseAccessToken: string
+): Promise<User> {
+    const res = await api<BackendUser>(`/api/v1/users/me/oauth/google/link`, {
+        method: 'POST',
+        body: JSON.stringify({ supabase_access_token: supabaseAccessToken }),
+    })
+    return mapUser(res)
+}
+
+export async function unlinkGoogleAccount(): Promise<User> {
+    const res = await api<BackendUser>(`/api/v1/users/me/oauth/google/link`, {
+        method: 'DELETE',
+    })
+    return mapUser(res)
 }
 
 // 8. Get Overview

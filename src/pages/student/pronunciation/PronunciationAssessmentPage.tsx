@@ -25,6 +25,7 @@ import type {
     ComponentScores,
     PhonemeItem,
 } from '@/types/pronunciation.types'
+import { formatIpa } from '@/components/feature/pronunciation/useIpaLookup'
 import { useUIStore } from '@/stores/ui.store'
 import { useRegisterPageContext } from '@/stores/pageContext.store'
 import s from './PronunciationAssessmentPage.module.css'
@@ -675,9 +676,10 @@ export default function PronunciationAssessmentPage() {
                                     Mẫu chuẩn (Expected):
                                 </span>
                                 <span className={s.compIpaTarget}>
-                                    {currentAnalysis.target_ipa ||
-                                        currentItem?.ipa ||
-                                        '---'}
+                                    {formatIpa(
+                                        currentAnalysis.target_ipa ||
+                                            currentItem?.ipa
+                                    ) || '---'}
                                 </span>
                             </div>
                             {currentAnalysis.actual_ipa && (
@@ -686,7 +688,7 @@ export default function PronunciationAssessmentPage() {
                                         Bạn đã đọc (Actual):
                                     </span>
                                     <span className={s.compIpaActual}>
-                                        /{currentAnalysis.actual_ipa}/
+                                        {formatIpa(currentAnalysis.actual_ipa)}
                                     </span>
                                 </div>
                             )}

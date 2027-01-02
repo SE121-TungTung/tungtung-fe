@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import {
+    OAUTH_INTENT_KEY,
     POST_AUTH_REDIRECT_KEY,
     sanitizeRelativeRedirect,
     supabase,
 } from '@/lib/supabase'
 import { exchangeSupabaseOAuth } from '@/lib/auth'
-import { getMe } from '@/lib/users'
+import { getMe, linkGoogleAccount } from '@/lib/users'
 import { useSession } from '@/stores/session.store'
 import { useGuestSession } from '@/stores/guestSession.store'
 import { homePathByRole } from '@/utils/role'
@@ -35,6 +36,7 @@ export function AuthCallbackPage() {
     const setUser = useSession((st) => st.setUser)
 
     const [errorMsg, setErrorMsg] = useState<string | null>(null)
+    const [isLinkIntent, setIsLinkIntent] = useState(false)
     const hasProcessedRef = useRef(false)
     const isMountedRef = useRef(true)
 
@@ -60,6 +62,16 @@ export function AuthCallbackPage() {
             }
 
             let hasStoredAppSession = false
+            const intent = sessionStorage.getItem(OAUTH_INTENT_KEY)
+            sessionStorage.removeItem(OAUTH_INTENT_KEY)
+            const hasAppToken = Boolean(
+                localStorage.getItem('access_token') ||
+                sessionStorage.getItem('access_token')
+            )
+            const linkingMode = intent === 'link' && hasAppToken
+            if (isMountedRef.current) {
+                setIsLinkIntent(linkingMode)
+            }
 
             try {
                 const oauthErrorDesc = extractOAuthError(
@@ -94,6 +106,21 @@ export function AuthCallbackPage() {
                     throw new Error(
                         'Không tìm thấy phiên xác thực Google hợp lệ. Vui lòng thử lại.'
                     )
+                }
+
+                if (linkingMode) {
+                    await linkGoogleAccount(session.access_token)
+                    const me = await getMe()
+                    if (!isMountedRef.current) return
+                    setUser(me)
+                    try {
+                        await supabase.auth.signOut({ scope: 'local' })
+                    } catch {
+                        /* ignore local supabase signOut failure */
+                    }
+                    sessionStorage.removeItem(POST_AUTH_REDIRECT_KEY)
+                    navigate('/profile?google=linked', { replace: true })
+                    return
                 }
 
                 const activeGuestSessionId =
@@ -141,7 +168,7 @@ export function AuthCallbackPage() {
 
                 navigate(safeTarget, { replace: true })
             } catch (err: unknown) {
-                if (hasStoredAppSession) {
+                if (hasStoredAppSession && !linkingMode) {
                     useSession.getState().clear()
                 }
                 try {
@@ -182,10 +209,14 @@ export function AuthCallbackPage() {
                             size="lg"
                             shape="rounded"
                             onClick={() =>
-                                navigate('/login', { replace: true })
+                                navigate(isLinkIntent ? '/profile' : '/login', {
+                                    replace: true,
+                                })
                             }
                         >
-                            Quay lại đăng nhập
+                            {isLinkIntent
+                                ? 'Quay lại hồ sơ'
+                                : 'Quay lại đăng nhập'}
                         </Button>
                     ) : undefined
                 }
