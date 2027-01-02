@@ -14,16 +14,20 @@
 }
 
 .table th {
-    background: var(--color-surface-raised);
+    background: var(--glass-subcard-bg);
     color: var(--color-text-secondary);
     font-size: var(--primitive-text-xs);
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.8px;
+    letter-spacing: 0.04em;
     position: sticky;
     top: 0;
     z-index: 10;
     white-space: nowrap;
+    border-bottom: 1px solid var(--color-border-medium);
+}
+
+.table td {
     border-bottom: 1px solid var(--color-border-soft);
 }
 
@@ -36,13 +40,20 @@
 }
 
 .table tbody tr {
-    transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+    transition: background-color 0.15s ease;
     cursor: pointer;
 }
 
 .table tbody tr:hover {
-    background-color: var(--primitive-blue-800);
-    transform: translateY(-1px);
+    background-color: rgba(75, 163, 195, 0.08);
+}
+
+:global([data-theme='dark']) .table tbody tr:hover {
+    background-color: rgba(132, 198, 231, 0.1);
+}
+
+:global([data-theme='monochrome']) .table tbody tr:hover {
+    background-color: #f5f5f5;
 }
 
 .table tbody tr:last-child td {
@@ -61,7 +72,7 @@
     height: 42px;
     border-radius: var(--radius-lg);
     object-fit: cover;
-    border: 2px solid var(--color-border-default);
+    border: 2px solid var(--color-border-soft);
     box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
     transition: all 0.2s ease;
     flex-shrink: 0;
@@ -117,7 +128,7 @@
 }
 
 .createdDate {
-    font-size: var(--font-size-sm);
+    font-size: var(--primitive-text-sm);
     color: var(--color-text-secondary);
     white-space: nowrap;
 }

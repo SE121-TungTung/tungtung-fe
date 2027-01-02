@@ -22,6 +22,45 @@ export default defineConfig([
         rules: {
             '@typescript-eslint/no-unused-vars': 'warn',
             '@typescript-eslint/no-explicit-any': 'off',
+            'no-restricted-globals': ['error', 'alert', 'confirm', 'prompt'],
+            'no-restricted-properties': [
+                'error',
+                {
+                    object: 'window',
+                    property: 'alert',
+                    message:
+                        'Use useDialog() or globalAlert instead of window.alert.',
+                },
+                {
+                    object: 'window',
+                    property: 'confirm',
+                    message:
+                        'Use useDialog().confirm instead of window.confirm.',
+                },
+                {
+                    object: 'window',
+                    property: 'prompt',
+                    message: 'Use Modal/useDialog instead of window.prompt.',
+                },
+                {
+                    object: 'globalThis',
+                    property: 'alert',
+                    message:
+                        'Use useDialog() or globalAlert instead of globalThis.alert.',
+                },
+                {
+                    object: 'globalThis',
+                    property: 'confirm',
+                    message:
+                        'Use useDialog().confirm instead of globalThis.confirm.',
+                },
+                {
+                    object: 'globalThis',
+                    property: 'prompt',
+                    message:
+                        'Use Modal/useDialog instead of globalThis.prompt.',
+                },
+            ],
         },
     },
 ])

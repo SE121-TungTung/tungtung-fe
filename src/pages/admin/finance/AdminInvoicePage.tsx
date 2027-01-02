@@ -1,8 +1,19 @@
 import { useState } from 'react'
 import Card from '@/components/common/card/Card'
+import InputField from '@/components/common/input/InputField'
+import { SelectField } from '@/components/common/input/SelectField'
+import TabMenu from '@/components/common/menu/TabMenu'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import Pagination from '@/components/common/menu/Pagination'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import {
+    TableActionButton,
+    TableActions,
+} from '@/components/common/button/TableActionButton'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import { EmptyState } from '@/components/common/state/EmptyState'
 import { StatusBadge as SystemStatusBadge } from '@/components/common/typography/StatusBadge'
+import { useUIStore } from '@/stores/ui.store'
 import {
     usePayments,
     usePaymentReceipt,
@@ -92,38 +103,25 @@ function ReceiptButton({ paymentId }: { paymentId: string }) {
     }
 
     return (
-        <button
-            onClick={handleDownload}
+        <TableActionButton
+            icon="receipt"
+            tone="primary"
+            label={isFetching ? 'Đang lấy...' : 'Biên lai'}
             disabled={isFetching}
-            className="flex items-center gap-2 px-3 py-1.5 text-sm font-medium text-brand-primary bg-brand-primary/10 rounded-md hover:bg-brand-primary/20 transition-colors border-0"
-        >
-            <svg
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="2"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-            >
-                <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                <polyline points="14 2 14 8 20 8"></polyline>
-                <line x1="16" y1="13" x2="8" y2="13"></line>
-                <line x1="16" y1="17" x2="8" y2="17"></line>
-                <polyline points="10 9 9 9 8 9"></polyline>
-            </svg>
-            {isFetching ? 'Đang lấy...' : 'Biên lai'}
-        </button>
+            onClick={handleDownload}
+        />
     )
 }
 
 export default function AdminInvoicePage() {
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [activeTab, setActiveTab] = useState<
         'invoices' | 'payments' | 'refunds'
     >('invoices')
     const [page, setPage] = useState(1)
     const [statusFilter, setStatusFilter] = useState<string>('')
+    const [searchQuery, setSearchQuery] = useState('')
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
     const [isRefundModalOpen, setIsRefundModalOpen] = useState(false)
 
@@ -186,342 +184,209 @@ export default function AdminInvoicePage() {
             : activeTab === 'payments'
               ? isErrorPayments
               : isErrorRefunds
+    const normalizedSearch = searchQuery.trim().toLowerCase()
+    const filteredInvoices = normalizedSearch
+        ? invoices.filter(
+              (inv) =>
+                  (inv.student_name ?? '')
+                      .toLowerCase()
+                      .includes(normalizedSearch) ||
+                  (inv.course_name ?? '')
+                      .toLowerCase()
+                      .includes(normalizedSearch)
+          )
+        : invoices
+    const filteredPayments = normalizedSearch
+        ? payments.filter(
+              (p) =>
+                  (p.gateway_transaction_id ?? '')
+                      .toLowerCase()
+                      .includes(normalizedSearch) ||
+                  (p.payment_method ?? '')
+                      .toLowerCase()
+                      .includes(normalizedSearch)
+          )
+        : payments
+    const filteredRefunds = normalizedSearch
+        ? refunds.filter(
+              (rf) =>
+                  (rf.student_name ?? '')
+                      .toLowerCase()
+                      .includes(normalizedSearch) ||
+                  (rf.course_name ?? '')
+                      .toLowerCase()
+                      .includes(normalizedSearch)
+          )
+        : refunds
+
     const items =
         activeTab === 'invoices'
-            ? invoices
+            ? filteredInvoices
             : activeTab === 'payments'
-              ? payments
-              : refunds
+              ? filteredPayments
+              : filteredRefunds
     const totalPages =
         activeTab === 'invoices'
             ? invoicesRes?.meta?.total_pages || 1
             : activeTab === 'payments'
               ? paymentsRes?.meta?.total_pages || 1
               : refundsRes?.meta?.total_pages || 1
+    const totalItems =
+        activeTab === 'invoices'
+            ? (invoicesRes?.meta?.total ?? items.length)
+            : activeTab === 'payments'
+              ? (paymentsRes?.meta?.total ?? items.length)
+              : (refundsRes?.meta?.total ?? items.length)
 
     const handleTabChange = (tab: 'invoices' | 'payments' | 'refunds') => {
         setActiveTab(tab)
         setPage(1)
         setStatusFilter('')
+        setSearchQuery('')
     }
 
+    const statusOptions =
+        activeTab === 'invoices'
+            ? [
+                  { label: 'Tất cả trạng thái', value: '' },
+                  { label: 'Chưa thu', value: 'PENDING' },
+                  { label: 'Đã thu', value: 'PAID' },
+                  { label: 'Đã hủy', value: 'CANCELLED' },
+              ]
+            : activeTab === 'payments'
+              ? [
+                    { label: 'Tất cả trạng thái', value: '' },
+                    { label: 'Thành công', value: 'success' },
+                    { label: 'Chờ xử lý', value: 'pending' },
+                    { label: 'Thất bại', value: 'failed' },
+                    { label: 'Đã hủy', value: 'cancelled' },
+                ]
+              : [
+                    { label: 'Tất cả trạng thái', value: '' },
+                    { label: 'Chờ duyệt', value: 'PENDING' },
+                    { label: 'Đã duyệt', value: 'APPROVED' },
+                    { label: 'Từ chối', value: 'REJECTED' },
+                    { label: 'Đã hoàn tiền', value: 'PROCESSED' },
+                ]
+
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <div
-                style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                }}
-            >
-                <div>
-                    <h1
-                        style={{
-                            fontSize: '24px',
-                            fontWeight: 700,
-                            margin: '0 0 8px 0',
-                        }}
-                    >
-                        Quản lý Thanh toán & Hóa đơn
-                    </h1>
-                    <p
-                        style={{
-                            color: 'var(--color-text-secondary)',
-                            margin: 0,
-                        }}
-                    >
-                        Theo dõi danh sách hóa đơn học phí và lịch sử giao dịch.
-                    </p>
-                </div>
-                <div style={{ display: 'flex', gap: '12px' }}>
-                    {(role === 'office_admin' ||
-                        role === 'system_admin' ||
-                        role === 'center_admin') && (
-                        <ButtonPrimary
-                            tone="danger"
-                            onClick={() => setIsRefundModalOpen(true)}
-                        >
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                }}
+        <div className={s.pageContainer}>
+            <AdminPageHeader
+                title="Quản lý Thanh toán & Hóa đơn"
+                subtitle="Theo dõi danh sách hóa đơn học phí và lịch sử giao dịch."
+                actions={
+                    <>
+                        {(role === 'office_admin' ||
+                            role === 'system_admin' ||
+                            role === 'center_admin') && (
+                            <ButtonPrimary
+                                tone="danger"
+                                onClick={() => setIsRefundModalOpen(true)}
                             >
-                                <svg
-                                    width="18"
-                                    height="18"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                >
-                                    <circle cx="12" cy="12" r="10"></circle>
-                                    <line x1="12" y1="8" x2="12" y2="12"></line>
-                                    <line
-                                        x1="12"
-                                        y1="16"
-                                        x2="12.01"
-                                        y2="16"
-                                    ></line>
-                                </svg>
                                 Yêu cầu hoàn tiền
-                            </div>
-                        </ButtonPrimary>
-                    )}
-                    <ButtonPrimary onClick={() => setIsCreateModalOpen(true)}>
-                        <div
-                            style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                            }}
+                            </ButtonPrimary>
+                        )}
+                        <ButtonPrimary
+                            onClick={() => setIsCreateModalOpen(true)}
                         >
-                            <svg
-                                width="18"
-                                height="18"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                            >
-                                <line x1="12" y1="5" x2="12" y2="19"></line>
-                                <line x1="5" y1="12" x2="19" y2="12"></line>
-                            </svg>
                             Tạo Hóa Đơn Mới
-                        </div>
-                    </ButtonPrimary>
-                </div>
+                        </ButtonPrimary>
+                    </>
+                }
+            />
 
-                <CreateInvoiceModal
-                    isOpen={isCreateModalOpen}
-                    onClose={() => setIsCreateModalOpen(false)}
-                    onSuccess={() => {
-                        queryClient.invalidateQueries({
-                            queryKey: ['invoices'],
-                        })
-                        queryClient.invalidateQueries({
-                            queryKey: ['payments'],
-                        })
-                    }}
-                />
-
-                <RefundModal
-                    isOpen={isRefundModalOpen}
-                    onClose={() => setIsRefundModalOpen(false)}
-                    onSuccess={() => {
-                        queryClient.invalidateQueries({
-                            queryKey: ['refunds'],
-                        })
-                    }}
-                />
-
-                <ApproveRejectRefundModal
-                    isOpen={isApproveRejectModalOpen}
-                    onClose={() => {
-                        setIsApproveRejectModalOpen(false)
-                        setSelectedRefund(null)
-                    }}
-                    refund={selectedRefund}
-                    actionType={refundActionType}
-                    onSuccess={() => {
-                        queryClient.invalidateQueries({
-                            queryKey: ['refunds'],
-                        })
-                    }}
-                />
-            </div>
-
-            {/* Tabs */}
-            <div
-                style={{
-                    borderBottom: '1px solid var(--color-border-soft)',
-                    display: 'flex',
-                    gap: '24px',
+            <CreateInvoiceModal
+                isOpen={isCreateModalOpen}
+                onClose={() => setIsCreateModalOpen(false)}
+                onSuccess={() => {
+                    queryClient.invalidateQueries({
+                        queryKey: ['invoices'],
+                    })
+                    queryClient.invalidateQueries({
+                        queryKey: ['payments'],
+                    })
                 }}
-            >
-                <div
-                    onClick={() => handleTabChange('invoices')}
-                    style={{
-                        padding: '12px 4px',
-                        cursor: 'pointer',
-                        borderBottom:
-                            activeTab === 'invoices'
-                                ? '2px solid var(--color-primary)'
-                                : '2px solid transparent',
-                        color:
-                            activeTab === 'invoices'
-                                ? 'var(--color-primary)'
-                                : 'var(--color-text-secondary)',
-                        fontWeight: activeTab === 'invoices' ? 600 : 500,
-                        transition: 'all 0.2s',
-                    }}
-                >
-                    Danh sách hóa đơn
-                </div>
-                <div
-                    onClick={() => handleTabChange('payments')}
-                    style={{
-                        padding: '12px 4px',
-                        cursor: 'pointer',
-                        borderBottom:
-                            activeTab === 'payments'
-                                ? '2px solid var(--color-primary)'
-                                : '2px solid transparent',
-                        color:
-                            activeTab === 'payments'
-                                ? 'var(--color-primary)'
-                                : 'var(--color-text-secondary)',
-                        fontWeight: activeTab === 'payments' ? 600 : 500,
-                        transition: 'all 0.2s',
-                    }}
-                >
-                    Lịch sử thanh toán
-                </div>
-                <div
-                    onClick={() => handleTabChange('refunds')}
-                    style={{
-                        padding: '12px 4px',
-                        cursor: 'pointer',
-                        borderBottom:
-                            activeTab === 'refunds'
-                                ? '2px solid var(--color-primary)'
-                                : '2px solid transparent',
-                        color:
-                            activeTab === 'refunds'
-                                ? 'var(--color-primary)'
-                                : 'var(--color-text-secondary)',
-                        fontWeight: activeTab === 'refunds' ? 600 : 500,
-                        transition: 'all 0.2s',
-                    }}
-                >
-                    Yêu cầu hoàn tiền
-                </div>
-            </div>
+            />
 
-            <Card variant="glass" style={{ padding: '16px' }}>
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: '16px',
-                        alignItems: 'center',
-                    }}
-                >
-                    <div style={{ flex: 1, position: 'relative' }}>
-                        <svg
-                            width="18"
-                            height="18"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            style={{
-                                position: 'absolute',
-                                left: '12px',
-                                top: '50%',
-                                transform: 'translateY(-50%)',
-                                color: 'var(--color-text-muted)',
-                            }}
-                        >
-                            <circle cx="11" cy="11" r="8"></circle>
-                            <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                        </svg>
-                        <input
-                            type="text"
-                            placeholder="Tìm kiếm..."
-                            style={{
-                                width: '100%',
-                                padding: '10px 10px 10px 40px',
-                                borderRadius: 'var(--input-radius)',
-                                border: '1px solid var(--input-border)',
-                                background: 'transparent',
-                                color: 'var(--input-text)',
-                            }}
-                        />
-                    </div>
-                    {activeTab === 'invoices' ? (
-                        <select
-                            value={statusFilter}
-                            onChange={(e) => {
-                                setStatusFilter(e.target.value)
-                                setPage(1)
-                            }}
-                            style={{
-                                padding: '10px 16px',
-                                borderRadius: 'var(--input-radius)',
-                                border: '1px solid var(--input-border)',
-                                background: 'var(--input-bg)',
-                                color: 'var(--input-text)',
-                            }}
-                        >
-                            <option value="">Tất cả trạng thái</option>
-                            <option value="PENDING">Chưa thu</option>
-                            <option value="PAID">Đã thu</option>
-                            <option value="CANCELLED">Đã hủy</option>
-                        </select>
-                    ) : activeTab === 'payments' ? (
-                        <select
-                            value={statusFilter}
-                            onChange={(e) => {
-                                setStatusFilter(e.target.value)
-                                setPage(1)
-                            }}
-                            style={{
-                                padding: '10px 16px',
-                                borderRadius: 'var(--input-radius)',
-                                border: '1px solid var(--input-border)',
-                                background: 'var(--input-bg)',
-                                color: 'var(--input-text)',
-                            }}
-                        >
-                            <option value="">Tất cả trạng thái</option>
-                            <option value="success">Thành công</option>
-                            <option value="pending">Chờ xử lý</option>
-                            <option value="failed">Thất bại</option>
-                            <option value="cancelled">Đã hủy</option>
-                        </select>
-                    ) : (
-                        <select
-                            value={statusFilter}
-                            onChange={(e) => {
-                                setStatusFilter(e.target.value)
-                                setPage(1)
-                            }}
-                            style={{
-                                padding: '10px 16px',
-                                borderRadius: 'var(--input-radius)',
-                                border: '1px solid var(--input-border)',
-                                background: 'var(--input-bg)',
-                                color: 'var(--input-text)',
-                            }}
-                        >
-                            <option value="">Tất cả trạng thái</option>
-                            <option value="PENDING">Chờ duyệt</option>
-                            <option value="APPROVED">Đã duyệt</option>
-                            <option value="REJECTED">Từ chối</option>
-                            <option value="PROCESSED">Đã hoàn tiền</option>
-                        </select>
-                    )}
+            <RefundModal
+                isOpen={isRefundModalOpen}
+                onClose={() => setIsRefundModalOpen(false)}
+                onSuccess={() => {
+                    queryClient.invalidateQueries({
+                        queryKey: ['refunds'],
+                    })
+                }}
+            />
+
+            <ApproveRejectRefundModal
+                isOpen={isApproveRejectModalOpen}
+                onClose={() => {
+                    setIsApproveRejectModalOpen(false)
+                    setSelectedRefund(null)
+                }}
+                refund={selectedRefund}
+                actionType={refundActionType}
+                onSuccess={() => {
+                    queryClient.invalidateQueries({
+                        queryKey: ['refunds'],
+                    })
+                }}
+            />
+
+            <TabMenu
+                variant="glass"
+                mode={cardMode}
+                size="sm"
+                value={activeTab}
+                onChange={(val) =>
+                    handleTabChange(val as 'invoices' | 'payments' | 'refunds')
+                }
+                items={[
+                    { value: 'invoices', label: 'Danh sách hóa đơn' },
+                    { value: 'payments', label: 'Lịch sử thanh toán' },
+                    { value: 'refunds', label: 'Yêu cầu hoàn tiền' },
+                ]}
+            />
+
+            <Card variant="glass" mode={cardMode} className={s.filterCard}>
+                <div className={s.filterGrid}>
+                    <InputField
+                        id="invoice-search"
+                        label="Tìm kiếm"
+                        placeholder="Tìm theo tên học viên, khóa học hoặc mã giao dịch..."
+                        value={searchQuery}
+                        onChange={(e) => {
+                            setSearchQuery(e.target.value)
+                            setPage(1)
+                        }}
+                        variant="glass"
+                        mode={cardMode}
+                        fullWidth
+                    />
+                    <SelectField
+                        id="invoice-status"
+                        label="Trạng thái"
+                        placeholder=""
+                        value={statusFilter}
+                        onChange={(e) => {
+                            setStatusFilter(e.target.value)
+                            setPage(1)
+                        }}
+                        variant="glass"
+                        mode={cardMode}
+                        options={statusOptions}
+                    />
                 </div>
             </Card>
 
             <Card
-                variant="outline"
+                variant="glass"
+                mode={cardMode}
                 className={s.tableCard}
                 style={{ padding: 0 }}
             >
                 {isLoading ? (
-                    <div className={s.loadingWrapper}>
-                        {Array.from({ length: 5 }).map((_, i) => (
-                            <div key={i} className={s.skeletonRow} />
-                        ))}
-                    </div>
+                    <AdminLoadingSkeleton variant="table" rows={5} bare />
                 ) : isError ? (
                     <EmptyState
                         title="Lỗi tải dữ liệu"
@@ -567,7 +432,7 @@ export default function AdminInvoicePage() {
                             </thead>
                             <tbody>
                                 {activeTab === 'invoices'
-                                    ? invoices.map((inv: any) => (
+                                    ? filteredInvoices.map((inv: any) => (
                                           <tr
                                               key={inv.id}
                                               className={s.tableRow}
@@ -594,7 +459,7 @@ export default function AdminInvoicePage() {
                                           </tr>
                                       ))
                                     : activeTab === 'payments'
-                                      ? payments.map((p: any) => (
+                                      ? filteredPayments.map((p: any) => (
                                             <tr
                                                 key={p.id}
                                                 className={s.tableRow}
@@ -628,7 +493,7 @@ export default function AdminInvoicePage() {
                                                 </td>
                                             </tr>
                                         ))
-                                      : refunds.map((rf: any) => (
+                                      : filteredRefunds.map((rf: any) => (
                                             <tr
                                                 key={rf.id}
                                                 className={s.tableRow}
@@ -666,95 +531,42 @@ export default function AdminInvoicePage() {
                                                     (role === 'center_admin' ||
                                                         role ===
                                                             'system_admin') ? (
-                                                        <div
-                                                            style={{
-                                                                display: 'flex',
-                                                                gap: '8px',
-                                                            }}
-                                                        >
-                                                            <div
-                                                                className={
-                                                                    s.tooltipWrapper
-                                                                }
-                                                            >
-                                                                <button
-                                                                    onClick={() => {
-                                                                        setSelectedRefund(
-                                                                            rf
-                                                                        )
-                                                                        setRefundActionType(
-                                                                            'APPROVE'
-                                                                        )
-                                                                        setIsApproveRejectModalOpen(
-                                                                            true
-                                                                        )
-                                                                    }}
-                                                                    className={`${s.actionBtn} ${s.actionBtnApprove}`}
-                                                                >
-                                                                    <svg
-                                                                        width="18"
-                                                                        height="18"
-                                                                        viewBox="0 0 24 24"
-                                                                        fill="none"
-                                                                        stroke="currentColor"
-                                                                        strokeWidth="1.5"
-                                                                        strokeLinecap="round"
-                                                                        strokeLinejoin="round"
-                                                                    >
-                                                                        <path d="M20 6L9 17l-5-5" />
-                                                                    </svg>
-                                                                </button>
-                                                                <span
-                                                                    className={
-                                                                        s.tooltipText
-                                                                    }
-                                                                >
-                                                                    Phê duyệt
-                                                                    hoàn tiền
-                                                                </span>
-                                                            </div>
-                                                            <div
-                                                                className={
-                                                                    s.tooltipWrapper
-                                                                }
-                                                            >
-                                                                <button
-                                                                    onClick={() => {
-                                                                        setSelectedRefund(
-                                                                            rf
-                                                                        )
-                                                                        setRefundActionType(
-                                                                            'REJECT'
-                                                                        )
-                                                                        setIsApproveRejectModalOpen(
-                                                                            true
-                                                                        )
-                                                                    }}
-                                                                    className={`${s.actionBtn} ${s.actionBtnReject}`}
-                                                                >
-                                                                    <svg
-                                                                        width="18"
-                                                                        height="18"
-                                                                        viewBox="0 0 24 24"
-                                                                        fill="none"
-                                                                        stroke="currentColor"
-                                                                        strokeWidth="1.5"
-                                                                        strokeLinecap="round"
-                                                                        strokeLinejoin="round"
-                                                                    >
-                                                                        <path d="M18 6L6 18M6 6l12 12" />
-                                                                    </svg>
-                                                                </button>
-                                                                <span
-                                                                    className={
-                                                                        s.tooltipText
-                                                                    }
-                                                                >
-                                                                    Từ chối hoàn
-                                                                    tiền
-                                                                </span>
-                                                            </div>
-                                                        </div>
+                                                        <TableActions>
+                                                            <TableActionButton
+                                                                icon="approve"
+                                                                tone="success"
+                                                                title="Phê duyệt hoàn tiền"
+                                                                aria-label="Phê duyệt hoàn tiền"
+                                                                onClick={() => {
+                                                                    setSelectedRefund(
+                                                                        rf
+                                                                    )
+                                                                    setRefundActionType(
+                                                                        'APPROVE'
+                                                                    )
+                                                                    setIsApproveRejectModalOpen(
+                                                                        true
+                                                                    )
+                                                                }}
+                                                            />
+                                                            <TableActionButton
+                                                                icon="reject"
+                                                                tone="danger-solid"
+                                                                title="Từ chối hoàn tiền"
+                                                                aria-label="Từ chối hoàn tiền"
+                                                                onClick={() => {
+                                                                    setSelectedRefund(
+                                                                        rf
+                                                                    )
+                                                                    setRefundActionType(
+                                                                        'REJECT'
+                                                                    )
+                                                                    setIsApproveRejectModalOpen(
+                                                                        true
+                                                                    )
+                                                                }}
+                                                            />
+                                                        </TableActions>
                                                     ) : rf.status?.toUpperCase() ===
                                                           'REJECTED' &&
                                                       rf.rejection_reason ? (
@@ -803,50 +615,19 @@ export default function AdminInvoicePage() {
                         </table>
                     </div>
                 )}
+                {!isLoading && items.length > 0 && (
+                    <div className={s.tableFooter}>
+                        <span className={s.paginationSummary}>
+                            Hiển thị {items.length} / {totalItems} bản ghi
+                        </span>
+                        <Pagination
+                            currentPage={page - 1}
+                            totalPages={totalPages}
+                            onPageChange={(idx) => setPage(idx + 1)}
+                        />
+                    </div>
+                )}
             </Card>
-
-            {totalPages > 1 && (
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'center',
-                        gap: '8px',
-                    }}
-                >
-                    <button
-                        onClick={() => setPage((p) => Math.max(1, p - 1))}
-                        disabled={page === 1}
-                        style={{
-                            padding: '8px 16px',
-                            borderRadius: '8px',
-                            border: '1px solid var(--color-border-soft)',
-                            background: 'transparent',
-                            cursor: page === 1 ? 'not-allowed' : 'pointer',
-                        }}
-                    >
-                        Trước
-                    </button>
-                    <span style={{ padding: '8px 16px' }}>
-                        Trang {page} / {totalPages}
-                    </span>
-                    <button
-                        onClick={() =>
-                            setPage((p) => Math.min(totalPages, p + 1))
-                        }
-                        disabled={page === totalPages}
-                        style={{
-                            padding: '8px 16px',
-                            borderRadius: '8px',
-                            border: '1px solid var(--color-border-soft)',
-                            background: 'transparent',
-                            cursor:
-                                page === totalPages ? 'not-allowed' : 'pointer',
-                        }}
-                    >
-                        Sau
-                    </button>
-                </div>
-            )}
         </div>
     )
 }

@@ -1,8 +1,7 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import s from './UserManagementPage.module.css'
 import Card from '@/components/common/card/Card'
-import IconPlus from '@/assets/Plus Thin.svg'
-import IconSearch from '@/assets/Lens.svg'
 import InputField from '@/components/common/input/InputField'
 import { ALL_ROLES } from '@/types/auth'
 import { UserFormModal } from './UserFormModal'
@@ -12,6 +11,8 @@ import { TeacherFinanceModal } from './TeacherFinanceModal'
 import { usePermissions } from '@/hooks/usePermissions'
 import { SelectField } from '@/components/common/input/SelectField'
 import { useDialog } from '@/hooks/useDialog'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { useUIStore } from '@/stores/ui.store'
 import type { User, Role } from '@/types/user.types'
 import Pagination from '@/components/common/menu/Pagination'
 
@@ -23,6 +24,8 @@ import { useQueryClient } from '@tanstack/react-query'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 
 export const UserManagementPage: React.FC = () => {
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     // 1. Setup UI State (Modal)
     const [isModalOpen, setIsModalOpen] = useState(false)
     const [editingUser, setEditingUser] = useState<User | null>(null)
@@ -38,6 +41,7 @@ export const UserManagementPage: React.FC = () => {
         currentUserRole === 'system_admin' ||
         currentUserRole === 'center_admin' ||
         currentUserRole === 'office_admin'
+    const [searchParams] = useSearchParams()
     const queryClient = useQueryClient()
 
     // 2. Setup Table Logic (Search, Sort, Filter, Pagination)
@@ -52,6 +56,18 @@ export const UserManagementPage: React.FC = () => {
         setSort,
         apiParams,
     } = useTableParams<{ role: Role | '' }>({ role: '' })
+
+    useEffect(() => {
+        const qSearch = searchParams.get('search')
+        if (qSearch !== null && qSearch.trim() !== '') {
+            setSearch(qSearch.trim())
+        }
+        const qRole = searchParams.get('role')
+        if (qRole && (ALL_ROLES as readonly string[]).includes(qRole)) {
+            setFilters({ role: qRole as Role })
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [searchParams])
 
     // 3. Data Fetching Hook
     const {
@@ -154,25 +170,39 @@ export const UserManagementPage: React.FC = () => {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Quản lý người dùng</h1>
+                <AdminPageHeader
+                    title="Quản lý người dùng"
+                    subtitle="Quản lý tài khoản học viên, giáo viên, trợ giảng và phân quyền quản trị."
+                    actions={
+                        canCreateUser ? (
+                            <ButtonPrimary onClick={handleOpenCreateModal}>
+                                Tạo người dùng
+                            </ButtonPrimary>
+                        ) : undefined
+                    }
+                />
 
                 {/* FILTER CARD */}
-                <Card className={s.filterCard} variant="outline">
-                    <div className={s.searchWrapper}>
+                <Card className={s.filterCard} variant="glass" mode={cardMode}>
+                    <div className={s.filterGrid}>
                         <InputField
                             id="search"
-                            label=""
-                            placeholder="Tìm theo tên hoặc email..."
+                            label="Tìm kiếm"
+                            placeholder="Tìm theo họ tên, email hoặc SĐT..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            leftIcon={<img src={IconSearch} alt="" />}
+                            variant="glass"
+                            mode={cardMode}
+                            fullWidth
                         />
-                    </div>
-                    <div className={s.filterControls}>
+
                         {/* Filter by Role */}
                         <SelectField
                             id="roleFilter"
                             label="Vai trò"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'roleFilter' as any }}
                             value={filters.role}
                             onChange={(e) =>
@@ -194,6 +224,9 @@ export const UserManagementPage: React.FC = () => {
                         <SelectField
                             id="sortBy"
                             label="Sắp xếp"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'sortBy' as any }}
                             value={sort.field}
                             onChange={(e) =>
@@ -216,6 +249,9 @@ export const UserManagementPage: React.FC = () => {
                         <SelectField
                             id="sortOrder"
                             label="Thứ tự"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'sortOrder' as any }}
                             value={sort.order}
                             onChange={(e) =>
@@ -231,35 +267,34 @@ export const UserManagementPage: React.FC = () => {
                             ]}
                         />
                     </div>
-
-                    {canCreateUser && (
-                        <ButtonPrimary
-                            leftIcon={<img src={IconPlus} alt="" />}
-                            onClick={handleOpenCreateModal}
-                        >
-                            Tạo Người dùng
-                        </ButtonPrimary>
-                    )}
                 </Card>
 
                 {/* TABLE CARD */}
-                <Card className={s.tableCard} variant="outline">
-                    <UserTable
-                        users={usersPage?.users || []}
-                        isLoading={isLoading || isFetching}
-                        onEditUser={handleOpenEditModal}
-                        onDeleteUser={handleDeleteUser}
-                        onLockUser={handleLockUser}
-                        onViewEnrollments={handleViewEnrollments}
-                        onViewFinance={handleViewFinance}
-                        onTogglePlacement={
-                            canAssignPlacement
-                                ? handleTogglePlacement
-                                : undefined
-                        }
-                        placementBusyUserId={placementBusyUserId}
-                    />
-                    <div className={s.paginationWrapper}>
+                <Card className={s.tableCard} variant="glass" mode={cardMode}>
+                    <div className={s.tableScroll}>
+                        <UserTable
+                            users={usersPage?.users || []}
+                            isLoading={isLoading || isFetching}
+                            onEditUser={handleOpenEditModal}
+                            onDeleteUser={handleDeleteUser}
+                            onLockUser={handleLockUser}
+                            onViewEnrollments={handleViewEnrollments}
+                            onViewFinance={handleViewFinance}
+                            onTogglePlacement={
+                                canAssignPlacement
+                                    ? handleTogglePlacement
+                                    : undefined
+                            }
+                            placementBusyUserId={placementBusyUserId}
+                        />
+                    </div>
+                    <div className={s.tableFooter}>
+                        {!isLoading && usersPage && (
+                            <div className={s.paginationInfo}>
+                                Hiển thị {usersPage.users?.length || 0} /{' '}
+                                {usersPage.total || 0} người dùng
+                            </div>
+                        )}
                         <Pagination
                             currentPage={page}
                             totalPages={usersPage?.pages || 0}

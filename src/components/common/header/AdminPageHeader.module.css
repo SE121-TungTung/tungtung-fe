@@ -1,0 +1,66 @@
+/* Flat, borderless admin page header sitting directly on --bg-page-gradient */
+.header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: var(--space-16);
+    flex-wrap: wrap;
+    margin-bottom: var(--space-20);
+    font-family: var(--primitive-font-sans);
+    background: transparent;
+    border: none;
+    box-shadow: none;
+    padding: 0;
+}
+
+.textBlock {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    min-width: 0;
+    flex: 1 1 280px;
+}
+
+.title {
+    margin: 0;
+    font-size: var(--primitive-text-2xl);
+    font-weight: 700;
+    line-height: 1.25;
+    letter-spacing: -0.02em;
+    color: var(--color-text-primary);
+    text-align: left;
+}
+
+.subtitle {
+    margin: 0;
+    font-size: var(--primitive-text-sm);
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+    max-width: 72ch;
+}
+
+.actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--space-8);
+    flex-wrap: wrap;
+    flex-shrink: 0;
+}
+
+@media (max-width: 640px) {
+    .header {
+        flex-direction: column;
+        align-items: stretch;
+        gap: var(--space-12);
+    }
+
+    .textBlock {
+        flex: 1 1 auto;
+    }
+
+    .actions {
+        justify-content: flex-start;
+    }
+}

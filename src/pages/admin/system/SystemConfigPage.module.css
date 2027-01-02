@@ -1,58 +1,101 @@
 .pageWrapperWithoutHeader {
     width: 100%;
-    min-height: calc(100vh - 80px);
-    padding: 24px 0;
+    padding: 0;
 }
 
 .mainContent {
     display: flex;
     flex-direction: column;
-    align-items: center;
-    gap: 24px;
+    align-items: stretch;
+    gap: var(--space-20);
     width: 100%;
-    max-width: 800px;
+    max-width: 1360px;
     margin: 0 auto;
-}
-
-.pageTitle {
-    font-size: clamp(1.75rem, 3vw, 2.25rem);
-    font-weight: 700;
-    color: var(--color-text-primary);
-    letter-spacing: -0.02em;
-    width: 100%;
-    margin-bottom: 8px;
-    text-align: left;
+    font-family: var(--primitive-font-sans);
 }
 
 .configCard {
     width: 100%;
-    padding: 32px;
-    background: var(--color-surface-page);
-    border-radius: var(--radius-xl);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-    border: 1px solid var(--color-border-default);
-    display: flex;
-    flex-direction: column;
-    gap: 24px;
+    border-radius: 20px;
     animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .cardHeader {
-    border-bottom: 1px solid var(--color-border-default);
-    padding-bottom: 16px;
-    margin-bottom: 8px;
-}
-
-.cardTitle {
-    font-size: 18px;
-    font-weight: 600;
-    color: var(--color-text-primary);
+    border-bottom: 1px solid var(--color-border-soft);
+    padding-bottom: 14px;
     margin-bottom: 4px;
 }
 
+.cardTitle {
+    font-size: 16px;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+    margin: 0 0 4px;
+}
+
 .cardDescription {
-    font-size: 14px;
+    font-size: var(--primitive-text-sm);
     color: var(--color-text-secondary);
+    margin: 0;
+}
+
+.rulesGrid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-16);
+}
+
+.tierGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-16);
+}
+
+.tierCard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
+.tierTitle {
+    margin: 0;
+    font-size: 14px;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+}
+
+.tierSubtitle {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.tierField {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tierFieldLabel {
+    font-size: 12px;
+    font-weight: var(--primitive-font-medium);
+    color: var(--color-text-secondary);
+}
+
+.multiplierRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
 }
 
 .formGroup {
@@ -60,26 +103,27 @@
     flex-direction: column;
     gap: 8px;
     padding: 16px;
-    border-radius: var(--radius-lg);
-    background-color: var(--color-surface-card);
-    border: 1px solid var(--color-border-default);
-    transition: all 0.2s ease;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+    transition: border-color 0.2s ease;
 }
 
 .formGroup:hover {
-    border-color: var(--color-brand-primary-300);
-    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.02);
+    border-color: var(--color-border-medium);
 }
 
 .labelWrapper {
     display: flex;
     justify-content: space-between;
-    align-items: flex-start;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
 }
 
 .fieldLabel {
-    font-weight: 600;
-    font-size: 15px;
+    font-weight: var(--primitive-font-semibold);
+    font-size: var(--primitive-text-sm);
     color: var(--color-text-primary);
 }
 
@@ -87,38 +131,55 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    max-width: 240px;
-    margin-top: 4px;
+    max-width: 180px;
+}
+
+.textInput,
+.selectInput,
+.textareaInput {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 10px 14px;
+    font-size: var(--primitive-text-sm);
+    font-family: var(--primitive-font-sans);
+    border: 1px solid var(--color-border-medium);
+    border-radius: var(--radius-sm);
+    background: var(--glass-subcard-bg);
+    color: var(--color-text-primary);
+    outline: none;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
 }
 
 .textInput {
     flex: 1;
-    padding: 10px 14px;
-    font-size: 14px;
-    border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-md);
-    background-color: var(--color-surface-page);
-    color: var(--color-text-primary);
-    outline: none;
-    transition: all 0.2s ease;
 }
 
-.textInput:focus {
-    border-color: var(--color-brand-primary-500);
-    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.15);
+.textareaInput {
+    line-height: 1.5;
+    resize: vertical;
+}
+
+.textInput:focus,
+.selectInput:focus,
+.textareaInput:focus {
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px rgba(75, 163, 195, 0.22);
 }
 
 .inputUnit {
-    font-size: 14px;
-    font-weight: 500;
+    font-size: var(--primitive-text-sm);
+    font-weight: var(--primitive-font-medium);
     color: var(--color-text-secondary);
-    min-width: 48px;
+    min-width: 40px;
 }
 
 .fieldDescription {
     font-size: 13px;
     color: var(--color-text-secondary);
-    line-height: 1.4;
+    line-height: 1.45;
+    margin: 0;
 }
 
 .toggleRow {
@@ -137,48 +198,25 @@
 }
 
 .charCounter {
-    font-size: 12px;
-    font-weight: 500;
+    font-size: var(--primitive-text-xs);
+    font-weight: var(--primitive-font-medium);
     font-variant-numeric: tabular-nums;
     color: var(--color-text-secondary);
-}
-
-.textareaInput {
-    width: 100%;
-    box-sizing: border-box;
-    padding: 10px 14px;
-    font-size: 14px;
-    font-family: inherit;
-    line-height: 1.5;
-    border: 1px solid var(--color-border-default);
-    border-radius: var(--radius-md);
-    background-color: var(--color-surface-page);
-    color: var(--color-text-primary);
-    resize: vertical;
-    outline: none;
-    transition: all 0.2s ease;
-    margin-top: 4px;
-}
-
-.textareaInput:focus {
-    border-color: var(--color-brand-primary);
-    box-shadow: 0 0 0 3px
-        color-mix(in oklab, var(--color-focus-ring) 18%, transparent);
 }
 
 .actions {
     display: flex;
     justify-content: flex-end;
-    gap: 16px;
-    margin-top: 16px;
-    border-top: 1px solid var(--color-border-default);
-    padding-top: 24px;
+    gap: var(--space-12);
+    margin-top: 8px;
+    border-top: 1px solid var(--color-border-soft);
+    padding-top: 16px;
 }
 
 .loadingSpinner {
     display: inline-block;
-    width: 20px;
-    height: 20px;
+    width: 18px;
+    height: 18px;
     border: 2px solid rgba(255, 255, 255, 0.3);
     border-radius: 50%;
     border-top-color: #fff;
@@ -194,10 +232,27 @@
 @keyframes slideUp {
     from {
         opacity: 0;
-        transform: translateY(20px);
+        transform: translateY(16px);
     }
     to {
         opacity: 1;
         transform: translateY(0);
+    }
+}
+
+:global([data-theme='monochrome']) .formGroup {
+    background: var(--color-surface-card);
+    border-color: var(--color-border-strong);
+}
+
+@media (max-width: 1024px) {
+    .tierGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 768px) {
+    .rulesGrid {
+        grid-template-columns: 1fr;
     }
 }

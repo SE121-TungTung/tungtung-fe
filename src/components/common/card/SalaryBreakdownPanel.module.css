@@ -1,0 +1,273 @@
+.wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+}
+
+.card {
+    width: 100%;
+    border-radius: 20px;
+}
+
+.inner {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    width: 100%;
+}
+
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-bottom: 12px;
+    border-bottom: 1px solid var(--color-border-soft);
+}
+
+.headerText {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+.title {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.subtitle {
+    margin: 0;
+    font-size: 13px;
+    color: var(--color-text-secondary);
+}
+
+.headerActions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rows {
+    display: flex;
+    flex-direction: column;
+}
+
+.row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    padding: 12px 0;
+    border-bottom: 1px dashed var(--color-border-soft);
+}
+
+.rowLabel {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.rowTitle {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+}
+
+.rowHint {
+    font-size: 12.5px;
+    color: var(--color-text-secondary);
+}
+
+.rowValue {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.rowBonus {
+    color: var(--color-brand-primary);
+    font-weight: 600;
+}
+
+.rowPositive {
+    color: var(--color-status-success);
+    font-weight: 600;
+}
+
+.rowNegative {
+    color: var(--color-status-danger);
+    font-weight: 600;
+}
+
+.adjustmentsBox {
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 12px;
+    background: var(--glass-subcard-bg, var(--color-surface-raised));
+    border: 1px solid var(--glass-panel-border, var(--color-border-soft));
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.adjustmentsTitle {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-secondary);
+}
+
+.adjustmentRow {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    font-size: 13.5px;
+}
+
+.adjustmentReason {
+    color: var(--color-text-primary);
+}
+
+.adjustmentAmountPos {
+    font-weight: 600;
+    color: var(--color-status-success);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.adjustmentAmountNeg {
+    font-weight: 600;
+    color: var(--color-status-danger);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.totalStrip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    margin-top: 4px;
+    padding: 16px 18px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg, var(--color-surface-raised));
+    border: 1px solid var(--glass-panel-border, var(--color-border-medium));
+}
+
+.totalLabel {
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.totalValue {
+    font-size: 22px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--color-brand-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.actionRow {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border-soft);
+}
+
+.errorBanner {
+    padding: 10px 14px;
+    border-radius: 10px;
+    background: var(--color-status-danger-bg);
+    border: 1px solid rgba(214, 40, 57, 0.28);
+    color: var(--color-status-danger);
+    font-size: 13px;
+}
+
+.confirmedRow {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.modalBody {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    text-align: left;
+}
+
+.modalTitle {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.modalLabel {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+}
+
+.modalTextarea {
+    width: 100%;
+    padding: 10px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-medium);
+    background: var(--glass-subcard-bg, var(--color-surface-card));
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 13.5px;
+    line-height: 1.5;
+    resize: vertical;
+    box-sizing: border-box;
+    outline: none;
+}
+
+.modalTextarea:focus-visible {
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.modalFooter {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+}
+
+:global([data-theme='dark']) .rowBonus,
+:global([data-theme='dark']) .totalValue {
+    color: var(--primitive-cyan-700, #6fb5cf);
+}
+
+:global([data-theme='monochrome']) .adjustmentsBox,
+:global([data-theme='monochrome']) .totalStrip {
+    background: var(--color-surface-card);
+    border-color: var(--color-border-strong);
+}
+
+@media (max-width: 640px) {
+    .totalStrip {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+}

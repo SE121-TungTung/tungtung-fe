@@ -173,11 +173,25 @@ export const listClasses = async (
     }
 
     if (sortBy) {
+        const fieldMap: Record<string, string> = {
+            created_at: 'createdAt',
+            start_date: 'startDate',
+            end_date: 'endDate',
+            max_students: 'maxStudents',
+            current_students: 'currentStudents',
+            name: 'name',
+        }
+        const field = fieldMap[sortBy] ?? sortBy
+        const dir = sortDir === 'asc' ? 1 : -1
         items.sort((a: any, b: any) => {
-            const valA = a[sortBy] || ''
-            const valB = b[sortBy] || ''
-            if (sortDir === 'asc') return valA > valB ? 1 : -1
-            return valA < valB ? 1 : -1
+            const valA = a[field]
+            const valB = b[field]
+            if (typeof valA === 'number' && typeof valB === 'number') {
+                return (valA - valB) * dir
+            }
+            return (
+                String(valA ?? '').localeCompare(String(valB ?? ''), 'vi') * dir
+            )
         })
     }
 

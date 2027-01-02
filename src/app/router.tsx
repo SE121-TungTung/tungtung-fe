@@ -248,9 +248,6 @@ const AdminKpiRecordDetailPage = lazyWithRetry(
 const AdminKpiTemplatePage = lazyWithRetry(
     () => import('@/pages/admin/kpi/AdminKpiTemplatePage')
 )
-const AdminSupportCalcPage = lazyWithRetry(
-    () => import('@/pages/admin/kpi/AdminSupportCalcPage')
-)
 const AdminKpiDisputesPage = lazyWithRetry(
     () => import('@/pages/admin/kpi/AdminKpiDisputesPage')
 )
@@ -1158,20 +1155,6 @@ export const router = createBrowserRouter([
                                 allowedRoles={['system_admin', 'center_admin']}
                             >
                                 <AdminFinanceReportPage />
-                            </ProtectedRoute>
-                        ),
-                    },
-                    {
-                        path: '/admin/kpi/support-calc',
-                        element: (
-                            <ProtectedRoute
-                                allowedRoles={[
-                                    'system_admin',
-                                    'center_admin',
-                                    'office_admin',
-                                ]}
-                            >
-                                <AdminSupportCalcPage />
                             </ProtectedRoute>
                         ),
                     },

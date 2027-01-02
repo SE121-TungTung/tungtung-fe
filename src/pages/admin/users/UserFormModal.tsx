@@ -6,6 +6,7 @@ import {
     type User,
     type Role,
     ALL_ROLES,
+    type CreateUserPayload,
     type UpdateUserPayload,
 } from '@/types/user.types'
 import { Modal } from '@/components/core/Modal'
@@ -18,6 +19,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { listClasses } from '@/lib/classes'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { useDialog } from '@/hooks/useDialog'
+import { usePermissions } from '@/hooks/usePermissions'
 
 interface UserFormModalProps {
     isOpen: boolean
@@ -37,7 +39,7 @@ const roleDisplayNames: Record<Role, string> = {
     guest_student: 'Học viên vãng lai',
 }
 
-const roleOptions = ALL_ROLES.map((role) => ({
+const allRoleOptions = ALL_ROLES.map((role) => ({
     label: roleDisplayNames[role],
     value: role,
 }))
@@ -48,10 +50,30 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
     onSuccess,
     editingUser,
 }) => {
-    // const { can } = usePermissions()
+    const { role: currentUserRole } = usePermissions()
     const qc = useQueryClient()
     const isEditMode = !!editingUser
     const { alert: showAlert } = useDialog()
+
+    const roleOptions = useMemo(() => {
+        if (isEditMode) return allRoleOptions
+        if (currentUserRole === 'system_admin') return allRoleOptions
+        if (currentUserRole === 'center_admin') {
+            return allRoleOptions.filter(
+                (opt) =>
+                    opt.value !== 'system_admin' && opt.value !== 'center_admin'
+            )
+        }
+        if (currentUserRole === 'office_admin') {
+            return allRoleOptions.filter(
+                (opt) =>
+                    opt.value !== 'system_admin' &&
+                    opt.value !== 'center_admin' &&
+                    opt.value !== 'office_admin'
+            )
+        }
+        return allRoleOptions
+    }, [isEditMode, currentUserRole])
 
     // 1. Fetch Classes (Create only)
     const { data: classesData, isLoading: isLoadingClasses } = useQuery({
@@ -177,17 +199,23 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
 
     // 4. Mutations
     const createUserMutation = useMutation({
-        mutationFn: async (data: { payload: any; opts: any }) => {
+        mutationFn: async (data: {
+            payload: CreateUserPayload
+            opts: { defaultClassId?: string | null }
+        }) => {
             return createUser(data.payload, data.opts)
         },
         onSuccess: () => {
             qc.invalidateQueries({ queryKey: ['users'] })
             onSuccess()
             reset()
-            showAlert('Tạo người dùng thành công!')
+            void showAlert('Tạo người dùng thành công!', 'Thành công')
         },
-        onError: (err: any) => {
-            showAlert(err?.message || 'Lỗi tạo người dùng')
+        onError: (err: unknown) => {
+            void showAlert(
+                err instanceof Error ? err.message : 'Lỗi tạo người dùng',
+                'Lỗi'
+            )
         },
     })
 
@@ -203,10 +231,13 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
             qc.invalidateQueries({ queryKey: ['users'] })
             onClose()
             reset()
-            showAlert('Cập nhật thành công!')
+            void showAlert('Cập nhật thành công!', 'Thành công')
         },
-        onError: (err: any) => {
-            alert(err?.message || 'Lỗi cập nhật người dùng')
+        onError: (err: unknown) => {
+            void showAlert(
+                err instanceof Error ? err.message : 'Lỗi cập nhật người dùng',
+                'Lỗi'
+            )
         },
     })
 
@@ -434,6 +465,18 @@ export const UserFormModal: React.FC<UserFormModalProps> = ({
                                 ]}
                             />
                         </div>
+                        <p
+                            style={{
+                                margin: '-4px 0 4px',
+                                fontSize: 12,
+                                color: 'var(--color-text-secondary)',
+                                lineHeight: 1.4,
+                            }}
+                        >
+                            Loại giáo viên và hợp đồng được đồng bộ hai chiều
+                            với Cấu hình lương &amp; kế thừa khung lương mặc
+                            định tại Cấu hình hệ thống.
+                        </p>
                         <div className={styles.grid2Cols}>
                             <InputField
                                 type="number"

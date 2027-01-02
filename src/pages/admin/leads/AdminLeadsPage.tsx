@@ -11,10 +11,24 @@ import {
 } from '@/lib/enrollments'
 import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
 import { Modal } from '@/components/core/Modal'
+import Card from '@/components/common/card/Card'
 import { SelectField } from '@/components/common/input/SelectField'
 import InputField from '@/components/common/input/InputField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import {
+    TableActionButton,
+    TableActions,
+} from '@/components/common/button/TableActionButton'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import Pagination from '@/components/common/menu/Pagination'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
+import { EmptyState } from '@/components/common/state/EmptyState'
+import { useUIStore } from '@/stores/ui.store'
 import s from './AdminLeadsPage.module.css'
 import { useDialog } from '@/hooks/useDialog'
 import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
@@ -34,92 +48,6 @@ const AlertCircleIcon = () => (
         <circle cx="12" cy="12" r="10" />
         <line x1="12" y1="8" x2="12" y2="12" />
         <line x1="12" y1="16" x2="12.01" y2="16" />
-    </svg>
-)
-
-const ChatBubbleIcon = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-    </svg>
-)
-
-const UserPlusIcon = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
-        <circle cx="8.5" cy="7" r="4" />
-        <line x1="20" y1="8" x2="20" y2="14" />
-        <line x1="23" y1="11" x2="17" y2="11" />
-    </svg>
-)
-
-const ClipboardCheckIcon = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1.9"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2" />
-        <rect x="9" y="3" width="6" height="4" rx="1" />
-        <path d="m9 14 2 2 4-4" />
-    </svg>
-)
-
-const CheckIcon = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <polyline points="20 6 9 17 4 12" />
-    </svg>
-)
-
-const XIcon = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <line x1="18" y1="6" x2="6" y2="18" />
-        <line x1="6" y1="6" x2="18" y2="18" />
     </svg>
 )
 
@@ -143,6 +71,8 @@ const formatStartDate = (dateStr?: string | null): string => {
 
 export function AdminLeadsPage() {
     const navigate = useNavigate()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [activeTab, setActiveTab] = useState<'leads' | 'approvals'>('leads')
     const [leadsData, setLeadsData] = useState<PaginationResponse<Lead> | null>(
         null
@@ -362,34 +292,31 @@ export function AdminLeadsPage() {
 
     return (
         <div className={s.container}>
-            <div className={s.header}>
-                <h1>Quản lý Leads &amp; Duyệt Ghi Danh</h1>
-                <div className={s.tabBar} role="tablist">
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === 'leads'}
-                        className={`${s.tabBtn} ${activeTab === 'leads' ? s.tabBtnActive : ''}`}
-                        onClick={() => setActiveTab('leads')}
-                    >
-                        Khách hàng tiềm năng
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === 'approvals'}
-                        className={`${s.tabBtn} ${activeTab === 'approvals' ? s.tabBtnActive : ''}`}
-                        onClick={() => setActiveTab('approvals')}
-                    >
-                        Chờ duyệt ghi danh
-                        {pendingEnrollments.length > 0 && (
-                            <span className={s.tabCount}>
-                                {pendingEnrollments.length}
-                            </span>
-                        )}
-                    </button>
-                </div>
-            </div>
+            <AdminPageHeader
+                title="Quản lý Leads & Duyệt Ghi Danh"
+                subtitle="Tiếp nhận khách hàng tiềm năng, chuyển đổi ghi danh nhanh và phê duyệt yêu cầu đăng ký lớp."
+                actions={
+                    <SegmentedControl
+                        variant="glass"
+                        size="sm"
+                        mode={cardMode}
+                        value={activeTab}
+                        onChange={(val) =>
+                            setActiveTab(val as 'leads' | 'approvals')
+                        }
+                        items={[
+                            { label: 'Khách hàng tiềm năng', value: 'leads' },
+                            {
+                                label:
+                                    pendingEnrollments.length > 0
+                                        ? `Chờ duyệt ghi danh (${pendingEnrollments.length})`
+                                        : 'Chờ duyệt ghi danh',
+                                value: 'approvals',
+                            },
+                        ]}
+                    />
+                }
+            />
 
             {errorMsg ? (
                 <div className={s.errorBox}>
@@ -400,36 +327,32 @@ export function AdminLeadsPage() {
                     <p>{errorMsg}</p>
                 </div>
             ) : activeTab === 'approvals' ? (
-                <div className={s.tableContainer}>
-                    {loadingApprovals ? (
-                        <AdminLoadingSkeleton variant="table" rows={4} bare />
-                    ) : (
-                        <table className={s.table}>
-                            <thead>
-                                <tr>
-                                    <th>Học viên</th>
-                                    <th>Lớp đăng ký</th>
-                                    <th>Ngày gửi</th>
-                                    <th>Ghi chú</th>
-                                    <th>Hành động</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {pendingEnrollments.length === 0 ? (
+                <Card variant="glass" mode={cardMode} className={s.tableCard}>
+                    <div className={s.tableScroll}>
+                        {loadingApprovals ? (
+                            <AdminLoadingSkeleton
+                                variant="table"
+                                rows={4}
+                                bare
+                            />
+                        ) : pendingEnrollments.length === 0 ? (
+                            <EmptyState
+                                title="Không có yêu cầu chờ duyệt"
+                                description="Hiện không có yêu cầu ghi danh nào đang chờ xử lý."
+                            />
+                        ) : (
+                            <table className={s.table}>
+                                <thead>
                                     <tr>
-                                        <td
-                                            colSpan={5}
-                                            style={{
-                                                textAlign: 'center',
-                                                padding: '2rem',
-                                            }}
-                                        >
-                                            Hiện không có yêu cầu ghi danh nào
-                                            chờ duyệt.
-                                        </td>
+                                        <th>Học viên</th>
+                                        <th>Lớp đăng ký</th>
+                                        <th>Ngày gửi</th>
+                                        <th>Ghi chú</th>
+                                        <th>Hành động</th>
                                     </tr>
-                                ) : (
-                                    pendingEnrollments.map((item) => {
+                                </thead>
+                                <tbody>
+                                    {pendingEnrollments.map((item) => {
                                         const busy =
                                             processingEnrollmentId === item.id
                                         return (
@@ -466,12 +389,10 @@ export function AdminLeadsPage() {
                                                     {item.notes || '—'}
                                                 </td>
                                                 <td>
-                                                    <div
-                                                        className={s.actionCell}
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            className={`${s.iconBtn} ${s.iconBtnApprove}`}
+                                                    <TableActions>
+                                                        <TableActionButton
+                                                            icon="approve"
+                                                            tone="success"
                                                             aria-label={`Duyệt ghi danh cho ${item.student_name || 'học viên'}`}
                                                             title="Duyệt & Tạo hóa đơn"
                                                             disabled={busy}
@@ -480,12 +401,10 @@ export function AdminLeadsPage() {
                                                                     item
                                                                 )
                                                             }
-                                                        >
-                                                            <CheckIcon />
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            className={`${s.iconBtn} ${s.iconBtnReject}`}
+                                                        />
+                                                        <TableActionButton
+                                                            icon="reject"
+                                                            tone="danger-solid"
                                                             aria-label={`Từ chối ghi danh cho ${item.student_name || 'học viên'}`}
                                                             title="Từ chối"
                                                             disabled={busy}
@@ -494,265 +413,273 @@ export function AdminLeadsPage() {
                                                                     item
                                                                 )
                                                             }
-                                                        >
-                                                            <XIcon />
-                                                        </button>
-                                                    </div>
+                                                        />
+                                                    </TableActions>
                                                 </td>
                                             </tr>
                                         )
-                                    })
-                                )}
-                            </tbody>
-                        </table>
-                    )}
-                </div>
-            ) : (
-                <>
-                    <div className={s.filters}>
-                        <input
-                            type="text"
-                            aria-label="Tìm kiếm lead theo tên, email hoặc số điện thoại"
-                            placeholder="Tìm theo tên, email, sđt..."
-                            value={searchTerm}
-                            onChange={(e) => {
-                                setSearchTerm(e.target.value)
-                                setPage(1)
-                            }}
-                            className={s.searchInput}
-                        />
-                        <select
-                            aria-label="Lọc lead theo trạng thái"
-                            value={statusFilter}
-                            onChange={(e) => {
-                                setStatusFilter(e.target.value)
-                                setPage(1)
-                            }}
-                            className={s.statusFilter}
-                        >
-                            <option value="">Tất cả trạng thái</option>
-                            <option value="new">Mới (New)</option>
-                            <option value="contacted">
-                                Đã liên hệ (Contacted)
-                            </option>
-                            <option value="converted">
-                                Đã chuyển đổi (Converted)
-                            </option>
-                            <option value="lost">Bỏ lỡ (Lost)</option>
-                        </select>
-                    </div>
-
-                    <div className={s.tableContainer}>
-                        {loading && !leadsData ? (
-                            <AdminLoadingSkeleton
-                                variant="table"
-                                rows={6}
-                                bare
-                            />
-                        ) : (
-                            <table className={s.table}>
-                                <thead>
-                                    <tr>
-                                        <th>Khách hàng</th>
-                                        <th>Liên hệ</th>
-                                        <th>Ngày đăng ký</th>
-                                        <th>Ghi chú</th>
-                                        <th>Trạng thái</th>
-                                        <th>Hành động</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {leadsData?.data.length === 0 ? (
-                                        <tr>
-                                            <td
-                                                colSpan={6}
-                                                style={{
-                                                    textAlign: 'center',
-                                                    padding: '2rem',
-                                                }}
-                                            >
-                                                Không tìm thấy dữ liệu
-                                            </td>
-                                        </tr>
-                                    ) : (
-                                        leadsData?.data.map((lead) => (
-                                            <tr key={lead.id}>
-                                                <td>
-                                                    <strong>
-                                                        {lead.full_name}
-                                                    </strong>
-                                                    {lead.target_band && (
-                                                        <div
-                                                            style={{
-                                                                fontSize:
-                                                                    '0.8rem',
-                                                                color: 'var(--color-text-secondary)',
-                                                            }}
-                                                        >
-                                                            Mục tiêu:{' '}
-                                                            {lead.target_band}
-                                                        </div>
-                                                    )}
-                                                </td>
-                                                <td>
-                                                    <div>{lead.email}</div>
-                                                    <div
-                                                        className={s.phoneCell}
-                                                    >
-                                                        {lead.phone || 'N/A'}
-                                                    </div>
-                                                </td>
-                                                <td className={s.dateCell}>
-                                                    {formatDate(
-                                                        lead.created_at
-                                                    )}
-                                                </td>
-                                                <td
-                                                    className={s.noteCol}
-                                                    title={lead.notes || ''}
-                                                >
-                                                    {lead.notes ||
-                                                        lead.source ||
-                                                        '—'}
-                                                </td>
-                                                <td>
-                                                    <span
-                                                        className={`${s.statusBadge} ${s[`status_${lead.status}`]}`}
-                                                    >
-                                                        {LEAD_STATUS_LABELS[
-                                                            lead.status
-                                                        ] || lead.status}
-                                                    </span>
-                                                </td>
-                                                <td>
-                                                    <div
-                                                        className={s.actionCell}
-                                                    >
-                                                        <select
-                                                            aria-label={`Cập nhật trạng thái cho ${lead.full_name}`}
-                                                            value={lead.status}
-                                                            onChange={(e) =>
-                                                                handleStatusChange(
-                                                                    lead.id,
-                                                                    e.target
-                                                                        .value
-                                                                )
-                                                            }
-                                                            className={
-                                                                s.actionSelect
-                                                            }
-                                                        >
-                                                            <option value="new">
-                                                                Mới
-                                                            </option>
-                                                            <option value="contacted">
-                                                                Đã liên hệ
-                                                            </option>
-                                                            <option value="converted">
-                                                                Đã chuyển đổi
-                                                            </option>
-                                                            <option value="lost">
-                                                                Bỏ lỡ
-                                                            </option>
-                                                        </select>
-                                                        {lead.user_id && (
-                                                            <>
-                                                                <button
-                                                                    type="button"
-                                                                    className={
-                                                                        s.iconBtn
-                                                                    }
-                                                                    aria-label={`Ghi danh nhanh cho ${lead.full_name}`}
-                                                                    title="Ghi danh nhanh & tạo hóa đơn"
-                                                                    onClick={() =>
-                                                                        void openQuickEnroll(
-                                                                            lead
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <UserPlusIcon />
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    className={
-                                                                        s.iconBtn
-                                                                    }
-                                                                    aria-label={`Gán Placement Test cho ${lead.full_name}`}
-                                                                    title="Gán bài Kiểm tra xếp lớp"
-                                                                    disabled={
-                                                                        assigningLeadId ===
-                                                                        lead.id
-                                                                    }
-                                                                    onClick={() =>
-                                                                        void handleAssignPlacement(
-                                                                            lead
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <ClipboardCheckIcon />
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    className={
-                                                                        s.iconBtn
-                                                                    }
-                                                                    aria-label={`Nhắn tin với ${lead.full_name}`}
-                                                                    title="Nhắn tin"
-                                                                    onClick={() =>
-                                                                        navigate(
-                                                                            `/messages?centerLearnerId=${lead.user_id}`
-                                                                        )
-                                                                    }
-                                                                >
-                                                                    <ChatBubbleIcon />
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        ))
-                                    )}
+                                    })}
                                 </tbody>
                             </table>
                         )}
                     </div>
-
-                    {leadsData && leadsData.meta.total_pages > 1 && (
-                        <div className={s.pagination}>
-                            <span>
-                                Hiển thị{' '}
-                                {(leadsData.meta.page - 1) *
-                                    leadsData.meta.limit +
-                                    1}{' '}
-                                -{' '}
-                                {Math.min(
-                                    leadsData.meta.page * leadsData.meta.limit,
-                                    leadsData.meta.total
-                                )}{' '}
-                                trong số {leadsData.meta.total}
-                            </span>
-                            <div className={s.pageControls}>
-                                <button
-                                    disabled={leadsData.meta.page <= 1}
-                                    onClick={() => setPage((p) => p - 1)}
-                                    className={s.pageBtn}
-                                >
-                                    Trước
-                                </button>
-                                <button
-                                    disabled={
-                                        leadsData.meta.page >=
-                                        leadsData.meta.total_pages
-                                    }
-                                    onClick={() => setPage((p) => p + 1)}
-                                    className={s.pageBtn}
-                                >
-                                    Sau
-                                </button>
-                            </div>
+                </Card>
+            ) : (
+                <>
+                    <Card
+                        variant="glass"
+                        mode={cardMode}
+                        className={s.filterCard}
+                    >
+                        <div className={s.filterGrid}>
+                            <InputField
+                                id="leads-search"
+                                label="Tìm kiếm"
+                                placeholder="Tìm theo tên, email hoặc số điện thoại..."
+                                value={searchTerm}
+                                onChange={(e) => {
+                                    setSearchTerm(e.target.value)
+                                    setPage(1)
+                                }}
+                                mode={cardMode}
+                                fullWidth
+                            />
+                            <SelectField
+                                id="leads-status-filter"
+                                label="Trạng thái"
+                                placeholder=""
+                                mode={cardMode}
+                                value={statusFilter}
+                                onChange={(e) => {
+                                    setStatusFilter(e.target.value)
+                                    setPage(1)
+                                }}
+                                options={[
+                                    { label: 'Tất cả trạng thái', value: '' },
+                                    { label: 'Mới (New)', value: 'new' },
+                                    {
+                                        label: 'Đã liên hệ (Contacted)',
+                                        value: 'contacted',
+                                    },
+                                    {
+                                        label: 'Đã chuyển đổi (Converted)',
+                                        value: 'converted',
+                                    },
+                                    { label: 'Bỏ lỡ (Lost)', value: 'lost' },
+                                ]}
+                            />
                         </div>
-                    )}
+                    </Card>
+
+                    <Card
+                        variant="glass"
+                        mode={cardMode}
+                        className={s.tableCard}
+                    >
+                        <div className={s.tableScroll}>
+                            {loading && !leadsData ? (
+                                <AdminLoadingSkeleton
+                                    variant="table"
+                                    rows={6}
+                                    bare
+                                />
+                            ) : !leadsData || leadsData.data.length === 0 ? (
+                                <EmptyState
+                                    title="Không tìm thấy khách hàng tiềm năng"
+                                    description="Thử thay đổi từ khóa tìm kiếm hoặc bộ lọc trạng thái."
+                                />
+                            ) : (
+                                <table className={s.table}>
+                                    <thead>
+                                        <tr>
+                                            <th>Khách hàng</th>
+                                            <th>Liên hệ</th>
+                                            <th>Ngày đăng ký</th>
+                                            <th>Ghi chú</th>
+                                            <th>Trạng thái</th>
+                                            <th>Hành động</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {leadsData.data.map((lead) => {
+                                            const badgeVariant: StatusBadgeVariant =
+                                                lead.status === 'new'
+                                                    ? 'info'
+                                                    : lead.status ===
+                                                        'contacted'
+                                                      ? 'warning'
+                                                      : lead.status ===
+                                                          'converted'
+                                                        ? 'success'
+                                                        : 'neutral'
+                                            return (
+                                                <tr key={lead.id}>
+                                                    <td>
+                                                        <strong>
+                                                            {lead.full_name}
+                                                        </strong>
+                                                        {lead.target_band && (
+                                                            <div
+                                                                style={{
+                                                                    fontSize:
+                                                                        '0.8rem',
+                                                                    color: 'var(--color-text-secondary)',
+                                                                }}
+                                                            >
+                                                                Mục tiêu:{' '}
+                                                                {
+                                                                    lead.target_band
+                                                                }
+                                                            </div>
+                                                        )}
+                                                    </td>
+                                                    <td>
+                                                        <div>{lead.email}</div>
+                                                        <div
+                                                            className={
+                                                                s.phoneCell
+                                                            }
+                                                        >
+                                                            {lead.phone ||
+                                                                'N/A'}
+                                                        </div>
+                                                    </td>
+                                                    <td className={s.dateCell}>
+                                                        {formatDate(
+                                                            lead.created_at
+                                                        )}
+                                                    </td>
+                                                    <td
+                                                        className={s.noteCol}
+                                                        title={lead.notes || ''}
+                                                    >
+                                                        {lead.notes ||
+                                                            lead.source ||
+                                                            '—'}
+                                                    </td>
+                                                    <td>
+                                                        <StatusBadge
+                                                            variant={
+                                                                badgeVariant
+                                                            }
+                                                            size="sm"
+                                                            label={
+                                                                LEAD_STATUS_LABELS[
+                                                                    lead.status
+                                                                ] || lead.status
+                                                            }
+                                                        />
+                                                    </td>
+                                                    <td>
+                                                        <div
+                                                            className={
+                                                                s.actionCell
+                                                            }
+                                                        >
+                                                            <select
+                                                                aria-label={`Cập nhật trạng thái cho ${lead.full_name}`}
+                                                                value={
+                                                                    lead.status
+                                                                }
+                                                                onChange={(e) =>
+                                                                    handleStatusChange(
+                                                                        lead.id,
+                                                                        e.target
+                                                                            .value
+                                                                    )
+                                                                }
+                                                                className={
+                                                                    s.actionSelect
+                                                                }
+                                                            >
+                                                                <option value="new">
+                                                                    Mới
+                                                                </option>
+                                                                <option value="contacted">
+                                                                    Đã liên hệ
+                                                                </option>
+                                                                <option value="converted">
+                                                                    Đã chuyển
+                                                                    đổi
+                                                                </option>
+                                                                <option value="lost">
+                                                                    Bỏ lỡ
+                                                                </option>
+                                                            </select>
+                                                            {lead.user_id && (
+                                                                <TableActions>
+                                                                    <TableActionButton
+                                                                        icon="assign"
+                                                                        aria-label={`Ghi danh nhanh cho ${lead.full_name}`}
+                                                                        title="Ghi danh nhanh & tạo hóa đơn"
+                                                                        onClick={() =>
+                                                                            void openQuickEnroll(
+                                                                                lead
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                    <TableActionButton
+                                                                        icon="grading"
+                                                                        aria-label={`Gán Placement Test cho ${lead.full_name}`}
+                                                                        title="Gán bài Kiểm tra xếp lớp"
+                                                                        disabled={
+                                                                            assigningLeadId ===
+                                                                            lead.id
+                                                                        }
+                                                                        onClick={() =>
+                                                                            void handleAssignPlacement(
+                                                                                lead
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                    <TableActionButton
+                                                                        icon="chat"
+                                                                        aria-label={`Nhắn tin với ${lead.full_name}`}
+                                                                        title="Nhắn tin"
+                                                                        onClick={() =>
+                                                                            navigate(
+                                                                                `/messages?centerLearnerId=${lead.user_id}`
+                                                                            )
+                                                                        }
+                                                                    />
+                                                                </TableActions>
+                                                            )}
+                                                        </div>
+                                                    </td>
+                                                </tr>
+                                            )
+                                        })}
+                                    </tbody>
+                                </table>
+                            )}
+                        </div>
+
+                        {leadsData && leadsData.meta.total > 0 && (
+                            <div className={s.tableFooter}>
+                                <span className={s.paginationInfo}>
+                                    Hiển thị{' '}
+                                    {(leadsData.meta.page - 1) *
+                                        leadsData.meta.limit +
+                                        1}{' '}
+                                    –{' '}
+                                    {Math.min(
+                                        leadsData.meta.page *
+                                            leadsData.meta.limit,
+                                        leadsData.meta.total
+                                    )}{' '}
+                                    / {leadsData.meta.total} khách hàng tiềm
+                                    năng
+                                </span>
+                                {leadsData.meta.total_pages > 1 && (
+                                    <Pagination
+                                        currentPage={page - 1}
+                                        totalPages={leadsData.meta.total_pages}
+                                        onPageChange={(idx) => setPage(idx + 1)}
+                                    />
+                                )}
+                            </div>
+                        )}
+                    </Card>
                 </>
             )}
 

@@ -7,6 +7,8 @@ import {
 import { useSession } from '@/stores/session.store'
 import { useUIStore } from '@/stores/ui.store'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import { WalletBalanceCard } from './components/WalletBalanceCard'
 import { TopUpSection } from './components/TopUpSection'
 import { WithdrawSection } from './components/WithdrawSection'
@@ -59,46 +61,42 @@ export default function WalletPage() {
 
             <div className={s.container}>
                 {/* Title block */}
-                <div className={s.header}>
-                    <div>
-                        <h1 className={s.title}>Ví điện tử nội bộ</h1>
-                        <p className={s.subtitle}>
-                            Quản lý số dư, nạp tiền thanh toán học phí và theo
-                            dõi lịch sử giao dịch.
-                        </p>
-                    </div>
-
-                    <div className={s.headerActions}>
-                        {isLearner && (
-                            <ButtonGhost
-                                mode={uiMode}
-                                onClick={() =>
-                                    navigate('/student/finance/invoices')
-                                }
-                            >
-                                Hóa đơn học phí
-                            </ButtonGhost>
-                        )}
-                        {isAdmin && (
-                            <div className={s.tabControls}>
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('me')}
-                                    className={`${s.tabBtn} ${activeTab === 'me' ? s.tabBtnActive : ''}`}
+                <AdminPageHeader
+                    title="Ví điện tử nội bộ"
+                    subtitle="Quản lý số dư, nạp tiền thanh toán học phí và theo dõi lịch sử giao dịch."
+                    actions={
+                        <>
+                            {isLearner && (
+                                <ButtonGhost
+                                    mode={uiMode}
+                                    onClick={() =>
+                                        navigate('/student/finance/invoices')
+                                    }
                                 >
-                                    Ví của tôi
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setActiveTab('admin')}
-                                    className={`${s.tabBtn} ${activeTab === 'admin' ? s.tabBtnActive : ''}`}
-                                >
-                                    Duyệt giao dịch
-                                </button>
-                            </div>
-                        )}
-                    </div>
-                </div>
+                                    Hóa đơn học phí
+                                </ButtonGhost>
+                            )}
+                            {isAdmin && (
+                                <SegmentedControl
+                                    variant="glass"
+                                    size="sm"
+                                    mode={uiMode}
+                                    items={[
+                                        { label: 'Ví của tôi', value: 'me' },
+                                        {
+                                            label: 'Duyệt giao dịch',
+                                            value: 'admin',
+                                        },
+                                    ]}
+                                    value={activeTab}
+                                    onChange={(val) =>
+                                        setActiveTab(val as 'me' | 'admin')
+                                    }
+                                />
+                            )}
+                        </>
+                    }
+                />
 
                 {activeTab === 'me' && (
                     <div className={s.mainGrid}>
@@ -112,37 +110,27 @@ export default function WalletPage() {
 
                             {isLearner && !isAdmin ? (
                                 <div className={s.actionCardWrapper}>
-                                    <div
-                                        className={s.actionTabsHeader}
-                                        role="tablist"
-                                    >
-                                        <button
-                                            type="button"
-                                            role="tab"
-                                            aria-selected={
-                                                actionTab === 'topup'
-                                            }
-                                            className={`${s.actionTabBtn} ${actionTab === 'topup' ? s.actionTabBtnActive : ''}`}
-                                            onClick={() =>
-                                                setActionTab('topup')
-                                            }
-                                        >
-                                            Nạp tiền
-                                        </button>
-                                        <button
-                                            type="button"
-                                            role="tab"
-                                            aria-selected={
-                                                actionTab === 'withdraw'
-                                            }
-                                            className={`${s.actionTabBtn} ${actionTab === 'withdraw' ? s.actionTabBtnActive : ''}`}
-                                            onClick={() =>
-                                                setActionTab('withdraw')
-                                            }
-                                        >
-                                            Rút tiền
-                                        </button>
-                                    </div>
+                                    <SegmentedControl
+                                        variant="glass"
+                                        mode={uiMode}
+                                        fullWidth
+                                        items={[
+                                            {
+                                                label: 'Nạp tiền',
+                                                value: 'topup',
+                                            },
+                                            {
+                                                label: 'Rút tiền',
+                                                value: 'withdraw',
+                                            },
+                                        ]}
+                                        value={actionTab}
+                                        onChange={(val) =>
+                                            setActionTab(
+                                                val as 'topup' | 'withdraw'
+                                            )
+                                        }
+                                    />
                                     {actionTab === 'topup' ? (
                                         <TopUpSection />
                                     ) : (

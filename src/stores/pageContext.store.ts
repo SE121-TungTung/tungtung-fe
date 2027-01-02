@@ -142,6 +142,27 @@ function matchRouteFallback(
             entity_type: 'dashboard',
         }
     }
+    if (p.startsWith('/admin/flashcards/')) {
+        return {
+            page_name: 'Chi tiết bộ thẻ Flashcards',
+            entity_type: 'flashcard_deck',
+        }
+    }
+    if (p === '/admin/flashcards') {
+        return { page_name: 'Quản lý Flashcards', entity_type: 'flashcards' }
+    }
+    if (p.startsWith('/admin/tests')) {
+        return {
+            page_name: 'Quản lý đề thi',
+            entity_type: 'admin_tests',
+        }
+    }
+    if (p.startsWith('/admin/grading')) {
+        return {
+            page_name: 'Hàng đợi chấm bài',
+            entity_type: 'admin_grading',
+        }
+    }
     if (p.startsWith('/admin/operations')) {
         return {
             page_name: 'Trung tâm vận hành ERP',

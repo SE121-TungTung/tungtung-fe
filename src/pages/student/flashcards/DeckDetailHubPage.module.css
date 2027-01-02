@@ -8,6 +8,23 @@
     font-family: var(--primitive-font-sans);
 }
 
+.adminPage {
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 0;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-20);
+    font-family: var(--primitive-font-sans);
+}
+
+.adminSearchWrap {
+    width: 260px;
+    max-width: 100%;
+}
+
 /* ── Top Row ─────────────────────────────────────────────────────────────── */
 .topRow {
     display: flex;

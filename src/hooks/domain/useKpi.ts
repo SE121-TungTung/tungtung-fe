@@ -15,8 +15,9 @@ import type {
     KPITemplateUpdate,
     KPIPeriodCreate,
     UpdateMetricsRequest,
-    SupportCalcRequest,
-    SupportCalcSaveRequest,
+    SalaryListParams,
+    PaginatedResponse,
+    Salary,
 } from '@/types/kpi.types'
 
 // ============================================================================
@@ -266,44 +267,6 @@ export const useBulkCalculatePeriod = () => {
 }
 
 // ============================================================================
-// Support Calculator
-// ============================================================================
-
-export const useCalculateSupportScore = () =>
-    useMutation({
-        mutationFn: (payload: SupportCalcRequest) =>
-            api.calculateSupportScore(payload),
-    })
-
-export const useSaveAndApplySupportCalc = () => {
-    const qc = useQueryClient()
-    return useMutation({
-        mutationFn: ({
-            recordId,
-            payload,
-        }: {
-            recordId: string
-            payload: SupportCalcSaveRequest
-        }) => api.saveAndApplySupportCalc(recordId, payload),
-        onSuccess: (_, { recordId }) => {
-            qc.invalidateQueries({
-                queryKey: ['kpi-record-detail', recordId],
-            })
-            qc.invalidateQueries({
-                queryKey: ['kpi-support-calcs', recordId],
-            })
-        },
-    })
-}
-
-export const useSupportCalcEntries = (recordId: string | undefined) =>
-    useQuery({
-        queryKey: ['kpi-support-calcs', recordId],
-        queryFn: () => api.getSupportCalcEntries(recordId!),
-        enabled: !!recordId,
-    })
-
-// ============================================================================
 // Dashboard & Reports
 // ============================================================================
 
@@ -426,6 +389,24 @@ export const useUpdateTeacherPayrollConfig = () => {
             qc.invalidateQueries({
                 queryKey: ['teacher-payroll-config', variables.teacherId],
             })
+            qc.invalidateQueries({ queryKey: ['payroll-precheck'] })
+            qc.invalidateQueries({ queryKey: ['kpi-records'] })
+        },
+    })
+}
+
+export const useResetTeacherPayrollConfig = () => {
+    const qc = useQueryClient()
+    return useMutation({
+        mutationFn: (teacherId: string) =>
+            api.resetTeacherPayrollConfig(teacherId),
+        onSuccess: (_, teacherId) => {
+            qc.invalidateQueries({ queryKey: ['users'] })
+            qc.invalidateQueries({
+                queryKey: ['teacher-payroll-config', teacherId],
+            })
+            qc.invalidateQueries({ queryKey: ['payroll-precheck'] })
+            qc.invalidateQueries({ queryKey: ['kpi-records'] })
         },
     })
 }
@@ -434,13 +415,28 @@ export const useUpdateTeacherPayrollConfig = () => {
 // Salaries
 // ============================================================================
 
-export const useSalaries = (
+export const useSalariesSummary = (
     params: {
         period?: string
-        page?: number
-        limit?: number
+        status?: string
+        contract_type?: string
+        search?: string
     },
-    options?: Omit<UseQueryOptions<any, any, any, any>, 'queryKey' | 'queryFn'>
+    options?: { enabled?: boolean }
+) =>
+    useQuery({
+        queryKey: ['salaries-summary', params],
+        queryFn: () => api.getSalariesSummary(params),
+        placeholderData: keepPreviousData,
+        enabled: options?.enabled,
+    })
+
+export const useSalaries = (
+    params: SalaryListParams,
+    options?: Omit<
+        UseQueryOptions<PaginatedResponse<Salary>>,
+        'queryKey' | 'queryFn'
+    >
 ) =>
     useQuery({
         queryKey: ['salaries', params],
@@ -489,6 +485,7 @@ export const useApproveSalary = () => {
         onSuccess: (_, id) => {
             qc.invalidateQueries({ queryKey: ['salary-detail', id] })
             qc.invalidateQueries({ queryKey: ['salaries'] })
+            qc.invalidateQueries({ queryKey: ['salaries-summary'] })
         },
     })
 }
@@ -500,6 +497,7 @@ export const usePaySalary = () => {
         onSuccess: (_, id) => {
             qc.invalidateQueries({ queryKey: ['salary-detail', id] })
             qc.invalidateQueries({ queryKey: ['salaries'] })
+            qc.invalidateQueries({ queryKey: ['salaries-summary'] })
         },
     })
 }
@@ -517,6 +515,7 @@ export const useAddSalaryAdjustment = () => {
         onSuccess: (_, { salaryId }) => {
             qc.invalidateQueries({ queryKey: ['salary-detail', salaryId] })
             qc.invalidateQueries({ queryKey: ['salaries'] })
+            qc.invalidateQueries({ queryKey: ['salaries-summary'] })
         },
     })
 }

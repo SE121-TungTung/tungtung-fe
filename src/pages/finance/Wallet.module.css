@@ -10,11 +10,7 @@
 }
 
 .ambientBackdrop {
-    position: fixed;
-    inset: 0;
-    pointer-events: none;
-    z-index: -1;
-    overflow: hidden;
+    display: none;
 }
 
 .ambientOrb {
@@ -82,10 +78,10 @@
     z-index: 1;
     display: flex;
     flex-direction: column;
-    gap: 24px;
-    max-width: 1200px;
+    gap: var(--space-20);
+    max-width: 1360px;
     margin: 0 auto;
-    padding: 16px 20px 32px;
+    padding: 0;
     width: 100%;
     box-sizing: border-box;
     font-family: var(--primitive-font-sans, 'Inter', sans-serif);
@@ -132,12 +128,14 @@
     min-height: 40px;
     padding: 8px 16px;
     border-radius: 10px;
-    border: 1px solid var(--color-border-soft);
-    background: var(--color-surface-page);
+    border: 1px solid var(--glass-panel-border, var(--color-border-medium));
+    background: var(--glass-subcard-bg, var(--color-surface-card));
+    backdrop-filter: var(--glass-blur, blur(16px));
+    -webkit-backdrop-filter: var(--glass-blur, blur(16px));
     color: var(--color-text-primary);
     font-family: inherit;
     font-size: 13.5px;
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
     transition:
         background-color 0.2s ease,
@@ -391,12 +389,14 @@
     min-height: 40px;
     padding: 8px;
     border-radius: 8px;
-    border: 1px solid var(--color-border-soft);
-    background: var(--color-surface-raised);
+    border: 1px solid var(--color-border-medium);
+    background: var(--glass-subcard-bg, var(--color-surface-raised));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     color: var(--color-text-primary);
     font-family: inherit;
     font-variant-numeric: tabular-nums;
-    font-weight: 600;
+    font-weight: 500;
     cursor: pointer;
     font-size: 12.5px;
     transition:
@@ -426,11 +426,29 @@
     padding: 10px 12px;
     box-sizing: border-box;
     border-radius: var(--input-radius, 8px);
-    border: 1px solid var(--input-border, var(--color-border-soft));
-    background: var(--input-bg, var(--color-surface-page));
+    border: 1px solid var(--glass-panel-border, var(--color-border-medium));
+    background: var(--glass-subcard-bg, var(--color-surface-card));
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
     color: var(--input-text, var(--color-text-primary));
     font-family: inherit;
     font-size: 14px;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.inputField:focus,
+.selectField:focus {
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px rgba(23, 86, 118, 0.14);
+    outline: none;
+}
+
+:global([data-theme='dark']) .inputField:focus,
+:global([data-theme='dark']) .selectField:focus {
+    border-color: var(--primitive-cyan-600);
+    box-shadow: 0 0 0 3px rgba(132, 198, 231, 0.18);
 }
 
 .submitBtnPrimary,
@@ -489,7 +507,8 @@
 
 .table th {
     padding: 12px 10px;
-    border-bottom: 1px solid var(--color-border-soft);
+    background: var(--glass-subcard-bg);
+    border-bottom: 1px solid var(--color-border-medium);
     color: var(--color-text-secondary);
     font-weight: 600;
     font-size: 12px;
@@ -504,8 +523,20 @@
     vertical-align: middle;
 }
 
+.tableRow {
+    transition: background-color 150ms ease;
+}
+
 .tableRow:hover {
-    background: var(--color-surface-raised);
+    background: rgba(75, 163, 195, 0.08);
+}
+
+:global([data-theme='dark']) .tableRow:hover {
+    background: rgba(132, 198, 231, 0.1);
+}
+
+:global([data-theme='monochrome']) .tableRow:hover {
+    background: #f5f5f5;
 }
 
 .dateCell {
@@ -606,12 +637,12 @@
     min-height: 40px;
     padding: 6px 14px;
     border-radius: 8px;
-    border: 1px solid var(--color-border-soft);
-    background: var(--color-surface-page);
+    border: 1px solid var(--color-border-medium);
+    background: var(--glass-subcard-bg, var(--color-surface-card));
     cursor: pointer;
     color: var(--color-text-primary);
     font-family: inherit;
-    font-weight: 600;
+    font-weight: 500;
 }
 
 .paginationBtn:hover:not(:disabled) {
@@ -783,8 +814,8 @@
 
 :global([data-theme='monochrome']) .glassCard {
     background: var(--color-text-primary) !important;
-    color: var(--color-surface-primary) !important;
-    border: 1px solid var(--color-border-primary) !important;
+    color: var(--color-surface-page) !important;
+    border: 1px solid var(--color-border-strong) !important;
     box-shadow: none !important;
 }
 
@@ -799,7 +830,7 @@
 :global([data-theme='monochrome']) .cardUserName,
 :global([data-theme='monochrome']) .cardBrandLogo,
 :global([data-theme='monochrome']) .roleBadge {
-    color: var(--color-surface-primary);
+    color: var(--color-surface-page);
 }
 
 :global([data-theme='monochrome']) .amountCredit,
@@ -809,5 +840,5 @@
 :global([data-theme='monochrome']) .badgeRejected {
     color: var(--color-text-primary);
     background: transparent;
-    border: 1px solid var(--color-border-primary);
+    border: 1px solid var(--color-border-strong);
 }

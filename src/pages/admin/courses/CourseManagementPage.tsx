@@ -8,9 +8,10 @@ import { SelectField } from '@/components/common/input/SelectField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import Card from '@/components/common/card/Card'
 import Pagination from '@/components/common/menu/Pagination'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { useUIStore } from '@/stores/ui.store'
 
 import s from './CourseManagementPage.module.css'
-import IconSearch from '@/assets/Lens.svg'
 
 import { usePermissions } from '@/hooks/usePermissions'
 import { useTableParams } from '@/hooks/useTableParams'
@@ -59,6 +60,8 @@ interface CourseFilters {
 }
 
 export default function CourseManagementPage() {
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const qc = useQueryClient()
     const { can } = usePermissions()
     const { confirm, alert } = useDialog()
@@ -77,10 +80,13 @@ export default function CourseManagementPage() {
         setFilters,
         setSort,
         apiParams,
-    } = useTableParams<CourseFilters>({
-        level: '',
-        status: '',
-    })
+    } = useTableParams<CourseFilters>(
+        {
+            level: '',
+            status: '',
+        },
+        { field: 'created_at', order: 'desc' }
+    )
 
     const {
         data: coursesData,
@@ -125,24 +131,37 @@ export default function CourseManagementPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Quản lý khóa học</h1>
+                <AdminPageHeader
+                    title="Quản lý khóa học"
+                    subtitle="Quản lý danh mục khóa học, cấp độ, học phí và trạng thái mở bán."
+                    actions={
+                        canCreateCourse ? (
+                            <ButtonPrimary onClick={handleOpenCreateModal}>
+                                Tạo khóa học
+                            </ButtonPrimary>
+                        ) : undefined
+                    }
+                />
 
-                <Card className={s.filterCard} variant="outline">
-                    <div className={s.searchWrapper}>
+                <Card className={s.filterCard} variant="glass" mode={cardMode}>
+                    <div className={s.filterGrid}>
                         <InputField
                             id="search"
-                            label=""
+                            label="Tìm kiếm"
                             placeholder="Tìm theo tên hoặc mô tả..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            leftIcon={<img src={IconSearch} alt="" />}
+                            variant="glass"
+                            mode={cardMode}
+                            fullWidth
                         />
-                    </div>
 
-                    <div className={s.filterControls}>
                         <SelectField
                             id="levelFilter"
                             label="Cấp độ"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'levelFilter' as any }}
                             value={filters.level}
                             options={COURSE_LEVEL_OPTIONS}
@@ -156,6 +175,9 @@ export default function CourseManagementPage() {
                         <SelectField
                             id="statusFilter"
                             label="Trạng thái"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'statusFilter' as any }}
                             value={filters.status}
                             options={COURSE_STATUS_OPTIONS}
@@ -169,6 +191,9 @@ export default function CourseManagementPage() {
                         <SelectField
                             id="sortBy"
                             label="Sắp xếp"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'sortBy' as any }}
                             value={sort.field}
                             onChange={(e) =>
@@ -180,6 +205,9 @@ export default function CourseManagementPage() {
                         <SelectField
                             id="sortOrder"
                             label="Thứ tự"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'sortOrder' as any }}
                             value={sort.order}
                             onChange={(e) =>
@@ -191,35 +219,30 @@ export default function CourseManagementPage() {
                             options={SORT_ORDER_OPTIONS}
                         />
                     </div>
-
-                    {canCreateCourse && (
-                        <ButtonPrimary onClick={handleOpenCreateModal}>
-                            Tạo khóa học
-                        </ButtonPrimary>
-                    )}
                 </Card>
 
-                <Card className={s.tableCard} variant="outline">
-                    <CourseTable
-                        courses={coursesData?.items || []}
-                        onEditCourse={handleOpenEditModal}
-                        onDeleteCourse={handleDeleteCourse}
-                        isLoading={isLoading || isFetching}
-                    />
-
-                    <div className={s.pagination}>
-                        <Pagination
-                            currentPage={page}
-                            totalPages={coursesData?.pages || 0}
-                            onPageChange={setPage}
+                <Card className={s.tableCard} variant="glass" mode={cardMode}>
+                    <div className={s.tableScroll}>
+                        <CourseTable
+                            courses={coursesData?.items || []}
+                            onEditCourse={handleOpenEditModal}
+                            onDeleteCourse={handleDeleteCourse}
+                            isLoading={isLoading || isFetching}
                         />
+                    </div>
 
+                    <div className={s.tableFooter}>
                         {!isLoading && coursesData && (
                             <div className={s.paginationInfo}>
                                 Hiển thị {coursesData.items?.length || 0} /{' '}
                                 {coursesData.total || 0} khóa học
                             </div>
                         )}
+                        <Pagination
+                            currentPage={page}
+                            totalPages={coursesData?.pages || 0}
+                            onPageChange={setPage}
+                        />
                     </div>
                 </Card>
             </main>

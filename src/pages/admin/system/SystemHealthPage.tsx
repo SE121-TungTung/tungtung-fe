@@ -1,22 +1,30 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
 import Skeleton from '@/components/effect/Skeleton'
+import { useUIStore } from '@/stores/ui.store'
 import { getSystemHealth, type ServiceHealthStatus } from '@/lib/systemHealth'
 import s from './SystemHealthPage.module.css'
 
 const STATUS_META: Record<
     ServiceHealthStatus,
-    { label: string; className: string }
+    { label: string; variant: StatusBadgeVariant }
 > = {
-    healthy: { label: 'Ổn định', className: s.statusHealthy },
-    degraded: { label: 'Gián đoạn', className: s.statusDegraded },
-    not_configured: { label: 'Chưa cấu hình', className: s.statusUnconfigured },
+    healthy: { label: 'Ổn định', variant: 'success' },
+    degraded: { label: 'Gián đoạn', variant: 'danger' },
+    not_configured: { label: 'Chưa cấu hình', variant: 'neutral' },
 }
 
 export default function SystemHealthPage() {
     const navigate = useNavigate()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
     const { data, isLoading, isFetching, isError, error, refetch } = useQuery({
         queryKey: ['system-health'],
@@ -34,16 +42,10 @@ export default function SystemHealthPage() {
 
     return (
         <div className={s.page}>
-            <header className={s.header}>
-                <div className={s.titleGroup}>
-                    <h1 className={s.title}>Sức khỏe Hệ thống &amp; AI</h1>
-                    <p className={s.subtitle}>
-                        Giám sát kết nối thời gian thực của cơ sở dữ liệu, bộ
-                        nhớ đệm và các dịch vụ AI microservices. Tự động cập
-                        nhật mỗi 60 giây.
-                    </p>
-                </div>
-                <div className={s.headerActions}>
+            <AdminPageHeader
+                title="Sức khỏe Hệ thống & AI"
+                subtitle="Giám sát kết nối thời gian thực của cơ sở dữ liệu, bộ nhớ đệm và các dịch vụ AI microservices. Tự động cập nhật mỗi 60 giây."
+                actions={
                     <ButtonPrimary
                         size="sm"
                         onClick={() => void refetch()}
@@ -51,8 +53,8 @@ export default function SystemHealthPage() {
                     >
                         Kiểm tra lại
                     </ButtonPrimary>
-                </div>
-            </header>
+                }
+            />
 
             {isLoading ? (
                 <Skeleton height={120} variant="rect" count={2} />
@@ -66,24 +68,35 @@ export default function SystemHealthPage() {
                 </Card>
             ) : data ? (
                 <>
-                    <section
-                        className={`${s.overallBanner} ${
-                            data.overall_status === 'healthy'
-                                ? s.overallHealthy
-                                : s.overallDegraded
-                        }`}
-                    >
+                    <section className={s.overallBanner}>
                         <div className={s.overallMeta}>
                             <span className={s.overallLabel}>
                                 Trạng thái tổng thể
                             </span>
-                            <span className={s.overallStatusText}>
-                                {data.overall_status === 'healthy'
-                                    ? 'Hệ thống hoạt động bình thường'
-                                    : 'Phát hiện dịch vụ cần kiểm tra'}
-                                {' · '}
-                                {healthyCount}/{totalCount} ổn định
-                            </span>
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    gap: 10,
+                                    flexWrap: 'wrap',
+                                }}
+                            >
+                                <StatusBadge
+                                    variant={
+                                        data.overall_status === 'healthy'
+                                            ? 'success'
+                                            : 'danger'
+                                    }
+                                    label={
+                                        data.overall_status === 'healthy'
+                                            ? 'Toàn hệ thống ổn định'
+                                            : 'Có dịch vụ gián đoạn'
+                                    }
+                                />
+                                <span className={s.overallStatusText}>
+                                    {healthyCount}/{totalCount} dịch vụ ổn định
+                                </span>
+                            </div>
                             <span className={s.subtitle}>
                                 Lần kiểm tra gần nhất: {checkedTime}
                             </span>
@@ -122,11 +135,11 @@ export default function SystemHealthPage() {
                                                     : 'Microservice AI'}
                                             </div>
                                         </div>
-                                        <span
-                                            className={`${s.statusPill} ${meta.className}`}
-                                        >
-                                            {meta.label}
-                                        </span>
+                                        <StatusBadge
+                                            variant={meta.variant}
+                                            size="sm"
+                                            label={meta.label}
+                                        />
                                     </div>
 
                                     <p className={s.serviceDetail}>
@@ -157,6 +170,8 @@ export default function SystemHealthPage() {
             ) : null}
 
             <Card
+                variant="glass"
+                mode={cardMode}
                 title="Công cụ quản trị kỹ thuật"
                 subtitle="Chuyển nhanh tới các màn hình cấu hình và kiểm toán"
             >

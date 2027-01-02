@@ -89,6 +89,8 @@ export async function listUsers(params: ListUsersParams = {}) {
         qs.set('page', String(Math.floor(params.skip / params.limit) + 1))
     }
     if (params.limit != null) qs.set('limit', String(params.limit))
+    if (params.sortBy) qs.set('sort_by', params.sortBy)
+    if (params.sortOrder) qs.set('sort_order', params.sortOrder)
     if (typeof params.include_deleted === 'boolean') {
         qs.set('include_deleted', String(params.include_deleted))
     }
@@ -105,8 +107,28 @@ export async function listUsers(params: ListUsersParams = {}) {
             ? backendData
             : backendData.filter((u) => !u.deleted_at)
 
+    const mappedUsers = raw.map(mapUser)
+    if (params.sortBy) {
+        const fieldMap: Record<string, keyof User> = {
+            created_at: 'createdAt',
+            createdAt: 'createdAt',
+            first_name: 'firstName',
+            firstName: 'firstName',
+            email: 'email',
+            role: 'role',
+            status: 'status',
+        }
+        const field = fieldMap[params.sortBy] ?? 'createdAt'
+        const dir = params.sortOrder === 'asc' ? 1 : -1
+        mappedUsers.sort((a, b) => {
+            const valA = String(a[field] ?? '')
+            const valB = String(b[field] ?? '')
+            return valA.localeCompare(valB, 'vi') * dir
+        })
+    }
+
     return {
-        users: raw.map(mapUser),
+        users: mappedUsers,
         total: meta?.total ?? backendData.length,
         page: meta?.page ?? 1,
         pages: meta?.total_pages ?? 1,

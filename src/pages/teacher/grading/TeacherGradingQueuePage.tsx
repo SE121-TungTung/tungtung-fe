@@ -1,12 +1,16 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Skeleton from '@/components/effect/Skeleton'
 import { testApi, type GradingQueueSortBy } from '@/lib/test'
 import { useUIStore } from '@/stores/ui.store'
+import { useSession } from '@/stores/session.store'
+import { isAdminRole, usesSidebarNav } from '@/config/navigation.config'
 import AiTeacherCalibrationPanel from './AiTeacherCalibrationPanel'
 import s from './TeacherGradingQueuePage.module.css'
 
@@ -85,7 +89,12 @@ function getPageNumbers(
 }
 
 export default function TeacherGradingQueuePage() {
+    const location = useLocation()
     const navigate = useNavigate()
+    const userRole = useSession((state) => state.user?.role)
+    const isAdmin = isAdminRole(userRole)
+    const isSidebarLayout = usesSidebarNav(userRole)
+    const testsBasePath = isAdmin ? '/admin/tests' : '/teacher/tests'
     const theme = useUIStore((state) => state.theme)
     const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
@@ -150,11 +159,11 @@ export default function TeacherGradingQueuePage() {
 
     const hasActiveFilters = Boolean(
         classFilter ||
-            testFilter ||
-            search.trim() ||
-            includeAutoGraded ||
-            sortBy !== 'submitted_at' ||
-            sortOrder !== 'asc'
+        testFilter ||
+        search.trim() ||
+        includeAutoGraded ||
+        sortBy !== 'submitted_at' ||
+        sortOrder !== 'asc'
     )
 
     const handleResetFilters = () => {
@@ -197,53 +206,107 @@ export default function TeacherGradingQueuePage() {
 
     const sortPresetValue = `${sortBy}:${sortOrder}`
 
+    if (isAdmin && location.pathname.startsWith('/teacher/grading')) {
+        return <Navigate to="/admin/grading" replace />
+    }
+
     return (
-        <div className={s.page}>
-            <div className={s.ambientBackdrop} aria-hidden="true">
-                <span className={`${s.ambientOrb} ${s.orbPrimary}`} />
-                <span className={`${s.ambientOrb} ${s.orbSecondary}`} />
-            </div>
-
-            <div className={s.inner}>
-                <header className={s.header}>
-                    <div>
-                        <h1 className={s.title}>Hàng đợi chấm bài tập trung</h1>
-                        <p className={s.subtitle}>
-                            Hiển thị bài kiểm tra / bài tập giao cho lớp có
-                            Writing hoặc Speaking cần giáo viên chấm. Đề tự
-                            luyện ngoài thư viện được AI và hệ thống tự động
-                            chốt điểm.
-                        </p>
-                    </div>
-                    <ButtonGhost onClick={() => navigate('/teacher/tests')}>
-                        Quản lý đề thi
-                    </ButtonGhost>
-                </header>
-
-                <div
-                    className={s.filterTabs}
-                    role="tablist"
-                    aria-label="Chế độ xem chấm bài"
-                >
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === 'queue'}
-                        className={`${s.filterBtn} ${activeTab === 'queue' ? s.filterBtnActive : ''}`}
-                        onClick={() => setActiveTab('queue')}
-                    >
-                        Hàng đợi chấm bài
-                    </button>
-                    <button
-                        type="button"
-                        role="tab"
-                        aria-selected={activeTab === 'calibration'}
-                        className={`${s.filterBtn} ${activeTab === 'calibration' ? s.filterBtnActive : ''}`}
-                        onClick={() => setActiveTab('calibration')}
-                    >
-                        Đối chiếu AI vs. Giáo viên
-                    </button>
+        <div className={isSidebarLayout ? s.adminPage : s.page}>
+            {!isSidebarLayout && (
+                <div className={s.ambientBackdrop} aria-hidden="true">
+                    <span className={`${s.ambientOrb} ${s.orbPrimary}`} />
+                    <span className={`${s.ambientOrb} ${s.orbSecondary}`} />
                 </div>
+            )}
+
+            <div className={isSidebarLayout ? s.adminInner : s.inner}>
+                {isSidebarLayout ? (
+                    <AdminPageHeader
+                        title="Hàng đợi chấm bài tập trung"
+                        subtitle="Hiển thị bài kiểm tra giao cho lớp có Writing hoặc Speaking cần giáo viên chấm."
+                        {...(isAdmin
+                            ? {
+                                  breadcrumbs: [
+                                      {
+                                          label: 'Quản lý chung',
+                                          to: '/admin/users',
+                                      },
+                                      {
+                                          label: 'Đề thi',
+                                          to: '/admin/tests',
+                                      },
+                                      { label: 'Hàng đợi chấm bài' },
+                                  ],
+                                  replaceBreadcrumbs: true,
+                              }
+                            : {})}
+                        actions={
+                            <SegmentedControl
+                                variant="glass"
+                                size="sm"
+                                mode={cardMode}
+                                value={activeTab}
+                                onChange={(val) => setActiveTab(val as PageTab)}
+                                items={[
+                                    {
+                                        label: 'Hàng đợi chấm bài',
+                                        value: 'queue',
+                                    },
+                                    {
+                                        label: 'Đối chiếu AI vs. GV',
+                                        value: 'calibration',
+                                    },
+                                ]}
+                            />
+                        }
+                    />
+                ) : (
+                    <>
+                        <header className={s.header}>
+                            <div>
+                                <h1 className={s.title}>
+                                    Hàng đợi chấm bài tập trung
+                                </h1>
+                                <p className={s.subtitle}>
+                                    Hiển thị bài kiểm tra / bài tập giao cho lớp
+                                    có Writing hoặc Speaking cần giáo viên chấm.
+                                    Đề tự luyện ngoài thư viện được AI và hệ
+                                    thống tự động chốt điểm.
+                                </p>
+                            </div>
+                            <ButtonGhost
+                                onClick={() => navigate(testsBasePath)}
+                            >
+                                Quản lý đề thi
+                            </ButtonGhost>
+                        </header>
+
+                        <div
+                            className={s.filterTabs}
+                            role="tablist"
+                            aria-label="Chế độ xem chấm bài"
+                        >
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'queue'}
+                                className={`${s.filterBtn} ${activeTab === 'queue' ? s.filterBtnActive : ''}`}
+                                onClick={() => setActiveTab('queue')}
+                            >
+                                Hàng đợi chấm bài
+                            </button>
+                            <button
+                                type="button"
+                                role="tab"
+                                aria-selected={activeTab === 'calibration'}
+                                className={`${s.filterBtn} ${activeTab === 'calibration' ? s.filterBtnActive : ''}`}
+                                onClick={() => setActiveTab('calibration')}
+                            >
+                                Đối chiếu AI vs. Giáo viên
+                            </button>
+                        </div>
+                    </>
+                )}
 
                 {activeTab === 'calibration' ? (
                     <AiTeacherCalibrationPanel mode={cardMode} />

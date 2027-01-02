@@ -1,6 +1,6 @@
 import { useState, useMemo } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation, Navigate } from 'react-router-dom'
 import {
     getDeckList,
     getStats,
@@ -23,17 +23,33 @@ import {
     SparklesIcon,
 } from '@/components/flashcard/FlashcardIcons'
 import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import Card from '@/components/common/card/Card'
+import InputField from '@/components/common/input/InputField'
+import { SelectField } from '@/components/common/input/SelectField'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { CreateDeckModal } from '@/components/flashcard/CreateDeckModal'
 import { ManageDeckModal } from '@/components/flashcard/ManageDeckModal'
 import { HideDeckModal } from '@/components/flashcard/HideDeckModal'
 import { ShareToClassModal } from '@/components/feature/classes/ShareToClassModal'
 import { Tooltip } from '@/components/core/Tooltip'
 import { useSession } from '@/stores/session.store'
+import { useUIStore } from '@/stores/ui.store'
+import { isAdminRole, usesSidebarNav } from '@/config/navigation.config'
+import type { Role } from '@/types/auth'
 import styles from './DeckListPage.module.css'
 
 export default function DeckListPage() {
+    const location = useLocation()
     const currentUserId = useSession((s) => s.user?.id)
     const userRole = useSession((s) => s.user?.role as string | undefined)
+    const theme = useUIStore((s) => s.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
+    const isAdmin = isAdminRole(userRole as Role | undefined)
+    const isSidebarLayout = usesSidebarNav(userRole as Role | undefined)
+    const flashcardsBasePath = isAdmin
+        ? '/admin/flashcards'
+        : '/student/flashcards'
     const isModerator =
         !!userRole &&
         ['teacher', 'ta', 'center_admin', 'system_admin'].includes(userRole)
@@ -123,40 +139,69 @@ export default function DeckListPage() {
         { id: 'general', label: 'Tổng quát' },
     ]
 
+    if (isAdmin && location.pathname.startsWith('/student/flashcards')) {
+        return (
+            <Navigate
+                to={location.pathname.replace(
+                    '/student/flashcards',
+                    '/admin/flashcards'
+                )}
+                replace
+            />
+        )
+    }
+
     return (
-        <div className={styles.container}>
-            {/* ── Unified Student Hero Header ─────────────────────────────── */}
-            <StudentPageHeader
-                badge="Ôn tập ngắt quãng FSRS"
-                badgeIcon={<SparklesIcon size={13} />}
-                title="Thư viện"
-                gradientTitle="Flashcard Thông Minh"
-                description="Chọn một bộ thẻ để học tập trung bằng Flashcard hoặc luyện tập qua Quiz AI, Điền chữ và Ghép thẻ."
-                actions={
-                    <>
-                        <button
-                            type="button"
-                            className={styles.primaryBtn}
+        <div
+            className={
+                isSidebarLayout ? styles.adminContainer : styles.container
+            }
+        >
+            {isSidebarLayout ? (
+                <AdminPageHeader
+                    title="Quản lý Flashcards"
+                    subtitle="Quản lý thư viện bộ thẻ từ vựng hệ thống, kiểm duyệt nội dung và chia sẻ lên lớp học."
+                    actions={
+                        <ButtonPrimary
                             onClick={() => setIsCreateModalOpen(true)}
                         >
-                            <PlusIcon size={16} />
-                            <span>Tạo bộ thẻ mới</span>
-                        </button>
-                        {!isModerator && (
+                            Tạo bộ thẻ mới
+                        </ButtonPrimary>
+                    }
+                />
+            ) : (
+                <StudentPageHeader
+                    badge="Ôn tập ngắt quãng FSRS"
+                    badgeIcon={<SparklesIcon size={13} />}
+                    title="Thư viện"
+                    gradientTitle="Flashcard Thông Minh"
+                    description="Chọn một bộ thẻ để học tập trung bằng Flashcard hoặc luyện tập qua Quiz AI, Điền chữ và Ghép thẻ."
+                    actions={
+                        <>
                             <button
                                 type="button"
-                                className={styles.secondaryBtn}
-                                onClick={() =>
-                                    navigate('/student/flashcards/stats')
-                                }
+                                className={styles.primaryBtn}
+                                onClick={() => setIsCreateModalOpen(true)}
                             >
-                                <BarChartIcon size={16} />
-                                <span>Thống kê tiến độ</span>
+                                <PlusIcon size={16} />
+                                <span>Tạo bộ thẻ mới</span>
                             </button>
-                        )}
-                    </>
-                }
-            />
+                            {!isModerator && (
+                                <button
+                                    type="button"
+                                    className={styles.secondaryBtn}
+                                    onClick={() =>
+                                        navigate('/student/flashcards/stats')
+                                    }
+                                >
+                                    <BarChartIcon size={16} />
+                                    <span>Thống kê tiến độ</span>
+                                </button>
+                            )}
+                        </>
+                    }
+                />
+            )}
 
             {/* ── Compact Glass KPI Row (No Icon-Box Overuse) ─────────────── */}
             {!isModerator && (
@@ -186,32 +231,64 @@ export default function DeckListPage() {
                 </div>
             )}
 
-            {/* ── Search + Filter Pills ────────────────────────────────────── */}
-            <div className={styles.filterToolbar}>
-                <div className={styles.filterRow}>
-                    {topics.map((t) => (
-                        <button
-                            key={t.id}
-                            type="button"
-                            className={`${styles.filterPill} ${selectedTopic === t.id ? styles.filterPillActive : ''}`}
-                            onClick={() => setSelectedTopic(t.id)}
-                        >
-                            {t.label}
-                        </button>
-                    ))}
-                </div>
+            {/* ── Search + Filter Bar ──────────────────────────────────────── */}
+            {isSidebarLayout ? (
+                <Card variant="glass" mode={cardMode}>
+                    <div className={styles.adminFilterGrid}>
+                        <InputField
+                            id="admin-flashcard-search"
+                            label="Tìm kiếm"
+                            placeholder="Tìm theo tên hoặc mô tả bộ thẻ..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                            mode={cardMode}
+                            fullWidth
+                        />
+                        <SelectField
+                            id="admin-flashcard-topic"
+                            label="Chủ đề"
+                            placeholder=""
+                            mode={cardMode}
+                            value={selectedTopic}
+                            onChange={(e) => setSelectedTopic(e.target.value)}
+                            options={topics
+                                .filter((t) => t.id !== 'due')
+                                .map((t) => ({
+                                    label: t.label,
+                                    value: t.id,
+                                }))}
+                        />
+                    </div>
+                </Card>
+            ) : (
+                <div className={styles.filterToolbar}>
+                    <div className={styles.filterRow}>
+                        {topics
+                            .filter((t) => !(isModerator && t.id === 'due'))
+                            .map((t) => (
+                                <button
+                                    key={t.id}
+                                    type="button"
+                                    className={`${styles.filterPill} ${selectedTopic === t.id ? styles.filterPillActive : ''}`}
+                                    onClick={() => setSelectedTopic(t.id)}
+                                >
+                                    {t.label}
+                                </button>
+                            ))}
+                    </div>
 
-                <div className={styles.searchBox}>
-                    <SearchIcon size={14} className={styles.searchIcon} />
-                    <input
-                        type="text"
-                        className={styles.searchInput}
-                        placeholder="Tìm bộ thẻ..."
-                        value={searchQuery}
-                        onChange={(e) => setSearchQuery(e.target.value)}
-                    />
+                    <div className={styles.searchBox}>
+                        <SearchIcon size={14} className={styles.searchIcon} />
+                        <input
+                            type="text"
+                            className={styles.searchInput}
+                            placeholder="Tìm bộ thẻ..."
+                            value={searchQuery}
+                            onChange={(e) => setSearchQuery(e.target.value)}
+                        />
+                    </div>
                 </div>
-            </div>
+            )}
 
             {/* ── Decks Grid ───────────────────────────────────────────────── */}
             {isLoading ? (
@@ -254,7 +331,7 @@ export default function DeckListPage() {
                                 key={deck.id}
                                 className={styles.deckCard}
                                 onClick={() =>
-                                    navigate(`/student/flashcards/${deck.id}`)
+                                    navigate(`${flashcardsBasePath}/${deck.id}`)
                                 }
                             >
                                 <div className={styles.cardTop}>
@@ -372,14 +449,19 @@ export default function DeckListPage() {
                                         />
                                         <span
                                             className={
+                                                !isModerator &&
                                                 deck.dueTodayCount > 0
                                                     ? styles.dueActive
                                                     : styles.dueDone
                                             }
                                         >
-                                            {deck.dueTodayCount > 0
-                                                ? `${deck.dueTodayCount} cần ôn`
-                                                : 'Đã hoàn thành'}
+                                            {isModerator
+                                                ? deck.isPublic
+                                                    ? 'Công khai'
+                                                    : 'Riêng tư'
+                                                : deck.dueTodayCount > 0
+                                                  ? `${deck.dueTodayCount} cần ôn`
+                                                  : 'Đã hoàn thành'}
                                         </span>
                                     </div>
 
@@ -397,17 +479,21 @@ export default function DeckListPage() {
                                         </button>
                                     ) : deck.cardCount > 0 ? (
                                         <div className={styles.footerBtns}>
-                                            <button
-                                                type="button"
-                                                className={styles.cardOpenBtn}
-                                                onClick={() =>
-                                                    navigate(
-                                                        `/student/flashcards/${deck.id}/study`
-                                                    )
-                                                }
-                                            >
-                                                <span>Lật thẻ</span>
-                                            </button>
+                                            {!isModerator && (
+                                                <button
+                                                    type="button"
+                                                    className={
+                                                        styles.cardOpenBtn
+                                                    }
+                                                    onClick={() =>
+                                                        navigate(
+                                                            `/student/flashcards/${deck.id}/study`
+                                                        )
+                                                    }
+                                                >
+                                                    <span>Lật thẻ</span>
+                                                </button>
+                                            )}
                                             <button
                                                 type="button"
                                                 className={
@@ -415,7 +501,7 @@ export default function DeckListPage() {
                                                 }
                                                 onClick={() =>
                                                     navigate(
-                                                        `/student/flashcards/${deck.id}`
+                                                        `${flashcardsBasePath}/${deck.id}`
                                                     )
                                                 }
                                             >

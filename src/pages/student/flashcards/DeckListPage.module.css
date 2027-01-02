@@ -8,6 +8,35 @@
     font-family: var(--primitive-font-sans);
 }
 
+.adminContainer {
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 0;
+    background: transparent;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-20);
+    font-family: var(--primitive-font-sans);
+}
+
+.adminFilterGrid {
+    display: grid;
+    grid-template-columns: minmax(240px, 2fr) repeat(
+            auto-fit,
+            minmax(160px, 1fr)
+        );
+    gap: var(--space-12) var(--space-16);
+    align-items: end;
+    width: 100%;
+}
+
+@media (max-width: 768px) {
+    .adminFilterGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
 /* ── Header Row ──────────────────────────────────────────────────────────── */
 .headerRow {
     display: flex;

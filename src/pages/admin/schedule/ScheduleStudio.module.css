@@ -1,14 +1,17 @@
 /* 3-Pane Floating Glassmorphic Schedule Studio */
 
 .pageShell {
-    min-height: 100%;
-    padding: 20px 24px 36px;
-    background: var(--bg-page-gradient);
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    min-height: auto;
+    padding: 0;
+    background: transparent;
     font-family: var(--primitive-font-sans);
     color: var(--color-text-primary);
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: var(--space-20);
 }
 
 .studioHeader {

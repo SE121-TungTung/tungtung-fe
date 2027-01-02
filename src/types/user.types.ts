@@ -151,6 +151,8 @@ export interface ListUsersParams {
     skip?: number
     search?: string
     role?: Role
+    sortBy?: string
+    sortOrder?: 'asc' | 'desc'
     include_deleted?: boolean
 }
 

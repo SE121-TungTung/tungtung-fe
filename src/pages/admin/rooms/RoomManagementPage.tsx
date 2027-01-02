@@ -9,10 +9,11 @@ import { SelectField } from '@/components/common/input/SelectField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import Card from '@/components/common/card/Card'
 import Pagination from '@/components/common/menu/Pagination'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { useUIStore } from '@/stores/ui.store'
 
 // Assets & Styles
 import s from './RoomManagementPage.module.css'
-import IconSearch from '@/assets/Lens.svg'
 
 // Hooks & Types
 import { usePermissions } from '@/hooks/usePermissions'
@@ -63,6 +64,8 @@ interface RoomFilters {
 }
 
 export default function RoomManagementPage() {
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const qc = useQueryClient()
     const { can } = usePermissions()
     const { confirm, alert } = useDialog()
@@ -83,11 +86,14 @@ export default function RoomManagementPage() {
         setFilters,
         setSort,
         apiParams,
-    } = useTableParams<RoomFilters>({
-        roomType: '',
-        status: '',
-        capacity: '',
-    })
+    } = useTableParams<RoomFilters>(
+        {
+            roomType: '',
+            status: '',
+            capacity: '',
+        },
+        { field: 'created_at', order: 'desc' }
+    )
 
     // 2. Data Fetching Hook
     const {
@@ -137,17 +143,29 @@ export default function RoomManagementPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Quản lý phòng học</h1>
+                <AdminPageHeader
+                    title="Quản lý phòng học"
+                    subtitle="Quản lý cơ sở vật chất, sức chứa và tình trạng sẵn sàng của từng phòng học."
+                    actions={
+                        canCreateRoom ? (
+                            <ButtonPrimary onClick={handleOpenCreateModal}>
+                                Tạo phòng
+                            </ButtonPrimary>
+                        ) : undefined
+                    }
+                />
 
-                <Card className={s.filterCard} variant="outline">
-                    <div className={s.searchWrapper}>
+                <Card className={s.filterCard} variant="glass" mode={cardMode}>
+                    <div className={s.filterGrid}>
                         <InputField
                             id="search"
-                            label=""
+                            label="Tìm kiếm"
                             placeholder="Tìm theo tên hoặc vị trí..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            leftIcon={<img src={IconSearch} alt="" />}
+                            variant="glass"
+                            mode={cardMode}
+                            fullWidth
                         />
                         <InputField
                             id="capacityAtLeast"
@@ -167,13 +185,17 @@ export default function RoomManagementPage() {
                                               ),
                                 })
                             }
+                            variant="glass"
+                            mode={cardMode}
+                            fullWidth
                         />
-                    </div>
 
-                    <div className={s.filterControls}>
                         <SelectField
                             id="roomTypeFilter"
                             label="Loại phòng"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'roomTypeFilter' as any }}
                             value={filters.roomType}
                             options={ROOM_TYPE_OPTIONS}
@@ -187,6 +209,9 @@ export default function RoomManagementPage() {
                         <SelectField
                             id="statusFilter"
                             label="Trạng thái"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'statusFilter' as any }}
                             value={filters.status}
                             options={ROOM_STATUS_OPTIONS}
@@ -200,6 +225,9 @@ export default function RoomManagementPage() {
                         <SelectField
                             id="sortBy"
                             label="Sắp xếp"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'sortBy' as any }}
                             value={sort.field}
                             onChange={(e) =>
@@ -211,6 +239,9 @@ export default function RoomManagementPage() {
                         <SelectField
                             id="sortOrder"
                             label="Thứ tự"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'sortOrder' as any }}
                             value={sort.order}
                             onChange={(e) =>
@@ -222,35 +253,30 @@ export default function RoomManagementPage() {
                             options={SORT_ORDER_OPTIONS}
                         />
                     </div>
-
-                    {canCreateRoom && (
-                        <ButtonPrimary onClick={handleOpenCreateModal}>
-                            Tạo phòng
-                        </ButtonPrimary>
-                    )}
                 </Card>
 
-                <Card className={s.tableCard} variant="outline">
-                    <RoomTable
-                        rooms={roomsData?.items || []}
-                        onEditRoom={handleOpenEditModal}
-                        onDeleteRoom={handleDeleteRoom}
-                        isLoading={isLoading || isFetching}
-                    />
+                <Card className={s.tableCard} variant="glass" mode={cardMode}>
+                    <div className={s.tableScroll}>
+                        <RoomTable
+                            rooms={roomsData?.items || []}
+                            onEditRoom={handleOpenEditModal}
+                            onDeleteRoom={handleDeleteRoom}
+                            isLoading={isLoading || isFetching}
+                        />
+                    </div>
 
-                    <div className={s.pagination}>
+                    <div className={s.tableFooter}>
+                        {!isLoading && roomsData && (
+                            <div className={s.paginationInfo}>
+                                Hiển thị {roomsData.items?.length || 0} /{' '}
+                                {roomsData.total || 0} phòng học
+                            </div>
+                        )}
                         <Pagination
                             currentPage={page}
                             totalPages={roomsData?.pages || 0}
                             onPageChange={setPage}
                         />
-
-                        {!isLoading && roomsData && (
-                            <div className={s.paginationInfo}>
-                                Hiển thị {roomsData.items?.length || 0} /{' '}
-                                {roomsData.total || 0} phòng
-                            </div>
-                        )}
                     </div>
                 </Card>
             </main>

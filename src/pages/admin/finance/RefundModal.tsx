@@ -61,13 +61,15 @@ export function RefundModal({ isOpen, onClose, onSuccess }: Props) {
     if (!isOpen) return null
 
     const filteredEnrollments = enrollments.filter((e) => {
-        if (!searchQuery) return true
-        const q = searchQuery.toLowerCase()
-        return (
-            (e.student_name || '').toLowerCase().includes(q) ||
-            (e.class_name || '').toLowerCase().includes(q) ||
-            e.id.toLowerCase().includes(q)
-        )
+        const tokens = searchQuery
+            .trim()
+            .toLowerCase()
+            .split(/\s+/)
+            .filter(Boolean)
+        if (tokens.length === 0) return true
+        const haystack =
+            `${e.student_name || ''} ${e.class_name || ''} ${e.id}`.toLowerCase()
+        return tokens.every((tok) => haystack.includes(tok))
     })
 
     const handleCalculate = async () => {

@@ -327,42 +327,6 @@ export interface KPIApprovalLog {
 }
 
 // ============================================================================
-// Support Calculator
-// ============================================================================
-
-export interface SupportCalcRequest {
-    class_size: number
-    max_score: number
-    avg_threshold: number
-    above_avg_count: number
-    high_threshold: number
-    above_high_count: number
-    class_name?: string | null
-}
-
-export interface SupportCalcResponse {
-    rate_above_avg: number
-    rate_above_high: number
-    breakdown: Record<string, unknown>
-}
-
-export type SupportCalcSaveRequest = SupportCalcRequest
-
-export interface SupportCalcEntryResponse {
-    id: string
-    kpi_record_id: string
-    class_name?: string | null
-    class_size: number
-    max_score: number
-    avg_threshold: number
-    above_avg_count: number
-    high_threshold: number
-    above_high_count: number
-    rate_above_avg: number
-    rate_above_high: number
-    created_at?: string | null
-}
-
 // ============================================================================
 // Dispute
 // ============================================================================
@@ -405,7 +369,10 @@ export interface TeacherPayrollConfig {
     lesson_rate: number
     max_kpi_bonus: number
     fixed_allowance: number
-    updated_at: string
+    updated_at?: string | null
+    is_custom?: boolean
+    user_teacher_type?: string | null
+    user_contract_type?: string | null
 }
 
 export interface TeacherPayrollConfigUpdate {
@@ -462,6 +429,56 @@ export interface PayrollRun {
     created_at: string
 }
 
+export interface PayrollPrecheckUnapprovedItem {
+    record_id: string
+    staff_id: string
+    staff_name: string
+    staff_email: string
+    staff_role: string
+    approval_status: ApprovalStatus
+    total_score?: number | null
+}
+
+export interface PayrollPrecheckMissingConfigUser {
+    user_id: string
+    first_name: string
+    last_name: string
+    full_name: string
+    email: string
+    role: string
+}
+
+export interface PayrollPrecheckDisputeItem {
+    dispute_id: string
+    kpi_record_id?: string | null
+    teacher_id: string
+    teacher_name: string
+    reason: string
+}
+
+export interface SalarySummary {
+    total_records: number
+    draft_count: number
+    approved_count: number
+    paid_count: number
+    open_disputes_count: number
+    total_base_salary: number
+    total_kpi_bonus: number
+    total_allowance_and_adjustments: number
+    total_net_salary: number
+}
+
+export interface SalaryListParams {
+    period?: string
+    status?: SalaryStatus
+    contract_type?: ContractType
+    search?: string
+    sort_by?: string
+    sort_order?: 'asc' | 'desc'
+    page?: number
+    limit?: number
+}
+
 export interface PayrollPrecheck {
     period: string
     kpi_period_id?: string | null
@@ -470,7 +487,13 @@ export interface PayrollPrecheck {
     unapproved_kpi_count: number
     pending_disputes_count: number
     missing_payroll_config_count: number
+    custom_config_count?: number
+    default_config_count?: number
+    ready_to_pay_count?: number
     warnings: string[]
+    unapproved_kpi_items?: PayrollPrecheckUnapprovedItem[]
+    missing_payroll_config_users?: PayrollPrecheckMissingConfigUser[]
+    pending_disputes?: PayrollPrecheckDisputeItem[]
     can_run: boolean
 }
 

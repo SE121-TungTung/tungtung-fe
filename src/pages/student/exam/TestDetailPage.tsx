@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import s from './TestDetailPage.module.css'
@@ -7,6 +7,8 @@ import s from './TestDetailPage.module.css'
 import Card from '@/components/common/card/Card'
 import CollapsibleCard from '@/components/common/card/CollapsibleCard'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { isAdminRole, usesSidebarNav } from '@/config/navigation.config'
 import {
     StatusBadge,
     type StatusBadgeVariant,
@@ -34,8 +36,14 @@ import { useDialog } from '@/hooks/useDialog'
 
 export default function TestDetailPage() {
     const { testId } = useParams<{ testId: string }>()
+    const location = useLocation()
     const navigate = useNavigate()
     const userRole = useSession((state) => state.user?.role)
+    const isAdmin = isAdminRole(userRole)
+    const isSidebarLayout = usesSidebarNav(userRole)
+    const testsBasePath = isAdmin ? '/admin/tests' : '/teacher/tests'
+    const canGrade =
+        !isAdmin || userRole === 'center_admin' || userRole === 'system_admin'
     const canEditDifficulty =
         userRole === 'teacher' ||
         userRole === 'center_admin' ||
@@ -131,7 +139,7 @@ export default function TestDetailPage() {
     }
 
     const handleGrading = () => {
-        navigate(`/teacher/grading/${testId}`)
+        navigate(isAdmin ? '/admin/grading' : `/teacher/grading/${testId}`)
     }
 
     const loadTest = useCallback(async () => {
@@ -226,6 +234,15 @@ export default function TestDetailPage() {
         return new Date(dateString).toLocaleString('vi-VN')
     }
 
+    if (isAdmin && location.pathname.startsWith('/teacher/tests')) {
+        return (
+            <Navigate
+                to={location.pathname.replace('/teacher/tests', '/admin/tests')}
+                replace
+            />
+        )
+    }
+
     if (loading) {
         return (
             <div className={s.pageWrapperWithoutHeader}>
@@ -288,7 +305,7 @@ export default function TestDetailPage() {
                         </svg>
                         <span>{error || 'Không tìm thấy bài thi'}</span>
                     </p>
-                    <ButtonGhost onClick={() => navigate('/teacher/tests')}>
+                    <ButtonGhost onClick={() => navigate(testsBasePath)}>
                         Quay lại danh sách
                     </ButtonGhost>
                 </div>
@@ -300,69 +317,155 @@ export default function TestDetailPage() {
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
                 {/* HEADER SECTION */}
-                <div className={s.pageHeader}>
-                    <div className={s.titleRow}>
-                        <h1 className={s.pageTitle}>{test.title}</h1>
-                        {getStatusBadge(test.status)}
-                        {getDifficultyBadge(
-                            test.difficultyLevel ?? DifficultyLevel.MEDIUM
-                        )}
-                    </div>
-                    {test.description && (
-                        <p className={s.description}>{test.description}</p>
-                    )}
-                    <div className={s.actionBar}>
-                        <ButtonGhost onClick={() => navigate('/teacher/tests')}>
-                            ← Quay lại
-                        </ButtonGhost>
-                        <div className={s.actions}>
-                            {canEditDifficulty && (
+                {isSidebarLayout ? (
+                    <AdminPageHeader
+                        title={test.title}
+                        subtitle={
+                            <div
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 6,
+                                }}
+                            >
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: 8,
+                                        flexWrap: 'wrap',
+                                    }}
+                                >
+                                    {getStatusBadge(test.status)}
+                                    {getDifficultyBadge(
+                                        test.difficultyLevel ??
+                                            DifficultyLevel.MEDIUM
+                                    )}
+                                </div>
+                                {test.description && (
+                                    <span>{test.description}</span>
+                                )}
+                            </div>
+                        }
+                        breadcrumbs={[{ label: test.title }]}
+                        actions={
+                            <>
+                                {canEditDifficulty && (
+                                    <ButtonPrimary
+                                        variant="outline"
+                                        onClick={openDifficultyModal}
+                                    >
+                                        Chỉnh độ khó / Band
+                                    </ButtonPrimary>
+                                )}
                                 <ButtonPrimary
                                     variant="outline"
-                                    onClick={openDifficultyModal}
+                                    onClick={() => setIsShareModalOpen(true)}
                                 >
-                                    Chỉnh độ khó / Band
+                                    Chia sẻ lên lớp
                                 </ButtonPrimary>
-                            )}
-
-                            <ButtonPrimary
-                                variant="outline"
-                                onClick={() => setIsShareModalOpen(true)}
-                            >
-                                Chia sẻ lên lớp
-                            </ButtonPrimary>
-
-                            <ButtonPrimary
-                                onClick={() =>
-                                    navigate(`/teacher/tests/${testId}/edit`)
-                                }
-                            >
-                                Chỉnh sửa
-                            </ButtonPrimary>
-
-                            {test.status === TestStatus.DRAFT && (
                                 <ButtonPrimary
-                                    onClick={handlePublish}
-                                    loading={isPublishing}
-                                    disabled={isPublishing}
-                                    variant="gradient"
+                                    onClick={() =>
+                                        navigate(
+                                            `${testsBasePath}/${testId}/edit`
+                                        )
+                                    }
                                 >
-                                    Xuất bản
+                                    Chỉnh sửa
                                 </ButtonPrimary>
-                            )}
-
-                            {totalCount > 0 && (
-                                <ButtonPrimary
-                                    onClick={handleGrading}
-                                    variant="outline"
-                                >
-                                    Chấm điểm
-                                    {pendingCount > 0 && ` (${pendingCount})`}
-                                </ButtonPrimary>
+                                {test.status === TestStatus.DRAFT && (
+                                    <ButtonPrimary
+                                        onClick={handlePublish}
+                                        loading={isPublishing}
+                                        disabled={isPublishing}
+                                        variant="gradient"
+                                    >
+                                        Xuất bản
+                                    </ButtonPrimary>
+                                )}
+                                {totalCount > 0 && canGrade && (
+                                    <ButtonPrimary
+                                        onClick={handleGrading}
+                                        variant="outline"
+                                    >
+                                        Chấm điểm
+                                        {pendingCount > 0 &&
+                                            ` (${pendingCount})`}
+                                    </ButtonPrimary>
+                                )}
+                            </>
+                        }
+                    />
+                ) : (
+                    <div className={s.pageHeader}>
+                        <div className={s.titleRow}>
+                            <h1 className={s.pageTitle}>{test.title}</h1>
+                            {getStatusBadge(test.status)}
+                            {getDifficultyBadge(
+                                test.difficultyLevel ?? DifficultyLevel.MEDIUM
                             )}
                         </div>
+                        {test.description && (
+                            <p className={s.description}>{test.description}</p>
+                        )}
+                        <div className={s.actionBar}>
+                            <ButtonGhost
+                                onClick={() => navigate(testsBasePath)}
+                            >
+                                ← Quay lại
+                            </ButtonGhost>
+                            <div className={s.actions}>
+                                {canEditDifficulty && (
+                                    <ButtonPrimary
+                                        variant="outline"
+                                        onClick={openDifficultyModal}
+                                    >
+                                        Chỉnh độ khó / Band
+                                    </ButtonPrimary>
+                                )}
+
+                                <ButtonPrimary
+                                    variant="outline"
+                                    onClick={() => setIsShareModalOpen(true)}
+                                >
+                                    Chia sẻ lên lớp
+                                </ButtonPrimary>
+
+                                <ButtonPrimary
+                                    onClick={() =>
+                                        navigate(
+                                            `${testsBasePath}/${testId}/edit`
+                                        )
+                                    }
+                                >
+                                    Chỉnh sửa
+                                </ButtonPrimary>
+
+                                {test.status === TestStatus.DRAFT && (
+                                    <ButtonPrimary
+                                        onClick={handlePublish}
+                                        loading={isPublishing}
+                                        disabled={isPublishing}
+                                        variant="gradient"
+                                    >
+                                        Xuất bản
+                                    </ButtonPrimary>
+                                )}
+
+                                {totalCount > 0 && (
+                                    <ButtonPrimary
+                                        onClick={handleGrading}
+                                        variant="outline"
+                                    >
+                                        Chấm điểm
+                                        {pendingCount > 0 &&
+                                            ` (${pendingCount})`}
+                                    </ButtonPrimary>
+                                )}
+                            </div>
+                        </div>
                     </div>
-                </div>
+                )}
 
                 {test.status === TestStatus.DRAFT && (
                     <Card

@@ -1,16 +1,57 @@
-import React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
-import s from '../users/UserManagementPage.module.css'
+import listS from './AdminPayrollListPage.module.css'
+import detailS from './AdminSalaryDetailPage.module.css'
 import Card from '@/components/common/card/Card'
-import { StatusBadge } from '@/components/common/typography/StatusBadge'
+import StatCard from '@/components/common/card/StatCard'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { UserAvatar } from '@/components/common/avatar'
+import {
+    TableActionButton,
+    TableActions,
+} from '@/components/common/button/TableActionButton'
 import { usePayrollRunDetail, useSalaries } from '@/hooks/domain/useKpi'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import PageSkeleton from '@/components/core/PageSkeleton'
+import { useUIStore } from '@/stores/ui.store'
+import { formatContractType, formatPeriodLabel } from '@/utils/erpPeriod'
+import type { JobStatus, Salary, SalaryStatus } from '@/types/kpi.types'
+
+const RUN_STATUS_META: Record<
+    JobStatus,
+    { label: string; variant: StatusBadgeVariant }
+> = {
+    COMPLETED: { label: 'Hoàn tất', variant: 'success' },
+    FAILED: { label: 'Thất bại', variant: 'danger' },
+    PROCESSING: { label: 'Đang xử lý', variant: 'info' },
+    PENDING: { label: 'Chờ chạy', variant: 'warning' },
+}
+
+const SALARY_STATUS_META: Record<
+    SalaryStatus,
+    { label: string; variant: StatusBadgeVariant }
+> = {
+    DRAFT: { label: 'Chờ duyệt', variant: 'warning' },
+    APPROVED: { label: 'Chờ chi trả', variant: 'info' },
+    PAID: { label: 'Đã thanh toán', variant: 'success' },
+}
+
+const formatVND = (val: number) =>
+    new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND',
+        maximumFractionDigits: 0,
+    }).format(val || 0)
 
 export default function AdminPayrollRunDetailPage() {
     const { runId } = useParams<{ runId: string }>()
     const navigate = useNavigate()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
     const { data: run, isLoading: isRunLoading } = usePayrollRunDetail(runId)
 
@@ -19,15 +60,8 @@ export default function AdminPayrollRunDetailPage() {
         { enabled: !!run?.period }
     )
 
-    const salaries = salariesData?.data || []
+    const salaries: Salary[] = salariesData?.data ?? []
     const isLoading = isRunLoading || isSalariesLoading
-
-    const formatVND = (val: number) => {
-        return new Intl.NumberFormat('vi-VN', {
-            style: 'currency',
-            currency: 'VND',
-        }).format(val || 0)
-    }
 
     if (isLoading) {
         return <PageSkeleton />
@@ -35,288 +69,251 @@ export default function AdminPayrollRunDetailPage() {
 
     if (!run) {
         return (
-            <div className={s.pageWrapperWithoutHeader}>
-                <main className={s.mainContent}>
+            <div className={listS.page}>
+                <main className={listS.container}>
                     <EmptyState
                         title="Không tìm thấy"
                         description="Không tìm thấy thông tin đợt chạy lương này."
                     />
-                    <ButtonGhost onClick={() => navigate('/admin/payroll')}>
-                        Quay lại
-                    </ButtonGhost>
+                    <div style={{ display: 'flex', justifyContent: 'center' }}>
+                        <ButtonGhost
+                            mode={cardMode}
+                            onClick={() => navigate('/admin/payroll')}
+                        >
+                            Về danh sách bảng lương
+                        </ButtonGhost>
+                    </div>
                 </main>
             </div>
         )
     }
 
-    return (
-        <div className={s.pageWrapperWithoutHeader}>
-            <main className={s.mainContent}>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 16,
-                        marginBottom: 24,
-                    }}
-                >
-                    <ButtonGhost
-                        onClick={() => navigate('/admin/payroll')}
-                        style={{ padding: '8px' }}
-                    >
-                        <svg
-                            width="20"
-                            height="20"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <path d="m15 18-6-6 6-6" />
-                        </svg>
-                    </ButtonGhost>
-                    <div>
-                        <h1 className={s.pageTitle} style={{ marginBottom: 4 }}>
-                            Chi tiết Đợt chạy lương
-                        </h1>
-                        <p
-                            style={{
-                                color: 'var(--color-text-secondary)',
-                                fontSize: 14,
-                            }}
-                        >
-                            ID: {run.id}
-                        </p>
-                    </div>
-                </div>
+    const runMeta = RUN_STATUS_META[run.status] ?? {
+        label: run.status,
+        variant: 'neutral' as const,
+    }
 
-                <div
-                    style={{
-                        display: 'grid',
-                        gridTemplateColumns: 'repeat(4, 1fr)',
-                        gap: 16,
-                        marginBottom: 24,
-                    }}
-                >
-                    <Card variant="outline" style={{ padding: 16 }}>
-                        <p
-                            style={{
-                                fontSize: 13,
-                                color: 'var(--color-text-secondary)',
-                                marginBottom: 8,
-                            }}
-                        >
-                            Kỳ lương
-                        </p>
-                        <p style={{ fontSize: 18, fontWeight: 600 }}>
-                            {run.period}
-                        </p>
-                    </Card>
-                    <Card variant="outline" style={{ padding: 16 }}>
-                        <p
-                            style={{
-                                fontSize: 13,
-                                color: 'var(--color-text-secondary)',
-                                marginBottom: 8,
-                            }}
-                        >
-                            Trạng thái
-                        </p>
-                        <StatusBadge
-                            variant={
-                                run.status === 'COMPLETED'
-                                    ? 'success'
-                                    : run.status === 'FAILED'
-                                      ? 'danger'
-                                      : 'warning'
+    return (
+        <div className={listS.page}>
+            <main className={listS.container}>
+                <AdminPageHeader
+                    title={`Đợt chạy lương ${formatPeriodLabel(run.period)}`}
+                    subtitle={`Mã đợt: ${run.id}`}
+                    breadcrumbs={[
+                        { label: 'KPI & Lương', to: '/admin/kpi' },
+                        { label: 'Quản lý Lương', to: '/admin/payroll' },
+                        { label: `Đợt chạy ${formatPeriodLabel(run.period)}` },
+                    ]}
+                    replaceBreadcrumbs
+                    actions={
+                        <ButtonGhost
+                            type="button"
+                            size="sm"
+                            mode={cardMode}
+                            onClick={() =>
+                                navigate(`/admin/payroll?period=${run.period}`)
                             }
-                            label={run.status}
-                        />
-                    </Card>
-                    <Card variant="outline" style={{ padding: 16 }}>
-                        <p
-                            style={{
-                                fontSize: 13,
-                                color: 'var(--color-text-secondary)',
-                                marginBottom: 8,
-                            }}
                         >
-                            Số bản ghi
-                        </p>
-                        <p style={{ fontSize: 18, fontWeight: 600 }}>
-                            {run.total_processed}
-                        </p>
-                    </Card>
-                    <Card variant="outline" style={{ padding: 16 }}>
-                        <p
-                            style={{
-                                fontSize: 13,
-                                color: 'var(--color-text-secondary)',
-                                marginBottom: 8,
-                            }}
-                        >
-                            Ngày tạo
-                        </p>
-                        <p style={{ fontSize: 18, fontWeight: 600 }}>
-                            {run.created_at
-                                ? new Date(run.created_at).toLocaleString(
+                            Bảng lương kỳ này
+                        </ButtonGhost>
+                    }
+                />
+
+                <div className={listS.statsGrid}>
+                    <StatCard
+                        title="Kỳ lương"
+                        value={formatPeriodLabel(run.period)}
+                        subtitle={run.period}
+                    />
+                    <StatCard
+                        title="Trạng thái đợt chạy"
+                        value={runMeta.label}
+                        subtitle={
+                            run.finished_at
+                                ? `Hoàn tất: ${new Date(run.finished_at).toLocaleString('vi-VN')}`
+                                : 'Đang ghi nhận'
+                        }
+                    />
+                    <StatCard
+                        title="Số phiếu xử lý"
+                        value={run.total_processed ?? 0}
+                        unit="phiếu"
+                        subtitle={`${salaries.length} phiếu đang hiển thị`}
+                    />
+                    <StatCard
+                        title="Thời gian tạo"
+                        value={
+                            run.created_at
+                                ? new Date(run.created_at).toLocaleDateString(
                                       'vi-VN'
                                   )
-                                : '—'}
-                        </p>
-                    </Card>
+                                : '—'
+                        }
+                        subtitle={
+                            run.created_at
+                                ? new Date(run.created_at).toLocaleTimeString(
+                                      'vi-VN'
+                                  )
+                                : ''
+                        }
+                    />
                 </div>
 
                 {run.error_log && (
                     <Card
-                        variant="outline"
-                        style={{
-                            padding: 16,
-                            marginBottom: 24,
-                            borderLeft: '4px solid var(--color-status-danger)',
-                        }}
+                        variant="glass"
+                        mode={cardMode}
+                        className={detailS.errorCard}
                     >
-                        <p
-                            style={{
-                                fontWeight: 600,
-                                color: 'var(--color-status-danger)',
-                                marginBottom: 8,
-                            }}
-                        >
-                            Lỗi khi chạy:
+                        <p className={detailS.errorTitle}>
+                            Cảnh báo / lỗi ghi nhận khi chạy:
                         </p>
-                        <pre
-                            style={{
-                                margin: 0,
-                                whiteSpace: 'pre-wrap',
-                                fontSize: 13,
-                                color: 'var(--color-status-danger)',
-                            }}
-                        >
-                            {run.error_log}
-                        </pre>
+                        <pre className={detailS.errorPre}>{run.error_log}</pre>
                     </Card>
                 )}
 
-                <h2 style={{ fontSize: 18, fontWeight: 600, marginBottom: 16 }}>
-                    Danh sách Lương ({salaries?.length || 0})
-                </h2>
-
-                <Card variant="outline" className={s.tableCard}>
-                    {salaries && salaries.length > 0 ? (
-                        <table
-                            style={{
-                                width: '100%',
-                                borderCollapse: 'collapse',
-                                textAlign: 'left',
-                            }}
-                        >
-                            <thead>
-                                <tr>
-                                    <th style={thStyle}>Giáo viên</th>
-                                    <th style={thStyle}>Lương cơ bản</th>
-                                    <th style={thStyle}>Thưởng KPI</th>
-                                    <th style={thStyle}>Thực nhận</th>
-                                    <th style={thStyle}>Trạng thái</th>
-                                    <th style={thStyle}>Thao tác</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {salaries.map((s: any) => (
-                                    <tr key={s.id}>
-                                        <td
-                                            style={{
-                                                ...tdStyle,
-                                                fontWeight: 500,
-                                            }}
-                                        >
-                                            {s.teacher_name || '—'}
-                                            <div
-                                                style={{
-                                                    fontSize: 12,
-                                                    color: 'var(--color-text-secondary)',
-                                                    fontWeight: 400,
-                                                }}
-                                            >
-                                                {s.contract_type}
-                                            </div>
-                                        </td>
-                                        <td style={tdStyle}>
-                                            {formatVND(s.base_salary_calc)}
-                                        </td>
-                                        <td
-                                            style={{
-                                                ...tdStyle,
-                                                color: 'var(--color-brand-primary)',
-                                            }}
-                                        >
-                                            +{formatVND(s.kpi_bonus_calc)}
-                                        </td>
-                                        <td
-                                            style={{
-                                                ...tdStyle,
-                                                fontWeight: 'bold',
-                                            }}
-                                        >
-                                            {formatVND(s.net_salary)}
-                                        </td>
-                                        <td style={tdStyle}>
-                                            <StatusBadge
-                                                variant={
-                                                    s.status === 'APPROVED' ||
-                                                    s.status === 'PAID'
-                                                        ? 'success'
-                                                        : 'warning'
-                                                }
-                                                label={
-                                                    s.status === 'APPROVED'
-                                                        ? 'Đã duyệt'
-                                                        : s.status === 'PAID'
-                                                          ? 'Đã TT'
-                                                          : 'Nháp'
-                                                }
-                                            />
-                                        </td>
-                                        <td style={tdStyle}>
-                                            <ButtonGhost
-                                                size="sm"
-                                                onClick={() =>
-                                                    navigate(
-                                                        `/admin/payroll/${s.id}`
-                                                    )
-                                                }
-                                            >
-                                                Chi tiết
-                                            </ButtonGhost>
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    ) : (
-                        <EmptyState
-                            title="Không có bản ghi"
-                            description="Đợt chạy này không tạo ra bản ghi lương nào."
+                <Card
+                    variant="glass"
+                    mode={cardMode}
+                    className={listS.tableCard}
+                >
+                    <div className={listS.runsHeader}>
+                        <h2 className={detailS.sectionHeading}>
+                            Danh sách phiếu lương ({salaries.length})
+                        </h2>
+                        <StatusBadge
+                            variant={runMeta.variant}
+                            size="sm"
+                            label={runMeta.label}
                         />
+                    </div>
+
+                    {salaries.length > 0 ? (
+                        <div className={listS.tableWrapper}>
+                            <table className={listS.table}>
+                                <thead>
+                                    <tr>
+                                        <th>Giáo viên</th>
+                                        <th className={listS.thRight}>
+                                            Lương cơ bản
+                                        </th>
+                                        <th className={listS.thRight}>
+                                            Thưởng KPI
+                                        </th>
+                                        <th className={listS.thRight}>
+                                            Thực nhận
+                                        </th>
+                                        <th>Trạng thái</th>
+                                        <th className={listS.thRight}>
+                                            Hành động
+                                        </th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {salaries.map((row) => {
+                                        const st =
+                                            SALARY_STATUS_META[row.status] ??
+                                            SALARY_STATUS_META.DRAFT
+                                        return (
+                                            <tr
+                                                key={row.id}
+                                                className={listS.tableRow}
+                                            >
+                                                <td>
+                                                    <div
+                                                        className={
+                                                            listS.teacherCell
+                                                        }
+                                                    >
+                                                        <UserAvatar
+                                                            userId={
+                                                                row.teacher_id
+                                                            }
+                                                            name={
+                                                                row.teacher_name ||
+                                                                'GV'
+                                                            }
+                                                            size={34}
+                                                        />
+                                                        <div
+                                                            className={
+                                                                listS.teacherInfo
+                                                            }
+                                                        >
+                                                            <span
+                                                                className={
+                                                                    listS.teacherName
+                                                                }
+                                                            >
+                                                                {row.teacher_name ||
+                                                                    '—'}
+                                                            </span>
+                                                            <span
+                                                                className={
+                                                                    listS.cellSub
+                                                                }
+                                                            >
+                                                                {formatContractType(
+                                                                    row.contract_type
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    </div>
+                                                </td>
+                                                <td className={listS.numCell}>
+                                                    {formatVND(
+                                                        row.base_salary_calc
+                                                    )}
+                                                </td>
+                                                <td className={listS.bonusCell}>
+                                                    {row.kpi_bonus_calc > 0
+                                                        ? `+${formatVND(row.kpi_bonus_calc)}`
+                                                        : formatVND(0)}
+                                                </td>
+                                                <td className={listS.netCell}>
+                                                    {formatVND(row.net_salary)}
+                                                </td>
+                                                <td>
+                                                    <StatusBadge
+                                                        variant={st.variant}
+                                                        size="sm"
+                                                        label={st.label}
+                                                    />
+                                                </td>
+                                                <td
+                                                    className={
+                                                        listS.actionsCell
+                                                    }
+                                                >
+                                                    <TableActions>
+                                                        <TableActionButton
+                                                            icon="view"
+                                                            title="Xem chi tiết phiếu lương"
+                                                            aria-label={`Xem phiếu lương ${row.teacher_name || ''}`}
+                                                            onClick={() =>
+                                                                navigate(
+                                                                    `/admin/payroll/${row.id}`
+                                                                )
+                                                            }
+                                                        />
+                                                    </TableActions>
+                                                </td>
+                                            </tr>
+                                        )
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
+                        <div className={listS.emptyWrap}>
+                            <EmptyState
+                                title="Không có bản ghi"
+                                description="Đợt chạy này không tạo ra bản ghi lương nào."
+                            />
+                        </div>
                     )}
                 </Card>
             </main>
         </div>
     )
-}
-
-const thStyle: React.CSSProperties = {
-    padding: '12px',
-    borderBottom: '1px solid var(--color-border-soft)',
-    color: 'var(--color-text-secondary)',
-    fontWeight: 600,
-    fontSize: 13,
-}
-
-const tdStyle: React.CSSProperties = {
-    padding: '12px',
-    borderBottom: '1px solid var(--color-border-soft)',
-    fontSize: 14,
 }

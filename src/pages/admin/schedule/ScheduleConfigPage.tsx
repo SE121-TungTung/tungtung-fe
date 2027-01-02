@@ -1,7 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import { StatusBadge } from '@/components/common/typography/StatusBadge'
 import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import { useUIStore } from '@/stores/ui.store'
 import { useDialog } from '@/hooks/useDialog'
 import {
     useScheduleConfig,
@@ -50,44 +56,6 @@ function formatDateTimeVi(iso: string): string {
         hour: '2-digit',
         minute: '2-digit',
     })
-}
-
-function BackArrowIcon() {
-    return (
-        <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            <path d="M19 12H5" />
-            <path d="m12 19-7-7 7-7" />
-        </svg>
-    )
-}
-
-function ClockIcon() {
-    return (
-        <svg
-            width="13"
-            height="13"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            <circle cx="12" cy="12" r="9" />
-            <path d="M12 7v5l3 2" />
-        </svg>
-    )
 }
 
 function PlusIcon() {
@@ -156,6 +124,8 @@ function getSlotPeriodClass(period: string): string {
 
 export default function ScheduleConfigPage() {
     const navigate = useNavigate()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const { confirm } = useDialog()
     const { config, isLoading, isError, refetch } = useScheduleConfig()
     const updateMutation = useUpdateScheduleConfig()
@@ -390,11 +360,11 @@ export default function ScheduleConfigPage() {
     if (isLoading && !isDirty) {
         return (
             <div className={s.pageShell}>
-                <div className={s.glassCard}>
-                    <div className={s.loadingState}>
-                        Đang tải cấu hình khung giờ học...
-                    </div>
-                </div>
+                <AdminPageHeader
+                    title="Khung giờ học"
+                    subtitle="Thiết lập giờ hoạt động, khoảng nghỉ cố định, khung buổi và danh mục ca học mẫu của trung tâm."
+                />
+                <AdminLoadingSkeleton variant="form" rows={5} />
             </div>
         )
     }
@@ -408,54 +378,48 @@ export default function ScheduleConfigPage() {
 
     return (
         <div className={s.pageShell}>
-            <header className={s.pageHeader}>
-                <div className={s.headerLeft}>
-                    <button
-                        type="button"
-                        className={s.backLink}
-                        onClick={() => navigate('/admin/schedule')}
-                    >
-                        <BackArrowIcon />
-                        <span>Quay lại Lịch học</span>
-                    </button>
-                    <div className={s.titleRow}>
-                        <h1 className={s.pageTitle}>Khung giờ học</h1>
+            <AdminPageHeader
+                title="Khung giờ học"
+                subtitle="Thiết lập giờ hoạt động, khoảng nghỉ cố định, khung buổi và danh mục ca học mẫu của trung tâm."
+                actions={
+                    <>
+                        {isDirty && (
+                            <StatusBadge
+                                variant="warning"
+                                size="sm"
+                                label="Chưa lưu"
+                            />
+                        )}
                         <StyledTooltip content="Xem lịch sử các phiên bản cấu hình và khôi phục về bản cũ">
-                            <button
+                            <ButtonGhost
                                 type="button"
-                                className={s.versionBtn}
+                                size="sm"
+                                mode={cardMode}
                                 onClick={() => setHistoryOpen(true)}
                             >
-                                <ClockIcon />
-                                <span>Phiên bản v{config.version}</span>
-                            </button>
+                                Phiên bản v{config.version}
+                            </ButtonGhost>
                         </StyledTooltip>
-                        {isDirty && (
-                            <span className={s.dirtyPill}>Chưa lưu</span>
-                        )}
-                    </div>
-                </div>
-
-                <div className={s.headerActions}>
-                    <ButtonPrimary
-                        variant="outline"
-                        type="button"
-                        onClick={handleResetDefault}
-                        disabled={updateMutation.isPending}
-                    >
-                        Khôi phục mặc định
-                    </ButtonPrimary>
-                    <ButtonPrimary
-                        variant="solid"
-                        type="button"
-                        onClick={handleSave}
-                        loading={updateMutation.isPending}
-                        disabled={!isDirty || updateMutation.isPending}
-                    >
-                        Lưu thay đổi
-                    </ButtonPrimary>
-                </div>
-            </header>
+                        <ButtonPrimary
+                            variant="outline"
+                            type="button"
+                            onClick={handleResetDefault}
+                            disabled={updateMutation.isPending}
+                        >
+                            Khôi phục mặc định
+                        </ButtonPrimary>
+                        <ButtonPrimary
+                            variant="solid"
+                            type="button"
+                            onClick={handleSave}
+                            loading={updateMutation.isPending}
+                            disabled={!isDirty || updateMutation.isPending}
+                        >
+                            Lưu thay đổi
+                        </ButtonPrimary>
+                    </>
+                }
+            />
 
             {isError && (
                 <div
@@ -731,31 +695,24 @@ export default function ScheduleConfigPage() {
                         <span className={s.fieldLabel}>
                             Bước lưới khi xếp linh hoạt
                         </span>
-                        <div
-                            className={s.stepPillGroup}
-                            role="group"
-                            aria-label="Bước lưới thời gian"
-                        >
-                            {([15, 30] as GridStepMinutes[]).map((step) => {
-                                const active = draft.grid_step_minutes === step
-                                return (
-                                    <button
-                                        key={step}
-                                        type="button"
-                                        className={`${s.stepPillBtn} ${active ? s.stepPillBtnActive : ''}`}
-                                        aria-pressed={active}
-                                        onClick={() =>
-                                            updateDraft((prev) => ({
-                                                ...prev,
-                                                grid_step_minutes: step,
-                                            }))
-                                        }
-                                    >
-                                        {step} phút
-                                    </button>
-                                )
-                            })}
-                        </div>
+                        <SegmentedControl
+                            variant="glass"
+                            size="sm"
+                            mode={cardMode}
+                            value={String(draft.grid_step_minutes)}
+                            onChange={(val) =>
+                                updateDraft((prev) => ({
+                                    ...prev,
+                                    grid_step_minutes: Number(
+                                        val
+                                    ) as GridStepMinutes,
+                                }))
+                            }
+                            items={[
+                                { label: '15 phút', value: '15' },
+                                { label: '30 phút', value: '30' },
+                            ]}
+                        />
                         <p className={s.helperText}>
                             {draft.grid_step_minutes === 15
                                 ? 'Hỗ trợ mọi thời lượng 45, 60, 75, 90, 105, 135 phút (bắt đầu lúc 08:00, 08:15, 08:30...).'

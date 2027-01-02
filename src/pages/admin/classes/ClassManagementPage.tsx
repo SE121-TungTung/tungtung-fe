@@ -10,10 +10,11 @@ import { SelectField } from '@/components/common/input/SelectField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import Card from '@/components/common/card/Card'
 import Pagination from '@/components/common/menu/Pagination'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { useUIStore } from '@/stores/ui.store'
 
 // Assets & Styles
 import s from './ClassManagementPage.module.css'
-import IconSearch from '@/assets/Lens.svg'
 
 // Hooks & Types
 import { usePermissions } from '@/hooks/usePermissions'
@@ -57,6 +58,8 @@ interface ClassFilters {
 }
 
 export default function ClassManagementPage() {
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const qc = useQueryClient()
     const { can } = usePermissions()
     const { confirm, alert } = useDialog()
@@ -81,9 +84,12 @@ export default function ClassManagementPage() {
         setFilters,
         setSort,
         apiParams,
-    } = useTableParams<ClassFilters>({
-        status: '',
-    })
+    } = useTableParams<ClassFilters>(
+        {
+            status: '',
+        },
+        { field: 'created_at', order: 'desc' }
+    )
 
     // 2. Data Fetching Hook
     const {
@@ -156,24 +162,37 @@ export default function ClassManagementPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Quản lý Lớp học</h1>
+                <AdminPageHeader
+                    title="Quản lý Lớp học"
+                    subtitle="Quản lý danh sách lớp học, trạng thái tuyển sinh và sĩ số từng khóa."
+                    actions={
+                        canCreateClass ? (
+                            <ButtonPrimary onClick={handleOpenCreateModal}>
+                                Tạo lớp học
+                            </ButtonPrimary>
+                        ) : undefined
+                    }
+                />
 
                 {/* FILTER CARD */}
-                <Card className={s.filterCard} variant="outline">
-                    <div className={s.searchWrapper}>
+                <Card className={s.filterCard} variant="glass" mode={cardMode}>
+                    <div className={s.filterGrid}>
                         <InputField
                             id="search"
-                            label=""
+                            label="Tìm kiếm"
                             placeholder="Tìm theo tên lớp..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
-                            leftIcon={<img src={IconSearch} alt="" />}
+                            variant="glass"
+                            mode={cardMode}
+                            fullWidth
                         />
-                    </div>
-                    <div className={s.filterControls}>
                         <SelectField
                             id="statusFilter"
                             label="Trạng thái"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'statusFilter' as any }}
                             value={filters.status}
                             options={CLASS_STATUS_OPTIONS}
@@ -186,6 +205,9 @@ export default function ClassManagementPage() {
                         <SelectField
                             id="sortBy"
                             label="Sắp xếp"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'sortBy' as any }}
                             value={sort.field}
                             onChange={(e) =>
@@ -196,6 +218,9 @@ export default function ClassManagementPage() {
                         <SelectField
                             id="sortOrder"
                             label="Thứ tự"
+                            placeholder=""
+                            variant="glass"
+                            mode={cardMode}
                             registration={{ name: 'sortOrder' as any }}
                             value={sort.order}
                             onChange={(e) =>
@@ -207,39 +232,34 @@ export default function ClassManagementPage() {
                             options={SORT_ORDER_OPTIONS}
                         />
                     </div>
-
-                    {canCreateClass && (
-                        <ButtonPrimary onClick={handleOpenCreateModal}>
-                            Tạo lớp học
-                        </ButtonPrimary>
-                    )}
                 </Card>
 
                 {/* TABLE CARD */}
-                <Card className={s.tableCard} variant="outline">
-                    <ClassTable
-                        classes={classesData?.items || []}
-                        onEditClass={handleOpenEditModal}
-                        onDeleteClass={handleDeleteClass}
-                        onUpdateStatus={handleUpdateStatus}
-                        onViewDetail={handleOpenDetailModal}
-                        isLoading={isLoading || isFetching}
-                    />
+                <Card className={s.tableCard} variant="glass" mode={cardMode}>
+                    <div className={s.tableScroll}>
+                        <ClassTable
+                            classes={classesData?.items || []}
+                            onEditClass={handleOpenEditModal}
+                            onDeleteClass={handleDeleteClass}
+                            onUpdateStatus={handleUpdateStatus}
+                            onViewDetail={handleOpenDetailModal}
+                            isLoading={isLoading || isFetching}
+                        />
+                    </div>
 
                     {/* PAGINATION */}
-                    <div className={s.pagination}>
-                        <Pagination
-                            currentPage={page}
-                            totalPages={classesData?.pages || 0}
-                            onPageChange={setPage}
-                        />
-
+                    <div className={s.tableFooter}>
                         {!isLoading && classesData && (
                             <div className={s.paginationInfo}>
                                 Hiển thị {classesData.items?.length || 0} /{' '}
                                 {classesData.total || 0} lớp học
                             </div>
                         )}
+                        <Pagination
+                            currentPage={page}
+                            totalPages={classesData?.pages || 0}
+                            onPageChange={setPage}
+                        />
                     </div>
                 </Card>
             </main>

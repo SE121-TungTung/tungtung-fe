@@ -1,8 +1,13 @@
 import { useState } from 'react'
-import s from './AuditLogFilters.module.css'
+import Card from '@/components/common/card/Card'
+import InputField from '@/components/common/input/InputField'
+import { SelectField } from '@/components/common/input/SelectField'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import { useUIStore } from '@/stores/ui.store'
 import { AuditActionLabels } from '@/types/audit_log.types'
 import type { AuditLogFilters as Filters } from '@/types/audit_log.types'
+import s from './AuditLogFilters.module.css'
 
 interface AuditLogFiltersProps {
     filters: Filters
@@ -15,10 +20,18 @@ export const AuditLogFilters: React.FC<AuditLogFiltersProps> = ({
     onFiltersChange,
     onReset,
 }) => {
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [localFilters, setLocalFilters] = useState<Filters>(filters)
 
-    const handleFilterChange = (key: keyof Filters, value: any) => {
-        const updated = { ...localFilters, [key]: value || undefined }
+    const handleFilterChange = (
+        key: keyof Filters,
+        value: string | boolean | undefined
+    ) => {
+        const updated = {
+            ...localFilters,
+            [key]: value === '' ? undefined : value,
+        }
         setLocalFilters(updated)
     }
 
@@ -36,91 +49,83 @@ export const AuditLogFilters: React.FC<AuditLogFiltersProps> = ({
     }
 
     return (
-        <div className={s.container}>
-            <div className={s.row}>
-                {/* Search */}
-                <div className={s.field}>
-                    <label className={s.label}>Tìm kiếm</label>
-                    <input
-                        type="text"
-                        className={s.input}
-                        placeholder="Tìm trong table, error, user agent..."
-                        value={localFilters.search || ''}
-                        onChange={(e) =>
-                            handleFilterChange('search', e.target.value)
-                        }
-                    />
-                </div>
+        <Card variant="glass" mode={cardMode} className={s.filterCard}>
+            <div className={s.filterGrid}>
+                <InputField
+                    id="audit-search"
+                    label="Tìm kiếm"
+                    placeholder="Tìm trong bảng, lỗi, user agent..."
+                    value={localFilters.search || ''}
+                    onChange={(e) =>
+                        handleFilterChange('search', e.target.value)
+                    }
+                    mode={cardMode}
+                    fullWidth
+                />
 
-                {/* Action */}
-                <div className={s.field}>
-                    <label className={s.label}>Hành động</label>
-                    <select
-                        className={s.select}
-                        value={localFilters.action || ''}
-                        onChange={(e) =>
-                            handleFilterChange('action', e.target.value)
-                        }
-                    >
-                        <option value="">Tất cả</option>
-                        {Object.entries(AuditActionLabels).map(
-                            ([key, label]) => (
-                                <option key={key} value={key}>
-                                    {label}
-                                </option>
-                            )
-                        )}
-                    </select>
-                </div>
+                <SelectField
+                    id="audit-action"
+                    label="Hành động"
+                    placeholder=""
+                    mode={cardMode}
+                    value={localFilters.action || ''}
+                    onChange={(e) =>
+                        handleFilterChange('action', e.target.value)
+                    }
+                    options={[
+                        { label: 'Tất cả', value: '' },
+                        ...Object.entries(AuditActionLabels).map(
+                            ([value, label]) => ({ label, value })
+                        ),
+                    ]}
+                />
 
-                {/* Table Name */}
-                <div className={s.field}>
-                    <label className={s.label}>Bảng</label>
-                    <input
-                        type="text"
-                        className={s.input}
-                        placeholder="users, classes, tests..."
-                        value={localFilters.table_name || ''}
-                        onChange={(e) =>
-                            handleFilterChange('table_name', e.target.value)
-                        }
-                    />
-                </div>
+                <InputField
+                    id="audit-table"
+                    label="Bảng dữ liệu"
+                    placeholder="users, classes, tests..."
+                    value={localFilters.table_name || ''}
+                    onChange={(e) =>
+                        handleFilterChange('table_name', e.target.value)
+                    }
+                    mode={cardMode}
+                    fullWidth
+                />
 
-                {/* Success Status */}
-                <div className={s.field}>
-                    <label className={s.label}>Trạng thái</label>
-                    <select
-                        className={s.select}
-                        value={
-                            localFilters.success === undefined
-                                ? ''
-                                : String(localFilters.success)
-                        }
-                        onChange={(e) =>
-                            handleFilterChange(
-                                'success',
-                                e.target.value === ''
-                                    ? undefined
-                                    : e.target.value === 'true'
-                            )
-                        }
-                    >
-                        <option value="">Tất cả</option>
-                        <option value="true">Thành công</option>
-                        <option value="false">Thất bại</option>
-                    </select>
-                </div>
+                <SelectField
+                    id="audit-status"
+                    label="Trạng thái"
+                    placeholder=""
+                    mode={cardMode}
+                    value={
+                        localFilters.success === undefined
+                            ? ''
+                            : String(localFilters.success)
+                    }
+                    onChange={(e) =>
+                        handleFilterChange(
+                            'success',
+                            e.target.value === ''
+                                ? undefined
+                                : e.target.value === 'true'
+                        )
+                    }
+                    options={[
+                        { label: 'Tất cả', value: '' },
+                        { label: 'Thành công', value: 'true' },
+                        { label: 'Thất bại', value: 'false' },
+                    ]}
+                />
             </div>
 
             <div className={s.actions}>
-                <ButtonGhost size="sm" mode="light" onClick={handleReset}>
+                <ButtonGhost size="sm" mode={cardMode} onClick={handleReset}>
                     Đặt lại
                 </ButtonGhost>
-                <ButtonGhost size="sm" mode="light" onClick={handleApply}>
+                <ButtonPrimary size="sm" onClick={handleApply}>
                     Áp dụng
-                </ButtonGhost>
+                </ButtonPrimary>
             </div>
-        </div>
+        </Card>
     )
 }

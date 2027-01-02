@@ -21,6 +21,11 @@ export type AdminNavIconKey =
     | 'health'
     | 'audit'
     | 'settings'
+    | 'classes'
+    | 'exams'
+    | 'grading'
+    | 'flashcards'
+    | 'salary'
 
 export interface AdminSidebarSubItem {
     id: string
@@ -45,10 +50,13 @@ export interface AdminSidebarGroup {
     items: AdminSidebarItem[]
 }
 
-export const isAdminRole = (role: Role): boolean =>
+export const isAdminRole = (role?: Role | null): boolean =>
     role === 'office_admin' ||
     role === 'center_admin' ||
     role === 'system_admin'
+
+export const usesSidebarNav = (role?: Role | null): boolean =>
+    role === 'teacher' || role === 'ta' || isAdminRole(role)
 
 type RawAdminSubItem = {
     id: string
@@ -249,11 +257,6 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
                         label: 'Template KPI',
                         href: '/admin/kpi/templates',
                         allowedRoles: ['center_admin'],
-                    },
-                    {
-                        id: 'kpi-support-calc',
-                        label: 'Hỗ trợ tính A1/A2',
-                        href: '/admin/kpi/support-calc',
                     },
                     {
                         id: 'kpi-disputes',
@@ -489,11 +492,6 @@ const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
                         href: '/admin/kpi/disputes',
                     },
                     {
-                        id: 'kpi-support-calc',
-                        label: 'Hỗ trợ tính A1/A2',
-                        href: '/admin/kpi/support-calc',
-                    },
-                    {
                         id: 'salary',
                         label: 'Quản lý Lương',
                         href: '/admin/payroll',
@@ -509,6 +507,110 @@ const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
     },
 ]
 
+const teacherSidebarGroupsRaw: RawAdminGroup[] = [
+    {
+        id: 'overview',
+        items: [
+            {
+                id: 'dashboard',
+                label: 'Tổng quan',
+                icon: 'dashboard',
+                href: '/dashboard',
+            },
+            {
+                id: 'messages',
+                label: 'Tin nhắn',
+                icon: 'messages',
+                href: '/messages',
+                badge: <UnreadBadge />,
+            },
+        ],
+    },
+    {
+        id: 'teaching',
+        label: 'Giảng dạy',
+        items: [
+            {
+                id: 'classes',
+                label: 'Các lớp dạy',
+                icon: 'classes',
+                href: '/teacher/classes',
+            },
+            {
+                id: 'schedule',
+                label: 'Lịch dạy của tôi',
+                icon: 'schedule',
+                href: '/teacher/schedule',
+            },
+        ],
+    },
+    {
+        id: 'exams-materials',
+        label: 'Đề thi & Học liệu',
+        items: [
+            {
+                id: 'exams',
+                label: 'Quản lý đề thi',
+                icon: 'exams',
+                subItems: [
+                    {
+                        id: 'manage-tests',
+                        label: 'Danh sách đề thi',
+                        href: '/teacher/tests',
+                    },
+                    {
+                        id: 'create-test',
+                        label: 'Tạo đề thi mới',
+                        href: '/teacher/tests/create',
+                    },
+                ],
+            },
+            {
+                id: 'grading-queue',
+                label: 'Hàng đợi chấm bài',
+                icon: 'grading',
+                href: '/teacher/grading',
+            },
+            {
+                id: 'cat-calibration',
+                label: 'Hiệu chỉnh IRT (CAT)',
+                icon: 'analytics',
+                href: '/admin/adaptive-quiz/calibration',
+            },
+            {
+                id: 'flashcards',
+                label: 'Quản lý Flashcards',
+                icon: 'flashcards',
+                href: '/student/flashcards',
+            },
+        ],
+    },
+    {
+        id: 'personal',
+        label: 'Cá nhân',
+        items: [
+            {
+                id: 'kpi',
+                label: 'KPI của tôi',
+                icon: 'kpi',
+                href: '/teacher/kpi',
+            },
+            {
+                id: 'salary',
+                label: 'Lịch sử lương',
+                icon: 'salary',
+                href: '/teacher/salary',
+            },
+            {
+                id: 'wallet',
+                label: 'Ví điện tử nội bộ',
+                icon: 'finance',
+                href: '/finance/wallet',
+            },
+        ],
+    },
+]
+
 export const getAdminSidebarGroups = (
     role: Role,
     pathname: string,
@@ -519,7 +621,9 @@ export const getAdminSidebarGroups = (
             ? systemAdminSidebarGroupsRaw
             : role === 'office_admin' || role === 'center_admin'
               ? adminSidebarGroupsRaw
-              : []
+              : role === 'teacher' || role === 'ta'
+                ? teacherSidebarGroupsRaw
+                : []
 
     const filteredGroups = rawGroups
         .filter(
@@ -592,7 +696,8 @@ export const getAdminSidebarGroups = (
 }
 
 export const getAdminPageTitle = (
-    groups: AdminSidebarGroup[]
+    groups: AdminSidebarGroup[],
+    role?: Role
 ): { section?: string; title: string } => {
     for (const group of groups) {
         for (const item of group.items) {
@@ -613,7 +718,78 @@ export const getAdminPageTitle = (
             }
         }
     }
-    return { title: 'Quản trị hệ thống' }
+    return {
+        title:
+            role === 'teacher' || role === 'ta'
+                ? 'Cổng Giảng dạy'
+                : 'Quản trị hệ thống',
+    }
+}
+
+export interface AdminBreadcrumbItem {
+    label: string
+    to?: string
+}
+
+export const getAdminBreadcrumbs = (
+    groups: AdminSidebarGroup[],
+    role?: Role,
+    pathname?: string
+): AdminBreadcrumbItem[] => {
+    for (const group of groups) {
+        for (const item of group.items) {
+            if (item.subItems) {
+                const activeSub = item.subItems.find((sub) => sub.active)
+                if (activeSub) {
+                    const parentHref = item.href ?? item.subItems[0]?.href
+                    return [
+                        {
+                            label: item.label,
+                            ...(parentHref ? { to: parentHref } : {}),
+                        },
+                        {
+                            label: activeSub.label,
+                            to: activeSub.href,
+                        },
+                    ]
+                }
+            }
+            if (item.active) {
+                return [
+                    ...(group.label ? [{ label: group.label }] : []),
+                    {
+                        label: item.label,
+                        ...(item.href ? { to: item.href } : {}),
+                    },
+                ]
+            }
+        }
+    }
+
+    if (pathname) {
+        if (pathname === '/settings' || pathname.startsWith('/settings/')) {
+            return [{ label: 'Cài đặt', to: '/settings' }]
+        }
+        if (pathname === '/profile' || pathname.startsWith('/profile/')) {
+            return [{ label: 'Hồ sơ cá nhân', to: '/profile' }]
+        }
+        if (
+            pathname === '/notifications' ||
+            pathname.startsWith('/notifications/')
+        ) {
+            return [{ label: 'Thông báo', to: '/notifications' }]
+        }
+    }
+
+    return [
+        {
+            label:
+                role === 'teacher' || role === 'ta'
+                    ? 'Cổng Giảng dạy'
+                    : 'Quản trị hệ thống',
+            to: '/dashboard',
+        },
+    ]
 }
 
 type ExtendedSideMenuItem = Omit<SideMenuItem, 'subItems'> & {
@@ -936,11 +1112,6 @@ const adminNavItems: AppNavItem[] = [
                         label: 'Template KPI',
                         href: '/admin/kpi/templates',
                         allowedRoles: ['center_admin', 'system_admin'],
-                    },
-                    {
-                        id: 'kpi-support-calc',
-                        label: 'Hỗ trợ tính A1/A2',
-                        href: '/admin/kpi/support-calc',
                     },
                     {
                         id: 'kpi-disputes',

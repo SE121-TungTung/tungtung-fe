@@ -1,7 +1,6 @@
-import { useState } from 'react'
-import s from '../users/UserManagementPage.module.css'
-import { useParams, useNavigate } from 'react-router-dom'
-import TabMenu from '@/components/common/menu/TabMenu'
+import { useNavigate, useParams } from 'react-router-dom'
+import { useForm } from 'react-hook-form'
+import s from './AdminSalaryDetailPage.module.css'
 import { SalaryBreakdownPanel } from '@/components/common/card/SalaryBreakdownPanel'
 import {
     useSalaryDetail,
@@ -10,21 +9,31 @@ import {
     usePaySalary,
 } from '@/hooks/domain/useKpi'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { useDialog } from '@/hooks/useDialog'
-import { useForm } from 'react-hook-form'
+import { useUIStore } from '@/stores/ui.store'
 import InputField from '@/components/common/input/InputField'
 import PageSkeleton from '@/components/core/PageSkeleton'
 import { SelectField } from '@/components/common/input/SelectField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
+import { formatPeriodLabel } from '@/utils/erpPeriod'
 import type { SalaryAdjustmentCreate } from '@/types/kpi.types'
 
+const formatVND = (val: number) =>
+    new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND',
+        maximumFractionDigits: 0,
+    }).format(val || 0)
+
 export default function AdminSalaryDetailPage() {
-    const { salaryId } = useParams()
     const navigate = useNavigate()
-    const { alert } = useDialog()
-    const [activeTab, setActiveTab] = useState('detail')
+    const { salaryId } = useParams()
+    const { alert: showAlert, confirm: showConfirm } = useDialog()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
     const { data: salary, isLoading } = useSalaryDetail(salaryId)
     const approveMutation = useApproveSalary()
@@ -40,22 +49,55 @@ export default function AdminSalaryDetailPage() {
         defaultValues: { adjustment_type: 'ALLOWANCE', amount: 0, reason: '' },
     })
 
-    const handleApprove = () => {
-        if (!salaryId) return
+    const handleApprove = async () => {
+        if (!salaryId || !salary) return
+        const ok = await showConfirm({
+            title: 'Duyệt phiếu lương',
+            message: `Xác nhận duyệt phiếu lương ${formatPeriodLabel(salary.period)} của ${salary.teacher_name || 'giáo viên'} (${formatVND(salary.net_salary)})? Sau khi duyệt sẽ khóa chỉnh sửa.`,
+            confirmText: 'Duyệt phiếu',
+            cancelText: 'Hủy',
+            type: 'warning',
+        })
+        if (!ok) return
         approveMutation.mutate(salaryId, {
-            onSuccess: () => alert('Đã chốt phiếu lương cho giáo viên này.'),
-            onError: (err: any) =>
-                alert(err?.message || 'Có lỗi xảy ra khi chốt lương.'),
+            onSuccess: () =>
+                void showAlert(
+                    'Đã duyệt phiếu lương thành công.',
+                    'Thành công'
+                ),
+            onError: (err: unknown) =>
+                void showAlert(
+                    err instanceof Error
+                        ? err.message
+                        : 'Có lỗi xảy ra khi duyệt lương.',
+                    'Lỗi'
+                ),
         })
     }
 
-    const handlePay = () => {
-        if (!salaryId) return
+    const handlePay = async () => {
+        if (!salaryId || !salary) return
+        const ok = await showConfirm({
+            title: 'Xác nhận chi trả lương',
+            message: `Chuyển ${formatVND(salary.net_salary)} vào ví nội bộ của ${salary.teacher_name || 'giáo viên'} cho ${formatPeriodLabel(salary.period)}?`,
+            confirmText: 'Chi trả qua ví',
+            cancelText: 'Hủy',
+            type: 'warning',
+        })
+        if (!ok) return
         payMutation.mutate(salaryId, {
             onSuccess: () =>
-                alert('Đã thanh toán lương thành công cho giáo viên này.'),
-            onError: (err: any) =>
-                alert(err?.message || 'Có lỗi xảy ra khi thanh toán lương.'),
+                void showAlert(
+                    'Đã thanh toán lương vào ví giáo viên thành công.',
+                    'Thành công'
+                ),
+            onError: (err: unknown) =>
+                void showAlert(
+                    err instanceof Error
+                        ? err.message
+                        : 'Có lỗi xảy ra khi thanh toán lương.',
+                    'Lỗi'
+                ),
         })
     }
 
@@ -65,11 +107,19 @@ export default function AdminSalaryDetailPage() {
             { salaryId, payload: data },
             {
                 onSuccess: () => {
-                    alert('Đã thêm điều chỉnh lương thành công.')
+                    void showAlert(
+                        'Đã thêm điều chỉnh lương thành công.',
+                        'Thành công'
+                    )
                     reset()
                 },
-                onError: (err: any) =>
-                    alert(err?.message || 'Lỗi khi thêm điều chỉnh.'),
+                onError: (err: unknown) =>
+                    void showAlert(
+                        err instanceof Error
+                            ? err.message
+                            : 'Lỗi khi thêm điều chỉnh.',
+                        'Lỗi'
+                    ),
             }
         )
     }
@@ -77,8 +127,8 @@ export default function AdminSalaryDetailPage() {
     if (isLoading) return <PageSkeleton />
     if (!salary)
         return (
-            <div className={s.pageWrapperWithoutHeader}>
-                <main className={s.mainContent}>
+            <div className={s.page}>
+                <main className={s.container}>
                     <EmptyState
                         title="Không tìm thấy"
                         description="Phiếu lương không tồn tại."
@@ -87,131 +137,144 @@ export default function AdminSalaryDetailPage() {
             </div>
         )
 
+    const isDraft = salary.status === 'DRAFT'
+
     return (
-        <div className={s.pageWrapperWithoutHeader}>
-            <main className={s.mainContent}>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '16px',
-                        marginBottom: '24px',
-                    }}
-                >
-                    <ButtonGhost onClick={() => navigate('/admin/payroll')}>
-                        ← Quay lại
-                    </ButtonGhost>
-                    <h1
-                        className={s.pageTitle}
-                        style={{ marginBottom: 0, flex: 1 }}
-                    >
-                        Chi tiết Lương Giáo viên
-                    </h1>
-                </div>
-
-                <div style={{ marginBottom: '24px' }}>
-                    <TabMenu
-                        items={[
-                            { label: 'Phiếu lương', value: 'detail' },
-                            { label: 'Thêm Điều chỉnh', value: 'adjustment' },
-                        ]}
-                        value={activeTab}
-                        onChange={setActiveTab}
-                    />
-                </div>
-
-                {activeTab === 'detail' && (
-                    <div style={{ maxWidth: '800px', margin: '0 auto' }}>
-                        <SalaryBreakdownPanel
-                            data={salary}
-                            readOnly={false}
-                            onApprove={handleApprove}
-                            isApproving={approveMutation.isPending}
-                            onPay={handlePay}
-                            isPaying={payMutation.isPending}
-                        />
-
-                        {/* List existing adjustments if any */}
-                    </div>
-                )}
-
-                {activeTab === 'adjustment' && (
-                    <div style={{ maxWidth: '600px', margin: '0 auto' }}>
-                        <Card
-                            variant="glass"
-                            title="Thêm khoản phát sinh/khấu trừ"
+        <div className={s.page}>
+            <main className={s.container}>
+                <AdminPageHeader
+                    title="Chi tiết Phiếu lương"
+                    subtitle={
+                        salary.teacher_name
+                            ? `${salary.teacher_name} · ${formatPeriodLabel(salary.period)}`
+                            : formatPeriodLabel(salary.period)
+                    }
+                    breadcrumbs={[
+                        { label: 'KPI & Lương', to: '/admin/kpi' },
+                        { label: 'Quản lý Lương', to: '/admin/payroll' },
+                        {
+                            label: salary.teacher_name
+                                ? `Phiếu lương — ${salary.teacher_name}`
+                                : 'Phiếu lương',
+                        },
+                    ]}
+                    replaceBreadcrumbs
+                    actions={
+                        <ButtonGhost
+                            type="button"
+                            size="sm"
+                            mode={cardMode}
+                            onClick={() =>
+                                navigate(
+                                    `/admin/payroll?period=${salary.period}`
+                                )
+                            }
                         >
-                            <form
-                                onSubmit={handleSubmit(onAddAdjustment)}
-                                style={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '16px',
-                                }}
-                            >
-                                <SelectField
-                                    label="Loại điều chỉnh"
-                                    registration={register('adjustment_type')}
-                                    options={[
-                                        {
-                                            label: 'Cộng thêm (Phụ cấp)',
-                                            value: 'ALLOWANCE',
-                                        },
-                                        {
-                                            label: 'Trừ đi (Khấu trừ)',
-                                            value: 'DEDUCTION',
-                                        },
-                                    ]}
-                                    disabled={salary.status !== 'DRAFT'}
-                                />
-                                <InputField
-                                    label="Số tiền (VNĐ)"
-                                    type="number"
-                                    {...register('amount', {
-                                        valueAsNumber: true,
-                                        min: 1,
-                                    })}
-                                    disabled={salary.status !== 'DRAFT'}
-                                />
-                                <InputField
-                                    label="Mô tả lý do"
-                                    {...register('reason')}
-                                    disabled={salary.status !== 'DRAFT'}
-                                />
+                            Bảng lương
+                        </ButtonGhost>
+                    }
+                />
 
-                                {salary.status === 'DRAFT' ? (
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            justifyContent: 'flex-end',
-                                            marginTop: '16px',
-                                        }}
-                                    >
+                <div className={s.workspace}>
+                    <SalaryBreakdownPanel
+                        data={salary}
+                        readOnly={false}
+                        onApprove={() => void handleApprove()}
+                        isApproving={approveMutation.isPending}
+                        onPay={() => void handlePay()}
+                        isPaying={payMutation.isPending}
+                    />
+
+                    <Card
+                        variant="glass"
+                        mode={cardMode}
+                        className={s.sideCard}
+                    >
+                        <div className={s.sideInner}>
+                            <div className={s.sideHeader}>
+                                <h2 className={s.sideTitle}>
+                                    Thêm khoản điều chỉnh
+                                </h2>
+                                <p className={s.sideSub}>
+                                    Cộng thêm phụ cấp phát sinh, thù lao dạy
+                                    thay hoặc khấu trừ trước khi duyệt phiếu.
+                                </p>
+                            </div>
+
+                            {isDraft ? (
+                                <form
+                                    onSubmit={handleSubmit(onAddAdjustment)}
+                                    className={s.form}
+                                >
+                                    <SelectField
+                                        label="Loại điều chỉnh"
+                                        variant="glass"
+                                        mode={cardMode}
+                                        registration={register(
+                                            'adjustment_type'
+                                        )}
+                                        options={[
+                                            {
+                                                label: 'Cộng thêm (Phụ cấp)',
+                                                value: 'ALLOWANCE',
+                                            },
+                                            {
+                                                label: 'Trừ đi (Khấu trừ)',
+                                                value: 'DEDUCTION',
+                                            },
+                                        ]}
+                                    />
+                                    <InputField
+                                        label="Số tiền (VNĐ)"
+                                        type="number"
+                                        variant="glass"
+                                        mode={cardMode}
+                                        fullWidth
+                                        {...register('amount', {
+                                            valueAsNumber: true,
+                                            min: 1,
+                                        })}
+                                    />
+                                    <InputField
+                                        label="Mô tả lý do"
+                                        placeholder="VD: Phụ cấp dạy thay lớp IELTS 6.5..."
+                                        variant="glass"
+                                        mode={cardMode}
+                                        fullWidth
+                                        {...register('reason', {
+                                            required: true,
+                                        })}
+                                    />
+
+                                    <div className={s.formFooter}>
                                         <ButtonPrimary
                                             type="submit"
+                                            size="sm"
                                             disabled={
                                                 isSubmitting ||
                                                 adjustmentMutation.isPending
                                             }
                                         >
-                                            Lưu điều chỉnh
+                                            {adjustmentMutation.isPending
+                                                ? 'Đang lưu...'
+                                                : 'Lưu điều chỉnh'}
                                         </ButtonPrimary>
                                     </div>
-                                ) : (
-                                    <p
-                                        style={{
-                                            color: 'var(--color-status-warning-text)',
-                                            fontSize: '13px',
-                                        }}
-                                    >
-                                        Phiếu lương đã chốt nên không thể chỉnh
-                                        sửa thêm.
-                                    </p>
-                                )}
-                            </form>
-                        </Card>
-                    </div>
-                )}
+                                </form>
+                            ) : (
+                                <div className={s.lockedBanner}>
+                                    Phiếu lương đang ở trạng thái{' '}
+                                    <strong>
+                                        {salary.status === 'PAID'
+                                            ? 'Đã thanh toán'
+                                            : 'Chờ chi trả'}
+                                    </strong>{' '}
+                                    nên đã khóa thêm điều chỉnh phát sinh.
+                                </div>
+                            )}
+                        </div>
+                    </Card>
+                </div>
             </main>
         </div>
     )

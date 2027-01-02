@@ -1,7 +1,18 @@
 import { useRef } from 'react'
 import Card from '@/components/common/card/Card'
+import Pagination from '@/components/common/menu/Pagination'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
 import { useUIStore } from '@/stores/ui.store'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import {
+    TableActionButton,
+    TableActions,
+} from '@/components/common/button/TableActionButton'
 import {
     useAdminWalletTransactions,
     useAdminApproveWalletTransaction,
@@ -18,11 +29,23 @@ interface AdminTransactionModeratorProps {
 }
 
 const FILTER_TABS = [
-    { key: 'pending', label: 'Chờ duyệt' },
-    { key: 'approved', label: 'Đã duyệt' },
-    { key: 'rejected', label: 'Bị từ chối' },
-    { key: 'all', label: 'Tất cả' },
+    { value: 'pending', label: 'Chờ duyệt' },
+    { value: 'approved', label: 'Đã duyệt' },
+    { value: 'rejected', label: 'Bị từ chối' },
+    { value: 'all', label: 'Tất cả' },
 ]
+
+const STATUS_META: Record<
+    string,
+    { variant: StatusBadgeVariant; label: string }
+> = {
+    pending: { variant: 'warning', label: 'Chờ duyệt' },
+    approved: { variant: 'success', label: 'Đã duyệt' },
+    completed: { variant: 'success', label: 'Hoàn tất' },
+    success: { variant: 'success', label: 'Thành công' },
+    rejected: { variant: 'danger', label: 'Từ chối' },
+    failed: { variant: 'danger', label: 'Thất bại' },
+}
 
 const formatRefType = (ref: string) => {
     switch (ref) {
@@ -203,17 +226,14 @@ export function AdminTransactionModerator({
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
             {/* Filter selector */}
             <div className={s.adminFilterBar}>
-                <div className={s.filterBtnGroup}>
-                    {FILTER_TABS.map((tab) => (
-                        <button
-                            key={tab.key}
-                            onClick={() => onFilterChange(tab.key)}
-                            className={`${s.filterBtn} ${filterStatus === tab.key ? s.filterBtnActive : ''}`}
-                        >
-                            {tab.label}
-                        </button>
-                    ))}
-                </div>
+                <SegmentedControl
+                    variant="glass"
+                    size="sm"
+                    mode={uiMode}
+                    items={FILTER_TABS}
+                    value={filterStatus}
+                    onChange={(val) => onFilterChange(val)}
+                />
                 <div
                     style={{
                         fontSize: '13px',
@@ -226,11 +246,7 @@ export function AdminTransactionModerator({
 
             <Card variant="glass" mode={uiMode} style={{ padding: 0 }}>
                 {isLoading ? (
-                    <div>
-                        {Array.from({ length: 4 }).map((_, i) => (
-                            <div key={i} className={s.skeletonRow} />
-                        ))}
-                    </div>
+                    <AdminLoadingSkeleton variant="table" rows={5} bare />
                 ) : !adminTxRes?.data || adminTxRes.data.length === 0 ? (
                     <EmptyState
                         title="Không tìm thấy giao dịch nào"
@@ -253,11 +269,12 @@ export function AdminTransactionModerator({
                             <tbody>
                                 {adminTxRes.data.map((tx) => {
                                     const isCredit = tx.type === 'credit'
-                                    let statusClass = s.badgePending
-                                    if (tx.status === 'approved') {
-                                        statusClass = s.badgeSuccess
-                                    } else if (tx.status === 'rejected') {
-                                        statusClass = s.badgeRejected
+                                    const statusInfo = STATUS_META[
+                                        tx.status.toLowerCase()
+                                    ] ?? {
+                                        variant:
+                                            'neutral' as StatusBadgeVariant,
+                                        label: tx.status,
                                     }
 
                                     return (
@@ -308,11 +325,11 @@ export function AdminTransactionModerator({
                                                 {tx.amount.toLocaleString()} đ
                                             </td>
                                             <td>
-                                                <span
-                                                    className={`${s.badge} ${statusClass}`}
-                                                >
-                                                    {tx.status}
-                                                </span>
+                                                <StatusBadge
+                                                    variant={statusInfo.variant}
+                                                    size="sm"
+                                                    label={statusInfo.label}
+                                                />
                                             </td>
                                             <td className={s.noteCell}>
                                                 {tx.note || '—'}
@@ -356,67 +373,30 @@ export function AdminTransactionModerator({
                                             </td>
                                             <td>
                                                 {tx.status === 'pending' ? (
-                                                    <div
-                                                        className={s.actionCell}
-                                                    >
-                                                        <button
+                                                    <TableActions>
+                                                        <TableActionButton
+                                                            icon="approve"
+                                                            tone="success"
                                                             onClick={() =>
                                                                 handleAdminApprove(
                                                                     tx.id
                                                                 )
                                                             }
-                                                            className={`${s.actionBtn} ${s.actionBtnApprove}`}
                                                             title="Duyệt giao dịch"
                                                             aria-label="Duyệt giao dịch"
-                                                        >
-                                                            <svg
-                                                                width="18"
-                                                                height="18"
-                                                                viewBox="0 0 24 24"
-                                                                fill="none"
-                                                                stroke="currentColor"
-                                                                strokeWidth="2.5"
-                                                                strokeLinecap="round"
-                                                                strokeLinejoin="round"
-                                                            >
-                                                                <polyline points="20 6 9 17 4 12" />
-                                                            </svg>
-                                                        </button>
-                                                        <button
+                                                        />
+                                                        <TableActionButton
+                                                            icon="reject"
+                                                            tone="danger-solid"
                                                             onClick={() =>
                                                                 handleAdminReject(
                                                                     tx.id
                                                                 )
                                                             }
-                                                            className={`${s.actionBtn} ${s.actionBtnReject}`}
                                                             title="Từ chối giao dịch"
                                                             aria-label="Từ chối giao dịch"
-                                                        >
-                                                            <svg
-                                                                width="18"
-                                                                height="18"
-                                                                viewBox="0 0 24 24"
-                                                                fill="none"
-                                                                stroke="currentColor"
-                                                                strokeWidth="2.5"
-                                                                strokeLinecap="round"
-                                                                strokeLinejoin="round"
-                                                            >
-                                                                <line
-                                                                    x1="18"
-                                                                    y1="6"
-                                                                    x2="6"
-                                                                    y2="18"
-                                                                />
-                                                                <line
-                                                                    x1="6"
-                                                                    y1="6"
-                                                                    x2="18"
-                                                                    y2="18"
-                                                                />
-                                                            </svg>
-                                                        </button>
-                                                    </div>
+                                                        />
+                                                    </TableActions>
                                                 ) : (
                                                     <span
                                                         style={{
@@ -424,7 +404,7 @@ export function AdminTransactionModerator({
                                                             color: 'var(--color-text-secondary)',
                                                         }}
                                                     >
-                                                        N/A
+                                                        —
                                                     </span>
                                                 )}
                                             </td>
@@ -439,23 +419,11 @@ export function AdminTransactionModerator({
                 {/* Admin Pagination */}
                 {adminTxRes?.meta && adminTxRes.meta.total_pages > 1 && (
                     <div className={s.pagination}>
-                        <button
-                            disabled={page === 1}
-                            onClick={() => onPageChange(page - 1)}
-                            className={s.paginationBtn}
-                        >
-                            Trước
-                        </button>
-                        <span className={s.paginationText}>
-                            {page} / {adminTxRes.meta.total_pages}
-                        </span>
-                        <button
-                            disabled={page === adminTxRes.meta.total_pages}
-                            onClick={() => onPageChange(page + 1)}
-                            className={s.paginationBtn}
-                        >
-                            Sau
-                        </button>
+                        <Pagination
+                            currentPage={page - 1}
+                            totalPages={adminTxRes.meta.total_pages}
+                            onPageChange={(idx) => onPageChange(idx + 1)}
+                        />
                     </div>
                 )}
             </Card>

@@ -57,7 +57,7 @@
 }
 
 .closeBtn:hover {
-    background: var(--color-surface-hover);
+    background: rgba(75, 163, 195, 0.12);
     color: var(--color-text-primary);
 }
 
@@ -121,18 +121,18 @@
 
 .errorText {
     font-size: 14px;
-    color: var(--error-500);
+    color: var(--color-status-danger);
     line-height: 1.6;
     padding: 12px;
-    background: rgba(239, 68, 68, 0.1);
+    background: var(--color-status-danger-bg);
     border-radius: 8px;
-    border-left: 3px solid var(--error-500);
+    border: 1px solid var(--color-status-danger);
     margin: 0;
 }
 
 .emptyText {
     font-size: 14px;
-    color: var(--color-text-tertiary);
+    color: var(--color-text-muted);
     font-style: italic;
     margin: 0;
 }
