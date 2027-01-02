@@ -110,6 +110,18 @@ export default function ProposalEditPopover({
         return eMin - sMin
     }, [startTime, endTime])
 
+    useEffect(() => {
+        if (!proposal) return
+        const handleKey = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') {
+                e.stopPropagation()
+                onClose()
+            }
+        }
+        window.addEventListener('keydown', handleKey, true)
+        return () => window.removeEventListener('keydown', handleKey, true)
+    }, [proposal, onClose])
+
     if (!proposal) return null
 
     const toggleSlot = (num: number) => {
@@ -195,7 +207,13 @@ export default function ProposalEditPopover({
     }
 
     return (
-        <div className={s.popoverOverlay} onClick={onClose}>
+        <div
+            className={s.popoverOverlay}
+            onClick={(e) => {
+                e.stopPropagation()
+                onClose()
+            }}
+        >
             <div
                 className={s.popoverCard}
                 onClick={(e) => e.stopPropagation()}

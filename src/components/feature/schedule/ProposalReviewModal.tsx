@@ -6,6 +6,9 @@ import {
     useQueryClient,
 } from '@tanstack/react-query'
 import { getScheduleRunDetail, applyScheduleRun } from '@/lib/ga-schedule'
+import { usePatchScheduleProposal } from '@/hooks/domain/useGASchedule'
+import { useScheduleConfig } from '@/hooks/useScheduleConfig'
+import { formatMinutes, parseHHMM } from '@/lib/scheduleConfig'
 import { useDialog } from '@/hooks/useDialog'
 import { useUIStore } from '@/stores/ui.store'
 import SegmentedControl from '@/components/common/menu/SegmentedControl'
@@ -35,6 +38,7 @@ export interface ProposalReviewModalProps {
     onSelectRunId?: (runId: string) => void
     onRemoveSavedRun?: (runId: string) => void
     onClearSavedRuns?: () => void
+    onReuseRun?: (runId: string) => void
     onBackToAlgorithmSelect?: () => void
     initialTab?: ProposalReviewTab
 }
@@ -113,6 +117,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
     onSelectRunId,
     onRemoveSavedRun,
     onClearSavedRuns,
+    onReuseRun,
     onBackToAlgorithmSelect,
     initialTab = 'calendar',
 }) => {
@@ -120,6 +125,9 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
     const { alert } = useDialog()
     const theme = useUIStore((st) => st.theme)
     const cardMode = theme === 'dark' ? 'dark' : 'light'
+    const patchMutation = usePatchScheduleProposal()
+    const { config: scheduleConfig, slots: configuredSlots, gridStepMinutes } =
+        useScheduleConfig()
 
     const [activeTab, setActiveTab] = useState<ProposalReviewTab>('calendar')
     const [listFilter, setListFilter] = useState<'all' | 'valid' | 'conflict'>(
@@ -256,14 +264,146 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
     const isApplied =
         runDetail?.review_status === 'applied' ||
         runDetail?.status === 'applied'
-    const canEditProposals = runDetail?.status === 'completed' && !isApplied
+    const isOverlapBlocked =
+        Boolean(runDetail?.overlap_conflict?.has_overlap) && !isApplied
+    const canEditProposals =
+        runDetail?.status === 'completed' && !isApplied && !isOverlapBlocked
     const hardViolations = runDetail?.hard_violations
     const canApply =
         Boolean(runDetail) &&
         !isApplied &&
+        !isOverlapBlocked &&
         hardViolations === 0 &&
         runDetail?.status === 'completed'
     const isAlgoRunning = isRunning(runDetail?.status)
+    const isFlexibleMode = runDetail?.config?.scheduling_mode === 'flexible'
+
+    const handleCalendarDrop = (info: {
+        session: { session_id: string }
+        newDate: string
+        newStartTime: string
+        newEndTime: string
+        revert: () => void
+    }) => {
+        if (!runId || !canEditProposals) {
+            info.revert()
+            return
+        }
+        const match = proposalById.get(info.session.session_id)
+        if (!match) {
+            info.revert()
+            return
+        }
+
+        const dropStartMin = parseHHMM(info.newStartTime)
+        const dropEndMin = parseHHMM(info.newEndTime)
+        if (dropStartMin === null || dropEndMin === null) {
+            info.revert()
+            return
+        }
+
+        if (isFlexibleMode) {
+            const openMin = parseHHMM(scheduleConfig.open_time) ?? 0
+            const closeMin = parseHHMM(scheduleConfig.close_time) ?? 23 * 60 + 59
+            const origStart = parseHHMM(match.start_time.slice(0, 5)) ?? dropStartMin
+            const origEnd = parseHHMM(match.end_time.slice(0, 5)) ?? dropEndMin
+            const dur = Math.max(15, origEnd - origStart)
+            const snappedStart =
+                Math.round(dropStartMin / gridStepMinutes) * gridStepMinutes
+            const snappedEnd = snappedStart + dur
+            if (snappedStart < openMin || snappedEnd > closeMin) {
+                info.revert()
+                setNoticeText(
+                    `Không thể di chuyển ${match.class_name}: vượt ngoài khung giờ mở cửa (${scheduleConfig.open_time}–${scheduleConfig.close_time}).`
+                )
+                return
+            }
+            patchMutation.mutate(
+                {
+                    runId,
+                    proposalId: match.id,
+                    patch: {
+                        session_date: info.newDate,
+                        start_time: `${formatMinutes(snappedStart)}:00`,
+                        end_time: `${formatMinutes(snappedEnd)}:00`,
+                    },
+                },
+                {
+                    onSuccess: (res) => {
+                        setNoticeText(
+                            res.hard_violations > 0
+                                ? `Đã di chuyển ${match.class_name} — phát hiện ${res.hard_violations} xung đột lịch. Kéo lại hoặc nhấn để chỉnh GV/phòng.`
+                                : `Đã di chuyển ${match.class_name} hợp lệ (0 xung đột).`
+                        )
+                    },
+                    onError: (err) => {
+                        info.revert()
+                        setNoticeText(
+                            err instanceof Error
+                                ? `Không thể di chuyển: ${err.message}`
+                                : 'Không thể di chuyển buổi học.'
+                        )
+                    },
+                }
+            )
+            return
+        }
+
+        // Fixed slot mode: snap to nearest slot preserving slot count
+        const sortedSlots = [...configuredSlots].sort(
+            (a, b) => a.slot_number - b.slot_number
+        )
+        if (sortedSlots.length === 0) {
+            info.revert()
+            return
+        }
+        const slotCount = Math.max(1, match.time_slots?.length ?? 1)
+        let nearestIdx = 0
+        let minDiff = Infinity
+        sortedSlots.forEach((sl, idx) => {
+            const sMin = parseHHMM(sl.start_time) ?? 0
+            const diff = Math.abs(sMin - dropStartMin)
+            if (diff < minDiff) {
+                minDiff = diff
+                nearestIdx = idx
+            }
+        })
+        if (nearestIdx + slotCount > sortedSlots.length) {
+            info.revert()
+            setNoticeText(
+                `Không thể xếp ${slotCount} ca liên tiếp từ ${sortedSlots[nearestIdx].label || `Ca ${sortedSlots[nearestIdx].slot_number}`} (vượt quá ca cuối ngày).`
+            )
+            return
+        }
+        const picked = sortedSlots.slice(nearestIdx, nearestIdx + slotCount)
+        patchMutation.mutate(
+            {
+                runId,
+                proposalId: match.id,
+                patch: {
+                    session_date: info.newDate,
+                    time_slots: picked.map((sl) => sl.slot_number),
+                },
+            },
+            {
+                onSuccess: (res) => {
+                    setNoticeText(
+                        res.hard_violations > 0
+                            ? `Đã di chuyển ${match.class_name} — phát hiện ${res.hard_violations} xung đột lịch. Kéo lại hoặc nhấn để chỉnh GV/phòng.`
+                            : `Đã di chuyển ${match.class_name} hợp lệ (0 xung đột).`
+                    )
+                },
+                onError: (err) => {
+                    info.revert()
+                    setNoticeText(
+                        err instanceof Error
+                            ? `Không thể di chuyển: ${err.message}`
+                            : 'Không thể di chuyển buổi học.'
+                    )
+                },
+            }
+        )
+    }
 
     const conflictCount =
         runDetail?.sessions?.filter((item) => item.is_conflict).length ?? 0
@@ -286,7 +426,8 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
     ]
 
     return (
-        <div className={s.overlay} onClick={onClose}>
+        <>
+            <div className={s.overlay} onClick={onClose}>
             <div
                 className={s.modal}
                 onClick={(e) => e.stopPropagation()}
@@ -366,6 +507,43 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                             {runDetail.error_message ||
                                                 'Không tìm được lịch hợp lệ thỏa các điều kiện bắt buộc.'}
                                         </span>
+                                    </div>
+                                )}
+
+                                {isOverlapBlocked && (
+                                    <div className={s.staleBanner} role="alert">
+                                        <div className={s.staleDetails}>
+                                            <strong>
+                                                Không thể áp dụng: đã có lịch
+                                                học trùng khoảng thời gian
+                                            </strong>
+                                            <span>
+                                                {runDetail.overlap_conflict
+                                                    ?.reason ||
+                                                    'Khoảng thời gian lập lịch của lần chạy này đã tồn tại lịch học hoặc đã được áp dụng trước đó.'}
+                                            </span>
+                                            {(runDetail.overlap_conflict
+                                                ?.conflicting_classes?.length ??
+                                                0) > 0 && (
+                                                <span>
+                                                    Lớp trùng:{' '}
+                                                    {runDetail.overlap_conflict!.conflicting_classes!.join(
+                                                        ', '
+                                                    )}
+                                                </span>
+                                            )}
+                                        </div>
+                                        {onReuseRun && (
+                                            <ButtonPrimary
+                                                size="sm"
+                                                onClick={() => {
+                                                    onClose()
+                                                    onReuseRun(runId)
+                                                }}
+                                            >
+                                                Tái sử dụng cho kỳ tiếp theo
+                                            </ButtonPrimary>
+                                        )}
                                     </div>
                                 )}
 
@@ -480,7 +658,7 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                         </span>
                                         <span className={s.metricSubtext}>
                                             {canEditProposals
-                                                ? 'Nhấn vào buổi học để chỉnh tay'
+                                                ? 'Kéo thả đổi giờ hoặc nhấn chỉnh tay'
                                                 : formatSolverStatus(
                                                       runDetail.solver_status
                                                   )}
@@ -605,7 +783,17 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                                                     runDetail.start_date
                                                 }
                                                 isProposalPreview={true}
-                                                isLoading={isAlgoRunning}
+                                                editable={canEditProposals}
+                                                slotSnapDuration={
+                                                    isFlexibleMode
+                                                        ? `00:${String(gridStepMinutes).padStart(2, '0')}:00`
+                                                        : '00:15:00'
+                                                }
+                                                onEventDrop={handleCalendarDrop}
+                                                isLoading={
+                                                    isAlgoRunning ||
+                                                    patchMutation.isPending
+                                                }
                                                 onEventClick={(ev) => {
                                                     if (!canEditProposals)
                                                         return
@@ -897,16 +1085,32 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                     <div className={s.footerInfo}>
                         {isApplied
                             ? 'Phương án này đã được áp dụng vào lịch chính thức.'
-                            : canApply
-                              ? 'Đã đạt 0 xung đột. Sẵn sàng áp dụng toàn bộ vào thời khóa biểu chính thức.'
-                              : 'Cần 0 vi phạm cứng để phê duyệt & áp dụng.'}
+                            : isOverlapBlocked
+                              ? 'Khoảng thời gian này đã có lịch học — hãy tái sử dụng cấu hình cho kỳ tiếp theo.'
+                              : canApply
+                                ? 'Đã đạt 0 xung đột. Sẵn sàng áp dụng toàn bộ vào thời khóa biểu chính thức.'
+                                : 'Cần 0 vi phạm cứng để phê duyệt & áp dụng.'}
                     </div>
                     <div className={s.buttonGroup}>
-                        {onBackToAlgorithmSelect && (
-                            <ButtonGhost onClick={onBackToAlgorithmSelect}>
-                                Chạy bộ giải khác
-                            </ButtonGhost>
+                        {(isApplied || isOverlapBlocked) && onReuseRun && (
+                            <ButtonPrimary
+                                variant="outline"
+                                size="sm"
+                                onClick={() => {
+                                    onClose()
+                                    onReuseRun(runId)
+                                }}
+                            >
+                                Tái sử dụng cho kỳ tiếp theo
+                            </ButtonPrimary>
                         )}
+                        {!isApplied &&
+                            !isOverlapBlocked &&
+                            onBackToAlgorithmSelect && (
+                                <ButtonGhost onClick={onBackToAlgorithmSelect}>
+                                    Chạy bộ giải khác
+                                </ButtonGhost>
+                            )}
                         <button
                             type="button"
                             className={s.cancelBtn}
@@ -927,19 +1131,16 @@ export const ProposalReviewModal: React.FC<ProposalReviewModalProps> = ({
                     </div>
                 </div>
             </div>
-
-            <ProposalEditPopover
-                runId={runId}
-                proposal={editingProposal}
-                schedulingMode={
-                    runDetail?.config?.scheduling_mode === 'flexible'
-                        ? 'flexible'
-                        : 'fixed_slot'
-                }
-                onClose={() => setEditingProposal(null)}
-                onUpdated={(msg) => setNoticeText(msg)}
-            />
         </div>
+
+        <ProposalEditPopover
+            runId={runId}
+            proposal={editingProposal}
+            schedulingMode={isFlexibleMode ? 'flexible' : 'fixed_slot'}
+            onClose={() => setEditingProposal(null)}
+            onUpdated={(msg) => setNoticeText(msg)}
+        />
+        </>
     )
 }
 

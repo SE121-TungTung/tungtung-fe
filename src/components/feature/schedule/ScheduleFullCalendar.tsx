@@ -7,6 +7,7 @@ import type {
     EventContentArg,
     DatesSetArg,
     EventClickArg,
+    EventDropArg,
 } from '@fullcalendar/core'
 import { useUIStore } from '@/stores/ui.store'
 import { useScheduleConfig } from '@/hooks/useScheduleConfig'
@@ -35,6 +36,15 @@ export interface ScheduleFullCalendarProps {
         endStr: string
     }) => void
     onEventClick?: (session: CalendarSession) => void
+    editable?: boolean
+    slotSnapDuration?: string
+    onEventDrop?: (info: {
+        session: CalendarSession
+        newDate: string
+        newStartTime: string
+        newEndTime: string
+        revert: () => void
+    }) => void
     isLoading?: boolean
     isProposalPreview?: boolean
 }
@@ -47,6 +57,9 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
     onViewChange,
     onDatesSet,
     onEventClick,
+    editable = false,
+    slotSnapDuration,
+    onEventDrop,
     isLoading = false,
     isProposalPreview = false,
 }) => {
@@ -142,6 +155,39 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
         if (raw && onEventClick) {
             onEventClick(raw)
         }
+    }
+
+    const handleEventDrop = (info: EventDropArg) => {
+        const raw = info.event.extendedProps.raw as CalendarSession | undefined
+        if (!raw || !onEventDrop || !info.event.start) {
+            info.revert()
+            return
+        }
+        const pad = (n: number) => String(n).padStart(2, '0')
+        const st = info.event.start
+        const newDate = `${st.getFullYear()}-${pad(st.getMonth() + 1)}-${pad(st.getDate())}`
+        const newStartTime = `${pad(st.getHours())}:${pad(st.getMinutes())}`
+        const et =
+            info.event.end ??
+            new Date(
+                st.getTime() +
+                    Math.max(
+                        15,
+                        (parseHHMM(raw.end_time?.slice(0, 5) || '09:30') ??
+                            570) -
+                            (parseHHMM(raw.start_time?.slice(0, 5) || '08:00') ??
+                                480)
+                    ) *
+                        60_000
+            )
+        const newEndTime = `${pad(et.getHours())}:${pad(et.getMinutes())}`
+        onEventDrop({
+            session: raw,
+            newDate,
+            newStartTime,
+            newEndTime,
+            revert: info.revert,
+        })
     }
 
     const renderEventContent = (eventInfo: EventContentArg) => {
@@ -290,6 +336,8 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
                 events={events}
                 eventContent={renderEventContent}
                 eventClick={handleEventClick}
+                eventDrop={handleEventDrop}
+                snapDuration={slotSnapDuration || '00:15:00'}
                 datesSet={(arg: DatesSetArg) => {
                     if (onDatesSet) {
                         onDatesSet({
@@ -307,7 +355,9 @@ export const ScheduleFullCalendar: React.FC<ScheduleFullCalendarProps> = ({
                 }}
                 height="auto"
                 nowIndicator={true}
-                editable={false}
+                editable={editable}
+                eventStartEditable={editable}
+                eventDurationEditable={false}
                 selectable={false}
                 expandRows={true}
                 slotEventOverlap={false}

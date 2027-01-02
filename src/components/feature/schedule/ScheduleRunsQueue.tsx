@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { formatDistanceToNow, parseISO } from 'date-fns'
 import { vi } from 'date-fns/locale'
-import { getScheduleRuns } from '@/lib/ga-schedule'
+import { getScheduleRuns, getScheduleRunsSummary } from '@/lib/ga-schedule'
 import { useUIStore } from '@/stores/ui.store'
 import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import Pagination from '@/components/common/menu/Pagination'
 import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
@@ -40,9 +41,12 @@ function formatRelative(iso: string): string {
     }
 }
 
+const PAGE_SIZE = 10
+
 export interface ScheduleRunsQueueProps {
     onCreateNew: () => void
     onRetryRun?: (runId: string) => void
+    onReuseRun?: (runId: string) => void
     onBackToSchedule?: () => void
     highlightRunId?: string | null
     onAppliedSuccess?: () => void
@@ -51,6 +55,7 @@ export interface ScheduleRunsQueueProps {
 export default function ScheduleRunsQueue({
     onCreateNew,
     onRetryRun,
+    onReuseRun,
     onBackToSchedule,
     highlightRunId = null,
     onAppliedSuccess,
@@ -60,15 +65,29 @@ export default function ScheduleRunsQueue({
     const cardMode = theme === 'dark' ? 'dark' : 'light'
 
     const [filter, setFilter] = useState<RunStatusFilter>('all')
+    const [page, setPage] = useState(0)
     const [isCompareMode, setIsCompareMode] = useState(false)
     const [compareIds, setCompareIds] = useState<string[]>([])
     const [reviewRunId, setReviewRunId] = useState<string | null>(null)
     const [reviewTab, setReviewTab] = useState<ProposalReviewTab>('calendar')
     const [detailRunId, setDetailRunId] = useState<string | null>(null)
 
+    const { data: summaryData } = useQuery({
+        queryKey: ['schedule-runs', 'summary'],
+        queryFn: getScheduleRunsSummary,
+        refetchInterval: (query) =>
+            (query.state.data?.running ?? 0) > 0 ? 3000 : false,
+        refetchIntervalInBackground: false,
+    })
+
     const { data: runsData, isLoading } = useQuery({
-        queryKey: ['schedule-runs', 'queue'],
-        queryFn: () => getScheduleRuns(1, 20),
+        queryKey: ['schedule-runs', 'queue', page + 1, PAGE_SIZE, filter],
+        queryFn: () =>
+            getScheduleRuns(
+                page + 1,
+                PAGE_SIZE,
+                filter === 'all' ? undefined : filter
+            ),
         refetchInterval: (query) => {
             const list = query.state.data?.data ?? []
             const hasActive = list.some(
@@ -80,21 +99,34 @@ export default function ScheduleRunsQueue({
     })
 
     const runs = useMemo(() => runsData?.data ?? [], [runsData?.data])
+    const totalFiltered = runsData?.meta?.total ?? runs.length
+    const totalPages = runsData?.meta?.total_pages ?? 1
 
     const counts = useMemo(() => {
-        const c = { running: 0, ready: 0, applied: 0, failed: 0 }
+        if (summaryData) return summaryData
+        const c = {
+            total: runs.length,
+            running: 0,
+            ready: 0,
+            applied: 0,
+            failed: 0,
+            superseded: 0,
+        }
         for (const r of runs) {
             c[getRunStatusInfo(r).bucket] += 1
         }
         return c
-    }, [runs])
+    }, [summaryData, runs])
 
-    const filteredRuns = useMemo(() => {
-        if (filter === 'all') return runs
-        return runs.filter((r) => getRunStatusInfo(r).bucket === filter)
-    }, [runs, filter])
+    const comparableCount = counts.ready + counts.applied + counts.superseded
 
-    const comparableCount = counts.ready + counts.applied
+    const handleFilterChange = (next: RunStatusFilter) => {
+        setFilter(next)
+        setPage(0)
+    }
+
+    const startItem = totalFiltered === 0 ? 0 : page * PAGE_SIZE + 1
+    const endItem = Math.min(totalFiltered, (page + 1) * PAGE_SIZE)
 
     const toggleCompareSelection = (runId: string) => {
         setCompareIds((prev) => {
@@ -195,13 +227,38 @@ export default function ScheduleRunsQueue({
                         variant="glass"
                         size="sm"
                         value={filter}
-                        onChange={(val) => setFilter(val as RunStatusFilter)}
+                        onChange={(val) =>
+                            handleFilterChange(val as RunStatusFilter)
+                        }
                         items={[
-                            { label: `Tất cả (${runs.length})`, value: 'all' },
-                            { label: 'Đang chạy', value: 'running' },
-                            { label: 'Chờ duyệt', value: 'ready' },
-                            { label: 'Đã áp dụng', value: 'applied' },
-                            { label: 'Không thành công', value: 'failed' },
+                            {
+                                label: `Tất cả (${counts.total})`,
+                                value: 'all',
+                            },
+                            {
+                                label: `Đang chạy (${counts.running})`,
+                                value: 'running',
+                            },
+                            {
+                                label: `Chờ duyệt (${counts.ready})`,
+                                value: 'ready',
+                            },
+                            {
+                                label: `Đã áp dụng (${counts.applied})`,
+                                value: 'applied',
+                            },
+                            ...(counts.superseded > 0 || filter === 'superseded'
+                                ? [
+                                      {
+                                          label: `Trùng lịch (${counts.superseded})`,
+                                          value: 'superseded',
+                                      },
+                                  ]
+                                : []),
+                            {
+                                label: `Không thành công (${counts.failed})`,
+                                value: 'failed',
+                            },
                         ]}
                     />
 
@@ -270,7 +327,7 @@ export default function ScheduleRunsQueue({
                                 Đang tải danh sách các lần chạy...
                             </p>
                         </div>
-                    ) : filteredRuns.length === 0 ? (
+                    ) : runs.length === 0 ? (
                         <div className={s.emptyState}>
                             <svg
                                 width="38"
@@ -291,16 +348,16 @@ export default function ScheduleRunsQueue({
                                 <path d="M8 9h8M8 13h5" />
                             </svg>
                             <p className={s.emptyTitle}>
-                                {runs.length === 0
+                                {counts.total === 0
                                     ? 'Chưa có lần chạy xếp lịch nào'
                                     : 'Không có lần chạy nào khớp bộ lọc'}
                             </p>
                             <p className={s.emptyDesc}>
-                                {runs.length === 0
+                                {counts.total === 0
                                     ? 'Khởi tạo một lần chạy mới để hệ thống tự động tìm phương án lịch học tối ưu.'
                                     : 'Hãy thử chọn trạng thái khác để xem toàn bộ lịch sử.'}
                             </p>
-                            {runs.length === 0 && (
+                            {counts.total === 0 && (
                                 <ButtonPrimary onClick={onCreateNew}>
                                     Tạo lần chạy đầu tiên
                                 </ButtonPrimary>
@@ -329,10 +386,12 @@ export default function ScheduleRunsQueue({
                                 <span className={s.actionHeader}>Thao tác</span>
                             </div>
 
-                            {filteredRuns.map((run) => {
+                            {runs.map((run) => {
                                 const info = getRunStatusInfo(run)
                                 const isRunning = info.tone === 'running'
                                 const isApplied = info.tone === 'applied'
+                                const isSuperseded =
+                                    info.bucket === 'superseded'
                                 const isFailed = info.bucket === 'failed'
                                 const isComparable = !isRunning && !isFailed
                                 const isChecked = compareIds.includes(
@@ -413,11 +472,19 @@ export default function ScheduleRunsQueue({
                                         <div className={s.statusCell}>
                                             <StyledTooltip
                                                 content={
-                                                    run.error_message || ''
+                                                    isSuperseded
+                                                        ? run.overlap_conflict
+                                                              ?.reason ||
+                                                          'Khoảng thời gian của lần chạy này đã có lịch học.'
+                                                        : run.error_message ||
+                                                          ''
                                                 }
                                                 disabled={
-                                                    !isFailed ||
-                                                    !run.error_message
+                                                    !(
+                                                        (isFailed &&
+                                                            run.error_message) ||
+                                                        isSuperseded
+                                                    )
                                                 }
                                             >
                                                 <span
@@ -427,7 +494,10 @@ export default function ScheduleRunsQueue({
                                                             : info.tone ===
                                                                 'danger'
                                                               ? s.statusDanger
-                                                              : ''
+                                                              : info.tone ===
+                                                                  'muted'
+                                                                ? s.statusMuted
+                                                                : ''
                                                     }`}
                                                 >
                                                     {isRunning ? (
@@ -505,17 +575,52 @@ export default function ScheduleRunsQueue({
                                                 e.stopPropagation()
                                             }
                                         >
-                                            {isApplied ? (
-                                                <ButtonGhost
-                                                    onClick={() => {
-                                                        setReviewTab('calendar')
-                                                        setReviewRunId(
-                                                            run.run_id
-                                                        )
-                                                    }}
-                                                >
-                                                    Xem lại
-                                                </ButtonGhost>
+                                            {isApplied || isSuperseded ? (
+                                                <>
+                                                    <StyledTooltip
+                                                        content={
+                                                            isSuperseded
+                                                                ? run
+                                                                      .overlap_conflict
+                                                                      ?.reason ||
+                                                                  'Đã có lịch trùng khoảng thời gian — không thể duyệt đè.'
+                                                                : ''
+                                                        }
+                                                        disabled={!isSuperseded}
+                                                    >
+                                                        <span>
+                                                            <ButtonGhost
+                                                                onClick={() => {
+                                                                    setReviewTab(
+                                                                        'calendar'
+                                                                    )
+                                                                    setReviewRunId(
+                                                                        run.run_id
+                                                                    )
+                                                                }}
+                                                            >
+                                                                Xem lại
+                                                            </ButtonGhost>
+                                                        </span>
+                                                    </StyledTooltip>
+                                                    <ButtonPrimary
+                                                        size="sm"
+                                                        variant="outline"
+                                                        onClick={() =>
+                                                            onReuseRun
+                                                                ? onReuseRun(
+                                                                      run.run_id
+                                                                  )
+                                                                : onRetryRun
+                                                                  ? onRetryRun(
+                                                                        run.run_id
+                                                                    )
+                                                                  : onCreateNew()
+                                                        }
+                                                    >
+                                                        Tái sử dụng
+                                                    </ButtonPrimary>
+                                                </>
                                             ) : isFailed ? (
                                                 <ButtonPrimary
                                                     size="sm"
@@ -553,6 +658,20 @@ export default function ScheduleRunsQueue({
                         </div>
                     )}
                 </div>
+
+                {!isLoading && totalFiltered > 0 && (
+                    <div className={s.paginationBar}>
+                        <span className={s.paginationInfo}>
+                            Hiển thị {startItem}–{endItem} / {totalFiltered} lần
+                            chạy
+                        </span>
+                        <Pagination
+                            currentPage={page}
+                            totalPages={totalPages}
+                            onPageChange={setPage}
+                        />
+                    </div>
+                )}
             </section>
 
             <ScheduleRunParamsModal
@@ -572,6 +691,14 @@ export default function ScheduleRunsQueue({
                           }
                         : undefined
                 }
+                onReuseRun={
+                    onReuseRun
+                        ? (id) => {
+                              setDetailRunId(null)
+                              onReuseRun(id)
+                          }
+                        : undefined
+                }
             />
 
             <ProposalReviewModal
@@ -588,6 +715,14 @@ export default function ScheduleRunsQueue({
                     setCompareIds((prev) => prev.filter((item) => item !== id))
                 }
                 onClearSavedRuns={() => setCompareIds([])}
+                onReuseRun={
+                    onReuseRun
+                        ? (id) => {
+                              setReviewRunId(null)
+                              onReuseRun(id)
+                          }
+                        : undefined
+                }
                 onBackToAlgorithmSelect={() => {
                     setReviewRunId(null)
                     onCreateNew()

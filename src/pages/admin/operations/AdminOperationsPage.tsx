@@ -40,7 +40,7 @@ export default function AdminOperationsPage() {
         {
             label: 'Yêu cầu dạy thay chờ duyệt',
             count: data?.pending_queues.pending_substitutions ?? 0,
-            href: '/admin/schedule?drawer=substitutions',
+            href: '/admin/schedule/substitutions',
             accent: '#175676',
         },
         {

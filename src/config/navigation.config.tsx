@@ -179,7 +179,7 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
                     {
                         id: 'manage-tests',
                         label: 'Đề thi',
-                        href: '/teacher/tests',
+                        href: '/admin/tests',
                     },
                     {
                         id: 'cat-calibration',
@@ -189,7 +189,7 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
                     {
                         id: 'flashcards',
                         label: 'Flashcards',
-                        href: '/student/flashcards',
+                        href: '/admin/flashcards',
                         allowedRoles: ['center_admin'],
                     },
                 ],
@@ -210,9 +210,9 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
                         href: '/admin/schedule/auto',
                     },
                     {
-                        id: 'schedule-auto',
-                        label: 'Chạy xếp lịch tự động',
-                        href: '/admin/schedule/auto/new',
+                        id: 'schedule-substitutions',
+                        label: 'Yêu cầu dạy thay',
+                        href: '/admin/schedule/substitutions',
                     },
                     {
                         id: 'schedule-config',
@@ -421,12 +421,12 @@ const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
                     {
                         id: 'manage-tests',
                         label: 'Đề thi',
-                        href: '/teacher/tests',
+                        href: '/admin/tests',
                     },
                     {
                         id: 'flashcards',
                         label: 'Flashcards',
-                        href: '/student/flashcards',
+                        href: '/admin/flashcards',
                     },
                     {
                         id: 'messages',
@@ -451,9 +451,9 @@ const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
                         href: '/admin/schedule/auto',
                     },
                     {
-                        id: 'schedule-auto',
-                        label: 'Chạy xếp lịch tự động',
-                        href: '/admin/schedule/auto/new',
+                        id: 'schedule-substitutions',
+                        label: 'Yêu cầu dạy thay',
+                        href: '/admin/schedule/substitutions',
                     },
                     {
                         id: 'schedule-config',
@@ -898,7 +898,7 @@ const adminNavItems: AppNavItem[] = [
             {
                 id: 'manage-tests',
                 label: 'Quản lý đề thi',
-                href: '/teacher/tests',
+                href: '/admin/tests',
                 allowedRoles: ['office_admin', 'center_admin', 'system_admin'],
             },
             {
@@ -907,9 +907,9 @@ const adminNavItems: AppNavItem[] = [
                 href: '/admin/schedule',
             },
             {
-                id: 'schedule-auto',
-                label: 'Chạy xếp lịch tự động',
-                href: '/admin/schedule/auto/new',
+                id: 'schedule-substitutions',
+                label: 'Yêu cầu dạy thay',
+                href: '/admin/schedule/substitutions',
             },
             {
                 id: 'cat-calibration',
@@ -919,7 +919,7 @@ const adminNavItems: AppNavItem[] = [
             {
                 id: 'flashcards',
                 label: 'Quản lý Flashcards',
-                href: '/student/flashcards',
+                href: '/admin/flashcards',
                 allowedRoles: ['center_admin', 'system_admin'],
             },
             {
@@ -1087,7 +1087,7 @@ const systemAdminNavItems: AppNavItem[] = [
             {
                 id: 'manage-tests',
                 label: 'Quản lý đề thi',
-                href: '/teacher/tests',
+                href: '/admin/tests',
                 allowedRoles: ['office_admin', 'center_admin', 'system_admin'],
             },
             {
@@ -1113,7 +1113,7 @@ const systemAdminNavItems: AppNavItem[] = [
             {
                 id: 'flashcards',
                 label: 'Quản lý Flashcards',
-                href: '/student/flashcards',
+                href: '/admin/flashcards',
             },
             {
                 id: 'messages',

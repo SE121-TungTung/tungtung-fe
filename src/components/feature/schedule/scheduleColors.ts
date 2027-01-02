@@ -328,7 +328,13 @@ export function formatSolverStatus(status?: string | null): string {
     return SOLVER_STATUS_LABELS[status.toLowerCase()] ?? status
 }
 
-export type RunStatusFilter = 'all' | 'running' | 'ready' | 'applied' | 'failed'
+export type RunStatusFilter =
+    | 'all'
+    | 'running'
+    | 'ready'
+    | 'applied'
+    | 'failed'
+    | 'superseded'
 
 export const ALGO_SHORT_LABEL: Record<string, string> = {
     HYBRID_SEL: 'Hybrid Selective',
@@ -342,10 +348,11 @@ export function getRunStatusInfo(run: {
     status?: string | null
     review_status?: string | null
     hard_violations?: number | null
+    overlap_conflict?: { has_overlap?: boolean; reason?: string | null } | null
 }): {
     label: string
     bucket: Exclude<RunStatusFilter, 'all'>
-    tone: 'running' | 'applied' | 'danger' | 'ready'
+    tone: 'running' | 'applied' | 'danger' | 'ready' | 'muted'
 } {
     if (run.status === 'pending' || run.status === 'running') {
         return { label: 'Đang chạy', bucket: 'running', tone: 'running' }
@@ -358,6 +365,13 @@ export function getRunStatusInfo(run: {
     }
     if ((run.hard_violations ?? 0) > 0) {
         return { label: 'Cần kiểm tra', bucket: 'failed', tone: 'danger' }
+    }
+    if (run.overlap_conflict?.has_overlap) {
+        return {
+            label: 'Trùng lịch đã có',
+            bucket: 'superseded',
+            tone: 'muted',
+        }
     }
     return { label: 'Chờ duyệt', bucket: 'ready', tone: 'ready' }
 }

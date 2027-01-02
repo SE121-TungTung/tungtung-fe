@@ -19,11 +19,7 @@ import {
 } from 'date-fns'
 import { vi } from 'date-fns/locale'
 import { scheduleApi } from '@/lib/schedule'
-import {
-    getSubstitutionRequests,
-    approveSubstitution,
-    rejectSubstitution,
-} from '@/lib/substitutions'
+import { getSubstitutionRequests } from '@/lib/substitutions'
 import {
     getAbsenceRequests,
     reviewAbsenceRequest,
@@ -66,9 +62,6 @@ const TeacherUnavailabilityTab = lazy(
     () => import('./tabs/TeacherUnavailabilityTab')
 )
 
-type RightDrawerMode =
-    'closed' | 'substitutions' | 'absences' | 'unavailability'
-
 function errorMessage(error: unknown, fallback: string): string {
     return error instanceof Error ? error.message : fallback
 }
@@ -106,7 +99,8 @@ export default function ScheduleManagementPage({
     const [calendarSubView, setCalendarSubView] = useState<
         'timeGridWeek' | 'dayGridMonth'
     >('timeGridWeek')
-    const [drawerMode, setDrawerMode] = useState<RightDrawerMode>('closed')
+    const [isAbsencesModalOpen, setIsAbsencesModalOpen] = useState(false)
+    const [isUnavailModalOpen, setIsUnavailModalOpen] = useState(false)
     const [sessionPopover, setSessionPopover] =
         useState<PeriodGridSessionItem | null>(null)
 
@@ -133,9 +127,6 @@ export default function ScheduleManagementPage({
 
     const handleOpenAutoSchedule = () => goTo('/admin/schedule/auto/new')
 
-    // Substitution states
-    const [selectedSubs, setSelectedSubs] = useState<Record<string, string>>({})
-    const [adminNotes, setAdminNotes] = useState<Record<string, string>>({})
     const [attendanceTarget, setAttendanceTarget] = useState<{
         sessionId: string
         status?: string
@@ -175,12 +166,19 @@ export default function ScheduleManagementPage({
 
     useEffect(() => {
         const drawerParam = searchParams.get('drawer')
-        if (
-            drawerParam === 'substitutions' ||
-            drawerParam === 'absences' ||
-            drawerParam === 'unavailability'
-        ) {
-            setDrawerMode(drawerParam)
+        if (drawerParam === 'substitutions') {
+            goTo('/admin/schedule/substitutions')
+            return
+        }
+        if (drawerParam === 'absences') {
+            setIsAbsencesModalOpen(true)
+            const nextParams = new URLSearchParams(searchParams)
+            nextParams.delete('drawer')
+            setSearchParams(nextParams, { replace: true })
+            return
+        }
+        if (drawerParam === 'unavailability') {
+            setIsUnavailModalOpen(true)
             const nextParams = new URLSearchParams(searchParams)
             nextParams.delete('drawer')
             setSearchParams(nextParams, { replace: true })
@@ -354,45 +352,6 @@ export default function ScheduleManagementPage({
         1,
         100
     )
-
-    // Substitution mutations
-    const approveMutation = useMutation({
-        mutationFn: ({
-            requestId,
-            targetSubId,
-            note,
-        }: {
-            requestId: string
-            targetSubId?: string | null
-            note?: string
-        }) => approveSubstitution(requestId, targetSubId, note),
-        onSuccess: () => {
-            alert('Đã xử lý phê duyệt dạy thế thành công.', 'Thành công')
-            queryClient.invalidateQueries({ queryKey: ['schedule'] })
-            queryClient.invalidateQueries({ queryKey: ['substitutions'] })
-        },
-        onError: (err: unknown) => {
-            alert(errorMessage(err, 'Có lỗi xảy ra khi phê duyệt.'))
-        },
-    })
-
-    const rejectMutation = useMutation({
-        mutationFn: ({
-            requestId,
-            note,
-        }: {
-            requestId: string
-            note?: string
-        }) => rejectSubstitution(requestId, note),
-        onSuccess: () => {
-            alert('Đã từ chối yêu cầu dạy thế.', 'Thành công')
-            queryClient.invalidateQueries({ queryKey: ['schedule'] })
-            queryClient.invalidateQueries({ queryKey: ['substitutions'] })
-        },
-        onError: (err: unknown) => {
-            alert(errorMessage(err, 'Có lỗi xảy ra khi từ chối.'))
-        },
-    })
 
     const classOptions = useMemo(
         () =>
@@ -742,8 +701,6 @@ export default function ScheduleManagementPage({
         )
     }
 
-    const showDrawer = drawerMode !== 'closed'
-
     return (
         <div className={s.pageShell}>
             {/* Studio Header */}
@@ -776,10 +733,8 @@ export default function ScheduleManagementPage({
                 </div>
             </header>
 
-            {/* 3-Pane Floating Glass Layout */}
-            <div
-                className={`${s.studioGrid} ${showDrawer ? s.studioGridWithDrawer : ''}`}
-            >
+            {/* 2-Pane Floating Glass Layout */}
+            <div className={s.studioGrid}>
                 {/* Left Glass Rail */}
                 <aside
                     className={s.glassPane}
@@ -985,18 +940,14 @@ export default function ScheduleManagementPage({
                         </div>
                     </div>
 
-                    {/* Quick Contextual Drawer Triggers */}
+                    {/* Quick Contextual Triggers */}
                     <div className={s.subCard}>
                         <h2 className={s.sectionLabel}>Điều phối nhanh</h2>
                         <button
                             type="button"
                             className={s.railButton}
                             onClick={() =>
-                                setDrawerMode((m) =>
-                                    m === 'substitutions'
-                                        ? 'closed'
-                                        : 'substitutions'
-                                )
+                                goTo('/admin/schedule/substitutions')
                             }
                         >
                             <span>Yêu cầu dạy thay</span>
@@ -1009,11 +960,7 @@ export default function ScheduleManagementPage({
                         <button
                             type="button"
                             className={s.railButton}
-                            onClick={() =>
-                                setDrawerMode((m) =>
-                                    m === 'absences' ? 'closed' : 'absences'
-                                )
-                            }
+                            onClick={() => setIsAbsencesModalOpen(true)}
                         >
                             <span>Đơn xin nghỉ phép HV</span>
                             <span
@@ -1025,13 +972,7 @@ export default function ScheduleManagementPage({
                         <button
                             type="button"
                             className={s.railButton}
-                            onClick={() =>
-                                setDrawerMode((m) =>
-                                    m === 'unavailability'
-                                        ? 'closed'
-                                        : 'unavailability'
-                                )
-                            }
+                            onClick={() => setIsUnavailModalOpen(true)}
                         >
                             <span>Lịch bận giáo viên</span>
                             <span className={s.countBadge}>
@@ -1119,10 +1060,12 @@ export default function ScheduleManagementPage({
                     </div>
 
                     <div className={s.toolbarRow}>
-                        <ViewModeSelector
-                            currentMode={viewMode}
-                            onModeChange={setViewMode}
-                        />
+                        <div className={s.viewModeScroll}>
+                            <ViewModeSelector
+                                currentMode={viewMode}
+                                onModeChange={setViewMode}
+                            />
+                        </div>
                         <span className={s.pageSubtitle}>
                             {filteredSessions.length} buổi học trong tuần
                         </span>
@@ -1130,361 +1073,105 @@ export default function ScheduleManagementPage({
 
                     {renderCenterContent()}
                 </main>
-
-                {/* Right Contextual Glass Drawer */}
-                {showDrawer && (
-                    <aside
-                        className={`${s.glassPane} ${s.drawerPane}`}
-                        aria-label={
-                            drawerMode === 'substitutions'
-                                ? 'Yêu cầu dạy thay chờ duyệt'
-                                : drawerMode === 'absences'
-                                  ? 'Đơn xin nghỉ phép chờ duyệt'
-                                  : 'Quản lý lịch bận giáo viên'
-                        }
-                    >
-                        <div className={s.drawerHeader}>
-                            <h2 className={s.drawerTitle}>
-                                {drawerMode === 'substitutions'
-                                    ? `Yêu cầu dạy thay (${pendingRequests.length})`
-                                    : drawerMode === 'absences'
-                                      ? `Đơn xin nghỉ phép (${pendingAbsenceRequests.length})`
-                                      : 'Lịch bận giáo viên'}
-                            </h2>
-                            <button
-                                type="button"
-                                className={s.iconBtn}
-                                aria-label="Đóng bảng phụ"
-                                onClick={() => setDrawerMode('closed')}
-                            >
-                                &times;
-                            </button>
-                        </div>
-
-                        {drawerMode === 'substitutions' && (
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 10,
-                                }}
-                            >
-                                {pendingRequests.length === 0 ? (
-                                    <p className={s.pageSubtitle}>
-                                        Không có yêu cầu dạy thay nào đang chờ
-                                        duyệt.
-                                    </p>
-                                ) : (
-                                    pendingRequests.map((req) => {
-                                        const isFlowB = req.status === 'PENDING'
-                                        const isAwaitingTeacher =
-                                            req.status === 'ADMIN_ASSIGNED'
-                                        return (
-                                            <div
-                                                key={req.id}
-                                                className={s.subReqCard}
-                                            >
-                                                <div
-                                                    style={{
-                                                        display: 'flex',
-                                                        justifyContent:
-                                                            'space-between',
-                                                        alignItems: 'center',
-                                                        gap: '8px',
-                                                    }}
-                                                >
-                                                    <strong>
-                                                        {
-                                                            req.class_session
-                                                                ?.class_name
-                                                        }
-                                                    </strong>
-                                                    <span
-                                                        style={{
-                                                            fontSize: '11px',
-                                                            fontWeight: 600,
-                                                            padding: '2px 8px',
-                                                            borderRadius:
-                                                                '999px',
-                                                            background:
-                                                                isAwaitingTeacher
-                                                                    ? '#dbeafe'
-                                                                    : req.status ===
-                                                                        'ACCEPTED'
-                                                                      ? '#dcfce7'
-                                                                      : '#fef3c7',
-                                                            color: isAwaitingTeacher
-                                                                ? '#1e40af'
-                                                                : req.status ===
-                                                                    'ACCEPTED'
-                                                                  ? '#166534'
-                                                                  : '#92400e',
-                                                        }}
-                                                    >
-                                                        {isAwaitingTeacher
-                                                            ? 'Chờ GV xác nhận'
-                                                            : req.status ===
-                                                                'ACCEPTED'
-                                                              ? 'GV đã nhận'
-                                                              : 'Chờ xử lý'}
-                                                    </span>
-                                                </div>
-                                                <span>
-                                                    GV gửi:{' '}
-                                                    {
-                                                        req.requesting_teacher_name
-                                                    }
-                                                </span>
-                                                <span>
-                                                    {
-                                                        req.class_session
-                                                            ?.session_date
-                                                    }{' '}
-                                                    ·{' '}
-                                                    {req.class_session?.start_time?.slice(
-                                                        0,
-                                                        5
-                                                    )}
-                                                    –
-                                                    {req.class_session?.end_time?.slice(
-                                                        0,
-                                                        5
-                                                    )}
-                                                </span>
-                                                {req.reason && (
-                                                    <span
-                                                        style={{
-                                                            color: 'var(--color-text-muted)',
-                                                        }}
-                                                    >
-                                                        {req.reason}
-                                                    </span>
-                                                )}
-                                                <input
-                                                    type="text"
-                                                    placeholder="Ghi chú admin..."
-                                                    value={
-                                                        adminNotes[req.id] || ''
-                                                    }
-                                                    onChange={(e) =>
-                                                        setAdminNotes({
-                                                            ...adminNotes,
-                                                            [req.id]:
-                                                                e.target.value,
-                                                        })
-                                                    }
-                                                    className={s.filterSelect}
-                                                />
-                                                {isFlowB && (
-                                                    <select
-                                                        value={
-                                                            selectedSubs[
-                                                                req.id
-                                                            ] || ''
-                                                        }
-                                                        onChange={(e) =>
-                                                            setSelectedSubs({
-                                                                ...selectedSubs,
-                                                                [req.id]:
-                                                                    e.target
-                                                                        .value,
-                                                            })
-                                                        }
-                                                        className={
-                                                            s.filterSelect
-                                                        }
-                                                    >
-                                                        <option value="">
-                                                            Chọn giáo viên dạy
-                                                            thế
-                                                        </option>
-                                                        {teacherOptions.map(
-                                                            (t) => (
-                                                                <option
-                                                                    key={
-                                                                        t.value
-                                                                    }
-                                                                    value={
-                                                                        t.value
-                                                                    }
-                                                                >
-                                                                    {t.label}
-                                                                </option>
-                                                            )
-                                                        )}
-                                                    </select>
-                                                )}
-                                                <div
-                                                    className={s.subReqActions}
-                                                >
-                                                    <button
-                                                        type="button"
-                                                        className={
-                                                            s.btnDangerOutline
-                                                        }
-                                                        disabled={
-                                                            rejectMutation.isPending
-                                                        }
-                                                        onClick={() =>
-                                                            rejectMutation.mutate(
-                                                                {
-                                                                    requestId:
-                                                                        req.id,
-                                                                    note: adminNotes[
-                                                                        req.id
-                                                                    ],
-                                                                }
-                                                            )
-                                                        }
-                                                    >
-                                                        Từ chối
-                                                    </button>
-                                                    {!isAwaitingTeacher && (
-                                                        <button
-                                                            type="button"
-                                                            className={
-                                                                s.btnPrimarySmall
-                                                            }
-                                                            disabled={
-                                                                approveMutation.isPending
-                                                            }
-                                                            onClick={() => {
-                                                                const targetSubId =
-                                                                    isFlowB
-                                                                        ? selectedSubs[
-                                                                              req
-                                                                                  .id
-                                                                          ]
-                                                                        : req.target_substitute_id
-                                                                if (
-                                                                    isFlowB &&
-                                                                    !targetSubId
-                                                                ) {
-                                                                    alert(
-                                                                        'Vui lòng chọn giáo viên dạy thế.'
-                                                                    )
-                                                                    return
-                                                                }
-                                                                approveMutation.mutate(
-                                                                    {
-                                                                        requestId:
-                                                                            req.id,
-                                                                        targetSubId,
-                                                                        note: adminNotes[
-                                                                            req
-                                                                                .id
-                                                                        ],
-                                                                    }
-                                                                )
-                                                            }}
-                                                        >
-                                                            {isFlowB
-                                                                ? 'Chỉ định'
-                                                                : 'Duyệt'}
-                                                        </button>
-                                                    )}
-                                                </div>
-                                            </div>
-                                        )
-                                    })
-                                )}
-                            </div>
-                        )}
-
-                        {drawerMode === 'absences' && (
-                            <div
-                                style={{
-                                    display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: 10,
-                                }}
-                            >
-                                {pendingAbsenceRequests.length === 0 ? (
-                                    <p className={s.pageSubtitle}>
-                                        Không có đơn xin nghỉ phép chờ duyệt.
-                                    </p>
-                                ) : (
-                                    pendingAbsenceRequests.map((req) => (
-                                        <div
-                                            key={req.id}
-                                            className={s.subCard}
-                                            style={{
-                                                display: 'flex',
-                                                flexDirection: 'column',
-                                                gap: 6,
-                                                fontSize: 13,
-                                            }}
-                                        >
-                                            <div style={{ fontWeight: 700 }}>
-                                                {req.student_name || 'Học viên'}{' '}
-                                                · {req.class_name}
-                                            </div>
-                                            <div style={{ color: '#64748b' }}>
-                                                Buổi: {req.session_date}
-                                            </div>
-                                            <div>Lý do: {req.reason}</div>
-                                            <div
-                                                style={{
-                                                    display: 'flex',
-                                                    gap: 8,
-                                                    justifyContent: 'flex-end',
-                                                }}
-                                            >
-                                                <ButtonGhost
-                                                    size="sm"
-                                                    disabled={
-                                                        reviewAbsenceMutation.isPending
-                                                    }
-                                                    onClick={() =>
-                                                        reviewAbsenceMutation.mutate(
-                                                            {
-                                                                requestId:
-                                                                    req.id,
-                                                                action: 'reject',
-                                                            }
-                                                        )
-                                                    }
-                                                >
-                                                    Từ chối
-                                                </ButtonGhost>
-                                                <ButtonPrimary
-                                                    size="sm"
-                                                    disabled={
-                                                        reviewAbsenceMutation.isPending
-                                                    }
-                                                    onClick={() =>
-                                                        reviewAbsenceMutation.mutate(
-                                                            {
-                                                                requestId:
-                                                                    req.id,
-                                                                action: 'approve',
-                                                            }
-                                                        )
-                                                    }
-                                                >
-                                                    Duyệt (EXCUSED)
-                                                </ButtonPrimary>
-                                            </div>
-                                        </div>
-                                    ))
-                                )}
-                            </div>
-                        )}
-
-                        {drawerMode === 'unavailability' && (
-                            <Suspense
-                                fallback={
-                                    <p className={s.pageSubtitle}>
-                                        Đang tải lịch bận giáo viên...
-                                    </p>
-                                }
-                            >
-                                <TeacherUnavailabilityTab />
-                            </Suspense>
-                        )}
-                    </aside>
-                )}
             </div>
+
+            {/* Absences Modal */}
+            <Modal
+                isOpen={isAbsencesModalOpen}
+                onClose={() => setIsAbsencesModalOpen(false)}
+                title={`Đơn xin nghỉ phép (${pendingAbsenceRequests.length})`}
+                size="md"
+            >
+                <div
+                    style={{
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                    }}
+                >
+                    {pendingAbsenceRequests.length === 0 ? (
+                        <p className={s.pageSubtitle}>
+                            Không có đơn xin nghỉ phép chờ duyệt.
+                        </p>
+                    ) : (
+                        pendingAbsenceRequests.map((req) => (
+                            <div
+                                key={req.id}
+                                className={s.subCard}
+                                style={{
+                                    display: 'flex',
+                                    flexDirection: 'column',
+                                    gap: 6,
+                                    fontSize: 13,
+                                }}
+                            >
+                                <div style={{ fontWeight: 700 }}>
+                                    {req.student_name || 'Học viên'} ·{' '}
+                                    {req.class_name}
+                                </div>
+                                <div style={{ color: '#64748b' }}>
+                                    Buổi: {req.session_date}
+                                </div>
+                                <div>Lý do: {req.reason}</div>
+                                <div
+                                    style={{
+                                        display: 'flex',
+                                        gap: 8,
+                                        justifyContent: 'flex-end',
+                                    }}
+                                >
+                                    <ButtonGhost
+                                        size="sm"
+                                        disabled={
+                                            reviewAbsenceMutation.isPending
+                                        }
+                                        onClick={() =>
+                                            reviewAbsenceMutation.mutate({
+                                                requestId: req.id,
+                                                action: 'reject',
+                                            })
+                                        }
+                                    >
+                                        Từ chối
+                                    </ButtonGhost>
+                                    <ButtonPrimary
+                                        size="sm"
+                                        disabled={
+                                            reviewAbsenceMutation.isPending
+                                        }
+                                        onClick={() =>
+                                            reviewAbsenceMutation.mutate({
+                                                requestId: req.id,
+                                                action: 'approve',
+                                            })
+                                        }
+                                    >
+                                        Duyệt (EXCUSED)
+                                    </ButtonPrimary>
+                                </div>
+                            </div>
+                        ))
+                    )}
+                </div>
+            </Modal>
+
+            {/* Teacher Unavailability Modal */}
+            <Modal
+                isOpen={isUnavailModalOpen}
+                onClose={() => setIsUnavailModalOpen(false)}
+                title="Lịch bận giáo viên"
+                size="lg"
+            >
+                <Suspense
+                    fallback={
+                        <p className={s.pageSubtitle}>
+                            Đang tải lịch bận giáo viên...
+                        </p>
+                    }
+                >
+                    <TeacherUnavailabilityTab />
+                </Suspense>
+            </Modal>
 
             {/* Floating Frosted Session Detail Popover */}
             {sessionPopover && (

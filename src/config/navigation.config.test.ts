@@ -253,14 +253,15 @@ describe('navigation.config admin sidebar groups', () => {
         expect(officeSchedule?.subItems?.map((s) => s.id)).toEqual([
             'schedules',
             'schedule-runs',
-            'schedule-auto',
+            'schedule-substitutions',
         ])
         expect(
             officeSchedule?.subItems?.find((s) => s.id === 'schedules')?.active
         ).toBe(true)
         expect(
-            officeSchedule?.subItems?.find((s) => s.id === 'schedule-auto')
-                ?.active
+            officeSchedule?.subItems?.find(
+                (s) => s.id === 'schedule-substitutions'
+            )?.active
         ).toBe(false)
         expect(getAdminPageTitle(officeGroups)).toEqual({
             section: 'Lịch học & Xếp lịch',
@@ -300,17 +301,18 @@ describe('navigation.config admin sidebar groups', () => {
         expect(
             centerSchedule?.subItems?.find((s) => s.id === 'schedule-runs')
                 ?.active
-        ).toBe(false)
-        expect(
-            centerSchedule?.subItems?.find((s) => s.id === 'schedule-auto')
-                ?.active
         ).toBe(true)
+        expect(
+            centerSchedule?.subItems?.find(
+                (s) => s.id === 'schedule-substitutions'
+            )?.active
+        ).toBe(false)
         expect(centerSchedule?.subItems?.map((s) => s.id)).toContain(
             'schedule-config'
         )
         expect(getAdminPageTitle(centerAutoGroups)).toEqual({
             section: 'Lịch học & Xếp lịch',
-            title: 'Chạy xếp lịch tự động',
+            title: 'Hàng đợi xếp lịch',
         })
 
         const centerMgmt = centerAutoGroups
@@ -343,7 +345,7 @@ describe('navigation.config admin sidebar groups', () => {
         ).toEqual([
             'schedules',
             'schedule-runs',
-            'schedule-auto',
+            'schedule-substitutions',
             'schedule-config',
         ])
 
