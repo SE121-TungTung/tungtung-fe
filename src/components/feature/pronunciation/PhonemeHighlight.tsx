@@ -1,6 +1,7 @@
 import React, { useState } from 'react'
 import type { PhonemeItem, ErrorType } from '@/types/pronunciation.types'
 import { getDetailedArticulatoryAdvice } from '@/data/phoneticCoaching'
+import { formatIpa } from './useIpaLookup'
 import {
     CloseIcon,
     SparklesIcon,
@@ -130,13 +131,17 @@ export const PhonemeHighlight: React.FC<PhonemeHighlightProps> = ({
                 {targetIpa && (
                     <div className={s.ipaRow}>
                         <span className={s.ipaLabel}>Chuẩn bản xứ:</span>
-                        <span className={s.ipaTarget}>/{targetIpa}/</span>
+                        <span className={s.ipaTarget}>
+                            {formatIpa(targetIpa)}
+                        </span>
                     </div>
                 )}
                 {actualIpa && (
                     <div className={s.ipaRow}>
                         <span className={s.ipaLabel}>Bạn phát âm:</span>
-                        <span className={s.ipaActual}>/{actualIpa}/</span>
+                        <span className={s.ipaActual}>
+                            {formatIpa(actualIpa)}
+                        </span>
                     </div>
                 )}
                 {targetIpa && targetIpa.includes('ˈ') && (

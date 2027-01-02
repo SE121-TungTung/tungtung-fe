@@ -22,6 +22,7 @@ export const supabase: SupabaseClient | null = isSupabaseOAuthConfigured
     : null
 
 export const POST_AUTH_REDIRECT_KEY = 'post_auth_redirect'
+export const OAUTH_INTENT_KEY = 'oauth_intent'
 
 export function sanitizeRelativeRedirect(
     rawRedirect?: string | null
@@ -35,7 +36,8 @@ export function sanitizeRelativeRedirect(
 }
 
 export async function startGoogleOAuth(
-    redirectAfterLogin?: string
+    redirectAfterLogin?: string,
+    intent: 'login' | 'link' = 'login'
 ): Promise<void> {
     if (!supabase) {
         throw new Error(
@@ -45,6 +47,7 @@ export async function startGoogleOAuth(
 
     const safePath = sanitizeRelativeRedirect(redirectAfterLogin)
     if (typeof window !== 'undefined') {
+        sessionStorage.setItem(OAUTH_INTENT_KEY, intent)
         if (safePath) {
             sessionStorage.setItem(POST_AUTH_REDIRECT_KEY, safePath)
         } else {
