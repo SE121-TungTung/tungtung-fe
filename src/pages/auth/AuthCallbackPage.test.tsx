@@ -9,6 +9,7 @@ const mockExchangeCodeForSession = vi.fn()
 const mockSignOut = vi.fn()
 const mockExchangeSupabaseOAuth = vi.fn()
 const mockGetMe = vi.fn()
+const mockLinkGoogleAccount = vi.fn()
 
 vi.mock('react-router-dom', async () => {
     const actual =
@@ -22,6 +23,7 @@ vi.mock('react-router-dom', async () => {
 })
 
 vi.mock('@/lib/supabase', () => ({
+    OAUTH_INTENT_KEY: 'oauth_intent',
     POST_AUTH_REDIRECT_KEY: 'post_auth_redirect',
     sanitizeRelativeRedirect: (raw?: string | null) =>
         raw && raw.startsWith('/') && !raw.startsWith('//') ? raw : null,
@@ -42,6 +44,7 @@ vi.mock('@/lib/auth', () => ({
 
 vi.mock('@/lib/users', () => ({
     getMe: (...args: unknown[]) => mockGetMe(...args),
+    linkGoogleAccount: (...args: unknown[]) => mockLinkGoogleAccount(...args),
 }))
 
 vi.mock('./AuthLayout', () => ({
@@ -145,6 +148,48 @@ describe('AuthCallbackPage', () => {
             ).toBeInTheDocument()
         })
 
+        expect(mockExchangeSupabaseOAuth).not.toHaveBeenCalled()
+        expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
+    })
+
+    it('links Google account and redirects to /profile?google=linked when intent is link', async () => {
+        localStorage.setItem('access_token', 'existing-app-token')
+        sessionStorage.setItem('oauth_intent', 'link')
+        mockGetSession.mockResolvedValue({
+            data: { session: { access_token: 'supa-link-token' } },
+            error: null,
+        })
+        mockLinkGoogleAccount.mockResolvedValue({
+            id: 'user-1',
+            email: 'local@example.com',
+            googleLinked: true,
+        })
+        mockGetMe.mockResolvedValue({
+            id: 'user-1',
+            email: 'local@example.com',
+            role: 'student',
+            firstName: 'Local',
+            lastName: 'User',
+            fullName: 'Local User',
+            googleLinked: true,
+            hasPassword: true,
+        })
+
+        render(
+            <MemoryRouter>
+                <AuthCallbackPage />
+            </MemoryRouter>
+        )
+
+        await waitFor(() => {
+            expect(mockNavigate).toHaveBeenCalledWith(
+                '/profile?google=linked',
+                {
+                    replace: true,
+                }
+            )
+        })
+        expect(mockLinkGoogleAccount).toHaveBeenCalledWith('supa-link-token')
         expect(mockExchangeSupabaseOAuth).not.toHaveBeenCalled()
         expect(mockSignOut).toHaveBeenCalledWith({ scope: 'local' })
     })

@@ -300,6 +300,98 @@
     color: var(--color-status-danger);
 }
 
+.sideStack {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+}
+
+.securityNote {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.5;
+    color: var(--color-text-secondary);
+}
+
+.otpActionRow {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.linkedRow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
+.linkedInfo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+
+.googleBadge {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--radius-full);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: var(--primitive-font-bold, 700);
+    font-size: 1rem;
+    background: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+    color: var(--color-brand-primary);
+}
+
+.linkedMeta {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.linkedName {
+    font-size: 0.92rem;
+    font-weight: var(--primitive-font-semibold, 600);
+    color: var(--color-text-primary);
+}
+
+.statusPill {
+    display: inline-flex;
+    align-items: center;
+    width: fit-content;
+    font-size: 0.75rem;
+    font-weight: var(--primitive-font-semibold, 600);
+    padding: 2px 8px;
+    border-radius: var(--radius-full);
+}
+
+.statusPillLinked {
+    background: var(--color-status-success-bg);
+    color: var(--color-status-success);
+    border: 1px solid
+        color-mix(in srgb, var(--color-status-success) 35%, transparent);
+}
+
+.statusPillUnlinked {
+    background: var(--glass-panel-bg);
+    color: var(--color-text-muted);
+    border: 1px solid var(--glass-panel-border);
+}
+
+.linkedHint {
+    margin: 10px 0 0;
+    font-size: 0.8rem;
+    line-height: 1.45;
+    color: var(--color-text-muted);
+}
+
 @media (max-width: 960px) {
     .settingsGrid {
         grid-template-columns: 1fr;
