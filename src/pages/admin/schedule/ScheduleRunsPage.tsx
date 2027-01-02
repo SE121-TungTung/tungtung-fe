@@ -15,6 +15,11 @@ export default function ScheduleRunsPage() {
                     `/admin/schedule/auto/new?fromRun=${encodeURIComponent(runId)}`
                 )
             }
+            onReuseRun={(runId) =>
+                navigate(
+                    `/admin/schedule/auto/new?fromRun=${encodeURIComponent(runId)}&shiftNext=1`
+                )
+            }
             onBackToSchedule={() => navigate('/admin/schedule')}
         />
     )

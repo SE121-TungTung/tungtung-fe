@@ -3,6 +3,7 @@ import type {
     GAScheduleRequest,
     GARunResponse,
     GARunDetailResponse,
+    GARunsSummaryResponse,
     GAApplyResponse,
     GAPaginationResponse,
     TeacherUnavailabilityCreate,
@@ -31,14 +32,25 @@ export const createScheduleRun = (
         body: JSON.stringify(request),
     })
 
-/** Lịch sử các lần chạy xếp lịch (phân trang) */
+/** Lịch sử các lần chạy xếp lịch (phân trang + lọc trạng thái) */
 export const getScheduleRuns = (
     page: number = 1,
-    limit: number = 20
-): Promise<GAPaginationResponse<GARunResponse>> =>
-    api<GAPaginationResponse<GARunResponse>>(
-        `${RUNS_BASE}?page=${page}&limit=${limit}`
+    limit: number = 20,
+    statusFilter?: string
+): Promise<GAPaginationResponse<GARunResponse>> => {
+    const params = new URLSearchParams({
+        page: String(page),
+        limit: String(limit),
+    })
+    if (statusFilter) params.set('status_filter', statusFilter)
+    return api<GAPaginationResponse<GARunResponse>>(
+        `${RUNS_BASE}?${params.toString()}`
     )
+}
+
+/** Thống kê tổng quan toàn bộ hàng đợi xếp lịch */
+export const getScheduleRunsSummary = (): Promise<GARunsSummaryResponse> =>
+    api<GARunsSummaryResponse>(`${RUNS_BASE}/summary`)
 
 /** Chi tiết kết quả lần chạy xếp lịch (kèm proposals và metrics) */
 export const getScheduleRunDetail = (

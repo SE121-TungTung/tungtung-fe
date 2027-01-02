@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion'
+import { differenceInCalendarDays, parseISO } from 'date-fns'
 import { createScheduleRun, getScheduleRunDetail } from '@/lib/ga-schedule'
-import { listClasses } from '@/lib/classes'
+import { getClass, listClasses, type Class } from '@/lib/classes'
+import { ClassFormModal } from '@/pages/admin/classes/ClassFormModal'
 import { useScheduleConfig } from '@/hooks/useScheduleConfig'
 import { slotDurationMinutes } from '@/lib/scheduleConfig'
 import {
@@ -16,12 +18,14 @@ import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import InfoHint from '@/components/common/tooltip/InfoHint'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
+import DateRangePicker from './DateRangePicker'
 import TeacherUnavailabilityModal from './TeacherUnavailabilityModal'
 import { ALGO_SHORT_LABEL } from './scheduleColors'
 import type {
     AIAnalyzeResponse,
     GAClassPreference,
     GAClassUnavailability,
+    PreflightIssue,
     SchedulePreflightResponse,
 } from '@/types/ga-schedule.types'
 import s from './AutoScheduleWizard.module.css'
@@ -38,70 +42,144 @@ const STEPS: Array<{ id: ConfigStep; label: string }> = [
 const ALGO_OPTIONS: Array<{
     value: AlgorithmType
     title: string
-    tag?: string
+    scaleNote: string
     desc: string
     hint: string
 }> = [
     {
-        value: 'HYBRID_SEL',
-        title: 'Hybrid Selective (GA + CP-SAT)',
-        tag: 'Khuyên dùng',
-        desc: 'Kết hợp tìm kiếm nhanh toàn cục với tối ưu sâu chọn lọc để cân bằng tốc độ và chất lượng lịch.',
-        hint: 'Phương án nghiên cứu trọng tâm: giải thuật di truyền tạo đa dạng lời giải, sau đó CP-SAT tinh chỉnh chọn lọc trên các nhóm lớp tốt nhất.',
+        value: 'CP_SAT',
+        title: 'CP-SAT Chính xác',
+        scaleNote: 'Thực nghiệm: tối ưu cho ≤ 10 lớp (~1.3s, OPTIMAL)',
+        desc: 'Chứng minh nghiệm tối ưu tuyệt đối nhanh nhất ở dữ liệu quy mô nhỏ.',
+        hint: 'Kết quả thực nghiệm (6 lớp, seed 42): đạt OPTIMAL trong 1.27s (gap = 0%). Khi mở rộng đến 50 lớp trong 15s có thể không tìm ra nghiệm (UNKNOWN).',
     },
     {
         value: 'HYBRID_SEQ',
         title: 'Hybrid Sequential (GA → CP-SAT)',
-        desc: 'Tìm nhanh lịch hợp lệ trước rồi dùng làm điểm khởi đầu để tối ưu chính xác tiếp theo.',
-        hint: 'Phù hợp khi dữ liệu có nhiều lớp và ràng buộc chéo, giúp bộ giải chính xác có lời giải ban đầu tốt hơn.',
+        scaleNote: 'Thực nghiệm: tốt nhất cho 11–40 lớp (giảm 20–27% phạt)',
+        desc: 'GA tìm nhanh lịch khả thi rồi truyền làm nghiệm khởi đầu cho CP-SAT tinh chỉnh sâu.',
+        hint: 'Kết quả thực nghiệm (15 & 30 lớp, seed 42): điểm phạt Z_core thấp nhất — 3.551 (Medium, -26.6% vs GA, -12.0% vs CP-SAT) và 5.400 (Large, -20.4% vs GA, -14.4% vs CP-SAT).',
     },
     {
-        value: 'CP_SAT',
-        title: 'CP-SAT Chính xác',
-        desc: 'Ưu tiên chứng minh nghiệm tối ưu tuyệt đối cho dữ liệu quy mô vừa và nhỏ.',
-        hint: 'Giải trực tiếp bằng Google OR-Tools CP-SAT. Cho biết độ sát nghiệm tối ưu nhưng có thể chậm hơn khi số lớp lớn.',
+        value: 'HYBRID_SEL',
+        title: 'Hybrid Selective (GA + CP-SAT)',
+        scaleNote: 'Thực nghiệm: ổn định nhất cho > 40 lớp (0 vi phạm)',
+        desc: 'Kết hợp đa dạng lời giải toàn cục với tinh chỉnh chọn lọc trên từng cụm lớp.',
+        hint: 'Kết quả thực nghiệm (50 lớp, seed 42): đạt 0 vi phạm cứng và Z_core tốt nhất (6.630) trong khi CP-SAT thuần trả UNKNOWN do giới hạn thời gian.',
     },
     {
         value: 'GA',
         title: 'Giải thuật Di truyền (GA)',
-        desc: 'Sinh lịch rất nhanh, phù hợp khi muốn thử nghiệm nhanh nhiều phương án nháp.',
-        hint: 'Tốc độ cao, có cơ chế tự sửa xung đột, thích hợp để chạy đối chứng hoặc khảo sát nhanh.',
+        scaleNote: 'Thực nghiệm: chạy nháp / đối chứng nhanh (luôn khả thi)',
+        desc: 'Sinh lịch rất nhanh, phù hợp thử nghiệm nhiều phương án hoặc đối chứng.',
+        hint: 'Có cơ chế tự sửa xung đột, giữ 0 vi phạm cứng cả ở 50 lớp nhưng chất lượng mềm kém hơn kiến trúc lai 20–27% ở quy mô vừa và lớn.',
+    },
+]
+
+function getEmpiricalRecommendation(classCount: number): {
+    algorithm: AlgorithmType
+    scaleLabel: string
+    reason: string
+} {
+    if (classCount <= 10) {
+        return {
+            algorithm: 'CP_SAT',
+            scaleLabel: 'quy mô nhỏ (≤ 10 lớp)',
+            reason: 'Kết quả thực nghiệm (6 lớp): CP-SAT đạt nghiệm tối ưu tuyệt đối (OPTIMAL) chỉ trong ~1.3 giây, nhanh gấp 11× GA thuần.',
+        }
+    }
+    if (classCount <= 40) {
+        return {
+            algorithm: 'HYBRID_SEQ',
+            scaleLabel: 'quy mô vừa & lớn (11–40 lớp)',
+            reason: 'Kết quả thực nghiệm (15–30 lớp): HYBRID_SEQ cho điểm phạt mềm thấp nhất — giảm 20–27% so với GA và 12–14% so với CP-SAT.',
+        }
+    }
+    return {
+        algorithm: 'HYBRID_SEL',
+        scaleLabel: 'quy mô rất lớn (> 40 lớp)',
+        reason: 'Kết quả thực nghiệm (50 lớp): CP-SAT thuần dễ quá giờ (UNKNOWN), trong khi HYBRID_SEL đảm bảo 0 vi phạm cứng và đạt điểm phạt tốt nhất.',
+    }
+}
+
+const WEIGHT_MIN = 0
+const WEIGHT_MAX = 20
+
+const clampWeight = (value: number): number => {
+    if (!Number.isFinite(value)) return 0
+    return Math.min(WEIGHT_MAX, Math.max(WEIGHT_MIN, Math.round(value * 2) / 2))
+}
+
+const DEFAULT_WEIGHTS = {
+    consec: 10,
+    compact: 8,
+    pref: 5,
+    cap: 3,
+    stab: 0,
+    load: 0,
+}
+
+type WeightKey = keyof typeof DEFAULT_WEIGHTS
+
+const WEIGHT_PRESETS: Array<{
+    label: string
+    values: Record<WeightKey, number>
+}> = [
+    { label: 'Cân bằng chuẩn', values: { ...DEFAULT_WEIGHTS } },
+    {
+        label: 'Ưu tiên giáo viên',
+        values: { consec: 15, compact: 6, pref: 8, cap: 2, stab: 0, load: 12 },
+    },
+    {
+        label: 'Tối ưu phòng học',
+        values: { consec: 6, compact: 10, pref: 3, cap: 16, stab: 0, load: 2 },
+    },
+    {
+        label: 'Giữ ổn định lịch cũ',
+        values: { consec: 6, compact: 4, pref: 4, cap: 2, stab: 18, load: 2 },
     },
 ]
 
 const PRIORITY_FIELDS: Array<{
-    key: 'consec' | 'compact' | 'pref' | 'cap' | 'stab' | 'load'
+    key: WeightKey
     label: string
+    color: string
     hint: string
 }> = [
     {
         key: 'consec',
         label: 'Hạn chế dạy liên tiếp',
+        color: '#175676',
         hint: 'Tránh xếp một giáo viên dạy quá nhiều ca liền kề không có giờ nghỉ.',
     },
     {
         key: 'compact',
         label: 'Gom lịch gọn trong tuần',
+        color: '#4ba3c3',
         hint: 'Giảm khoảng trống giữa các ca học của cùng giáo viên và cùng lớp trong ngày.',
     },
     {
         key: 'pref',
         label: 'Ưu tiên khung giờ mong muốn',
+        color: '#2484b5',
         hint: 'Tôn trọng buổi học ưa thích (Sáng / Chiều / Tối) của từng lớp và giáo viên.',
     },
     {
         key: 'cap',
         label: 'Khớp sĩ số với phòng học',
+        color: '#ba324f',
         hint: 'Tránh xếp lớp ít học viên vào phòng quá lớn để tiết kiệm tài nguyên.',
     },
     {
         key: 'stab',
         label: 'Giữ ổn định so với lịch cũ',
+        color: '#d62839',
         hint: 'Hạn chế thay đổi giờ/phòng của các buổi đã tồn tại khi xếp lại lịch.',
     },
     {
         key: 'load',
         label: 'Cân bằng giờ dạy giữa GV',
+        color: '#0e3448',
         hint: 'Phân bổ đều tổng số buổi dạy giữa các giáo viên đủ chuyên môn.',
     },
 ]
@@ -137,12 +215,14 @@ function addDaysIso(baseIso: string, days: number): string {
 
 export interface AutoScheduleWizardProps {
     fromRunId?: string | null
+    shiftNext?: boolean
     onCancel: () => void
     onSubmitted: (runId: string) => void
 }
 
 export default function AutoScheduleWizard({
     fromRunId = null,
+    shiftNext = false,
     onCancel,
     onSubmitted,
 }: AutoScheduleWizardProps) {
@@ -152,6 +232,7 @@ export default function AutoScheduleWizard({
     const cardMode = theme === 'dark' ? 'dark' : 'light'
     const reduceMotion = useReducedMotion()
     const prefilledRunIdRef = useRef<string | null>(null)
+    const userPickedAlgoRef = useRef<boolean>(false)
 
     const [step, setStep] = useState<ConfigStep>(1)
     const [startDate, setStartDate] = useState(() =>
@@ -185,21 +266,18 @@ export default function AutoScheduleWizard({
     const [constraintKind, setConstraintKind] = useState<
         'all' | 'pref' | 'avoid'
     >('all')
-    const [weights, setWeights] = useState({
-        consec: 10,
-        compact: 8,
-        pref: 5,
-        cap: 3,
-        stab: 0,
-        load: 0,
+    const [weights, setWeights] = useState<Record<WeightKey, number>>({
+        ...DEFAULT_WEIGHTS,
     })
 
-    // Step 3 (Hybrid Selective default)
+    // Step 3 (empirical recommendation overrides on step entry when not prefilled)
     const [algorithmType, setAlgorithmType] =
-        useState<AlgorithmType>('HYBRID_SEL')
+        useState<AlgorithmType>('HYBRID_SEQ')
     const [timeLimitSeconds, setTimeLimitSeconds] = useState(60)
     const [preflightResult, setPreflightResult] =
         useState<SchedulePreflightResponse | null>(null)
+    const [editingClass, setEditingClass] = useState<Class | null>(null)
+    const [loadingClassId, setLoadingClassId] = useState<string | null>(null)
 
     const analyzeMutation = useAnalyzeConstraints()
     const preflightMutation = usePreflightSchedule()
@@ -231,8 +309,27 @@ export default function AutoScheduleWizard({
 
         const cfg = (sourceRun.config ?? {}) as Record<string, unknown>
 
-        if (sourceRun.start_date) setStartDate(sourceRun.start_date)
-        if (sourceRun.end_date) setEndDate(sourceRun.end_date)
+        if (sourceRun.start_date && sourceRun.end_date) {
+            if (shiftNext) {
+                const spanDays = Math.max(
+                    0,
+                    differenceInCalendarDays(
+                        parseISO(sourceRun.end_date),
+                        parseISO(sourceRun.start_date)
+                    )
+                )
+                const nextStart = addDaysIso(sourceRun.end_date, 1)
+                const nextEnd = addDaysIso(nextStart, spanDays)
+                setStartDate(nextStart)
+                setEndDate(nextEnd)
+            } else {
+                setStartDate(sourceRun.start_date)
+                setEndDate(sourceRun.end_date)
+            }
+        } else {
+            if (sourceRun.start_date) setStartDate(sourceRun.start_date)
+            if (sourceRun.end_date) setEndDate(sourceRun.end_date)
+        }
 
         const rawMode = cfg.scheduling_mode
         setSchedulingMode(rawMode === 'flexible' ? 'flexible' : 'fixed_slot')
@@ -252,12 +349,12 @@ export default function AutoScheduleWizard({
             typeof val === 'number' && Number.isFinite(val) ? val : fallback
 
         setWeights({
-            consec: pickFinite(cfg.w_consec, 10),
-            compact: pickFinite(cfg.w_compact, 8),
-            pref: pickFinite(cfg.w_pref, 5),
-            cap: pickFinite(cfg.w_cap, 3),
-            stab: pickFinite(cfg.w_stab, 0),
-            load: pickFinite(cfg.w_load, 0),
+            consec: clampWeight(pickFinite(cfg.w_consec, 10)),
+            compact: clampWeight(pickFinite(cfg.w_compact, 8)),
+            pref: clampWeight(pickFinite(cfg.w_pref, 5)),
+            cap: clampWeight(pickFinite(cfg.w_cap, 3)),
+            stab: clampWeight(pickFinite(cfg.w_stab, 0)),
+            load: clampWeight(pickFinite(cfg.w_load, 0)),
         })
 
         if (Array.isArray(cfg.class_preferences)) {
@@ -284,6 +381,7 @@ export default function AutoScheduleWizard({
                   ? 'HYBRID_SEQ'
                   : 'HYBRID_SEL'
         setAlgorithmType(normalizedAlgo)
+        userPickedAlgoRef.current = true
 
         const rawLimit = cfg.time_limit_seconds
         if (
@@ -408,7 +506,90 @@ export default function AutoScheduleWizard({
         (classScope === 'selected' && selectedClassIds.length > 0)
     const canProceedStep1 = dateRangeValid && classScopeValid
 
-    const triggerPreflight = () => {
+    const scopedClassCount =
+        classScope === 'all'
+            ? schedulableClasses.length
+            : selectedClassIds.length
+
+    const empiricalRec = useMemo(
+        () => getEmpiricalRecommendation(scopedClassCount),
+        [scopedClassCount]
+    )
+
+    const totalWeight = useMemo(
+        () =>
+            PRIORITY_FIELDS.reduce(
+                (sum, f) => sum + (Number.isFinite(weights[f.key]) ? weights[f.key] : 0),
+                0
+            ),
+        [weights]
+    )
+
+    const normalizedIssues = useMemo<PreflightIssue[]>(() => {
+        if (!preflightResult) return []
+        if (preflightResult.issues && preflightResult.issues.length > 0) {
+            return preflightResult.issues
+        }
+        const findClassByMessage = (msg: string) =>
+            schedulableClasses.find((c) => msg.includes(c.name))
+
+        const fallback: PreflightIssue[] = []
+        for (const err of preflightResult.hc9_errors) {
+            const matched = findClassByMessage(err)
+            fallback.push({
+                severity: 'error',
+                code: err.includes('đã có') ? 'EXISTING_SESSIONS_OVERLAP' : 'GENERAL_ERROR',
+                message: err,
+                class_id: matched?.id ?? null,
+                class_name: matched?.name ?? null,
+                action_type: err.includes('đã có')
+                    ? 'view_schedule'
+                    : matched
+                      ? 'edit_class'
+                      : null,
+            })
+        }
+        for (const w of preflightResult.warnings) {
+            const matched = findClassByMessage(w)
+            fallback.push({
+                severity: 'warning',
+                code: 'GENERAL_WARNING',
+                message: w,
+                class_id: matched?.id ?? null,
+                class_name: matched?.name ?? null,
+                action_type: matched ? 'edit_class' : null,
+            })
+        }
+        return fallback
+    }, [preflightResult, schedulableClasses])
+
+    const preflightErrors = useMemo(
+        () => normalizedIssues.filter((i) => i.severity === 'error'),
+        [normalizedIssues]
+    )
+    const preflightWarnings = useMemo(
+        () => normalizedIssues.filter((i) => i.severity === 'warning'),
+        [normalizedIssues]
+    )
+
+    const handleOpenEditClass = async (classId: string) => {
+        setLoadingClassId(classId)
+        try {
+            const cls = await getClass(classId)
+            setEditingClass(cls)
+        } catch (err) {
+            alert(
+                err instanceof Error
+                    ? err.message
+                    : 'Không thể tải thông tin lớp học để chỉnh sửa.',
+                'Lỗi tải dữ liệu'
+            )
+        } finally {
+            setLoadingClassId(null)
+        }
+    }
+
+    const triggerPreflight = (modeOverride?: 'fixed_slot' | 'flexible') => {
         if (!dateRangeValid || !classScopeValid) return
         preflightMutation.mutate(
             {
@@ -416,7 +597,7 @@ export default function AutoScheduleWizard({
                 end_date: endDate,
                 class_ids:
                     classScope === 'selected' ? selectedClassIds : undefined,
-                scheduling_mode: schedulingMode,
+                scheduling_mode: modeOverride ?? schedulingMode,
                 class_unavailabilities:
                     classUnavailabilities.length > 0
                         ? classUnavailabilities
@@ -431,6 +612,9 @@ export default function AutoScheduleWizard({
 
     useEffect(() => {
         if (step === 3 && dateRangeValid && classScopeValid) {
+            if (!fromRunId && !userPickedAlgoRef.current) {
+                setAlgorithmType(empiricalRec.algorithm)
+            }
             triggerPreflight()
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -666,12 +850,20 @@ export default function AutoScheduleWizard({
         if (hasWeightOverride) {
             setWeights((prev) => ({
                 ...prev,
-                stab: aiResult.w_stab ?? prev.stab,
-                load: aiResult.w_load ?? prev.load,
-                consec: aiResult.penalties_override?.w_consec ?? prev.consec,
-                compact: aiResult.penalties_override?.w_compact ?? prev.compact,
-                pref: aiResult.penalties_override?.w_pref ?? prev.pref,
-                cap: aiResult.penalties_override?.w_cap ?? prev.cap,
+                stab: clampWeight(aiResult.w_stab ?? prev.stab),
+                load: clampWeight(aiResult.w_load ?? prev.load),
+                consec: clampWeight(
+                    aiResult.penalties_override?.w_consec ?? prev.consec
+                ),
+                compact: clampWeight(
+                    aiResult.penalties_override?.w_compact ?? prev.compact
+                ),
+                pref: clampWeight(
+                    aiResult.penalties_override?.w_pref ?? prev.pref
+                ),
+                cap: clampWeight(
+                    aiResult.penalties_override?.w_cap ?? prev.cap
+                ),
             }))
             appliedParts.push('trọng số ưu tiên')
         }
@@ -772,12 +964,11 @@ export default function AutoScheduleWizard({
                             ) : sourceRun ? (
                                 <>
                                     <span className={s.retryBannerTitle}>
-                                        Chạy lại từ lần #
-                                        {sourceRun.run_id.slice(-6)} — đã điền
-                                        sẵn tham số trước đó để bạn kiểm tra
-                                        hoặc điều chỉnh.
+                                        {shiftNext
+                                            ? `Tái sử dụng cấu hình từ lần #${sourceRun.run_id.slice(-6)} — đã tự động dịch sang kỳ tiếp theo.`
+                                            : `Chạy lại từ lần #${sourceRun.run_id.slice(-6)} — đã điền sẵn tham số trước đó để bạn kiểm tra hoặc điều chỉnh.`}
                                     </span>
-                                    {sourceRun.error_message && (
+                                    {sourceRun.error_message && !shiftNext && (
                                         <span className={s.retryBannerReason}>
                                             Lý do lần trước không thành công:{' '}
                                             {sourceRun.error_message}
@@ -832,8 +1023,8 @@ export default function AutoScheduleWizard({
                                                 Khoảng thời gian lập lịch
                                             </h2>
                                             <p className={s.sectionDesc}>
-                                                Chọn ngày bắt đầu và kết thúc
-                                                của đợt xếp lịch.
+                                                Nhấn chọn trực tiếp ngày bắt đầu
+                                                và kết thúc trên cùng một lịch.
                                             </p>
                                         </div>
                                         <div className={s.presetRow}>
@@ -860,31 +1051,17 @@ export default function AutoScheduleWizard({
                                             ))}
                                         </div>
                                     </div>
-                                    <div className={s.grid2}>
-                                        <label className={s.fieldLabel}>
-                                            Từ ngày
-                                            <input
-                                                type="date"
-                                                value={startDate}
-                                                onChange={(e) =>
-                                                    setStartDate(e.target.value)
-                                                }
-                                                className={s.input}
-                                            />
-                                        </label>
-                                        <label className={s.fieldLabel}>
-                                            Đến ngày
-                                            <input
-                                                type="date"
-                                                value={endDate}
-                                                min={startDate}
-                                                onChange={(e) =>
-                                                    setEndDate(e.target.value)
-                                                }
-                                                className={s.input}
-                                            />
-                                        </label>
-                                    </div>
+                                    <DateRangePicker
+                                        startDate={startDate}
+                                        endDate={endDate}
+                                        onChange={({
+                                            startDate: nextStart,
+                                            endDate: nextEnd,
+                                        }) => {
+                                            setStartDate(nextStart)
+                                            setEndDate(nextEnd)
+                                        }}
+                                    />
                                 </div>
 
                                 <div className={s.insetCard}>
@@ -1037,12 +1214,24 @@ export default function AutoScheduleWizard({
                                                 variant="glass"
                                                 size="sm"
                                                 value={classScope}
-                                                onChange={(val) =>
-                                                    setClassScope(
-                                                        val as
-                                                            'all' | 'selected'
-                                                    )
-                                                }
+                                                onChange={(val) => {
+                                                    const next = val as
+                                                        | 'all'
+                                                        | 'selected'
+                                                    setClassScope(next)
+                                                    if (
+                                                        next === 'selected' &&
+                                                        selectedClassIds.length ===
+                                                            0 &&
+                                                        !fromRunId
+                                                    ) {
+                                                        setSelectedClassIds(
+                                                            schedulableClasses.map(
+                                                                (c) => c.id
+                                                            )
+                                                        )
+                                                    }
+                                                }}
                                                 items={[
                                                     {
                                                         label: 'Tất cả lớp',
@@ -1070,6 +1259,66 @@ export default function AutoScheduleWizard({
                                                 }
                                                 className={s.input}
                                             />
+                                            <div className={s.classToolbar}>
+                                                <span className={s.classCountText}>
+                                                    Đã chọn{' '}
+                                                    <strong>
+                                                        {selectedClassIds.length}
+                                                    </strong>{' '}
+                                                    / {schedulableClasses.length}{' '}
+                                                    lớp
+                                                </span>
+                                                <div
+                                                    className={s.classBulkActions}
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            s.inlineActionBtn
+                                                        }
+                                                        disabled={
+                                                            visibleClasses.length ===
+                                                            0
+                                                        }
+                                                        onClick={() => {
+                                                            const visibleIds =
+                                                                visibleClasses.map(
+                                                                    (c) => c.id
+                                                                )
+                                                            setSelectedClassIds(
+                                                                (prev) =>
+                                                                    Array.from(
+                                                                        new Set([
+                                                                            ...prev,
+                                                                            ...visibleIds,
+                                                                        ])
+                                                                    )
+                                                            )
+                                                        }}
+                                                    >
+                                                        {classSearch.trim()
+                                                            ? 'Chọn tất cả đang lọc'
+                                                            : 'Chọn tất cả'}
+                                                    </button>
+                                                    <button
+                                                        type="button"
+                                                        className={
+                                                            s.inlineActionBtn
+                                                        }
+                                                        disabled={
+                                                            selectedClassIds.length ===
+                                                            0
+                                                        }
+                                                        onClick={() =>
+                                                            setSelectedClassIds(
+                                                                []
+                                                            )
+                                                        }
+                                                    >
+                                                        Bỏ chọn tất cả
+                                                    </button>
+                                                </div>
+                                            </div>
                                             <div className={s.classList}>
                                                 {isLoadingClasses ? (
                                                     <p
@@ -1560,60 +1809,266 @@ export default function AutoScheduleWizard({
                                         </span>
                                         <InfoHint
                                             ariaLabel="Giải thích trọng số chất lượng"
-                                            text="Số càng lớn thì hệ thống càng ưu tiên tiêu chí đó khi chọn lịch. Đặt 0 nếu không quan tâm tiêu chí này."
+                                            text="Mỗi trọng số giới hạn từ 0 đến 20. Tỷ lệ phần trăm cho biết mức ưu tiên tương đối giữa các tiêu chí trong tổng điểm phạt mềm."
                                         />
                                     </summary>
                                     <div className={s.glassCollapsibleBody}>
-                                        <p className={s.sectionDesc}>
-                                            Mặc định đã được cân chỉnh phù hợp
-                                            cho trung tâm. Di chuột vào biểu
-                                            tượng chữ i cạnh từng mục để xem ý
-                                            nghĩa.
-                                        </p>
-                                        <div className={s.grid3}>
-                                            {PRIORITY_FIELDS.map((field) => (
-                                                <label
-                                                    key={field.key}
-                                                    className={s.fieldLabel}
-                                                >
-                                                    <span
-                                                        className={
-                                                            s.labelWithHint
+                                        <div className={s.weightPresetBar}>
+                                            <div className={s.presetRow}>
+                                                {WEIGHT_PRESETS.map((preset) => (
+                                                    <button
+                                                        key={preset.label}
+                                                        type="button"
+                                                        className={s.chipBtn}
+                                                        onClick={() =>
+                                                            setWeights({
+                                                                ...preset.values,
+                                                            })
                                                         }
                                                     >
-                                                        <span>
-                                                            {field.label}
-                                                        </span>
-                                                        <InfoHint
-                                                            text={field.hint}
-                                                            ariaLabel={`Giải thích ${field.label}`}
-                                                        />
-                                                    </span>
-                                                    <input
-                                                        type="number"
-                                                        min={0}
-                                                        max={50}
-                                                        step={0.5}
-                                                        value={
-                                                            weights[field.key]
-                                                        }
-                                                        onChange={(e) =>
-                                                            setWeights(
-                                                                (prev) => ({
-                                                                    ...prev,
-                                                                    [field.key]:
-                                                                        Number(
-                                                                            e
-                                                                                .target
-                                                                                .value
-                                                                        ),
-                                                                })
+                                                        {preset.label}
+                                                    </button>
+                                                ))}
+                                            </div>
+                                            <button
+                                                type="button"
+                                                className={s.inlineActionBtn}
+                                                onClick={() =>
+                                                    setWeights({
+                                                        ...DEFAULT_WEIGHTS,
+                                                    })
+                                                }
+                                            >
+                                                Đặt lại mặc định
+                                            </button>
+                                        </div>
+
+                                        <div className={s.weightBarWrap}>
+                                            <div className={s.weightBarHeader}>
+                                                <span>
+                                                    Tương quan tỷ trọng giữa các
+                                                    tiêu chí
+                                                </span>
+                                                <strong>
+                                                    Tổng: {totalWeight.toFixed(1)}{' '}
+                                                    điểm
+                                                </strong>
+                                            </div>
+                                            <div
+                                                className={s.weightStackedBar}
+                                                role="img"
+                                                aria-label="Biểu đồ tương quan trọng số ưu tiên"
+                                            >
+                                                {totalWeight > 0 &&
+                                                    PRIORITY_FIELDS.map(
+                                                        (field) => {
+                                                            const pct =
+                                                                (weights[
+                                                                    field.key
+                                                                ] /
+                                                                    totalWeight) *
+                                                                100
+                                                            if (pct <= 0)
+                                                                return null
+                                                            return (
+                                                                <span
+                                                                    key={
+                                                                        field.key
+                                                                    }
+                                                                    className={
+                                                                        s.weightSegment
+                                                                    }
+                                                                    title={`${field.label}: ${pct.toFixed(0)}%`}
+                                                                    style={{
+                                                                        width: `${pct}%`,
+                                                                        backgroundColor:
+                                                                            field.color,
+                                                                    }}
+                                                                />
                                                             )
                                                         }
-                                                        className={s.input}
-                                                    />
-                                                </label>
-                                            ))}
+                                                    )}
+                                            </div>
+                                            <div className={s.weightLegend}>
+                                                {PRIORITY_FIELDS.map((field) => {
+                                                    const pct =
+                                                        totalWeight > 0
+                                                            ? Math.round(
+                                                                  (weights[
+                                                                      field.key
+                                                                  ] /
+                                                                      totalWeight) *
+                                                                      100
+                                                              )
+                                                            : 0
+                                                    return (
+                                                        <span
+                                                            key={field.key}
+                                                            className={
+                                                                s.weightLegendItem
+                                                            }
+                                                        >
+                                                            <span
+                                                                className={
+                                                                    s.weightDot
+                                                                }
+                                                                style={{
+                                                                    backgroundColor:
+                                                                        field.color,
+                                                                }}
+                                                            />
+                                                            {field.label} ({pct}
+                                                            %)
+                                                        </span>
+                                                    )
+                                                })}
+                                            </div>
+                                        </div>
+
+                                        <div className={s.weightGrid}>
+                                            {PRIORITY_FIELDS.map((field) => {
+                                                const val = weights[field.key]
+                                                const pct =
+                                                    totalWeight > 0
+                                                        ? Math.round(
+                                                              (val /
+                                                                  totalWeight) *
+                                                                  100
+                                                          )
+                                                        : 0
+                                                return (
+                                                    <div
+                                                        key={field.key}
+                                                        className={s.weightItem}
+                                                    >
+                                                        <div
+                                                            className={
+                                                                s.weightItemTop
+                                                            }
+                                                        >
+                                                            <span
+                                                                className={
+                                                                    s.labelWithHint
+                                                                }
+                                                                style={{
+                                                                    fontSize:
+                                                                        '12.5px',
+                                                                    fontWeight: 500,
+                                                                }}
+                                                            >
+                                                                <span
+                                                                    className={
+                                                                        s.weightDot
+                                                                    }
+                                                                    style={{
+                                                                        backgroundColor:
+                                                                            field.color,
+                                                                    }}
+                                                                />
+                                                                <span>
+                                                                    {
+                                                                        field.label
+                                                                    }
+                                                                </span>
+                                                                <InfoHint
+                                                                    text={
+                                                                        field.hint
+                                                                    }
+                                                                    ariaLabel={`Giải thích ${field.label}`}
+                                                                />
+                                                            </span>
+                                                            <span
+                                                                className={
+                                                                    s.weightPctBadge
+                                                                }
+                                                            >
+                                                                {pct}%
+                                                            </span>
+                                                        </div>
+                                                        <div
+                                                            className={
+                                                                s.weightControlRow
+                                                            }
+                                                        >
+                                                            <input
+                                                                type="range"
+                                                                min={WEIGHT_MIN}
+                                                                max={WEIGHT_MAX}
+                                                                step={0.5}
+                                                                value={val}
+                                                                aria-label={
+                                                                    field.label
+                                                                }
+                                                                onChange={(e) =>
+                                                                    setWeights(
+                                                                        (
+                                                                            prev
+                                                                        ) => ({
+                                                                            ...prev,
+                                                                            [field.key]:
+                                                                                clampWeight(
+                                                                                    Number(
+                                                                                        e
+                                                                                            .target
+                                                                                            .value
+                                                                                    )
+                                                                                ),
+                                                                        })
+                                                                    )
+                                                                }
+                                                                className={
+                                                                    s.slider
+                                                                }
+                                                            />
+                                                            <input
+                                                                type="number"
+                                                                min={WEIGHT_MIN}
+                                                                max={WEIGHT_MAX}
+                                                                step={0.5}
+                                                                value={val}
+                                                                aria-label={`${field.label} (giá trị số)`}
+                                                                onChange={(e) =>
+                                                                    setWeights(
+                                                                        (
+                                                                            prev
+                                                                        ) => ({
+                                                                            ...prev,
+                                                                            [field.key]:
+                                                                                clampWeight(
+                                                                                    Number(
+                                                                                        e
+                                                                                            .target
+                                                                                            .value
+                                                                                    )
+                                                                                ),
+                                                                        })
+                                                                    )
+                                                                }
+                                                                onBlur={(e) =>
+                                                                    setWeights(
+                                                                        (
+                                                                            prev
+                                                                        ) => ({
+                                                                            ...prev,
+                                                                            [field.key]:
+                                                                                clampWeight(
+                                                                                    Number(
+                                                                                        e
+                                                                                            .target
+                                                                                            .value
+                                                                                    )
+                                                                                ),
+                                                                        })
+                                                                    )
+                                                                }
+                                                                className={
+                                                                    s.weightNumInput
+                                                                }
+                                                            />
+                                                        </div>
+                                                    </div>
+                                                )
+                                            })}
                                         </div>
                                     </div>
                                 </details>
@@ -1637,22 +2092,60 @@ export default function AutoScheduleWizard({
                                         </h2>
                                         <InfoHint
                                             ariaLabel="Giải thích các phương án xếp lịch"
-                                            text="Mặc định khuyên dùng Hybrid Selective để kết hợp tốc độ tìm kiếm và độ tối ưu cao."
+                                            text="Gợi ý thuật toán tự động dựa trên kết quả thực nghiệm benchmark ở 4 quy mô dữ liệu (Small / Medium / Large / Extra-Large)."
                                         />
+                                    </div>
+                                    <div
+                                        className={s.recommendBanner}
+                                        role="note"
+                                    >
+                                        <div className={s.recommendCopy}>
+                                            <strong>
+                                                Đề xuất cho {scopedClassCount}{' '}
+                                                lớp ({empiricalRec.scaleLabel}):{' '}
+                                                {
+                                                    ALGO_SHORT_LABEL[
+                                                        empiricalRec.algorithm
+                                                    ]
+                                                }
+                                            </strong>
+                                            <small>{empiricalRec.reason}</small>
+                                        </div>
+                                        {algorithmType !==
+                                            empiricalRec.algorithm && (
+                                            <button
+                                                type="button"
+                                                className={s.inlineActionBtn}
+                                                onClick={() => {
+                                                    setAlgorithmType(
+                                                        empiricalRec.algorithm
+                                                    )
+                                                    userPickedAlgoRef.current =
+                                                        false
+                                                }}
+                                            >
+                                                Áp dụng đề xuất
+                                            </button>
+                                        )}
                                     </div>
                                     <div className={s.algoGrid}>
                                         {ALGO_OPTIONS.map((opt) => {
                                             const selected =
                                                 algorithmType === opt.value
+                                            const isRecommended =
+                                                empiricalRec.algorithm ===
+                                                opt.value
                                             return (
                                                 <button
                                                     key={opt.value}
                                                     type="button"
-                                                    onClick={() =>
+                                                    onClick={() => {
                                                         setAlgorithmType(
                                                             opt.value
                                                         )
-                                                    }
+                                                        userPickedAlgoRef.current =
+                                                            true
+                                                    }}
                                                     className={`${s.algoCard} ${selected ? s.algoCardSelected : ''}`}
                                                 >
                                                     <div className={s.algoTop}>
@@ -1673,18 +2166,29 @@ export default function AutoScheduleWizard({
                                                                 ariaLabel={`Chi tiết ${opt.title}`}
                                                             />
                                                         </span>
-                                                        {opt.tag && (
+                                                        {isRecommended && (
                                                             <span
                                                                 className={
-                                                                    s.tag
+                                                                    s.tagRecommended
                                                                 }
                                                             >
-                                                                {opt.tag}
+                                                                Đề xuất cho{' '}
+                                                                {
+                                                                    scopedClassCount
+                                                                }{' '}
+                                                                lớp
                                                             </span>
                                                         )}
                                                     </div>
                                                     <p className={s.algoDesc}>
                                                         {opt.desc}
+                                                    </p>
+                                                    <p
+                                                        className={
+                                                            s.algoScaleNote
+                                                        }
+                                                    >
+                                                        {opt.scaleNote}
                                                     </p>
                                                 </button>
                                             )
@@ -1763,7 +2267,7 @@ export default function AutoScheduleWizard({
                                             </p>
                                         </div>
                                         <ButtonGhost
-                                            onClick={triggerPreflight}
+                                            onClick={() => triggerPreflight()}
                                             disabled={
                                                 preflightMutation.isPending
                                             }
@@ -1799,28 +2303,201 @@ export default function AutoScheduleWizard({
                                                 </span>
                                             </div>
 
-                                            {preflightResult.hc9_errors.length >
-                                                0 && (
-                                                <ul className={s.errorList}>
-                                                    {preflightResult.hc9_errors.map(
-                                                        (err, i) => (
-                                                            <li key={i}>
-                                                                {err}
-                                                            </li>
+                                            {preflightErrors.length > 0 && (
+                                                <div className={s.issueList}>
+                                                    {preflightErrors.map(
+                                                        (issue, i) => (
+                                                            <div
+                                                                key={`err-${issue.code}-${i}`}
+                                                                className={`${s.issueRow} ${s.issueRowError}`}
+                                                            >
+                                                                <span
+                                                                    className={`${s.issueText} ${s.issueTextError}`}
+                                                                >
+                                                                    {
+                                                                        issue.message
+                                                                    }
+                                                                </span>
+                                                                <div
+                                                                    className={
+                                                                        s.issueActions
+                                                                    }
+                                                                >
+                                                                    {issue.action_type ===
+                                                                        'edit_class' &&
+                                                                        issue.class_id && (
+                                                                            <>
+                                                                                <button
+                                                                                    type="button"
+                                                                                    className={
+                                                                                        s.issueLinkBtn
+                                                                                    }
+                                                                                    disabled={
+                                                                                        loadingClassId ===
+                                                                                        issue.class_id
+                                                                                    }
+                                                                                    onClick={() =>
+                                                                                        handleOpenEditClass(
+                                                                                            issue.class_id!
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    {loadingClassId ===
+                                                                                    issue.class_id
+                                                                                        ? 'Đang mở...'
+                                                                                        : 'Sửa lớp'}
+                                                                                </button>
+                                                                                <a
+                                                                                    href="/admin/classes"
+                                                                                    target="_blank"
+                                                                                    rel="noopener noreferrer"
+                                                                                    className={
+                                                                                        s.issueLinkBtn
+                                                                                    }
+                                                                                >
+                                                                                    Danh sách lớp
+                                                                                </a>
+                                                                            </>
+                                                                        )}
+                                                                    {issue.action_type ===
+                                                                        'view_schedule' && (
+                                                                        <>
+                                                                            <button
+                                                                                type="button"
+                                                                                className={
+                                                                                    s.issueLinkBtn
+                                                                                }
+                                                                                onClick={() =>
+                                                                                    setStep(
+                                                                                        1
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                Đổi khoảng ngày
+                                                                            </button>
+                                                                            <a
+                                                                                href="/admin/schedule"
+                                                                                target="_blank"
+                                                                                rel="noopener noreferrer"
+                                                                                className={
+                                                                                    s.issueLinkBtn
+                                                                                }
+                                                                            >
+                                                                                Xem Thời khóa biểu
+                                                                            </a>
+                                                                        </>
+                                                                    )}
+                                                                    {issue.action_type ===
+                                                                        'switch_flexible' && (
+                                                                        <>
+                                                                            <button
+                                                                                type="button"
+                                                                                className={
+                                                                                    s.issueLinkBtn
+                                                                                }
+                                                                                onClick={() => {
+                                                                                    setSchedulingMode(
+                                                                                        'flexible'
+                                                                                    )
+                                                                                    triggerPreflight(
+                                                                                        'flexible'
+                                                                                    )
+                                                                                }}
+                                                                            >
+                                                                                Chuyển sang Linh hoạt
+                                                                            </button>
+                                                                            {issue.class_id && (
+                                                                                <button
+                                                                                    type="button"
+                                                                                    className={
+                                                                                        s.issueLinkBtn
+                                                                                    }
+                                                                                    disabled={
+                                                                                        loadingClassId ===
+                                                                                        issue.class_id
+                                                                                    }
+                                                                                    onClick={() =>
+                                                                                        handleOpenEditClass(
+                                                                                            issue.class_id!
+                                                                                        )
+                                                                                    }
+                                                                                >
+                                                                                    Sửa lớp
+                                                                                </button>
+                                                                            )}
+                                                                        </>
+                                                                    )}
+                                                                </div>
+                                                            </div>
                                                         )
                                                     )}
-                                                </ul>
+                                                </div>
                                             )}
 
-                                            {preflightResult.warnings.length >
-                                                0 && (
-                                                <ul className={s.warnList}>
-                                                    {preflightResult.warnings.map(
-                                                        (w, i) => (
-                                                            <li key={i}>{w}</li>
+                                            {preflightWarnings.length > 0 && (
+                                                <div className={s.issueList}>
+                                                    {preflightWarnings.map(
+                                                        (issue, i) => (
+                                                            <div
+                                                                key={`warn-${issue.code}-${i}`}
+                                                                className={`${s.issueRow} ${s.issueRowWarn}`}
+                                                            >
+                                                                <span
+                                                                    className={
+                                                                        s.issueText
+                                                                    }
+                                                                >
+                                                                    {
+                                                                        issue.message
+                                                                    }
+                                                                </span>
+                                                                <div
+                                                                    className={
+                                                                        s.issueActions
+                                                                    }
+                                                                >
+                                                                    {issue.action_type ===
+                                                                        'edit_class' &&
+                                                                        issue.class_id && (
+                                                                            <button
+                                                                                type="button"
+                                                                                className={
+                                                                                    s.issueLinkBtn
+                                                                                }
+                                                                                disabled={
+                                                                                    loadingClassId ===
+                                                                                    issue.class_id
+                                                                                }
+                                                                                onClick={() =>
+                                                                                    handleOpenEditClass(
+                                                                                        issue.class_id!
+                                                                                    )
+                                                                                }
+                                                                            >
+                                                                                {loadingClassId ===
+                                                                                issue.class_id
+                                                                                    ? 'Đang mở...'
+                                                                                    : 'Sửa lớp'}
+                                                                            </button>
+                                                                        )}
+                                                                    {issue.action_type ===
+                                                                        'schedule_config' && (
+                                                                        <a
+                                                                            href="/admin/schedule/config"
+                                                                            target="_blank"
+                                                                            rel="noopener noreferrer"
+                                                                            className={
+                                                                                s.issueLinkBtn
+                                                                            }
+                                                                        >
+                                                                            Cấu hình khung giờ
+                                                                        </a>
+                                                                    )}
+                                                                </div>
+                                                            </div>
                                                         )
                                                     )}
-                                                </ul>
+                                                </div>
                                             )}
 
                                             <details className={s.techDetails}>
@@ -2034,6 +2711,22 @@ export default function AutoScheduleWizard({
             <TeacherUnavailabilityModal
                 isOpen={isUnavailModalOpen}
                 onClose={() => setIsUnavailModalOpen(false)}
+            />
+
+            <ClassFormModal
+                isOpen={Boolean(editingClass)}
+                editing={editingClass}
+                onClose={() => setEditingClass(null)}
+                onSaved={() => {
+                    setEditingClass(null)
+                    queryClient.invalidateQueries({
+                        queryKey: ['schedule-run-class-options'],
+                    })
+                    setToastMessage(
+                        'Đã cập nhật thông tin lớp học — đang kiểm tra lại điều kiện...'
+                    )
+                    triggerPreflight()
+                }}
             />
         </div>
     )

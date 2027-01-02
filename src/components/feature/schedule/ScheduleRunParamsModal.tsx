@@ -56,6 +56,7 @@ export interface ScheduleRunParamsModalProps {
     onClose: () => void
     onOpenReview?: (runId: string) => void
     onRetryRun?: (runId: string) => void
+    onReuseRun?: (runId: string) => void
 }
 
 interface RawClassPref {
@@ -86,6 +87,7 @@ export default function ScheduleRunParamsModal({
     onClose,
     onOpenReview,
     onRetryRun,
+    onReuseRun,
 }: ScheduleRunParamsModalProps) {
     useEffect(() => {
         if (!isOpen) return
@@ -128,7 +130,11 @@ export default function ScheduleRunParamsModal({
     const statusInfo = detail ? getRunStatusInfo(detail) : null
     const canReview =
         Boolean(detail) &&
-        (statusInfo?.bucket === 'ready' || statusInfo?.bucket === 'applied')
+        (statusInfo?.bucket === 'ready' ||
+            statusInfo?.bucket === 'applied' ||
+            statusInfo?.bucket === 'superseded')
+    const isOverlapOrApplied =
+        statusInfo?.bucket === 'applied' || statusInfo?.bucket === 'superseded'
     const shortId = runId.slice(-6)
     const schedulingMode =
         cfg.scheduling_mode === 'flexible' ? 'Linh hoạt' : 'Ca cố định'
@@ -610,7 +616,19 @@ export default function ScheduleRunParamsModal({
                 </div>
 
                 <div className={s.footer}>
-                    {onRetryRun && detail && (
+                    {isOverlapOrApplied && onReuseRun && detail && (
+                        <ButtonPrimary
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                                onClose()
+                                onReuseRun(runId)
+                            }}
+                        >
+                            Tái sử dụng cho kỳ tiếp theo
+                        </ButtonPrimary>
+                    )}
+                    {!isOverlapOrApplied && onRetryRun && detail && (
                         <ButtonPrimary
                             variant="outline"
                             size="sm"
@@ -630,7 +648,7 @@ export default function ScheduleRunParamsModal({
                                 onOpenReview(runId)
                             }}
                         >
-                            {statusInfo?.bucket === 'applied'
+                            {isOverlapOrApplied
                                 ? 'Xem lại lịch'
                                 : 'Xem & Duyệt'}
                         </ButtonPrimary>

@@ -195,6 +195,9 @@ const ScheduleConfigPage = lazyWithRetry(
 const ScheduleRunCreatePage = lazyWithRetry(
     () => import('@/pages/admin/schedule/ScheduleRunCreatePage')
 )
+const SubstitutionRequestsPage = lazyWithRetry(
+    () => import('@/pages/admin/schedule/SubstitutionRequestsPage')
+)
 const ScheduleGeneratorPage = lazyWithRetry(
     () => import('@/pages/admin/schedule/ScheduleGeneratorPage')
 )
@@ -951,6 +954,20 @@ export const router = createBrowserRouter([
                         ),
                     },
                     {
+                        path: '/admin/schedule/substitutions',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'office_admin',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
+                                <SubstitutionRequestsPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
                         path: '/admin/schedule/config',
                         element: (
                             <ProtectedRoute
@@ -1233,6 +1250,84 @@ export const router = createBrowserRouter([
                                 ]}
                             >
                                 <CalibrationDashboardPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/flashcards',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['center_admin', 'system_admin']}
+                            >
+                                <DeckListPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/flashcards/:deckId',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['center_admin', 'system_admin']}
+                            >
+                                <DeckDetailHubPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/tests',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'office_admin',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
+                                <TeacherTestManagementPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/tests/create',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['center_admin', 'system_admin']}
+                            >
+                                <CreateTestPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/tests/:testId/view',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={[
+                                    'office_admin',
+                                    'center_admin',
+                                    'system_admin',
+                                ]}
+                            >
+                                <TestDetailPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/tests/:testId/edit',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['center_admin', 'system_admin']}
+                            >
+                                <EditTestPage />
+                            </ProtectedRoute>
+                        ),
+                    },
+                    {
+                        path: '/admin/grading',
+                        element: (
+                            <ProtectedRoute
+                                allowedRoles={['center_admin', 'system_admin']}
+                            >
+                                <TeacherGradingQueuePage />
                             </ProtectedRoute>
                         ),
                     },

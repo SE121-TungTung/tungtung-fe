@@ -111,6 +111,23 @@ export interface StaleInputDiff {
 
 // --- Run Responses ---
 
+export interface ScheduleOverlapInfo {
+    has_overlap: boolean
+    reason?: string | null
+    conflicting_run_id?: string | null
+    existing_session_count?: number
+    conflicting_classes?: string[]
+}
+
+export interface GARunsSummaryResponse {
+    total: number
+    running: number
+    ready: number
+    applied: number
+    failed: number
+    superseded: number
+}
+
 export interface GARunResponse {
     run_id: string
     status: GARunStatus
@@ -137,6 +154,7 @@ export interface GARunResponse {
     completed_at: string | null
     created_at: string
     error_message?: string | null
+    overlap_conflict?: ScheduleOverlapInfo | null
 }
 
 export interface GASessionProposal {
@@ -185,6 +203,21 @@ export interface SchedulePreflightRequest {
     class_unavailabilities?: GAClassUnavailability[] | null
 }
 
+export type PreflightActionType =
+    | 'edit_class'
+    | 'view_schedule'
+    | 'schedule_config'
+    | 'switch_flexible'
+
+export interface PreflightIssue {
+    severity: 'error' | 'warning'
+    code: string
+    message: string
+    class_id?: string | null
+    class_name?: string | null
+    action_type?: PreflightActionType | null
+}
+
 export interface SchedulePreflightResponse {
     valid: boolean
     hc9_errors: string[]
@@ -195,6 +228,7 @@ export interface SchedulePreflightResponse {
     total_sessions: number
     model_size: Record<string, number | string | boolean | null>
     warnings: string[]
+    issues?: PreflightIssue[]
 }
 
 export interface ProposalPatchRequest {

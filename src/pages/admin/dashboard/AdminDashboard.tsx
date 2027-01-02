@@ -567,7 +567,9 @@ export default function AdminDashboard() {
                             title={`Yêu cầu dạy thay (${approvalsData?.pending_substitutions ?? 0})`}
                             description="Đơn dạy thay chờ duyệt hoặc phân công GV"
                             mode={cardMode}
-                            onClick={() => navigate('/admin/schedule')}
+                            onClick={() =>
+                                navigate('/admin/schedule/substitutions')
+                            }
                         />
                         <TextHorizontal
                             icon={<img src={ChartBarIcon} alt="" />}
