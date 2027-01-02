@@ -2,6 +2,7 @@ import React from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import s from '../users/UserManagementPage.module.css'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { StatusBadge } from '@/components/common/typography/StatusBadge'
 import { EmptyState } from '@/components/common/state/EmptyState'
 import { usePayrollRunDetail, useSalaries } from '@/hooks/domain/useKpi'
@@ -42,7 +43,7 @@ export default function AdminPayrollRunDetailPage() {
                         description="Không tìm thấy thông tin đợt chạy lương này."
                     />
                     <ButtonGhost onClick={() => navigate('/admin/payroll')}>
-                        Quay lại
+                        Về danh sách bảng lương
                     </ButtonGhost>
                 </main>
             </div>
@@ -52,45 +53,16 @@ export default function AdminPayrollRunDetailPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 16,
-                        marginBottom: 24,
-                    }}
-                >
-                    <ButtonGhost
-                        onClick={() => navigate('/admin/payroll')}
-                        style={{ padding: '8px' }}
-                    >
-                        <svg
-                            width="20"
-                            height="20"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <path d="m15 18-6-6 6-6" />
-                        </svg>
-                    </ButtonGhost>
-                    <div>
-                        <h1 className={s.pageTitle} style={{ marginBottom: 4 }}>
-                            Chi tiết Đợt chạy lương
-                        </h1>
-                        <p
-                            style={{
-                                color: 'var(--color-text-secondary)',
-                                fontSize: 14,
-                            }}
-                        >
-                            ID: {run.id}
-                        </p>
-                    </div>
-                </div>
+                <AdminPageHeader
+                    title="Chi tiết Đợt chạy lương"
+                    subtitle={`ID: ${run.id}`}
+                    breadcrumbs={[
+                        { label: 'KPI & Lương', to: '/admin/kpi' },
+                        { label: 'Quản lý Lương', to: '/admin/payroll' },
+                        { label: `Đợt chạy ${run.period}` },
+                    ]}
+                    replaceBreadcrumbs
+                />
 
                 <div
                     style={{
@@ -100,7 +72,7 @@ export default function AdminPayrollRunDetailPage() {
                         marginBottom: 24,
                     }}
                 >
-                    <Card variant="outline" style={{ padding: 16 }}>
+                    <Card variant="glass" style={{ padding: 16 }}>
                         <p
                             style={{
                                 fontSize: 13,
@@ -114,7 +86,7 @@ export default function AdminPayrollRunDetailPage() {
                             {run.period}
                         </p>
                     </Card>
-                    <Card variant="outline" style={{ padding: 16 }}>
+                    <Card variant="glass" style={{ padding: 16 }}>
                         <p
                             style={{
                                 fontSize: 13,
@@ -135,7 +107,7 @@ export default function AdminPayrollRunDetailPage() {
                             label={run.status}
                         />
                     </Card>
-                    <Card variant="outline" style={{ padding: 16 }}>
+                    <Card variant="glass" style={{ padding: 16 }}>
                         <p
                             style={{
                                 fontSize: 13,
@@ -149,7 +121,7 @@ export default function AdminPayrollRunDetailPage() {
                             {run.total_processed}
                         </p>
                     </Card>
-                    <Card variant="outline" style={{ padding: 16 }}>
+                    <Card variant="glass" style={{ padding: 16 }}>
                         <p
                             style={{
                                 fontSize: 13,
@@ -171,11 +143,12 @@ export default function AdminPayrollRunDetailPage() {
 
                 {run.error_log && (
                     <Card
-                        variant="outline"
+                        variant="glass"
                         style={{
                             padding: 16,
                             marginBottom: 24,
-                            borderLeft: '4px solid var(--color-status-danger)',
+                            border: '1px solid rgba(214, 40, 57, 0.35)',
+                            background: 'var(--color-status-danger-bg)',
                         }}
                     >
                         <p
@@ -204,7 +177,7 @@ export default function AdminPayrollRunDetailPage() {
                     Danh sách Lương ({salaries?.length || 0})
                 </h2>
 
-                <Card variant="outline" className={s.tableCard}>
+                <Card variant="glass" className={s.tableCard}>
                     {salaries && salaries.length > 0 ? (
                         <table
                             style={{

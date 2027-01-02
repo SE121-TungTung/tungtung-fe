@@ -16,6 +16,7 @@ import { useUIStore } from '@/stores/ui.store'
 import { useDialog } from '@/hooks/useDialog'
 import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import InfoHint from '@/components/common/tooltip/InfoHint'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import DateRangePicker from './DateRangePicker'
@@ -519,7 +520,9 @@ export default function AutoScheduleWizard({
     const totalWeight = useMemo(
         () =>
             PRIORITY_FIELDS.reduce(
-                (sum, f) => sum + (Number.isFinite(weights[f.key]) ? weights[f.key] : 0),
+                (sum, f) =>
+                    sum +
+                    (Number.isFinite(weights[f.key]) ? weights[f.key] : 0),
                 0
             ),
         [weights]
@@ -538,7 +541,9 @@ export default function AutoScheduleWizard({
             const matched = findClassByMessage(err)
             fallback.push({
                 severity: 'error',
-                code: err.includes('đã có') ? 'EXISTING_SESSIONS_OVERLAP' : 'GENERAL_ERROR',
+                code: err.includes('đã có')
+                    ? 'EXISTING_SESSIONS_OVERLAP'
+                    : 'GENERAL_ERROR',
                 message: err,
                 class_id: matched?.id ?? null,
                 class_name: matched?.name ?? null,
@@ -928,29 +933,11 @@ export default function AutoScheduleWizard({
 
     return (
         <div className={s.pageShell}>
-            <header className={s.pageHeader}>
-                <div className={s.headerLeft}>
-                    <button
-                        type="button"
-                        className={s.backLink}
-                        onClick={onCancel}
-                    >
-                        <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            aria-hidden="true"
-                        >
-                            <path d="M15 18l-6-6 6-6" />
-                        </svg>
-                        Hàng đợi xếp lịch
-                    </button>
-                    <h1 className={s.pageTitle}>Tạo lần chạy xếp lịch mới</h1>
-                </div>
-            </header>
+            <AdminPageHeader
+                title="Tạo lần chạy xếp lịch mới"
+                subtitle="Thiết lập phạm vi lớp học, ràng buộc ưu tiên và thuật toán tối ưu thời khóa biểu."
+                breadcrumbs={[{ label: 'Tạo lần chạy mới' }]}
+            />
 
             <div className={s.wizardGrid}>
                 {/* Left Glass Pane: 3-Step Wizard */}
@@ -1216,8 +1203,7 @@ export default function AutoScheduleWizard({
                                                 value={classScope}
                                                 onChange={(val) => {
                                                     const next = val as
-                                                        | 'all'
-                                                        | 'selected'
+                                                        'all' | 'selected'
                                                     setClassScope(next)
                                                     if (
                                                         next === 'selected' &&
@@ -1260,16 +1246,23 @@ export default function AutoScheduleWizard({
                                                 className={s.input}
                                             />
                                             <div className={s.classToolbar}>
-                                                <span className={s.classCountText}>
+                                                <span
+                                                    className={s.classCountText}
+                                                >
                                                     Đã chọn{' '}
                                                     <strong>
-                                                        {selectedClassIds.length}
+                                                        {
+                                                            selectedClassIds.length
+                                                        }
                                                     </strong>{' '}
-                                                    / {schedulableClasses.length}{' '}
+                                                    /{' '}
+                                                    {schedulableClasses.length}{' '}
                                                     lớp
                                                 </span>
                                                 <div
-                                                    className={s.classBulkActions}
+                                                    className={
+                                                        s.classBulkActions
+                                                    }
                                                 >
                                                     <button
                                                         type="button"
@@ -1288,10 +1281,12 @@ export default function AutoScheduleWizard({
                                                             setSelectedClassIds(
                                                                 (prev) =>
                                                                     Array.from(
-                                                                        new Set([
-                                                                            ...prev,
-                                                                            ...visibleIds,
-                                                                        ])
+                                                                        new Set(
+                                                                            [
+                                                                                ...prev,
+                                                                                ...visibleIds,
+                                                                            ]
+                                                                        )
                                                                     )
                                                             )
                                                         }}
@@ -1815,20 +1810,24 @@ export default function AutoScheduleWizard({
                                     <div className={s.glassCollapsibleBody}>
                                         <div className={s.weightPresetBar}>
                                             <div className={s.presetRow}>
-                                                {WEIGHT_PRESETS.map((preset) => (
-                                                    <button
-                                                        key={preset.label}
-                                                        type="button"
-                                                        className={s.chipBtn}
-                                                        onClick={() =>
-                                                            setWeights({
-                                                                ...preset.values,
-                                                            })
-                                                        }
-                                                    >
-                                                        {preset.label}
-                                                    </button>
-                                                ))}
+                                                {WEIGHT_PRESETS.map(
+                                                    (preset) => (
+                                                        <button
+                                                            key={preset.label}
+                                                            type="button"
+                                                            className={
+                                                                s.chipBtn
+                                                            }
+                                                            onClick={() =>
+                                                                setWeights({
+                                                                    ...preset.values,
+                                                                })
+                                                            }
+                                                        >
+                                                            {preset.label}
+                                                        </button>
+                                                    )
+                                                )}
                                             </div>
                                             <button
                                                 type="button"
@@ -1850,7 +1849,8 @@ export default function AutoScheduleWizard({
                                                     tiêu chí
                                                 </span>
                                                 <strong>
-                                                    Tổng: {totalWeight.toFixed(1)}{' '}
+                                                    Tổng:{' '}
+                                                    {totalWeight.toFixed(1)}{' '}
                                                     điểm
                                                 </strong>
                                             </div>
@@ -1890,38 +1890,42 @@ export default function AutoScheduleWizard({
                                                     )}
                                             </div>
                                             <div className={s.weightLegend}>
-                                                {PRIORITY_FIELDS.map((field) => {
-                                                    const pct =
-                                                        totalWeight > 0
-                                                            ? Math.round(
-                                                                  (weights[
-                                                                      field.key
-                                                                  ] /
-                                                                      totalWeight) *
-                                                                      100
-                                                              )
-                                                            : 0
-                                                    return (
-                                                        <span
-                                                            key={field.key}
-                                                            className={
-                                                                s.weightLegendItem
-                                                            }
-                                                        >
+                                                {PRIORITY_FIELDS.map(
+                                                    (field) => {
+                                                        const pct =
+                                                            totalWeight > 0
+                                                                ? Math.round(
+                                                                      (weights[
+                                                                          field
+                                                                              .key
+                                                                      ] /
+                                                                          totalWeight) *
+                                                                          100
+                                                                  )
+                                                                : 0
+                                                        return (
                                                             <span
+                                                                key={field.key}
                                                                 className={
-                                                                    s.weightDot
+                                                                    s.weightLegendItem
                                                                 }
-                                                                style={{
-                                                                    backgroundColor:
-                                                                        field.color,
-                                                                }}
-                                                            />
-                                                            {field.label} ({pct}
-                                                            %)
-                                                        </span>
-                                                    )
-                                                })}
+                                                            >
+                                                                <span
+                                                                    className={
+                                                                        s.weightDot
+                                                                    }
+                                                                    style={{
+                                                                        backgroundColor:
+                                                                            field.color,
+                                                                    }}
+                                                                />
+                                                                {field.label} (
+                                                                {pct}
+                                                                %)
+                                                            </span>
+                                                        )
+                                                    }
+                                                )}
                                             </div>
                                         </div>
 
@@ -2120,8 +2124,7 @@ export default function AutoScheduleWizard({
                                                     setAlgorithmType(
                                                         empiricalRec.algorithm
                                                     )
-                                                    userPickedAlgoRef.current =
-                                                        false
+                                                    userPickedAlgoRef.current = false
                                                 }}
                                             >
                                                 Áp dụng đề xuất
@@ -2143,8 +2146,7 @@ export default function AutoScheduleWizard({
                                                         setAlgorithmType(
                                                             opt.value
                                                         )
-                                                        userPickedAlgoRef.current =
-                                                            true
+                                                        userPickedAlgoRef.current = true
                                                     }}
                                                     className={`${s.algoCard} ${selected ? s.algoCardSelected : ''}`}
                                                 >
@@ -2355,7 +2357,9 @@ export default function AutoScheduleWizard({
                                                                                         s.issueLinkBtn
                                                                                     }
                                                                                 >
-                                                                                    Danh sách lớp
+                                                                                    Danh
+                                                                                    sách
+                                                                                    lớp
                                                                                 </a>
                                                                             </>
                                                                         )}
@@ -2373,7 +2377,9 @@ export default function AutoScheduleWizard({
                                                                                     )
                                                                                 }
                                                                             >
-                                                                                Đổi khoảng ngày
+                                                                                Đổi
+                                                                                khoảng
+                                                                                ngày
                                                                             </button>
                                                                             <a
                                                                                 href="/admin/schedule"
@@ -2383,7 +2389,10 @@ export default function AutoScheduleWizard({
                                                                                     s.issueLinkBtn
                                                                                 }
                                                                             >
-                                                                                Xem Thời khóa biểu
+                                                                                Xem
+                                                                                Thời
+                                                                                khóa
+                                                                                biểu
                                                                             </a>
                                                                         </>
                                                                     )}
@@ -2404,7 +2413,10 @@ export default function AutoScheduleWizard({
                                                                                     )
                                                                                 }}
                                                                             >
-                                                                                Chuyển sang Linh hoạt
+                                                                                Chuyển
+                                                                                sang
+                                                                                Linh
+                                                                                hoạt
                                                                             </button>
                                                                             {issue.class_id && (
                                                                                 <button
@@ -2422,7 +2434,8 @@ export default function AutoScheduleWizard({
                                                                                         )
                                                                                     }
                                                                                 >
-                                                                                    Sửa lớp
+                                                                                    Sửa
+                                                                                    lớp
                                                                                 </button>
                                                                             )}
                                                                         </>
@@ -2490,7 +2503,10 @@ export default function AutoScheduleWizard({
                                                                                 s.issueLinkBtn
                                                                             }
                                                                         >
-                                                                            Cấu hình khung giờ
+                                                                            Cấu
+                                                                            hình
+                                                                            khung
+                                                                            giờ
                                                                         </a>
                                                                     )}
                                                                 </div>

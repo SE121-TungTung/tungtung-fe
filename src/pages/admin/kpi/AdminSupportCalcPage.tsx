@@ -1,14 +1,12 @@
 import { useState } from 'react'
 import s from '../users/UserManagementPage.module.css'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
-import ButtonGhost from '@/components/common/button/ButtonGhost'
-import { useNavigate } from 'react-router-dom'
 import { useCalculateSupportScore } from '@/hooks/domain/useKpi'
 import type { SupportCalcRequest, SupportCalcResponse } from '@/types/kpi.types'
 
 export default function AdminSupportCalcPage() {
-    const navigate = useNavigate()
     const calcMutation = useCalculateSupportScore()
 
     const [form, setForm] = useState<SupportCalcRequest>({
@@ -40,24 +38,10 @@ export default function AdminSupportCalcPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 16,
-                        marginBottom: 24,
-                    }}
-                >
-                    <ButtonGhost onClick={() => navigate('/admin/kpi')}>
-                        ← Quay lại
-                    </ButtonGhost>
-                    <h1
-                        className={s.pageTitle}
-                        style={{ marginBottom: 0, flex: 1 }}
-                    >
-                        Công cụ hỗ trợ tính A1/A2
-                    </h1>
-                </div>
+                <AdminPageHeader
+                    title="Công cụ hỗ trợ tính A1/A2"
+                    subtitle="Ước tính nhanh tỷ lệ đạt ngưỡng A1/A2 theo sĩ số và kết quả điểm của lớp học."
+                />
 
                 <div
                     style={{
@@ -139,7 +123,7 @@ export default function AdminSupportCalcPage() {
                                     style={{
                                         fontSize: 13,
                                         fontWeight: 600,
-                                        color: '#2563eb',
+                                        color: 'var(--color-brand-primary)',
                                         margin: '0 0 8px',
                                     }}
                                 >
@@ -190,7 +174,7 @@ export default function AdminSupportCalcPage() {
                                     style={{
                                         fontSize: 13,
                                         fontWeight: 600,
-                                        color: '#16a34a',
+                                        color: 'var(--color-status-success)',
                                         margin: '0 0 8px',
                                     }}
                                 >
@@ -263,16 +247,17 @@ export default function AdminSupportCalcPage() {
                                     <div
                                         style={{
                                             padding: 16,
-                                            background: '#3b82f610',
-                                            borderRadius: 8,
-                                            border: '1px solid #3b82f630',
+                                            background:
+                                                'rgba(75, 163, 195, 0.12)',
+                                            borderRadius: 10,
+                                            border: '1px solid rgba(75, 163, 195, 0.3)',
                                             textAlign: 'center',
                                         }}
                                     >
                                         <div
                                             style={{
                                                 fontSize: 12,
-                                                color: '#2563eb',
+                                                color: 'var(--color-brand-primary)',
                                                 fontWeight: 600,
                                                 marginBottom: 4,
                                             }}
@@ -282,8 +267,8 @@ export default function AdminSupportCalcPage() {
                                         <div
                                             style={{
                                                 fontSize: 32,
-                                                fontWeight: 800,
-                                                color: '#2563eb',
+                                                fontWeight: 600,
+                                                color: 'var(--color-brand-primary)',
                                             }}
                                         >
                                             {(
@@ -295,16 +280,17 @@ export default function AdminSupportCalcPage() {
                                     <div
                                         style={{
                                             padding: 16,
-                                            background: '#22c55e10',
-                                            borderRadius: 8,
-                                            border: '1px solid #22c55e30',
+                                            background:
+                                                'var(--color-status-success-bg)',
+                                            borderRadius: 10,
+                                            border: '1px solid rgba(16, 185, 129, 0.3)',
                                             textAlign: 'center',
                                         }}
                                     >
                                         <div
                                             style={{
                                                 fontSize: 12,
-                                                color: '#16a34a',
+                                                color: 'var(--color-status-success)',
                                                 fontWeight: 600,
                                                 marginBottom: 4,
                                             }}
@@ -314,8 +300,8 @@ export default function AdminSupportCalcPage() {
                                         <div
                                             style={{
                                                 fontSize: 32,
-                                                fontWeight: 800,
-                                                color: '#16a34a',
+                                                fontWeight: 600,
+                                                color: 'var(--color-status-success)',
                                             }}
                                         >
                                             {(
@@ -362,10 +348,10 @@ export default function AdminSupportCalcPage() {
                             <div
                                 style={{
                                     padding: 12,
-                                    background: '#fef2f2',
+                                    background: 'var(--color-status-danger-bg)',
                                     borderRadius: 8,
                                     fontSize: 14,
-                                    color: '#991b1b',
+                                    color: 'var(--color-status-danger)',
                                 }}
                             >
                                 {(calcMutation.error as Error)?.message ??
@@ -404,6 +390,6 @@ const inputStyle: React.CSSProperties = {
     border: '1.5px solid var(--color-border-soft)',
     fontSize: 14,
     fontFamily: 'inherit',
-    background: 'var(--color-surface)',
+    background: 'var(--glass-subcard-bg)',
     color: 'var(--color-text-primary)',
 }

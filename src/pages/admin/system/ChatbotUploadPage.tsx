@@ -11,8 +11,17 @@ import type {
 
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import {
+    TableActionButton,
+    TableActions,
+} from '@/components/common/button/TableActionButton'
 import Card from '@/components/common/card/Card'
+import InputField from '@/components/common/input/InputField'
+import { SelectField } from '@/components/common/input/SelectField'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import Pagination from '@/components/common/menu/Pagination'
+import { useUIStore } from '@/stores/ui.store'
 
 import s from './ChatbotUploadPage.module.css'
 import UploadIcon from '@/assets/File Add.svg'
@@ -83,79 +92,6 @@ const CheckCircleIcon = () => (
     </svg>
 )
 
-const EyeIcon = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-        <circle cx="12" cy="12" r="3" />
-    </svg>
-)
-
-const ShieldUsersIcon = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
-        <circle cx="12" cy="10" r="2.5" />
-        <path d="M8.5 16c.8-1.4 2.1-2 3.5-2s2.7.6 3.5 2" />
-    </svg>
-)
-
-const ReplaceFileIcon = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <polyline points="1 4 1 10 7 10" />
-        <polyline points="23 20 23 14 17 14" />
-        <path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15" />
-    </svg>
-)
-
-const TrashIcon = () => (
-    <svg
-        width="16"
-        height="16"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        aria-hidden="true"
-    >
-        <polyline points="3 6 5 6 21 6" />
-        <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
-        <path d="M10 11v6" />
-        <path d="M14 11v6" />
-        <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2" />
-    </svg>
-)
-
 const LARGE_FILE_THRESHOLD_BYTES = 25 * 1024 * 1024
 
 interface FileCheckState {
@@ -203,8 +139,16 @@ function getErrorMessage(error: unknown): string {
 }
 
 export default function ChatbotUploadPage() {
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const { alert: showAlert, confirm } = useDialog()
     const queryClient = useQueryClient()
+
+    // Document history filter & pagination state
+    const DOC_PAGE_SIZE = 10
+    const [docSearch, setDocSearch] = useState('')
+    const [docCatFilter, setDocCatFilter] = useState('')
+    const [docPage, setDocPage] = useState(0)
 
     // Upload state
     const [selectedFile, setSelectedFile] = useState<File | null>(null)
@@ -538,6 +482,31 @@ export default function ChatbotUploadPage() {
         return documentsData?.data ?? []
     }, [documentsData])
 
+    const filteredDocuments = useMemo(() => {
+        const q = docSearch.trim().toLowerCase()
+        return documents.filter((doc) => {
+            if (docCatFilter && doc.category !== docCatFilter) {
+                return false
+            }
+            if (!q) return true
+            const filename = (doc.filename ?? '').toLowerCase()
+            const uploader = (doc.uploaded_by_name ?? '').toLowerCase()
+            return filename.includes(q) || uploader.includes(q)
+        })
+    }, [documents, docSearch, docCatFilter])
+
+    const docTotalPages = Math.ceil(filteredDocuments.length / DOC_PAGE_SIZE)
+    const safeDocPage =
+        docTotalPages > 0 ? Math.min(docPage, docTotalPages - 1) : 0
+    const paginatedDocuments = useMemo(
+        () =>
+            filteredDocuments.slice(
+                safeDocPage * DOC_PAGE_SIZE,
+                (safeDocPage + 1) * DOC_PAGE_SIZE
+            ),
+        [filteredDocuments, safeDocPage]
+    )
+
     const unreviewedDocs = useMemo(
         () =>
             documents.filter(
@@ -722,10 +691,13 @@ export default function ChatbotUploadPage() {
     }
 
     const handleToggleSelectAll = () => {
-        if (selectedDocIds.size === documents.length && documents.length > 0) {
+        if (
+            selectedDocIds.size === filteredDocuments.length &&
+            filteredDocuments.length > 0
+        ) {
             setSelectedDocIds(new Set())
         } else {
-            setSelectedDocIds(new Set(documents.map((d) => d.id)))
+            setSelectedDocIds(new Set(filteredDocuments.map((d) => d.id)))
         }
     }
 
@@ -936,17 +908,13 @@ export default function ChatbotUploadPage() {
     const renderRowActions = (doc: ChatbotDocument) => {
         if (doc.status === 'processing') {
             return (
-                <div className={s.tableActions}>
-                    <button
-                        type="button"
-                        className={s.iconActionBtn}
+                <TableActions>
+                    <TableActionButton
+                        icon="view"
                         onClick={() => void handlePreviewSavedDocument(doc)}
-                        data-tooltip="Xem tài liệu"
                         title="Xem tài liệu"
                         aria-label="Xem tài liệu"
-                    >
-                        <EyeIcon />
-                    </button>
+                    />
                     <span
                         className={s.processingActionHint}
                         title="Đang xử lý trên AI Server..."
@@ -954,35 +922,28 @@ export default function ChatbotUploadPage() {
                     >
                         <span className={s.spinner} />
                     </span>
-                </div>
+                </TableActions>
             )
         }
 
         if (doc.status === 'failed') {
             return (
-                <div className={s.tableActions}>
-                    <button
-                        type="button"
-                        className={s.iconActionBtn}
+                <TableActions>
+                    <TableActionButton
+                        icon="view"
                         onClick={() => void handlePreviewSavedDocument(doc)}
-                        data-tooltip="Xem tài liệu"
                         title="Xem tài liệu"
                         aria-label="Xem tài liệu"
-                    >
-                        <EyeIcon />
-                    </button>
-                    <button
-                        type="button"
-                        className={`${s.iconActionBtn} ${s.iconActionBtnDanger}`}
+                    />
+                    <TableActionButton
+                        icon="delete"
+                        tone="danger"
                         onClick={() => handleDelete(doc)}
                         disabled={isPending}
-                        data-tooltip="Xóa tài liệu"
                         title="Xóa tài liệu"
                         aria-label="Xóa tài liệu"
-                    >
-                        <TrashIcon />
-                    </button>
-                </div>
+                    />
+                </TableActions>
             )
         }
 
@@ -990,39 +951,30 @@ export default function ChatbotUploadPage() {
             updateMutation.isPending && editingDocId === doc.doc_id
 
         return (
-            <div className={s.tableActions}>
-                <button
-                    type="button"
-                    className={s.iconActionBtn}
+            <TableActions>
+                <TableActionButton
+                    icon="view"
                     onClick={() => void handlePreviewSavedDocument(doc)}
-                    data-tooltip="Xem tài liệu"
                     title="Xem tài liệu"
                     aria-label="Xem tài liệu"
-                >
-                    <EyeIcon />
-                </button>
-                <button
-                    type="button"
-                    className={s.iconActionBtn}
+                />
+                <TableActionButton
+                    icon="shield"
                     onClick={() => openSingleAudienceModal(doc)}
                     disabled={isPending}
-                    data-tooltip="Phân quyền truy cập"
                     title="Phân quyền truy cập"
                     aria-label="Phân quyền truy cập"
-                >
-                    <ShieldUsersIcon />
-                </button>
+                />
                 {doc.doc_id && (
-                    <button
-                        type="button"
-                        className={s.iconActionBtn}
+                    <TableActionButton
+                        icon="replace"
+                        iconNode={
+                            isReplacingThis ? (
+                                <span className={s.spinner} />
+                            ) : undefined
+                        }
                         onClick={() => triggerReplace(doc.doc_id!)}
                         disabled={isPending}
-                        data-tooltip={
-                            isReplacingThis
-                                ? 'Đang thay thế...'
-                                : 'Thay thế file'
-                        }
                         title={
                             isReplacingThis
                                 ? 'Đang thay thế...'
@@ -1033,33 +985,27 @@ export default function ChatbotUploadPage() {
                                 ? 'Đang thay thế file'
                                 : 'Thay thế file'
                         }
-                    >
-                        {isReplacingThis ? (
-                            <span className={s.spinner} />
-                        ) : (
-                            <ReplaceFileIcon />
-                        )}
-                    </button>
+                    />
                 )}
-                <button
-                    type="button"
-                    className={`${s.iconActionBtn} ${s.iconActionBtnDanger}`}
+                <TableActionButton
+                    icon="delete"
+                    tone="danger"
                     onClick={() => handleDelete(doc)}
                     disabled={isPending}
-                    data-tooltip="Xóa tài liệu"
                     title="Xóa tài liệu"
                     aria-label="Xóa tài liệu"
-                >
-                    <TrashIcon />
-                </button>
-            </div>
+                />
+            </TableActions>
         )
     }
 
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Quản lý Kiến thức Chatbot</h1>
+                <AdminPageHeader
+                    title="Quản lý Kiến thức Chatbot"
+                    subtitle="Tải lên, rà soát quyền truy cập (Audience) và quản lý kho tài liệu tri thức phục vụ trợ lý AI."
+                />
 
                 {unreviewedDocs.length > 0 && (
                     <div className={s.unreviewedBanner} role="status">
@@ -1088,7 +1034,7 @@ export default function ChatbotUploadPage() {
                     </div>
                 )}
 
-                <Card className={s.uploadCard}>
+                <Card variant="glass" mode={cardMode} className={s.uploadCard}>
                     {!selectedFile ? (
                         <div
                             className={`${s.dropZone} ${isDragOver ? s.dragOver : ''}`}
@@ -1309,7 +1255,7 @@ export default function ChatbotUploadPage() {
                     </div>
                 </Card>
 
-                <Card className={s.uploadCard}>
+                <Card variant="glass" mode={cardMode} className={s.uploadCard}>
                     <div className={s.tableHeaderToolbar}>
                         <div>
                             <h2 className={s.sectionHeading}>
@@ -1320,6 +1266,39 @@ export default function ChatbotUploadPage() {
                                 vai trò được phép truy xuất
                             </p>
                         </div>
+                    </div>
+
+                    <div className={s.docFilterGrid}>
+                        <InputField
+                            id="chatbot-doc-search"
+                            label="Tìm kiếm"
+                            placeholder="Tìm theo tên file hoặc người tải lên..."
+                            value={docSearch}
+                            onChange={(e) => {
+                                setDocSearch(e.target.value)
+                                setDocPage(0)
+                            }}
+                            variant="glass"
+                            mode={cardMode}
+                            fullWidth
+                        />
+                        <SelectField
+                            id="chatbot-doc-cat"
+                            label="Phân loại"
+                            placeholder=""
+                            value={docCatFilter}
+                            onChange={(e) => {
+                                setDocCatFilter(e.target.value)
+                                setDocPage(0)
+                            }}
+                            variant="glass"
+                            mode={cardMode}
+                            options={[
+                                { label: 'Tất cả phân loại', value: '' },
+                                { label: 'Nghiệp vụ', value: 'business' },
+                                { label: 'Học tập', value: 'learning' },
+                            ]}
+                        />
                     </div>
 
                     {selectedDocIds.size > 0 && (
@@ -1376,9 +1355,11 @@ export default function ChatbotUploadPage() {
                                     Thử lại
                                 </button>
                             </div>
-                        ) : documents.length === 0 ? (
+                        ) : filteredDocuments.length === 0 ? (
                             <div className={s.emptyState}>
-                                Chưa có tài liệu nào được tải lên.
+                                {documents.length === 0
+                                    ? 'Chưa có tài liệu nào được tải lên.'
+                                    : 'Không có tài liệu phù hợp với bộ lọc.'}
                             </div>
                         ) : (
                             <table className={s.documentTable}>
@@ -1389,9 +1370,14 @@ export default function ChatbotUploadPage() {
                                                 type="checkbox"
                                                 className={s.checkboxInput}
                                                 checked={
-                                                    documents.length > 0 &&
-                                                    selectedDocIds.size ===
-                                                        documents.length
+                                                    filteredDocuments.length >
+                                                        0 &&
+                                                    filteredDocuments.every(
+                                                        (d) =>
+                                                            selectedDocIds.has(
+                                                                d.id
+                                                            )
+                                                    )
                                                 }
                                                 onChange={handleToggleSelectAll}
                                                 aria-label="Chọn tất cả tài liệu"
@@ -1407,57 +1393,89 @@ export default function ChatbotUploadPage() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {documents.map((doc: ChatbotDocument) => (
-                                        <tr
-                                            key={doc.id}
-                                            className={
-                                                doc.status === 'processing'
-                                                    ? s.rowProcessing
-                                                    : doc.status === 'failed'
-                                                      ? s.rowFailed
-                                                      : ''
-                                            }
-                                        >
-                                            <td>
-                                                <input
-                                                    type="checkbox"
-                                                    className={s.checkboxInput}
-                                                    checked={selectedDocIds.has(
-                                                        doc.id
-                                                    )}
-                                                    onChange={() =>
-                                                        handleToggleSelectDoc(
+                                    {paginatedDocuments.map(
+                                        (doc: ChatbotDocument) => (
+                                            <tr
+                                                key={doc.id}
+                                                className={
+                                                    doc.status === 'processing'
+                                                        ? s.rowProcessing
+                                                        : doc.status ===
+                                                            'failed'
+                                                          ? s.rowFailed
+                                                          : ''
+                                                }
+                                            >
+                                                <td>
+                                                    <input
+                                                        type="checkbox"
+                                                        className={
+                                                            s.checkboxInput
+                                                        }
+                                                        checked={selectedDocIds.has(
                                                             doc.id
-                                                        )
+                                                        )}
+                                                        onChange={() =>
+                                                            handleToggleSelectDoc(
+                                                                doc.id
+                                                            )
+                                                        }
+                                                        aria-label={`Chọn ${doc.filename}`}
+                                                    />
+                                                </td>
+                                                <td style={{ fontWeight: 500 }}>
+                                                    {doc.filename}
+                                                </td>
+                                                <td>
+                                                    <span
+                                                        className={`${s.tag} ${doc.category === 'business' ? s.tagBusiness : s.tagLearning}`}
+                                                    >
+                                                        {doc.category ===
+                                                        'business'
+                                                            ? 'Nghiệp vụ'
+                                                            : 'Học tập'}
+                                                    </span>
+                                                </td>
+                                                <td>
+                                                    {renderAudienceBadges(doc)}
+                                                </td>
+                                                <td>
+                                                    {renderStatusBadge(doc)}
+                                                </td>
+                                                <td>{doc.uploaded_by_name}</td>
+                                                <td
+                                                    className={
+                                                        s.secondaryMetaText
                                                     }
-                                                    aria-label={`Chọn ${doc.filename}`}
-                                                />
-                                            </td>
-                                            <td style={{ fontWeight: 500 }}>
-                                                {doc.filename}
-                                            </td>
-                                            <td>
-                                                <span
-                                                    className={`${s.tag} ${doc.category === 'business' ? s.tagBusiness : s.tagLearning}`}
                                                 >
-                                                    {doc.category === 'business'
-                                                        ? 'Nghiệp vụ'
-                                                        : 'Học tập'}
-                                                </span>
-                                            </td>
-                                            <td>{renderAudienceBadges(doc)}</td>
-                                            <td>{renderStatusBadge(doc)}</td>
-                                            <td>{doc.uploaded_by_name}</td>
-                                            <td className={s.secondaryMetaText}>
-                                                {formatDate(doc.created_at)}
-                                            </td>
-                                            <td>{renderRowActions(doc)}</td>
-                                        </tr>
-                                    ))}
+                                                    {formatDate(doc.created_at)}
+                                                </td>
+                                                <td>{renderRowActions(doc)}</td>
+                                            </tr>
+                                        )
+                                    )}
                                 </tbody>
                             </table>
                         )}
                     </div>
+
+                    {!isLoading && filteredDocuments.length > 0 && (
+                        <div className={s.docTableFooter}>
+                            <span className={s.paginationSummary}>
+                                Hiển thị {safeDocPage * DOC_PAGE_SIZE + 1}–
+                                {Math.min(
+                                    (safeDocPage + 1) * DOC_PAGE_SIZE,
+                                    filteredDocuments.length
+                                )}{' '}
+                                / {filteredDocuments.length} tài liệu
+                            </span>
+                            <Pagination
+                                currentPage={safeDocPage}
+                                totalPages={docTotalPages}
+                                onPageChange={setDocPage}
+                            />
+                        </div>
+                    )}
                 </Card>
 
                 {audienceModalState.open && (

@@ -131,11 +131,20 @@ export async function listRooms(
     }
 
     if (sortBy) {
+        const field = sortBy === 'created_at' ? 'createdAt' : sortBy
+        const dir = sortDir === 'asc' ? 1 : -1
         items.sort((a: any, b: any) => {
-            const valA = a[sortBy === 'created_at' ? 'createdAt' : sortBy]
-            const valB = b[sortBy === 'created_at' ? 'createdAt' : sortBy]
-            if (sortDir === 'asc') return valA > valB ? 1 : -1
-            return valA < valB ? 1 : -1
+            const valA = a[field]
+            const valB = b[field]
+            if (
+                field === 'capacity' ||
+                (typeof valA === 'number' && typeof valB === 'number')
+            ) {
+                return (Number(valA ?? 0) - Number(valB ?? 0)) * dir
+            }
+            return (
+                String(valA ?? '').localeCompare(String(valB ?? ''), 'vi') * dir
+            )
         })
     }
 

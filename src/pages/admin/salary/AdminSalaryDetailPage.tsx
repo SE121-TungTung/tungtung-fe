@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import s from '../users/UserManagementPage.module.css'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import TabMenu from '@/components/common/menu/TabMenu'
 import { SalaryBreakdownPanel } from '@/components/common/card/SalaryBreakdownPanel'
 import {
@@ -10,19 +10,18 @@ import {
     usePaySalary,
 } from '@/hooks/domain/useKpi'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { useDialog } from '@/hooks/useDialog'
 import { useForm } from 'react-hook-form'
 import InputField from '@/components/common/input/InputField'
 import PageSkeleton from '@/components/core/PageSkeleton'
 import { SelectField } from '@/components/common/input/SelectField'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
-import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
 import type { SalaryAdjustmentCreate } from '@/types/kpi.types'
 
 export default function AdminSalaryDetailPage() {
     const { salaryId } = useParams()
-    const navigate = useNavigate()
     const { alert } = useDialog()
     const [activeTab, setActiveTab] = useState('detail')
 
@@ -90,24 +89,16 @@ export default function AdminSalaryDetailPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '16px',
-                        marginBottom: '24px',
-                    }}
-                >
-                    <ButtonGhost onClick={() => navigate('/admin/payroll')}>
-                        ← Quay lại
-                    </ButtonGhost>
-                    <h1
-                        className={s.pageTitle}
-                        style={{ marginBottom: 0, flex: 1 }}
-                    >
-                        Chi tiết Lương Giáo viên
-                    </h1>
-                </div>
+                <AdminPageHeader
+                    title="Chi tiết Lương Giáo viên"
+                    breadcrumbs={[
+                        {
+                            label: salary.teacher_name
+                                ? `Phiếu lương — ${salary.teacher_name}`
+                                : 'Phiếu lương',
+                        },
+                    ]}
+                />
 
                 <div style={{ marginBottom: '24px' }}>
                     <TabMenu
@@ -200,7 +191,7 @@ export default function AdminSalaryDetailPage() {
                                 ) : (
                                     <p
                                         style={{
-                                            color: 'var(--color-status-warning-text)',
+                                            color: 'var(--color-status-warning)',
                                             fontSize: '13px',
                                         }}
                                     >

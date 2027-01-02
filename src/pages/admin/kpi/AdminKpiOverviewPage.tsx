@@ -1,55 +1,50 @@
 import { useState, useCallback } from 'react'
-import s from './AdminKpiOverviewPage.module.css'
-import sharedS from '../users/UserManagementPage.module.css'
-import Card from '@/components/common/card/Card'
-import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { useNavigate } from 'react-router-dom'
+import s from './AdminKpiOverviewPage.module.css'
+import Card from '@/components/common/card/Card'
+import StatCard from '@/components/common/card/StatCard'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { TableActionButton } from '@/components/common/button/TableActionButton'
+import ButtonGlow from '@/components/common/button/ButtonGlow'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import Pagination from '@/components/common/menu/Pagination'
 import {
     StatusBadge,
     type StatusBadgeVariant,
 } from '@/components/common/typography/StatusBadge'
+import { KpiPeriodSelector } from '@/components/common/input/KpiPeriodSelector'
+import { CreateKpiPeriodModal } from './CreateKpiPeriodModal'
 import {
     useKpiRecords,
     useKpiDashboard,
     useKpiPeriods,
     useCloseKpiPeriod,
 } from '@/hooks/domain/useKpi'
+import { useDialog } from '@/hooks/useDialog'
 import { useSession } from '@/stores/session.store'
 import { hasPermission } from '@/config/permissions.config'
-import StatCard from '@/components/common/card/StatCard'
-import { KpiPeriodSelector } from '@/components/common/input/KpiPeriodSelector'
 import type { KPIRecordListItem, ApprovalStatus } from '@/types/kpi.types'
 
-function getScoreColor(score: number): string {
-    if (score >= 0.85) return '#22c55e'
-    if (score >= 0.7) return '#3b82f6'
-    if (score >= 0.5) return '#f59e0b'
-    return '#ef4444'
-}
-
 function ScoreBadge({ score }: { score: number | null | undefined }) {
-    if (score == null) return <span style={{ color: '#94a3b8' }}>—</span>
+    if (score == null) return <span className={s.tdMuted}>—</span>
     const pct = score <= 1 ? (score * 100).toFixed(1) : score.toFixed(1)
-    const color = getScoreColor(score)
+    const variant: StatusBadgeVariant =
+        score >= 0.85
+            ? 'success'
+            : score >= 0.7
+              ? 'info'
+              : score >= 0.5
+                ? 'warning'
+                : 'danger'
     return (
-        <span
-            style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                minWidth: 52,
-                padding: '3px 10px',
-                borderRadius: 20,
-                fontSize: 13,
-                fontWeight: 700,
-                background: `${color}18`,
-                color: color,
-                border: `1.5px solid ${color}40`,
-            }}
-        >
-            {pct}%
-        </span>
+        <StatusBadge
+            variant={variant}
+            size="sm"
+            dot={false}
+            label={`${pct}%`}
+        />
     )
 }
 
@@ -76,10 +71,9 @@ function formatCurrency(v: number | null | undefined): string {
     }).format(v)
 }
 
-import { CreateKpiPeriodModal } from './CreateKpiPeriodModal'
-
 export default function AdminKpiOverviewPage() {
     const navigate = useNavigate()
+    const { confirm } = useDialog()
     const userRole = useSession((st) => st.user?.role)
     const canManageKpi = hasPermission(userRole, 'kpi:manage')
     const [periodId, setPeriodId] = useState('')
@@ -96,6 +90,19 @@ export default function AdminKpiOverviewPage() {
         setPage(1)
     }, [])
 
+    const handleClosePeriod = async () => {
+        if (!selectedPeriod) return
+        const ok = await confirm({
+            title: 'Đóng kỳ KPI',
+            message: `Đóng kỳ KPI "${selectedPeriod.name}"? Sau khi đóng sẽ không thể chỉnh sửa hoặc tính lại.`,
+            confirmText: 'Đóng kỳ',
+            cancelText: 'Hủy',
+            type: 'warning',
+        })
+        if (!ok) return
+        closePeriodMutation.mutate(selectedPeriod.id)
+    }
+
     const {
         data: recordsResult,
         isLoading,
@@ -108,85 +115,70 @@ export default function AdminKpiOverviewPage() {
     const meta = recordsResult?.meta
 
     return (
-        <div className={sharedS.pageWrapperWithoutHeader}>
-            <main className={sharedS.mainContent}>
-                {/* Header */}
-                <div style={{ width: '100%', marginBottom: 8 }}>
-                    <h1 className={sharedS.pageTitle}>Tổng quan KPI</h1>
-                </div>
-
-                {/* Controls */}
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: 16,
-                        alignItems: 'flex-end',
-                        width: '100%',
-                        flexWrap: 'wrap',
-                    }}
-                >
-                    <KpiPeriodSelector
-                        value={periodId}
-                        onChange={handlePeriodChange}
-                        label="Chọn kỳ đánh giá"
-                    />
-                    {canManageKpi && (
-                        <>
-                            <ButtonPrimary
-                                onClick={() => setIsCreateModalOpen(true)}
-                                style={{
-                                    background:
-                                        'var(--color-status-success-dark, #02bc2a)',
-                                    borderColor:
-                                        'var(--color-status-success-dark, #02bc2a)',
-                                }}
-                            >
-                                Tạo kỳ mới
-                            </ButtonPrimary>
-                            <ButtonPrimary
-                                onClick={() =>
-                                    navigate(
-                                        `/admin/kpi/calculation${periodId ? `?periodId=${periodId}` : ''}`
-                                    )
-                                }
-                            >
-                                Chạy tính KPI
-                            </ButtonPrimary>
-                            <ButtonPrimary
-                                onClick={() => navigate('/admin/kpi/templates')}
-                                style={{
-                                    background: 'transparent',
-                                    color: 'var(--color-brand-primary)',
-                                    border: '1.5px solid var(--color-border-soft)',
-                                }}
-                            >
-                                Quản lý Template
-                            </ButtonPrimary>
-                            {selectedPeriod?.is_active && (
-                                <ButtonPrimary
-                                    onClick={() => {
-                                        if (
-                                            window.confirm(
-                                                `Đóng kỳ KPI "${selectedPeriod.name}"? Sau khi đóng sẽ không thể chỉnh sửa hoặc tính lại.`
-                                            )
-                                        ) {
-                                            closePeriodMutation.mutate(
-                                                selectedPeriod.id
-                                            )
-                                        }
-                                    }}
-                                    disabled={closePeriodMutation.isPending}
-                                    tone="danger"
-                                    variant="outline"
+        <div className={s.page}>
+            <main className={s.container}>
+                <AdminPageHeader
+                    title="Tổng quan KPI"
+                    subtitle="Theo dõi điểm đánh giá, tiến độ phê duyệt và tổng thưởng KPI theo từng kỳ."
+                    actions={
+                        canManageKpi ? (
+                            <>
+                                <ButtonGlow
+                                    type="button"
+                                    variant="glass"
+                                    glow={false}
+                                    onClick={() => setIsCreateModalOpen(true)}
                                 >
-                                    {closePeriodMutation.isPending
-                                        ? 'Đang đóng...'
-                                        : 'Đóng kỳ KPI'}
+                                    Tạo kỳ mới
+                                </ButtonGlow>
+                                <ButtonGlow
+                                    type="button"
+                                    variant="glass"
+                                    glow={false}
+                                    onClick={() =>
+                                        navigate('/admin/kpi/templates')
+                                    }
+                                >
+                                    Quản lý Template
+                                </ButtonGlow>
+                                {selectedPeriod?.is_active && (
+                                    <ButtonPrimary
+                                        type="button"
+                                        onClick={handleClosePeriod}
+                                        disabled={closePeriodMutation.isPending}
+                                        tone="danger"
+                                        variant="outline"
+                                    >
+                                        {closePeriodMutation.isPending
+                                            ? 'Đang đóng...'
+                                            : 'Đóng kỳ KPI'}
+                                    </ButtonPrimary>
+                                )}
+                                <ButtonPrimary
+                                    type="button"
+                                    onClick={() =>
+                                        navigate(
+                                            `/admin/kpi/calculation${periodId ? `?periodId=${periodId}` : ''}`
+                                        )
+                                    }
+                                >
+                                    Chạy tính KPI
                                 </ButtonPrimary>
-                            )}
-                        </>
-                    )}
-                </div>
+                            </>
+                        ) : undefined
+                    }
+                />
+
+                {/* Glass Filter Controls */}
+                <section className={s.controlsCard} aria-label="Chọn kỳ KPI">
+                    <div className={s.controlsRow}>
+                        <KpiPeriodSelector
+                            value={periodId}
+                            onChange={handlePeriodChange}
+                            label="Chọn kỳ đánh giá"
+                        />
+                    </div>
+                </section>
 
                 <CreateKpiPeriodModal
                     isOpen={isCreateModalOpen}
@@ -222,18 +214,10 @@ export default function AdminKpiOverviewPage() {
                     </div>
                 )}
 
-                {/* Table */}
-                <Card
-                    variant="outline"
-                    className={sharedS.tableCard}
-                    style={{ padding: 0 }}
-                >
+                {/* Glass Table Card */}
+                <Card variant="glass" className={s.tableCard}>
                     {isLoading ? (
-                        <div className={s.loadingWrapper}>
-                            {Array.from({ length: 6 }).map((_, i) => (
-                                <div key={i} className={s.skeletonRow} />
-                            ))}
-                        </div>
+                        <AdminLoadingSkeleton variant="table" rows={6} bare />
                     ) : isError ? (
                         <EmptyState
                             title="Lỗi tải dữ liệu"
@@ -254,10 +238,16 @@ export default function AdminKpiOverviewPage() {
                                             <th>Nhân viên</th>
                                             <th>Loại HĐ</th>
                                             <th>Tổng điểm</th>
-                                            <th>Thưởng</th>
-                                            <th>Giờ dạy</th>
+                                            <th className={s.thRight}>
+                                                Thưởng
+                                            </th>
+                                            <th className={s.thRight}>
+                                                Giờ dạy
+                                            </th>
                                             <th>Trạng thái</th>
-                                            <th>Hành động</th>
+                                            <th className={s.thRight}>
+                                                Hành động
+                                            </th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -274,7 +264,7 @@ export default function AdminKpiOverviewPage() {
                                                 <td className={s.tdName}>
                                                     {item.staff_name ?? '—'}
                                                 </td>
-                                                <td className={s.tdNum}>
+                                                <td className={s.tdMuted}>
                                                     {item.staff_contract ?? '—'}
                                                 </td>
                                                 <td>
@@ -299,17 +289,16 @@ export default function AdminKpiOverviewPage() {
                                                         }
                                                     />
                                                 </td>
-                                                <td>
-                                                    <button
-                                                        className={s.detailBtn}
+                                                <td className={s.tdActions}>
+                                                    <TableActionButton
+                                                        icon="view"
+                                                        label="Chi tiết"
                                                         onClick={() =>
                                                             navigate(
                                                                 `/admin/kpi/records/${item.id}`
                                                             )
                                                         }
-                                                    >
-                                                        Chi tiết →
-                                                    </button>
+                                                    />
                                                 </td>
                                             </tr>
                                         ))}
@@ -317,27 +306,19 @@ export default function AdminKpiOverviewPage() {
                                 </table>
                             </div>
 
-                            {/* Pagination */}
-                            {meta && meta.total_pages > 1 && (
-                                <div className={s.pagination}>
-                                    <button
-                                        className={s.pageBtn}
-                                        disabled={page <= 1}
-                                        onClick={() => setPage((p) => p - 1)}
-                                    >
-                                        ← Trước
-                                    </button>
-                                    <span className={s.pageInfo}>
-                                        Trang {page} / {meta.total_pages} —{' '}
-                                        {meta.total} bản ghi
+                            {meta && meta.total > 0 && (
+                                <div className={s.tableFooter}>
+                                    <span className={s.paginationSummary}>
+                                        Hiển thị {items.length} / {meta.total}{' '}
+                                        bản ghi
                                     </span>
-                                    <button
-                                        className={s.pageBtn}
-                                        disabled={page >= meta.total_pages}
-                                        onClick={() => setPage((p) => p + 1)}
-                                    >
-                                        Sau →
-                                    </button>
+                                    <Pagination
+                                        currentPage={page - 1}
+                                        totalPages={meta.total_pages}
+                                        onPageChange={(pageIndex) =>
+                                            setPage(pageIndex + 1)
+                                        }
+                                    />
                                 </div>
                             )}
                         </>

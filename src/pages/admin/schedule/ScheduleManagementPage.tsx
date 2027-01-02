@@ -1,4 +1,6 @@
 import { Suspense, lazy, useEffect, useMemo, useState } from 'react'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import {
@@ -575,11 +577,7 @@ export default function ScheduleManagementPage({
 
     const renderCenterContent = () => {
         if (isLoading && viewMode !== 'full-calendar') {
-            return (
-                <div className={s.emptyState}>
-                    <p className={s.emptyDesc}>Đang tải thời khóa biểu...</p>
-                </div>
-            )
+            return <AdminLoadingSkeleton variant="table" rows={6} bare />
         }
 
         if (error) {
@@ -704,34 +702,37 @@ export default function ScheduleManagementPage({
     return (
         <div className={s.pageShell}>
             {/* Studio Header */}
-            <header className={s.studioHeader}>
-                <div>
-                    <h1 className={s.pageTitle}>Quản lý Thời khóa biểu</h1>
-                </div>
-                <div className={s.headerActions}>
-                    {savedRunIds.length > 0 && (
+            <AdminPageHeader
+                title="Quản lý Thời khóa biểu"
+                subtitle="Theo dõi lịch dạy theo tuần/tháng, điều phối phòng học và xử lý yêu cầu nghỉ phép."
+                actions={
+                    <>
+                        {savedRunIds.length > 0 && (
+                            <ButtonGhost
+                                onClick={() => {
+                                    setReviewInitialTab('compare')
+                                    setReviewRunId(
+                                        savedRunIds[savedRunIds.length - 1]
+                                    )
+                                }}
+                            >
+                                So sánh ({savedRunIds.length})
+                            </ButtonGhost>
+                        )}
                         <ButtonGhost
-                            onClick={() => {
-                                setReviewInitialTab('compare')
-                                setReviewRunId(
-                                    savedRunIds[savedRunIds.length - 1]
-                                )
-                            }}
+                            onClick={() => goTo('/admin/schedule/auto')}
                         >
-                            So sánh ({savedRunIds.length})
+                            Hàng đợi xếp lịch
                         </ButtonGhost>
-                    )}
-                    <ButtonGhost onClick={() => goTo('/admin/schedule/auto')}>
-                        Hàng đợi xếp lịch
-                    </ButtonGhost>
-                    <ButtonGhost onClick={() => setIsCreateModalOpen(true)}>
-                        Thêm buổi học
-                    </ButtonGhost>
-                    <ButtonPrimary onClick={handleOpenAutoSchedule}>
-                        Xếp lịch tự động
-                    </ButtonPrimary>
-                </div>
-            </header>
+                        <ButtonGhost onClick={() => setIsCreateModalOpen(true)}>
+                            Thêm buổi học
+                        </ButtonGhost>
+                        <ButtonPrimary onClick={handleOpenAutoSchedule}>
+                            Xếp lịch tự động
+                        </ButtonPrimary>
+                    </>
+                }
+            />
 
             {/* 2-Pane Floating Glass Layout */}
             <div className={s.studioGrid}>

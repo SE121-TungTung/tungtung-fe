@@ -150,21 +150,28 @@ export const listCourses = async (
     }
 
     if (sortBy) {
+        const field =
+            sortBy === 'created_at'
+                ? 'createdAt'
+                : sortBy === 'fee_amount'
+                  ? 'feeAmount'
+                  : sortBy === 'duration_hours'
+                    ? 'durationHours'
+                    : sortBy
+        const dir = sortOrder === 'asc' ? 1 : -1
         items.sort((a: any, b: any) => {
-            const field =
-                sortBy === 'created_at'
-                    ? 'createdAt'
-                    : sortBy === 'fee_amount'
-                      ? 'feeAmount'
-                      : sortBy === 'duration_hours'
-                        ? 'durationHours'
-                        : sortBy
-
             const valA = a[field]
             const valB = b[field]
-
-            if (sortOrder === 'asc') return valA > valB ? 1 : -1
-            return valA < valB ? 1 : -1
+            if (
+                field === 'feeAmount' ||
+                field === 'durationHours' ||
+                (typeof valA === 'number' && typeof valB === 'number')
+            ) {
+                return (Number(valA ?? 0) - Number(valB ?? 0)) * dir
+            }
+            return (
+                String(valA ?? '').localeCompare(String(valB ?? ''), 'vi') * dir
+            )
         })
     }
 

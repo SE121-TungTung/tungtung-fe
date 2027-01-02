@@ -584,16 +584,11 @@
 :root {
     --bg-page-gradient:
         radial-gradient(
-            at 8% 10%,
-            rgba(186, 50, 79, 0.06) 0px,
-            transparent 48%
-        ),
-        radial-gradient(
-            at 92% 14%,
-            rgba(23, 86, 118, 0.06) 0px,
+            at 88% 12%,
+            rgba(75, 163, 195, 0.07) 0px,
             transparent 52%
         ),
-        linear-gradient(180deg, #f6f8fb 0%, #eef2f6 100%);
+        linear-gradient(180deg, #f7fafd 0%, #eef3f8 100%);
 
     --glass-panel-bg: linear-gradient(
         180deg,

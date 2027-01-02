@@ -1,19 +1,15 @@
 .page {
     position: relative;
     min-height: 100%;
-    background: var(--bg-page-gradient);
+    background: transparent;
     overflow-x: clip;
     font-family: var(--primitive-font-sans);
     color: var(--color-text-primary);
 }
 
-/* Ambient blurred orbs behind glass surfaces so blur refracts depth (P8) */
+/* Ambient blurred orbs hidden in admin shell (MainLayout already provides --bg-page-gradient) */
 .ambientBackdrop {
-    position: absolute;
-    inset: 0;
-    overflow: hidden;
-    pointer-events: none;
-    z-index: 0;
+    display: none;
 }
 
 .orbPrimary {
@@ -92,17 +88,19 @@
 .container {
     position: relative;
     z-index: 1;
-    max-width: 1280px;
+    max-width: 1360px;
     margin: 0 auto;
-    padding: var(--space-32) var(--space-24);
+    padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-24);
+    gap: var(--space-20);
 }
 
 /* Shared Glass Panel Surface */
 .headerCard,
+.guideCard,
 .statCard,
+.chartCard,
 .filterCard,
 .tableCard {
     background: var(--glass-panel-bg);
@@ -114,7 +112,9 @@
 
 @supports not (backdrop-filter: blur(1px)) {
     .headerCard,
+    .guideCard,
     .statCard,
+    .chartCard,
     .filterCard,
     .tableCard {
         background: var(--color-surface-card);
@@ -135,10 +135,25 @@
     min-width: 0;
 }
 
+.headerActions {
+    display: flex;
+    gap: var(--space-10);
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+}
+
+.headerActionBtn {
+    height: 40px;
+    padding: 0 var(--space-16);
+    font-size: var(--primitive-text-sm);
+    font-weight: var(--primitive-font-medium);
+}
+
 .title {
     margin: 0 0 var(--space-6);
     font-size: var(--primitive-text-2xl);
-    font-weight: 800;
+    font-weight: var(--primitive-font-bold);
     line-height: var(--primitive-leading-tight);
     letter-spacing: var(--primitive-tracking-tight);
     color: var(--color-text-primary);
@@ -150,6 +165,245 @@
     line-height: var(--primitive-leading-normal);
     color: var(--color-text-secondary);
     max-width: 68ch;
+}
+
+/* Collapsible CAT & 3PL-IRT Guide Panel */
+.guideCard {
+    border-radius: 20px;
+    overflow: hidden;
+}
+
+.guideToggleBar {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-12);
+    padding: var(--space-12) var(--space-20);
+    border: none;
+    background: transparent;
+    color: var(--color-text-primary);
+    font-family: var(--primitive-font-sans);
+    font-size: var(--primitive-text-sm);
+    cursor: pointer;
+    text-align: left;
+    transition: var(--transition-colors);
+}
+
+.guideToggleBar:hover {
+    background: rgba(75, 163, 195, 0.06);
+}
+
+.guideToggleBar:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: -2px;
+}
+
+.guideToggleLeft {
+    display: flex;
+    align-items: center;
+    gap: var(--space-10);
+    min-width: 0;
+}
+
+.guideToggleIcon {
+    color: var(--color-brand-primary);
+    flex-shrink: 0;
+}
+
+:global([data-theme='dark']) .guideToggleIcon {
+    color: var(--primitive-cyan-700);
+}
+
+.guideToggleText {
+    font-size: var(--primitive-text-sm);
+    font-weight: var(--primitive-font-medium);
+    color: var(--color-text-secondary);
+}
+
+.guideToggleText strong {
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+}
+
+.guideToggleAction {
+    flex-shrink: 0;
+    font-size: var(--primitive-text-xs);
+    font-weight: var(--primitive-font-medium);
+    color: var(--color-brand-primary);
+    padding: var(--space-4) var(--space-10);
+    border-radius: var(--radius-full);
+    border: 1px solid var(--color-border-soft);
+    background: var(--glass-subcard-bg);
+}
+
+:global([data-theme='dark']) .guideToggleAction {
+    color: var(--primitive-cyan-700);
+}
+
+.guideBody {
+    padding: var(--space-16) var(--space-20) var(--space-20);
+    border-top: 1px solid var(--color-border-soft);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-16);
+}
+
+.guideIntro {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-12);
+}
+
+.guideIntroText {
+    margin: 0;
+    flex: 1 1 360px;
+    font-size: var(--primitive-text-sm);
+    font-weight: var(--primitive-font-normal);
+    line-height: var(--primitive-leading-normal);
+    color: var(--color-text-secondary);
+}
+
+.guideFormulaPill {
+    display: inline-flex;
+    align-items: center;
+    padding: var(--space-8) var(--space-12);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border-soft);
+    background: var(--glass-subcard-bg);
+    font-family: var(--primitive-font-mono);
+    font-size: var(--primitive-text-xs);
+    font-weight: var(--primitive-font-medium);
+    color: var(--color-brand-primary);
+    white-space: nowrap;
+}
+
+:global([data-theme='dark']) .guideFormulaPill {
+    color: var(--primitive-cyan-700);
+}
+
+.guideGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-12);
+}
+
+.guideSubcard {
+    padding: var(--space-16);
+    border-radius: var(--radius-md);
+    border: 1px solid var(--glass-panel-border);
+    background: var(--glass-subcard-bg);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-6);
+}
+
+.guideSubcardHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-8);
+}
+
+.guideParamSymbol {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 28px;
+    height: 24px;
+    padding: 0 var(--space-8);
+    border-radius: var(--radius-full);
+    background: rgba(23, 86, 118, 0.12);
+    color: var(--color-brand-primary);
+    font-family: var(--primitive-font-mono);
+    font-size: var(--primitive-text-xs);
+    font-weight: var(--primitive-font-semibold);
+}
+
+:global([data-theme='dark']) .guideParamSymbol {
+    background: rgba(75, 163, 195, 0.2);
+    color: var(--primitive-cyan-700);
+}
+
+.guideParamRange {
+    font-size: var(--primitive-text-xs);
+    font-weight: var(--primitive-font-normal);
+    color: var(--color-text-muted);
+    font-variant-numeric: tabular-nums;
+}
+
+.guideSubcardTitle {
+    margin: 0;
+    font-size: var(--primitive-text-sm);
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+}
+
+.guideSubcardText {
+    margin: 0;
+    font-size: var(--primitive-text-xs);
+    font-weight: var(--primitive-font-normal);
+    line-height: var(--primitive-leading-normal);
+    color: var(--color-text-secondary);
+}
+
+.guideWorkflowRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-12);
+}
+
+.guideNoteItem {
+    padding: var(--space-12) var(--space-16);
+    border-radius: var(--radius-sm);
+    border: 1px solid var(--color-border-soft);
+    background: var(--glass-subcard-bg);
+    font-size: var(--primitive-text-xs);
+    font-weight: var(--primitive-font-normal);
+    line-height: var(--primitive-leading-normal);
+    color: var(--color-text-secondary);
+}
+
+.guideNoteItem strong {
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+}
+
+/* Histogram Chart Card */
+.chartCard {
+    border-radius: 20px;
+    padding: var(--space-20);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-12);
+}
+
+.chartHeader {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+}
+
+.chartTitle {
+    margin: 0;
+    font-size: var(--primitive-text-sm);
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+}
+
+.chartSubtitle {
+    margin: 0;
+    font-size: var(--primitive-text-xs);
+    font-weight: var(--primitive-font-normal);
+    color: var(--color-text-muted);
+    line-height: var(--primitive-leading-normal);
+}
+
+.chartContainer {
+    width: 100%;
+    height: 200px;
 }
 
 /* Primary Button */
@@ -204,7 +458,7 @@
 }
 
 .statCard {
-    border-radius: var(--radius-md);
+    border-radius: 20px;
     padding: var(--space-20);
     display: flex;
     flex-direction: column;
@@ -229,7 +483,7 @@
 
 .statValue {
     font-size: var(--primitive-text-3xl);
-    font-weight: 800;
+    font-weight: var(--primitive-font-semibold);
     line-height: var(--primitive-leading-tight);
     letter-spacing: var(--primitive-tracking-tight);
     color: var(--color-text-primary);
@@ -271,32 +525,38 @@
 
 /* Filter Bar */
 .filterCard {
-    border-radius: var(--radius-md);
-    padding: var(--space-16) var(--space-20);
+    border-radius: 20px;
+}
+
+.filterGrid {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-12) var(--space-16);
+    align-items: end;
+    width: 100%;
+}
+
+.filterSearchSpan {
+    grid-column: span 2;
+    min-width: 0;
+}
+
+.filterResetWrap {
     display: flex;
-    flex-wrap: wrap;
     align-items: flex-end;
-    gap: var(--space-16);
+    justify-content: flex-start;
+    min-width: 0;
 }
 
-.filterGroup {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    min-width: 170px;
-}
-
-.filterSearchGroup {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-6);
-    flex: 1 1 240px;
-    min-width: 220px;
+@media (max-width: 1024px) {
+    .filterGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
 }
 
 .filterLabel {
     font-size: var(--primitive-text-xs);
-    font-weight: 600;
+    font-weight: var(--primitive-font-semibold);
     color: var(--color-text-secondary);
 }
 
@@ -358,7 +618,7 @@
     background: var(--glass-subcard-bg);
     padding: var(--space-12) var(--space-16);
     font-size: var(--primitive-text-xs);
-    font-weight: 700;
+    font-weight: var(--primitive-font-semibold);
     text-transform: uppercase;
     letter-spacing: 0.04em;
     color: var(--color-text-secondary);
@@ -367,10 +627,95 @@
 }
 
 .table td {
-    padding: var(--space-14) var(--space-16);
+    padding: var(--space-12) var(--space-16);
     border-bottom: 1px solid var(--color-border-soft);
     color: var(--color-text-primary);
     vertical-align: middle;
+}
+
+.table th:first-child,
+.table td:first-child {
+    padding-left: var(--space-20);
+}
+
+.table th:last-child,
+.table td:last-child {
+    padding-right: var(--space-20);
+}
+
+/* Header Tooltip Helper (positioned below th to avoid top clipping) */
+.thWithHelp {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+}
+
+.thHelpWrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.thHelpTrigger {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 16px;
+    height: 16px;
+    padding: 0;
+    border-radius: var(--radius-full);
+    border: 1px solid var(--color-border-medium);
+    background: var(--glass-panel-bg);
+    color: var(--color-text-muted);
+    font-family: var(--primitive-font-sans);
+    font-size: 10px;
+    font-weight: var(--primitive-font-semibold);
+    line-height: 1;
+    cursor: help;
+    transition: var(--transition-colors);
+}
+
+.thHelpTrigger:hover,
+.thHelpTrigger:focus-visible {
+    border-color: var(--color-brand-primary);
+    color: var(--color-brand-primary);
+    outline: none;
+}
+
+.thTooltip {
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    width: 220px;
+    padding: var(--space-8) var(--space-10);
+    border-radius: var(--radius-sm);
+    background: var(--color-text-primary);
+    color: var(--color-surface-card);
+    font-size: 11px;
+    font-weight: var(--primitive-font-normal);
+    line-height: var(--primitive-leading-normal);
+    text-transform: none;
+    letter-spacing: 0;
+    white-space: normal;
+    box-shadow: var(--primitive-shadow-md);
+    pointer-events: none;
+    opacity: 0;
+    visibility: hidden;
+    z-index: 30;
+    transition: opacity var(--primitive-duration-fast) var(--primitive-ease-out);
+}
+
+.thTooltipAlignRight {
+    left: auto;
+    right: 0;
+    transform: none;
+}
+
+.thHelpWrap:hover .thTooltip,
+.thHelpWrap:focus-within .thTooltip {
+    opacity: 1;
+    visibility: visible;
 }
 
 .table tbody tr:last-child td {
@@ -395,9 +740,42 @@
 }
 
 .titleCell {
-    max-width: 300px;
-    font-weight: 600;
+    min-width: 240px;
+    max-width: 340px;
+    font-weight: var(--primitive-font-semibold);
+    line-height: var(--primitive-leading-snug);
     color: var(--color-text-primary);
+}
+
+.skillCellStack {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    align-items: flex-start;
+}
+
+.typeSubLabel {
+    font-size: 0.72rem;
+    font-weight: var(--primitive-font-normal);
+    color: var(--color-text-muted);
+}
+
+.audioPresent {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-4);
+    font-size: var(--primitive-text-xs);
+    font-weight: var(--primitive-font-semibold);
+    color: #047857;
+}
+
+:global([data-theme='dark']) .audioPresent {
+    color: #6ee7b7;
+}
+
+.audioAbsent {
+    font-size: var(--primitive-text-xs);
+    color: var(--color-text-muted);
 }
 
 .numCell {
@@ -548,10 +926,11 @@
 /* Pagination Footer */
 .tableFooter {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
     gap: var(--space-16);
-    padding: var(--space-14) var(--space-20);
+    padding: var(--space-12) var(--space-20);
     border-top: 1px solid var(--color-border-soft);
     background: var(--glass-subcard-bg);
     font-size: var(--primitive-text-xs);
@@ -560,19 +939,6 @@
 
 .paginationSummary {
     font-variant-numeric: tabular-nums;
-}
-
-.paginationControls {
-    display: flex;
-    align-items: center;
-    gap: var(--space-10);
-}
-
-.pageIndicator {
-    font-weight: 600;
-    color: var(--color-text-primary);
-    font-variant-numeric: tabular-nums;
-    padding: 0 var(--space-4);
 }
 
 /* Modal */
@@ -718,7 +1084,6 @@
 /* Responsive */
 @media (max-width: 768px) {
     .container {
-        padding: var(--space-20) var(--space-16);
         gap: var(--space-16);
     }
 
@@ -726,6 +1091,19 @@
         flex-direction: column;
         align-items: stretch;
         padding: var(--space-20);
+    }
+
+    .headerActions {
+        justify-content: flex-start;
+    }
+
+    .guideGrid,
+    .guideWorkflowRow {
+        grid-template-columns: 1fr;
+    }
+
+    .guideFormulaPill {
+        white-space: normal;
     }
 
     .title {
@@ -736,23 +1114,10 @@
         width: 100%;
     }
 
-    .filterCard {
-        padding: var(--space-16);
-    }
-
-    .filterGroup,
-    .filterSearchGroup {
-        min-width: 100%;
-    }
-
     .tableFooter {
         flex-direction: column;
         align-items: stretch;
         text-align: center;
-    }
-
-    .paginationControls {
-        justify-content: center;
     }
 
     .modal {
@@ -765,5 +1130,15 @@
 
     .modalActions > button {
         width: 100%;
+    }
+}
+
+@media (max-width: 640px) {
+    .filterGrid {
+        grid-template-columns: 1fr;
+    }
+
+    .filterSearchSpan {
+        grid-column: span 1;
     }
 }

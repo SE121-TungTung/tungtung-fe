@@ -1,19 +1,38 @@
 import { useState } from 'react'
-import s from '../users/UserManagementPage.module.css'
-import kpiS from './AdminKpiOverviewPage.module.css'
 import { useNavigate } from 'react-router-dom'
-import { useKpiDisputes, useResolveKpiDispute } from '@/hooks/domain/useKpi'
-import { EmptyState } from '@/components/common/state/EmptyState'
+import s from './AdminKpiOverviewPage.module.css'
+import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { StatusBadge } from '@/components/common/typography/StatusBadge'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import Pagination from '@/components/common/menu/Pagination'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import { EmptyState } from '@/components/common/state/EmptyState'
 import { Modal } from '@/components/core/Modal'
-import Card from '@/components/common/card/Card'
+import { useKpiDisputes, useResolveKpiDispute } from '@/hooks/domain/useKpi'
 import { useSession } from '@/stores/session.store'
+import { useUIStore } from '@/stores/ui.store'
 import { hasPermission } from '@/config/permissions.config'
 import type { KpiDispute } from '@/types/kpi.types'
 
+const STATUS_FILTER_ITEMS = [
+    { label: 'Tất cả', value: 'ALL' },
+    { label: 'Chờ xử lý', value: 'PENDING' },
+    { label: 'Đã duyệt', value: 'RESOLVED' },
+    { label: 'Từ chối', value: 'REJECTED' },
+]
+
+const RESOLVE_DECISION_ITEMS = [
+    { label: 'Duyệt khiếu nại (Chấp nhận)', value: 'RESOLVED' },
+    { label: 'Bác bỏ khiếu nại (Từ chối)', value: 'REJECTED' },
+]
+
 export default function AdminKpiDisputesPage() {
     const navigate = useNavigate()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
     const userRole = useSession((st) => st.user?.role)
     const canManage = hasPermission(userRole, 'kpi:manage')
     const [statusFilter, setStatusFilter] = useState<string>('ALL')
@@ -64,129 +83,57 @@ export default function AdminKpiDisputesPage() {
     const meta = paginatedData?.meta
 
     return (
-        <div className={s.pageWrapperWithoutHeader}>
-            <main className={s.mainContent}>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginBottom: '24px',
-                    }}
-                >
-                    <div>
-                        <h1
-                            className={s.pageTitle}
-                            style={{ marginBottom: '4px' }}
-                        >
-                            Danh sách khiếu nại KPI
-                        </h1>
-                        <p
-                            style={{
-                                color: 'var(--color-text-secondary)',
-                                fontSize: 14,
-                                margin: 0,
-                            }}
-                        >
-                            Xem và giải quyết các khiếu nại về chỉ số KPI của
-                            giảng viên/trợ giảng
-                        </p>
-                    </div>
-                </div>
+        <div className={s.page}>
+            <main className={s.container}>
+                <AdminPageHeader
+                    title="Danh sách khiếu nại KPI"
+                    subtitle="Xem và giải quyết các khiếu nại về chỉ số KPI và bảng lương của giảng viên/trợ giảng."
+                />
 
-                {/* Filters */}
-                <Card
-                    variant="outline"
-                    style={{ padding: '16px 20px', marginBottom: '24px' }}
+                {/* Glass Filter Controls */}
+                <section
+                    className={s.controlsCard}
+                    aria-label="Lọc khiếu nại theo trạng thái"
                 >
-                    <div
-                        style={{
-                            display: 'flex',
-                            gap: '12px',
-                            alignItems: 'center',
-                        }}
-                    >
-                        <span
-                            style={{
-                                fontSize: '14px',
-                                fontWeight: 600,
-                                color: 'var(--color-text-secondary)',
+                    <div className={s.controlsGroup}>
+                        <span className={s.filterLabel}>Trạng thái:</span>
+                        <SegmentedControl
+                            variant="glass"
+                            size="sm"
+                            mode={cardMode}
+                            items={STATUS_FILTER_ITEMS}
+                            value={statusFilter}
+                            onChange={(val) => {
+                                setStatusFilter(val)
+                                setPage(1)
                             }}
-                        >
-                            Trạng thái:
-                        </span>
-                        {['ALL', 'PENDING', 'RESOLVED', 'REJECTED'].map(
-                            (st) => (
-                                <button
-                                    key={st}
-                                    onClick={() => {
-                                        setStatusFilter(st)
-                                        setPage(1)
-                                    }}
-                                    style={{
-                                        padding: '6px 16px',
-                                        borderRadius: '20px',
-                                        border: '1.5px solid',
-                                        borderColor:
-                                            statusFilter === st
-                                                ? 'var(--color-brand-primary)'
-                                                : 'var(--color-border-soft)',
-                                        background:
-                                            statusFilter === st
-                                                ? 'var(--color-brand-primary-light, rgba(59, 130, 246, 0.1))'
-                                                : 'transparent',
-                                        color:
-                                            statusFilter === st
-                                                ? 'var(--color-brand-primary)'
-                                                : 'var(--color-text-primary)',
-                                        fontWeight: 600,
-                                        fontSize: '13px',
-                                        cursor: 'pointer',
-                                        transition: 'all 0.15s ease',
-                                    }}
-                                >
-                                    {st === 'ALL'
-                                        ? 'Tất cả'
-                                        : st === 'PENDING'
-                                          ? 'Chờ xử lý'
-                                          : st === 'RESOLVED'
-                                            ? 'Đã duyệt'
-                                            : 'Từ chối'}
-                                </button>
-                            )
-                        )}
+                        />
                     </div>
-                </Card>
+                </section>
 
+                {/* Content Card */}
                 {isLoading ? (
-                    <div className={kpiS.loadingWrapper}>
-                        <div className={kpiS.skeletonRow} />
-                        <div className={kpiS.skeletonRow} />
-                        <div className={kpiS.skeletonRow} />
-                    </div>
+                    <Card variant="glass" className={s.tableCard}>
+                        <AdminLoadingSkeleton variant="table" rows={6} bare />
+                    </Card>
                 ) : disputes.length === 0 ? (
                     <EmptyState
                         title="Không có khiếu nại nào"
                         description="Hiện tại không có khiếu nại nào phù hợp với bộ lọc đã chọn."
                     />
                 ) : (
-                    <Card
-                        variant="outline"
-                        style={{ padding: 0, overflow: 'hidden' }}
-                    >
-                        <div className={kpiS.tableWrapper}>
-                            <table className={kpiS.table}>
+                    <Card variant="glass" className={s.tableCard}>
+                        <div className={s.tableWrapper}>
+                            <table className={s.table}>
                                 <thead>
                                     <tr>
-                                        <th className={kpiS.tdIndex}>#</th>
+                                        <th className={s.tdIndex}>#</th>
                                         <th>Giảng viên</th>
                                         <th>Loại / Kỳ</th>
                                         <th>Lý do khiếu nại</th>
                                         <th>Ngày tạo</th>
                                         <th>Trạng thái</th>
-                                        <th style={{ textAlign: 'right' }}>
-                                            Hành động
-                                        </th>
+                                        <th className={s.thRight}>Hành động</th>
                                     </tr>
                                 </thead>
                                 <tbody>
@@ -196,76 +143,49 @@ export default function AdminKpiDisputesPage() {
                                         return (
                                             <tr
                                                 key={dispute.id}
-                                                className={kpiS.tableRow}
+                                                className={s.tableRow}
                                             >
-                                                <td className={kpiS.tdIndex}>
+                                                <td className={s.tdIndex}>
                                                     {globalIdx}
                                                 </td>
-                                                <td className={kpiS.tdName}>
+                                                <td className={s.tdName}>
                                                     {dispute.teacher_name ||
                                                         '—'}
                                                 </td>
                                                 <td>
                                                     <div
-                                                        style={{
-                                                            display: 'flex',
-                                                            flexDirection:
-                                                                'column',
-                                                            gap: 4,
-                                                        }}
+                                                        className={s.typeStack}
                                                     >
+                                                        <StatusBadge
+                                                            variant={
+                                                                dispute.dispute_type ===
+                                                                'SALARY'
+                                                                    ? 'warning'
+                                                                    : 'info'
+                                                            }
+                                                            size="sm"
+                                                            dot={false}
+                                                            label={
+                                                                dispute.dispute_type ===
+                                                                'SALARY'
+                                                                    ? 'Lương'
+                                                                    : 'KPI'
+                                                            }
+                                                        />
                                                         <span
-                                                            style={{
-                                                                display:
-                                                                    'inline-flex',
-                                                                width: 'fit-content',
-                                                                padding:
-                                                                    '2px 8px',
-                                                                borderRadius: 999,
-                                                                fontSize: 11,
-                                                                fontWeight: 700,
-                                                                background:
-                                                                    dispute.dispute_type ===
-                                                                    'SALARY'
-                                                                        ? '#fef3c7'
-                                                                        : '#e0f2fe',
-                                                                color:
-                                                                    dispute.dispute_type ===
-                                                                    'SALARY'
-                                                                        ? '#92400e'
-                                                                        : '#075985',
-                                                            }}
-                                                        >
-                                                            {dispute.dispute_type ===
-                                                            'SALARY'
-                                                                ? 'Lương'
-                                                                : 'KPI'}
-                                                        </span>
-                                                        <span
-                                                            style={{
-                                                                fontSize: 12.5,
-                                                            }}
+                                                            className={
+                                                                s.periodSubText
+                                                            }
                                                         >
                                                             {dispute.period_name ||
                                                                 '—'}
                                                         </span>
                                                     </div>
                                                 </td>
-                                                <td
-                                                    style={{
-                                                        maxWidth: '300px',
-                                                        wordBreak: 'break-word',
-                                                        fontSize: 13,
-                                                    }}
-                                                >
+                                                <td className={s.tdReason}>
                                                     {dispute.reason}
                                                 </td>
-                                                <td
-                                                    style={{
-                                                        fontSize: 12,
-                                                        color: 'var(--color-text-secondary)',
-                                                    }}
-                                                >
+                                                <td className={s.tdMuted}>
                                                     {dispute.created_at
                                                         ? new Date(
                                                               dispute.created_at
@@ -282,45 +202,38 @@ export default function AdminKpiDisputesPage() {
                                                         : '—'}
                                                 </td>
                                                 <td>
-                                                    <span
-                                                        className={`${kpiS.statusChip} ${
+                                                    <StatusBadge
+                                                        variant={
                                                             dispute.status ===
                                                             'PENDING'
-                                                                ? kpiS.status_submitted
+                                                                ? 'info'
                                                                 : dispute.status ===
                                                                     'RESOLVED'
-                                                                  ? kpiS.status_approved
-                                                                  : kpiS.status_rejected
-                                                        }`}
-                                                    >
-                                                        {dispute.status ===
-                                                        'PENDING'
-                                                            ? 'Chờ xử lý'
-                                                            : dispute.status ===
-                                                                'RESOLVED'
-                                                              ? 'Đã duyệt'
-                                                              : 'Từ chối'}
-                                                    </span>
+                                                                  ? 'success'
+                                                                  : 'danger'
+                                                        }
+                                                        size="sm"
+                                                        label={
+                                                            dispute.status ===
+                                                            'PENDING'
+                                                                ? 'Chờ xử lý'
+                                                                : dispute.status ===
+                                                                    'RESOLVED'
+                                                                  ? 'Đã duyệt'
+                                                                  : 'Từ chối'
+                                                        }
+                                                    />
                                                 </td>
-                                                <td
-                                                    style={{
-                                                        textAlign: 'right',
-                                                    }}
-                                                >
+                                                <td className={s.tdActions}>
                                                     <div
-                                                        style={{
-                                                            display:
-                                                                'inline-flex',
-                                                            gap: '8px',
-                                                            justifyContent:
-                                                                'flex-end',
-                                                        }}
+                                                        className={
+                                                            s.actionsGroup
+                                                        }
                                                     >
                                                         {dispute.kpi_record_id && (
-                                                            <button
-                                                                className={
-                                                                    kpiS.detailBtn
-                                                                }
+                                                            <ButtonGhost
+                                                                type="button"
+                                                                size="sm"
                                                                 onClick={() =>
                                                                     navigate(
                                                                         `/admin/kpi/records/${dispute.kpi_record_id}`
@@ -328,13 +241,12 @@ export default function AdminKpiDisputesPage() {
                                                                 }
                                                             >
                                                                 Chi tiết KPI
-                                                            </button>
+                                                            </ButtonGhost>
                                                         )}
                                                         {dispute.salary_id && (
-                                                            <button
-                                                                className={
-                                                                    kpiS.detailBtn
-                                                                }
+                                                            <ButtonGhost
+                                                                type="button"
+                                                                size="sm"
                                                                 onClick={() =>
                                                                     navigate(
                                                                         `/admin/payroll/${dispute.salary_id}`
@@ -342,37 +254,27 @@ export default function AdminKpiDisputesPage() {
                                                                 }
                                                             >
                                                                 Phiếu lương
-                                                            </button>
+                                                            </ButtonGhost>
                                                         )}
                                                         {dispute.status ===
                                                             'PENDING' &&
                                                         canManage ? (
                                                             <ButtonPrimary
+                                                                type="button"
+                                                                size="sm"
                                                                 onClick={() =>
                                                                     handleOpenResolve(
                                                                         dispute
                                                                     )
                                                                 }
-                                                                tone="brand"
-                                                                style={{
-                                                                    padding:
-                                                                        '5px 12px',
-                                                                    borderRadius: 8,
-                                                                    fontSize: 13,
-                                                                }}
                                                             >
                                                                 Giải quyết
                                                             </ButtonPrimary>
                                                         ) : dispute.status !==
                                                           'PENDING' ? (
-                                                            <button
-                                                                className={
-                                                                    kpiS.detailBtn
-                                                                }
-                                                                style={{
-                                                                    opacity: 0.7,
-                                                                    color: 'var(--color-text-secondary)',
-                                                                }}
+                                                            <ButtonGhost
+                                                                type="button"
+                                                                size="sm"
                                                                 onClick={() =>
                                                                     handleOpenResolve(
                                                                         dispute
@@ -380,7 +282,7 @@ export default function AdminKpiDisputesPage() {
                                                                 }
                                                             >
                                                                 Xem kết quả
-                                                            </button>
+                                                            </ButtonGhost>
                                                         ) : null}
                                                     </div>
                                                 </td>
@@ -391,27 +293,19 @@ export default function AdminKpiDisputesPage() {
                             </table>
                         </div>
 
-                        {/* Pagination */}
-                        {meta && meta.total_pages > 1 && (
-                            <div className={kpiS.pagination}>
-                                <button
-                                    className={kpiS.pageBtn}
-                                    disabled={page <= 1}
-                                    onClick={() => setPage((p) => p - 1)}
-                                >
-                                    Trước
-                                </button>
-                                <span className={kpiS.pageInfo}>
-                                    Trang {page} / {meta.total_pages} (Tổng{' '}
-                                    {meta.total} bản ghi)
+                        {meta && meta.total > 0 && (
+                            <div className={s.tableFooter}>
+                                <span className={s.paginationSummary}>
+                                    Hiển thị {disputes.length} / {meta.total}{' '}
+                                    bản ghi
                                 </span>
-                                <button
-                                    className={kpiS.pageBtn}
-                                    disabled={page >= meta.total_pages}
-                                    onClick={() => setPage((p) => p + 1)}
-                                >
-                                    Sau
-                                </button>
+                                <Pagination
+                                    currentPage={page - 1}
+                                    totalPages={meta.total_pages}
+                                    onPageChange={(pageIndex) =>
+                                        setPage(pageIndex + 1)
+                                    }
+                                />
                             </div>
                         )}
                     </Card>
@@ -428,19 +322,16 @@ export default function AdminKpiDisputesPage() {
                         : 'Chi tiết kết quả khiếu nại'
                 }
                 footer={
-                    <div
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'flex-end',
-                            gap: 12,
-                            width: '100%',
-                        }}
-                    >
-                        <ButtonGhost onClick={() => setSelectedDispute(null)}>
+                    <div className={s.modalFooterEnd}>
+                        <ButtonGhost
+                            type="button"
+                            onClick={() => setSelectedDispute(null)}
+                        >
                             Đóng
                         </ButtonGhost>
                         {selectedDispute?.status === 'PENDING' && (
                             <ButtonPrimary
+                                type="button"
                                 onClick={handleResolve}
                                 disabled={
                                     resolveMutation.isPending ||
@@ -461,212 +352,87 @@ export default function AdminKpiDisputesPage() {
                 }
             >
                 {selectedDispute && (
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 16,
-                        }}
-                    >
+                    <div className={s.modalStack}>
                         <div>
-                            <span
-                                style={{
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    textTransform: 'uppercase',
-                                    color: 'var(--color-text-secondary)',
-                                }}
-                            >
+                            <span className={s.modalFieldHeading}>
                                 Người khiếu nại
                             </span>
-                            <div
-                                style={{
-                                    fontSize: 14,
-                                    fontWeight: 600,
-                                    marginTop: 4,
-                                }}
-                            >
+                            <div className={s.modalDisputeMeta}>
                                 {selectedDispute.teacher_name} (
                                 {selectedDispute.period_name})
                             </div>
                         </div>
 
                         <div>
-                            <span
-                                style={{
-                                    fontSize: 12,
-                                    fontWeight: 700,
-                                    textTransform: 'uppercase',
-                                    color: 'var(--color-text-secondary)',
-                                }}
-                            >
+                            <span className={s.modalFieldHeading}>
                                 Nội dung khiếu nại
                             </span>
-                            <div
-                                style={{
-                                    fontSize: 14,
-                                    marginTop: 4,
-                                    padding: '10px 12px',
-                                    background: 'var(--color-surface-raised)',
-                                    borderRadius: 8,
-                                    border: '1.5px solid var(--color-border-soft)',
-                                    whiteSpace: 'pre-wrap',
-                                }}
-                            >
+                            <div className={s.reasonQuoteBox}>
                                 {selectedDispute.reason}
                             </div>
                         </div>
 
                         {selectedDispute.status === 'PENDING' ? (
                             <>
-                                <div>
-                                    <span
-                                        style={{
-                                            fontSize: 12,
-                                            fontWeight: 700,
-                                            textTransform: 'uppercase',
-                                            color: 'var(--color-text-secondary)',
-                                        }}
-                                    >
+                                <div className={s.modalStack}>
+                                    <span className={s.modalFieldHeading}>
                                         Quyết định
                                     </span>
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            gap: 16,
-                                            marginTop: 8,
-                                        }}
-                                    >
-                                        <label
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: 8,
-                                                cursor: 'pointer',
-                                                fontSize: 14,
-                                            }}
-                                        >
-                                            <input
-                                                type="radio"
-                                                name="resolveStatus"
-                                                checked={
-                                                    resolveStatus === 'RESOLVED'
-                                                }
-                                                onChange={() =>
-                                                    setResolveStatus('RESOLVED')
-                                                }
-                                            />
-                                            Duyệt khiếu nại (Chấp nhận)
-                                        </label>
-                                        <label
-                                            style={{
-                                                display: 'flex',
-                                                alignItems: 'center',
-                                                gap: 8,
-                                                cursor: 'pointer',
-                                                fontSize: 14,
-                                            }}
-                                        >
-                                            <input
-                                                type="radio"
-                                                name="resolveStatus"
-                                                checked={
-                                                    resolveStatus === 'REJECTED'
-                                                }
-                                                onChange={() =>
-                                                    setResolveStatus('REJECTED')
-                                                }
-                                            />
-                                            Bác bỏ khiếu nại (Từ chối)
-                                        </label>
-                                    </div>
+                                    <SegmentedControl
+                                        variant="glass"
+                                        size="sm"
+                                        mode={cardMode}
+                                        items={RESOLVE_DECISION_ITEMS}
+                                        value={resolveStatus}
+                                        onChange={(val) =>
+                                            setResolveStatus(
+                                                val as 'RESOLVED' | 'REJECTED'
+                                            )
+                                        }
+                                    />
                                 </div>
 
-                                <div>
-                                    <span
-                                        style={{
-                                            fontSize: 12,
-                                            fontWeight: 700,
-                                            textTransform: 'uppercase',
-                                            color: 'var(--color-text-secondary)',
-                                        }}
-                                    >
+                                <label className={s.modalFieldLabel}>
+                                    <span className={s.modalFieldHeading}>
                                         Phản hồi / Ghi chú giải quyết
                                     </span>
                                     <textarea
+                                        className={s.modalTextarea}
                                         value={resolutionNote}
                                         onChange={(e) =>
                                             setResolutionNote(e.target.value)
                                         }
                                         rows={4}
                                         placeholder="Nhập nội dung phản hồi gửi đến giáo viên..."
-                                        style={{
-                                            width: '100%',
-                                            padding: '10px 12px',
-                                            borderRadius: 8,
-                                            border: '1.5px solid var(--color-border-soft)',
-                                            fontFamily: 'inherit',
-                                            fontSize: 14,
-                                            resize: 'vertical',
-                                            background: 'var(--color-surface)',
-                                            color: 'var(--color-text-primary)',
-                                            marginTop: 6,
-                                        }}
                                     />
-                                </div>
+                                </label>
                             </>
                         ) : (
                             <div
-                                style={{
-                                    padding: '12px 16px',
-                                    borderRadius: 8,
-                                    background:
-                                        selectedDispute.status === 'RESOLVED'
-                                            ? 'rgba(34, 197, 94, 0.08)'
-                                            : 'rgba(239, 68, 68, 0.08)',
-                                    border: '1.5px solid',
-                                    borderColor:
-                                        selectedDispute.status === 'RESOLVED'
-                                            ? 'rgba(34, 197, 94, 0.2)'
-                                            : 'rgba(239, 68, 68, 0.2)',
-                                }}
+                                className={
+                                    selectedDispute.status === 'RESOLVED'
+                                        ? s.resolutionBoxResolved
+                                        : s.resolutionBoxRejected
+                                }
                             >
                                 <span
-                                    style={{
-                                        fontSize: 12,
-                                        fontWeight: 700,
-                                        textTransform: 'uppercase',
-                                        color:
-                                            selectedDispute.status ===
-                                            'RESOLVED'
-                                                ? '#16a34a'
-                                                : '#dc2626',
-                                    }}
+                                    className={
+                                        selectedDispute.status === 'RESOLVED'
+                                            ? s.resolutionLabelResolved
+                                            : s.resolutionLabelRejected
+                                    }
                                 >
                                     Kết quả giải quyết:{' '}
                                     {selectedDispute.status === 'RESOLVED'
                                         ? 'Đã duyệt'
                                         : 'Từ chối'}
                                 </span>
-                                <div
-                                    style={{
-                                        fontSize: 14,
-                                        color: 'var(--color-text-primary)',
-                                        marginTop: 6,
-                                        fontWeight: 500,
-                                    }}
-                                >
+                                <div className={s.resolutionNoteText}>
                                     {selectedDispute.resolution_note ||
                                         'Không có ghi chú.'}
                                 </div>
                                 {selectedDispute.resolved_at && (
-                                    <div
-                                        style={{
-                                            fontSize: 11,
-                                            color: 'var(--color-text-secondary)',
-                                            marginTop: 8,
-                                        }}
-                                    >
+                                    <div className={s.resolutionTime}>
                                         Thời gian:{' '}
                                         {new Date(
                                             selectedDispute.resolved_at

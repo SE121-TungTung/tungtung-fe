@@ -1,6 +1,12 @@
 import Card from '@/components/common/card/Card'
+import Pagination from '@/components/common/menu/Pagination'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
 import { useUIStore } from '@/stores/ui.store'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import type { WalletTransaction } from '@/types/finance.types'
 import s from '../Wallet.module.css'
 
@@ -59,11 +65,7 @@ export function TransactionHistoryTable({
             </div>
 
             {isLoading ? (
-                <div>
-                    {Array.from({ length: 4 }).map((_, i) => (
-                        <div key={i} className={s.skeletonRow} />
-                    ))}
-                </div>
+                <AdminLoadingSkeleton variant="table" rows={5} bare />
             ) : !transactions || transactions.length === 0 ? (
                 <EmptyState
                     title="Chưa có giao dịch"
@@ -85,18 +87,18 @@ export function TransactionHistoryTable({
                             {transactions.map((tx) => {
                                 const isCredit = tx.type === 'credit'
                                 const st = tx.status.toLowerCase()
-                                let statusClass = s.badgePending
+                                let badgeVariant: StatusBadgeVariant = 'warning'
                                 if (
                                     st === 'approved' ||
                                     st === 'completed' ||
                                     st === 'success'
                                 ) {
-                                    statusClass = s.badgeSuccess
+                                    badgeVariant = 'success'
                                 } else if (
                                     st === 'rejected' ||
                                     st === 'failed'
                                 ) {
-                                    statusClass = s.badgeRejected
+                                    badgeVariant = 'danger'
                                 }
 
                                 return (
@@ -126,11 +128,11 @@ export function TransactionHistoryTable({
                                             đ
                                         </td>
                                         <td>
-                                            <span
-                                                className={`${s.badge} ${statusClass}`}
-                                            >
-                                                {formatStatus(tx.status)}
-                                            </span>
+                                            <StatusBadge
+                                                variant={badgeVariant}
+                                                size="sm"
+                                                label={formatStatus(tx.status)}
+                                            />
                                         </td>
                                         <td className={s.noteCell}>
                                             {tx.note || '—'}
@@ -145,23 +147,11 @@ export function TransactionHistoryTable({
 
             {totalPages !== undefined && totalPages > 1 && (
                 <div className={s.pagination}>
-                    <button
-                        disabled={currentPage === 1}
-                        onClick={() => onPageChange(currentPage - 1)}
-                        className={s.paginationBtn}
-                    >
-                        Trước
-                    </button>
-                    <span className={s.paginationText}>
-                        {currentPage} / {totalPages}
-                    </span>
-                    <button
-                        disabled={currentPage === totalPages}
-                        onClick={() => onPageChange(currentPage + 1)}
-                        className={s.paginationBtn}
-                    >
-                        Sau
-                    </button>
+                    <Pagination
+                        currentPage={currentPage - 1}
+                        totalPages={totalPages}
+                        onPageChange={(idx) => onPageChange(idx + 1)}
+                    />
                 </div>
             )}
         </Card>

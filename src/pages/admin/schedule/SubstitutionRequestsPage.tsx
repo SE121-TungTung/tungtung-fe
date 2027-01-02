@@ -1,5 +1,4 @@
 import { useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
     approveSubstitution,
@@ -15,6 +14,13 @@ import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import Pagination from '@/components/common/menu/Pagination'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import InputField from '@/components/common/input/InputField'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
 import s from './SubstitutionRequestsPage.module.css'
 
 type SubFilter = 'actionable' | 'all' | 'pending' | 'accepted' | 'resolved'
@@ -23,21 +29,19 @@ const PAGE_SIZE = 10
 
 const STATUS_META: Record<
     SubstitutionStatus,
-    { label: string; badgeClass: string }
+    { label: string; variant: StatusBadgeVariant }
 > = {
-    PENDING: { label: 'Chờ chỉ định', badgeClass: s.badgePending },
-    ACCEPTED: { label: 'GV đã nhận', badgeClass: s.badgeAccepted },
-    ADMIN_ASSIGNED: { label: 'Chờ GV xác nhận', badgeClass: s.badgeAwaiting },
-    APPROVED: { label: 'Đã phê duyệt', badgeClass: s.badgeAccepted },
-    REJECTED: { label: 'Đã từ chối', badgeClass: s.badgeRejected },
-    DECLINED: { label: 'GV từ chối nhận', badgeClass: s.badgeRejected },
-    CANCELLED: { label: 'Đã hủy', badgeClass: s.badgeMuted },
+    PENDING: { label: 'Chờ chỉ định', variant: 'info' },
+    ACCEPTED: { label: 'GV đã nhận', variant: 'success' },
+    ADMIN_ASSIGNED: { label: 'Chờ GV xác nhận', variant: 'info' },
+    APPROVED: { label: 'Đã phê duyệt', variant: 'success' },
+    REJECTED: { label: 'Đã từ chối', variant: 'danger' },
+    DECLINED: { label: 'GV từ chối nhận', variant: 'danger' },
+    CANCELLED: { label: 'Đã hủy', variant: 'neutral' },
 }
 
 const isActionableStatus = (status: SubstitutionStatus): boolean =>
-    status === 'PENDING' ||
-    status === 'ACCEPTED' ||
-    status === 'ADMIN_ASSIGNED'
+    status === 'PENDING' || status === 'ACCEPTED' || status === 'ADMIN_ASSIGNED'
 
 function errorMessage(error: unknown, fallback: string): string {
     return error instanceof Error ? error.message : fallback
@@ -51,7 +55,6 @@ function formatDateVi(iso?: string | null): string {
 }
 
 export default function SubstitutionRequestsPage() {
-    const navigate = useNavigate()
     const queryClient = useQueryClient()
     const { alert } = useDialog()
     const theme = useUIStore((st) => st.theme)
@@ -187,7 +190,7 @@ export default function SubstitutionRequestsPage() {
     const renderRequestCard = (req: SubstitutionRequest) => {
         const meta = STATUS_META[req.status] ?? {
             label: req.status,
-            badgeClass: s.badgeMuted,
+            variant: 'neutral' as StatusBadgeVariant,
         }
         const isFlowB = req.status === 'PENDING'
         const isAwaitingTeacher = req.status === 'ADMIN_ASSIGNED'
@@ -208,9 +211,11 @@ export default function SubstitutionRequestsPage() {
                             {session?.topic ? ` · ${session.topic}` : ''}
                         </span>
                     </div>
-                    <span className={`${s.statusBadge} ${meta.badgeClass}`}>
-                        {meta.label}
-                    </span>
+                    <StatusBadge
+                        variant={meta.variant}
+                        size="sm"
+                        label={meta.label}
+                    />
                 </div>
 
                 <div className={s.infoGrid}>
@@ -323,43 +328,22 @@ export default function SubstitutionRequestsPage() {
 
     return (
         <div className={s.pageShell}>
-            <header className={s.pageHeader}>
-                <div className={s.headerLeft}>
-                    <button
-                        type="button"
-                        className={s.backLink}
-                        onClick={() => navigate('/admin/schedule')}
+            <AdminPageHeader
+                title="Yêu cầu dạy thay"
+                subtitle="Theo dõi, chỉ định giáo viên dạy thế và phê duyệt các đề xuất dạy thay của trung tâm."
+                actions={
+                    <ButtonGhost
+                        mode={cardMode}
+                        onClick={() =>
+                            queryClient.invalidateQueries({
+                                queryKey: ['substitutions'],
+                            })
+                        }
                     >
-                        <svg
-                            width="14"
-                            height="14"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            aria-hidden="true"
-                        >
-                            <path d="M15 18l-6-6 6-6" />
-                        </svg>
-                        Thời khóa biểu
-                    </button>
-                    <h1 className={s.pageTitle}>Yêu cầu dạy thay</h1>
-                    <p className={s.pageSubtitle}>
-                        Theo dõi, chỉ định giáo viên dạy thế và phê duyệt các
-                        đề xuất dạy thay của trung tâm.
-                    </p>
-                </div>
-
-                <ButtonGhost
-                    onClick={() =>
-                        queryClient.invalidateQueries({
-                            queryKey: ['substitutions'],
-                        })
-                    }
-                >
-                    Làm mới
-                </ButtonGhost>
-            </header>
+                        Làm mới
+                    </ButtonGhost>
+                }
+            />
 
             <div className={s.statsGrid}>
                 <div className={s.statCard}>
@@ -386,7 +370,10 @@ export default function SubstitutionRequestsPage() {
                 </div>
             </div>
 
-            <section className={s.glassPane} aria-label="Danh sách yêu cầu dạy thay">
+            <section
+                className={s.glassPane}
+                aria-label="Danh sách yêu cầu dạy thay"
+            >
                 <div className={s.toolbar}>
                     <SegmentedControl
                         mode={cardMode}
@@ -421,24 +408,26 @@ export default function SubstitutionRequestsPage() {
                         ]}
                     />
 
-                    <input
-                        type="search"
-                        className={s.searchInput}
-                        placeholder="Tìm theo lớp, giáo viên hoặc lý do..."
-                        value={search}
-                        onChange={(e) => {
-                            setSearch(e.target.value)
-                            setPage(0)
-                        }}
-                    />
+                    <div className={s.searchWrap}>
+                        <InputField
+                            id="sub-search"
+                            label=""
+                            aria-label="Tìm kiếm yêu cầu dạy thay"
+                            placeholder="Tìm theo lớp, giáo viên hoặc lý do..."
+                            value={search}
+                            onChange={(e) => {
+                                setSearch(e.target.value)
+                                setPage(0)
+                            }}
+                            uiSize="sm"
+                            mode={cardMode}
+                            fullWidth
+                        />
+                    </div>
                 </div>
 
                 {isLoading ? (
-                    <div className={s.emptyState}>
-                        <p className={s.emptyDesc}>
-                            Đang tải danh sách yêu cầu dạy thay...
-                        </p>
-                    </div>
+                    <AdminLoadingSkeleton variant="table" rows={4} bare />
                 ) : pageItems.length === 0 ? (
                     <div className={s.emptyState}>
                         <p className={s.emptyTitle}>

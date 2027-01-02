@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import s from '../users/UserManagementPage.module.css'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { KpiPeriodSelector } from '@/components/common/input/KpiPeriodSelector'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useBulkCalculatePeriod } from '@/hooks/domain/useKpi'
-import ButtonGhost from '@/components/common/button/ButtonGhost'
 
 export default function AdminKpiCalculationPage() {
-    const navigate = useNavigate()
     const [searchParams] = useSearchParams()
     const [periodId, setPeriodId] = useState(
         () => searchParams.get('periodId') ?? ''
@@ -32,13 +31,10 @@ export default function AdminKpiCalculationPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Tính toán KPI hàng loạt</h1>
-
-                <div style={{ marginBottom: '16px' }}>
-                    <ButtonGhost onClick={() => navigate('/admin/kpi')}>
-                        ← Quay lại
-                    </ButtonGhost>
-                </div>
+                <AdminPageHeader
+                    title="Tính toán KPI hàng loạt"
+                    breadcrumbs={[{ label: 'Tính toán KPI' }]}
+                />
 
                 <Card
                     variant="glass"
@@ -85,9 +81,9 @@ export default function AdminKpiCalculationPage() {
                                 borderRadius: 8,
                                 background:
                                     result.errors.length > 0
-                                        ? '#fef2f2'
-                                        : '#f0fdf4',
-                                border: `1px solid ${result.errors.length > 0 ? '#fecaca' : '#bbf7d0'}`,
+                                        ? 'var(--color-status-danger-bg)'
+                                        : 'var(--color-status-success-bg)',
+                                border: `1px solid ${result.errors.length > 0 ? 'rgba(214, 40, 57, 0.3)' : 'rgba(16, 185, 129, 0.3)'}`,
                             }}
                         >
                             <p style={{ margin: 0, fontWeight: 600 }}>
@@ -100,7 +96,7 @@ export default function AdminKpiCalculationPage() {
                                         style={{
                                             margin: '0 0 4px',
                                             fontSize: 13,
-                                            color: '#991b1b',
+                                            color: 'var(--color-status-danger)',
                                             fontWeight: 600,
                                         }}
                                     >
@@ -111,7 +107,7 @@ export default function AdminKpiCalculationPage() {
                                             margin: 0,
                                             padding: '0 0 0 16px',
                                             fontSize: 12,
-                                            color: '#991b1b',
+                                            color: 'var(--color-status-danger)',
                                         }}
                                     >
                                         {result.errors.map((e, i) => (
@@ -130,10 +126,10 @@ export default function AdminKpiCalculationPage() {
                                 marginTop: 16,
                                 padding: 12,
                                 borderRadius: 8,
-                                background: '#fef2f2',
-                                border: '1px solid #fecaca',
+                                background: 'var(--color-status-danger-bg)',
+                                border: '1px solid rgba(214, 40, 57, 0.3)',
                                 fontSize: 14,
-                                color: '#991b1b',
+                                color: 'var(--color-status-danger)',
                             }}
                         >
                             {(bulkCalc.error as Error)?.message ??

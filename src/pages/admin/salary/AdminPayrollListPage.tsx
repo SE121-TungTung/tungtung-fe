@@ -1,118 +1,140 @@
 import { useState } from 'react'
-import s from '../users/UserManagementPage.module.css'
-import Card from '@/components/common/card/Card'
-import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
-import { PeriodSelector } from '@/components/common/input/PeriodSelector'
 import { useNavigate } from 'react-router-dom'
-import { useSalaries } from '@/hooks/domain/useKpi'
-import { downloadPayrollExcel } from '@/lib/kpi'
+import s from '../kpi/AdminKpiOverviewPage.module.css'
+import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import { TableActionButton } from '@/components/common/button/TableActionButton'
+import ButtonGlow from '@/components/common/button/ButtonGlow'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import { PeriodSelector } from '@/components/common/input/PeriodSelector'
 import Pagination from '@/components/common/menu/Pagination'
-import { StatusBadge } from '@/components/common/typography/StatusBadge'
-import { EmptyState } from '@/components/common/state/EmptyState'
-import { useTableParams } from '@/hooks/useTableParams'
 import TabMenu from '@/components/common/menu/TabMenu'
-import { usePayrollRuns } from '@/hooks/domain/useKpi'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
+import { EmptyState } from '@/components/common/state/EmptyState'
 import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import { useSalaries, usePayrollRuns } from '@/hooks/domain/useKpi'
+import { downloadPayrollExcel } from '@/lib/kpi'
+import { useTableParams } from '@/hooks/useTableParams'
+import { useUIStore } from '@/stores/ui.store'
+import type {
+    ContractType,
+    JobStatus,
+    PayrollRun,
+    Salary,
+} from '@/types/kpi.types'
+
+const TABS = [
+    { label: 'Bảng lương chi tiết', value: 'details' },
+    { label: 'Lịch sử Đợt chạy', value: 'runs' },
+]
+
+const CONTRACT_LABEL_MAP: Record<ContractType, string> = {
+    FULL_TIME: 'Toàn thời gian',
+    PART_TIME: 'Bán thời gian',
+    NATIVE: 'Bản ngữ',
+}
+
+const RUN_STATUS_MAP: Record<
+    JobStatus,
+    { label: string; variant: StatusBadgeVariant }
+> = {
+    COMPLETED: { label: 'Hoàn tất', variant: 'success' },
+    FAILED: { label: 'Thất bại', variant: 'danger' },
+    PROCESSING: { label: 'Đang xử lý', variant: 'info' },
+    PENDING: { label: 'Chờ chạy', variant: 'warning' },
+}
+
+function formatVND(val: number): string {
+    return new Intl.NumberFormat('vi-VN', {
+        style: 'currency',
+        currency: 'VND',
+        maximumFractionDigits: 0,
+    }).format(val)
+}
 
 export default function AdminPayrollListPage() {
     const navigate = useNavigate()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode = theme === 'dark' ? 'dark' : 'light'
     const [period, setPeriod] = useState<string>('')
-    const [activeTab, setActiveTab] = useState('details')
+    const [activeTab, setActiveTab] = useState<string>('details')
 
-    // The backend API for salaries still expects the "YYYY-MM" string format.
+    // useTableParams is 0-based; backend API expects 1-based page
     const { page, setPage, pageSize } = useTableParams({})
-    const currentPage = Math.max(1, page)
     const { data: salaryData, isLoading } = useSalaries({
-        period: period,
-        page: currentPage,
+        period,
+        page: page + 1,
         limit: pageSize,
     })
 
-    const formatVND = (val: number) => {
-        return new Intl.NumberFormat('vi-VN', {
-            style: 'currency',
-            currency: 'VND',
-        }).format(val)
-    }
-
-    const items = salaryData?.data || []
-
     const { data: runsData, isLoading: isRunsLoading } = usePayrollRuns()
-    const runsItems = runsData || []
 
-    const TABS = [
-        { label: 'Bảng lương chi tiết', value: 'details' },
-        { label: 'Lịch sử Đợt chạy', value: 'runs' },
-    ]
+    const items: Salary[] = salaryData?.data || []
+    const runsItems: PayrollRun[] = runsData || []
+    const meta = salaryData?.meta
 
     const handlePeriodChange = (val: string) => {
         setPeriod(val)
-        setPage(1)
+        setPage(0)
     }
 
     return (
-        <div className={s.pageWrapperWithoutHeader}>
-            <main className={s.mainContent}>
-                <div style={{ width: '100%', marginBottom: '16px' }}>
-                    <h1 className={s.pageTitle} style={{ marginBottom: 0 }}>
-                        Quản lý Bảng Lương
-                    </h1>
-                </div>
+        <div className={s.page}>
+            <main className={s.container}>
+                <AdminPageHeader
+                    title="Quản lý Bảng Lương"
+                    subtitle="Theo dõi chi tiết lương cứng, thưởng KPI, thực nhận và lịch sử các đợt chạy bảng lương."
+                    actions={
+                        <>
+                            <ButtonGlow
+                                type="button"
+                                variant="glass"
+                                glow={false}
+                                onClick={() =>
+                                    downloadPayrollExcel(period || undefined)
+                                }
+                            >
+                                Xuất Excel
+                            </ButtonGlow>
+                            <ButtonPrimary
+                                type="button"
+                                onClick={() => navigate('/admin/payroll/run')}
+                            >
+                                Chạy bảng lương
+                            </ButtonPrimary>
+                        </>
+                    }
+                />
 
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: '16px',
-                        alignItems: 'flex-end',
-                        marginBottom: '24px',
-                        justifyContent: 'space-between',
-                    }}
-                >
-                    <div style={{ flex: 1, maxWidth: 400 }}>
+                {/* Glass Tabs Bar */}
+                <section className={s.controlsCard} aria-label="Chuyển tab">
+                    <div className={s.tabsWrap}>
                         <TabMenu
                             items={TABS}
                             value={activeTab}
                             onChange={setActiveTab}
                             fullWidth
-                            variant="flat"
+                            variant="glass"
+                            mode={cardMode}
                         />
                     </div>
+                </section>
 
-                    <div style={{ display: 'flex', gap: '10px' }}>
-                        <ButtonGhost
-                            onClick={() =>
-                                downloadPayrollExcel(period || undefined)
-                            }
-                        >
-                            Xuất Excel
-                        </ButtonGhost>
-                        <ButtonPrimary
-                            onClick={() => navigate('/admin/payroll/run')}
-                        >
-                            Chạy bảng lương
-                        </ButtonPrimary>
-                    </div>
-                </div>
-
-                <Card variant="outline" className={s.tableCard}>
+                {/* Glass Table Card */}
+                <Card variant="glass" className={s.tableCard}>
                     {activeTab === 'details' && (
                         <>
-                            <div
-                                style={{
-                                    padding: '16px 24px',
-                                    borderBottom:
-                                        '1px solid var(--color-border-soft)',
-                                }}
-                            >
-                                <div style={{ maxWidth: 260 }}>
-                                    <PeriodSelector
-                                        value={period}
-                                        onChange={handlePeriodChange}
-                                        label="Lọc theo tháng"
-                                        showAll
-                                    />
-                                </div>
+                            <div className={s.tableCardHeader}>
+                                <PeriodSelector
+                                    value={period}
+                                    onChange={handlePeriodChange}
+                                    label="Lọc theo tháng"
+                                    showAll
+                                />
                             </div>
                             {isLoading ? (
                                 <AdminLoadingSkeleton
@@ -122,226 +144,133 @@ export default function AdminPayrollListPage() {
                                 />
                             ) : items.length > 0 ? (
                                 <>
-                                    <table
-                                        style={{
-                                            width: '100%',
-                                            borderCollapse: 'collapse',
-                                            textAlign: 'left',
-                                        }}
-                                    >
-                                        <thead>
-                                            <tr>
-                                                <th
-                                                    style={{
-                                                        padding: '12px',
-                                                        borderBottom:
-                                                            '1px solid var(--color-border-soft)',
-                                                    }}
-                                                >
-                                                    Giáo viên
-                                                </th>
-                                                <th
-                                                    style={{
-                                                        padding: '12px',
-                                                        borderBottom:
-                                                            '1px solid var(--color-border-soft)',
-                                                    }}
-                                                >
-                                                    Hợp đồng
-                                                </th>
-                                                <th
-                                                    style={{
-                                                        padding: '12px',
-                                                        borderBottom:
-                                                            '1px solid var(--color-border-soft)',
-                                                    }}
-                                                >
-                                                    Kỳ lương
-                                                </th>
-                                                <th
-                                                    style={{
-                                                        padding: '12px',
-                                                        borderBottom:
-                                                            '1px solid var(--color-border-soft)',
-                                                    }}
-                                                >
-                                                    Lương cứng
-                                                </th>
-                                                <th
-                                                    style={{
-                                                        padding: '12px',
-                                                        borderBottom:
-                                                            '1px solid var(--color-border-soft)',
-                                                    }}
-                                                >
-                                                    Thưởng KPI
-                                                </th>
-                                                <th
-                                                    style={{
-                                                        padding: '12px',
-                                                        borderBottom:
-                                                            '1px solid var(--color-border-soft)',
-                                                    }}
-                                                >
-                                                    Thực nhận
-                                                </th>
-                                                <th
-                                                    style={{
-                                                        padding: '12px',
-                                                        borderBottom:
-                                                            '1px solid var(--color-border-soft)',
-                                                    }}
-                                                >
-                                                    Trạng thái
-                                                </th>
-                                                <th
-                                                    style={{
-                                                        padding: '12px',
-                                                        borderBottom:
-                                                            '1px solid var(--color-border-soft)',
-                                                    }}
-                                                >
-                                                    Thao tác
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
-                                            {items.map((s: any) => (
-                                                <tr key={s.id}>
-                                                    <td
-                                                        style={{
-                                                            padding: '12px',
-                                                            borderBottom:
-                                                                '1px solid var(--color-border-soft)',
-                                                            fontWeight: 500,
-                                                        }}
+                                    <div className={s.tableWrapper}>
+                                        <table className={s.table}>
+                                            <thead>
+                                                <tr>
+                                                    <th>Giáo viên</th>
+                                                    <th>Hợp đồng</th>
+                                                    <th>Kỳ lương</th>
+                                                    <th className={s.thRight}>
+                                                        Lương cứng
+                                                    </th>
+                                                    <th className={s.thRight}>
+                                                        Thưởng KPI
+                                                    </th>
+                                                    <th className={s.thRight}>
+                                                        Thực nhận
+                                                    </th>
+                                                    <th>Trạng thái</th>
+                                                    <th className={s.thRight}>
+                                                        Thao tác
+                                                    </th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                {items.map((row) => (
+                                                    <tr
+                                                        key={row.id}
+                                                        className={s.tableRow}
                                                     >
-                                                        {s.teacher_name || '—'}
-                                                    </td>
-                                                    <td
-                                                        style={{
-                                                            padding: '12px',
-                                                            borderBottom:
-                                                                '1px solid var(--color-border-soft)',
-                                                        }}
-                                                    >
-                                                        {s.contract_type ===
-                                                        'FULL_TIME'
-                                                            ? 'Toàn thời gian'
-                                                            : s.contract_type ===
-                                                                'PART_TIME'
-                                                              ? 'Bán thời gian'
-                                                              : s.contract_type ===
-                                                                  'NATIVE'
-                                                                ? 'Bản ngữ'
-                                                                : s.contract_type}
-                                                    </td>
-                                                    <td
-                                                        style={{
-                                                            padding: '12px',
-                                                            borderBottom:
-                                                                '1px solid var(--color-border-soft)',
-                                                        }}
-                                                    >
-                                                        {s.period}
-                                                    </td>
-                                                    <td
-                                                        style={{
-                                                            padding: '12px',
-                                                            borderBottom:
-                                                                '1px solid var(--color-border-soft)',
-                                                        }}
-                                                    >
-                                                        {formatVND(
-                                                            s.base_salary_calc
-                                                        )}
-                                                    </td>
-                                                    <td
-                                                        style={{
-                                                            padding: '12px',
-                                                            borderBottom:
-                                                                '1px solid var(--color-border-soft)',
-                                                            color: 'var(--color-brand-primary)',
-                                                        }}
-                                                    >
-                                                        +
-                                                        {formatVND(
-                                                            s.kpi_bonus_calc
-                                                        )}
-                                                    </td>
-                                                    <td
-                                                        style={{
-                                                            padding: '12px',
-                                                            borderBottom:
-                                                                '1px solid var(--color-border-soft)',
-                                                            fontWeight: 'bold',
-                                                        }}
-                                                    >
-                                                        {formatVND(
-                                                            s.net_salary
-                                                        )}
-                                                    </td>
-                                                    <td
-                                                        style={{
-                                                            padding: '12px',
-                                                            borderBottom:
-                                                                '1px solid var(--color-border-soft)',
-                                                        }}
-                                                    >
-                                                        <StatusBadge
-                                                            variant={
-                                                                s.status ===
-                                                                    'APPROVED' ||
-                                                                s.status ===
-                                                                    'PAID'
-                                                                    ? 'success'
-                                                                    : 'warning'
-                                                            }
-                                                            label={
-                                                                s.status ===
-                                                                'APPROVED'
-                                                                    ? 'Đã duyệt'
-                                                                    : s.status ===
-                                                                        'PAID'
-                                                                      ? 'Đã TT'
-                                                                      : 'Nháp'
-                                                            }
-                                                        />
-                                                    </td>
-                                                    <td
-                                                        style={{
-                                                            padding: '12px',
-                                                            borderBottom:
-                                                                '1px solid var(--color-border-soft)',
-                                                        }}
-                                                    >
-                                                        <ButtonPrimary
-                                                            onClick={() =>
-                                                                navigate(
-                                                                    `/admin/payroll/${s.id}`
-                                                                )
+                                                        <td
+                                                            className={s.tdName}
+                                                        >
+                                                            {row.teacher_name ||
+                                                                '—'}
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                s.tdMuted
                                                             }
                                                         >
-                                                            Chi tiết
-                                                        </ButtonPrimary>
-                                                    </td>
-                                                </tr>
-                                            ))}
-                                        </tbody>
-                                    </table>
-                                    <div
-                                        style={{
-                                            padding: '16px',
-                                            display: 'flex',
-                                            justifyContent: 'center',
-                                        }}
-                                    >
+                                                            {CONTRACT_LABEL_MAP[
+                                                                row
+                                                                    .contract_type
+                                                            ] ??
+                                                                row.contract_type}
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                s.tdMuted
+                                                            }
+                                                        >
+                                                            {row.period}
+                                                        </td>
+                                                        <td className={s.tdNum}>
+                                                            {formatVND(
+                                                                row.base_salary_calc
+                                                            )}
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                s.tdBonus
+                                                            }
+                                                        >
+                                                            +
+                                                            {formatVND(
+                                                                row.kpi_bonus_calc
+                                                            )}
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                s.tdTotal
+                                                            }
+                                                        >
+                                                            {formatVND(
+                                                                row.net_salary
+                                                            )}
+                                                        </td>
+                                                        <td>
+                                                            <StatusBadge
+                                                                variant={
+                                                                    row.status ===
+                                                                        'APPROVED' ||
+                                                                    row.status ===
+                                                                        'PAID'
+                                                                        ? 'success'
+                                                                        : 'warning'
+                                                                }
+                                                                size="sm"
+                                                                label={
+                                                                    row.status ===
+                                                                    'APPROVED'
+                                                                        ? 'Đã duyệt'
+                                                                        : row.status ===
+                                                                            'PAID'
+                                                                          ? 'Đã TT'
+                                                                          : 'Nháp'
+                                                                }
+                                                            />
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                s.tdActions
+                                                            }
+                                                        >
+                                                            <TableActionButton
+                                                                icon="view"
+                                                                label="Chi tiết"
+                                                                onClick={() =>
+                                                                    navigate(
+                                                                        `/admin/payroll/${row.id}`
+                                                                    )
+                                                                }
+                                                            />
+                                                        </td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                    <div className={s.tableFooter}>
+                                        <span className={s.paginationSummary}>
+                                            Hiển thị {items.length} /{' '}
+                                            {meta?.total ?? items.length} phiếu
+                                            lương
+                                        </span>
                                         <Pagination
-                                            currentPage={currentPage}
-                                            totalPages={
-                                                salaryData?.meta?.total_pages ||
-                                                0
-                                            }
+                                            currentPage={page}
+                                            totalPages={meta?.total_pages || 0}
                                             onPageChange={setPage}
                                         />
                                     </div>
@@ -364,75 +293,88 @@ export default function AdminPayrollListPage() {
                                     bare
                                 />
                             ) : runsItems.length > 0 ? (
-                                <table
-                                    style={{
-                                        width: '100%',
-                                        borderCollapse: 'collapse',
-                                        textAlign: 'left',
-                                    }}
-                                >
-                                    <thead>
-                                        <tr>
-                                            <th style={thStyle}>Kỳ lương</th>
-                                            <th style={thStyle}>Trạng thái</th>
-                                            <th style={thStyle}>Số bản ghi</th>
-                                            <th style={thStyle}>Ngày chạy</th>
-                                            <th style={thStyle}>Thao tác</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {runsItems.map((run: any) => (
-                                            <tr key={run.id}>
-                                                <td
-                                                    style={{
-                                                        ...tdStyle,
-                                                        fontWeight: 600,
-                                                    }}
-                                                >
-                                                    {run.period}
-                                                </td>
-                                                <td style={tdStyle}>
-                                                    <StatusBadge
-                                                        variant={
-                                                            run.status ===
-                                                            'COMPLETED'
-                                                                ? 'success'
-                                                                : run.status ===
-                                                                    'FAILED'
-                                                                  ? 'danger'
-                                                                  : 'warning'
-                                                        }
-                                                        label={run.status}
-                                                    />
-                                                </td>
-                                                <td style={tdStyle}>
-                                                    {run.total_processed || 0}
-                                                </td>
-                                                <td style={tdStyle}>
-                                                    {run.created_at
-                                                        ? new Date(
-                                                              run.created_at
-                                                          ).toLocaleString(
-                                                              'vi-VN'
-                                                          )
-                                                        : '—'}
-                                                </td>
-                                                <td style={tdStyle}>
-                                                    <ButtonPrimary
-                                                        variant="ghost"
-                                                        onClick={() =>
-                                                            navigate(
-                                                                `/admin/payroll-runs/${run.id}`
-                                                            )
-                                                        }
-                                                    >
-                                                        Xem chi tiết →
-                                                    </ButtonPrimary>
-                                                </td>
+                                <div className={s.tableWrapper}>
+                                    <table className={s.table}>
+                                        <thead>
+                                            <tr>
+                                                <th>Kỳ lương</th>
+                                                <th>Trạng thái</th>
+                                                <th className={s.thRight}>
+                                                    Số bản ghi
+                                                </th>
+                                                <th>Ngày chạy</th>
+                                                <th className={s.thRight}>
+                                                    Thao tác
+                                                </th>
                                             </tr>
-                                        ))}
-                                    </tbody>
-                                </table>
+                                        </thead>
+                                        <tbody>
+                                            {runsItems.map((run) => {
+                                                const st = RUN_STATUS_MAP[
+                                                    run.status
+                                                ] ?? {
+                                                    label: run.status,
+                                                    variant: 'neutral' as const,
+                                                }
+                                                return (
+                                                    <tr
+                                                        key={run.id}
+                                                        className={s.tableRow}
+                                                    >
+                                                        <td
+                                                            className={s.tdName}
+                                                        >
+                                                            {run.period}
+                                                        </td>
+                                                        <td>
+                                                            <StatusBadge
+                                                                variant={
+                                                                    st.variant
+                                                                }
+                                                                size="sm"
+                                                                label={st.label}
+                                                            />
+                                                        </td>
+                                                        <td className={s.tdNum}>
+                                                            {run.total_processed ||
+                                                                0}
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                s.tdMuted
+                                                            }
+                                                        >
+                                                            {run.created_at
+                                                                ? new Date(
+                                                                      run.created_at
+                                                                  ).toLocaleString(
+                                                                      'vi-VN'
+                                                                  )
+                                                                : '—'}
+                                                        </td>
+                                                        <td
+                                                            className={
+                                                                s.tdActions
+                                                            }
+                                                        >
+                                                            <ButtonGhost
+                                                                type="button"
+                                                                size="sm"
+                                                                onClick={() =>
+                                                                    navigate(
+                                                                        `/admin/payroll-runs/${run.id}`
+                                                                    )
+                                                                }
+                                                            >
+                                                                Xem chi tiết →
+                                                            </ButtonGhost>
+                                                        </td>
+                                                    </tr>
+                                                )
+                                            })}
+                                        </tbody>
+                                    </table>
+                                </div>
                             ) : (
                                 <EmptyState
                                     title="Chưa có đợt chạy lương"
@@ -445,18 +387,4 @@ export default function AdminPayrollListPage() {
             </main>
         </div>
     )
-}
-
-const thStyle: React.CSSProperties = {
-    padding: '12px',
-    borderBottom: '1px solid var(--color-border-soft)',
-    color: 'var(--color-text-secondary)',
-    fontWeight: 600,
-    fontSize: 13,
-}
-
-const tdStyle: React.CSSProperties = {
-    padding: '12px',
-    borderBottom: '1px solid var(--color-border-soft)',
-    fontSize: 14,
 }

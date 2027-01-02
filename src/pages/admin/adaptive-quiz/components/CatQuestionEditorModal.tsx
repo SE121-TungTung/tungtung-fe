@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState } from 'react'
 import {
     ResponsiveContainer,
     LineChart,
@@ -10,7 +10,7 @@ import {
     ReferenceLine,
 } from 'recharts'
 import { adaptiveQuizApi } from '@/lib/adaptive-quiz'
-import { buildIccIifSeries } from '@/utils/irt'
+import { buildIccIifSeries, thetaToBand } from '@/utils/irt'
 import { CAT_QUESTION_TYPE_LABELS } from '@/utils/catBank'
 import type {
     AdaptiveSkillArea,
@@ -26,6 +26,13 @@ interface CatQuestionEditorModalProps {
     onClose: () => void
     onSaved: () => void
 }
+
+const SUPPORTED_SKILLS: AdaptiveSkillArea[] = [
+    'reading',
+    'listening',
+    'grammar',
+    'vocabulary',
+]
 
 const DEFAULT_OPTIONS: QuestionOption[] = [
     { id: 'A', text: '' },
@@ -46,15 +53,36 @@ const TTS_VOICES = [
 function normalizeOptionsForEditor(
     raw: QuestionIRT['options']
 ): QuestionOption[] {
-    if (!Array.isArray(raw) || raw.length === 0) return DEFAULT_OPTIONS
+    if (!raw) return DEFAULT_OPTIONS.map((o) => ({ ...o }))
+    if (typeof raw === 'object' && !Array.isArray(raw)) {
+        const entries = Object.entries(raw as Record<string, unknown>)
+        if (entries.length === 0) {
+            return DEFAULT_OPTIONS.map((o) => ({ ...o }))
+        }
+        return entries.map(([key, val]) => {
+            if (typeof val === 'string') {
+                return { id: String(key), text: val }
+            }
+            const obj = (val ?? {}) as Record<string, unknown>
+            return {
+                id: String(obj.id ?? obj.key ?? obj.value ?? key),
+                text: String(obj.text ?? obj.label ?? obj.content ?? ''),
+            }
+        })
+    }
+    if (!Array.isArray(raw) || raw.length === 0) {
+        return DEFAULT_OPTIONS.map((o) => ({ ...o }))
+    }
     return raw.map((opt, idx) => {
         if (typeof opt === 'string') {
             return { id: String.fromCharCode(65 + idx), text: opt }
         }
         const obj = opt as Record<string, unknown>
         return {
-            id: String(obj.id ?? obj.key ?? String.fromCharCode(65 + idx)),
-            text: String(obj.text ?? obj.label ?? ''),
+            id: String(
+                obj.id ?? obj.key ?? obj.value ?? String.fromCharCode(65 + idx)
+            ),
+            text: String(obj.text ?? obj.label ?? obj.content ?? ''),
         }
     })
 }
@@ -65,17 +93,24 @@ const labelStyle: React.CSSProperties = {
     gap: 4,
     fontSize: '0.8rem',
     fontWeight: 500,
-    color: 'var(--color-text-secondary, #475569)',
+    color: 'var(--color-text-secondary)',
+}
+
+const hintStyle: React.CSSProperties = {
+    fontSize: '0.73rem',
+    fontWeight: 400,
+    lineHeight: 1.4,
+    color: 'var(--color-text-muted)',
 }
 
 const inputStyle: React.CSSProperties = {
     padding: '0.5rem 0.65rem',
     borderRadius: 8,
-    border: '1px solid var(--color-border-medium, #cbd5e1)',
+    border: '1px solid var(--color-border-medium)',
     fontSize: '0.875rem',
     fontFamily: 'inherit',
-    background: 'var(--color-surface-card, #ffffff)',
-    color: 'var(--color-text-primary, #0f172a)',
+    background: 'var(--glass-subcard-bg)',
+    color: 'var(--color-text-primary)',
 }
 
 export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
@@ -90,7 +125,7 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
 
     const [title, setTitle] = useState(question?.title ?? '')
     const [skillArea, setSkillArea] = useState<AdaptiveSkillArea>(
-        question?.skill_area ?? 'reading'
+        (question?.skill_area ?? 'reading') as AdaptiveSkillArea
     )
     const [questionType, setQuestionType] = useState(
         question?.question_type ?? 'multiple_choice'
@@ -109,18 +144,28 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
         question?.question_text ?? ''
     )
     const [options, setOptions] = useState<QuestionOption[]>(
-        question ? normalizeOptionsForEditor(question.options) : DEFAULT_OPTIONS
+        question
+            ? normalizeOptionsForEditor(question.options)
+            : DEFAULT_OPTIONS.map((o) => ({ ...o }))
     )
     const [correctAnswer, setCorrectAnswer] = useState(
-        question?.correct_answer ?? 'A'
+        question ? (question.correct_answer ?? '') : 'A'
     )
     const [explanation, setExplanation] = useState(question?.explanation ?? '')
     const [audioUrl, setAudioUrl] = useState(question?.audio_url ?? '')
-    const [ttsVoice, setTtsVoice] = useState('en-GB-SoniaNeural')
+    const [ttsVoice, setTtsVoice] = useState(
+        String(meta.tts_voice ?? 'en-GB-SoniaNeural')
+    )
 
-    const [irtA, setIrtA] = useState(question?.irt_discrimination ?? 1.25)
-    const [irtB, setIrtB] = useState(question?.irt_difficulty ?? 0.0)
-    const [irtC, setIrtC] = useState(question?.irt_guessing ?? 0.25)
+    const [irtAStr, setIrtAStr] = useState(
+        String(question?.irt_discrimination ?? 1.25)
+    )
+    const [irtBStr, setIrtBStr] = useState(
+        String(question?.irt_difficulty ?? 0.0)
+    )
+    const [irtCStr, setIrtCStr] = useState(
+        String(question?.irt_guessing ?? 0.25)
+    )
     const [eligible, setEligible] = useState(question?.is_cat_eligible ?? true)
     const [calibrated, setCalibrated] = useState(
         question?.irt_calibrated ?? false
@@ -130,8 +175,63 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
     const [isUploadingAudio, setIsUploadingAudio] = useState(false)
     const [isGeneratingAudio, setIsGeneratingAudio] = useState(false)
 
+    // Keep editor state synchronized when switching question or reopening modal
+    useEffect(() => {
+        if (!isOpen) return
+        const nextMeta = (question?.extra_metadata ?? {}) as Record<
+            string,
+            unknown
+        >
+        setTitle(question?.title ?? '')
+        setSkillArea((question?.skill_area ?? 'reading') as AdaptiveSkillArea)
+        setQuestionType(question?.question_type ?? 'multiple_choice')
+        setDifficultyLevel(question?.difficulty_level ?? 'medium')
+        setPassageTitle(
+            question?.passage_title ?? String(nextMeta.passage_title ?? '')
+        )
+        setPassageText(
+            question?.passage_text ??
+                String(nextMeta.passage_text ?? nextMeta.transcript ?? '')
+        )
+        setQuestionText(question?.question_text ?? '')
+        setOptions(
+            question
+                ? normalizeOptionsForEditor(question.options)
+                : DEFAULT_OPTIONS.map((o) => ({ ...o }))
+        )
+        setCorrectAnswer(question ? (question.correct_answer ?? '') : 'A')
+        setExplanation(question?.explanation ?? '')
+        setAudioUrl(question?.audio_url ?? '')
+        setTtsVoice(String(nextMeta.tts_voice ?? 'en-GB-SoniaNeural'))
+        setIrtAStr(String(question?.irt_discrimination ?? 1.25))
+        setIrtBStr(String(question?.irt_difficulty ?? 0.0))
+        setIrtCStr(String(question?.irt_guessing ?? 0.25))
+        setEligible(question?.is_cat_eligible ?? true)
+        setCalibrated(question?.irt_calibrated ?? false)
+    }, [question, isOpen])
+
+    const parsedA = Number(irtAStr)
+    const parsedB = Number(irtBStr)
+    const parsedC = Number(irtCStr)
+
+    const irtA =
+        irtAStr.trim() !== '' && Number.isFinite(parsedA)
+            ? Math.min(4.0, Math.max(0.1, parsedA))
+            : 1.25
+    const irtB =
+        irtBStr.trim() !== '' && Number.isFinite(parsedB)
+            ? Math.min(4.0, Math.max(-4.0, parsedB))
+            : 0.0
+    const irtC =
+        irtCStr.trim() !== '' && Number.isFinite(parsedC)
+            ? Math.min(0.5, Math.max(0.0, parsedC))
+            : 0.25
+
+    const isUnsupportedSkill = !SUPPORTED_SKILLS.includes(skillArea)
+    const isUnsupportedType = !(questionType in CAT_QUESTION_TYPE_LABELS)
+
     const liveCurveData = useMemo(
-        () => buildIccIifSeries(irtA || 1, irtB || 0, irtC || 0),
+        () => buildIccIifSeries(irtA, irtB, irtC),
         [irtA, irtB, irtC]
     )
 
@@ -163,6 +263,44 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
 
     const handleSave = async (e: React.FormEvent) => {
         e.preventDefault()
+
+        if (isUnsupportedSkill || isUnsupportedType) {
+            await alert(
+                'Câu hỏi này có kỹ năng hoặc dạng câu hỏi chưa hỗ trợ CAT. Vui lòng chọn lại kỹ năng/dạng hợp lệ trước khi lưu.'
+            )
+            return
+        }
+
+        if (
+            irtAStr.trim() === '' ||
+            !Number.isFinite(parsedA) ||
+            parsedA < 0.1 ||
+            parsedA > 4.0
+        ) {
+            await alert('Độ phân biệt (a) phải nằm trong khoảng 0.1 đến 4.0.')
+            return
+        }
+        if (
+            irtBStr.trim() === '' ||
+            !Number.isFinite(parsedB) ||
+            parsedB < -4.0 ||
+            parsedB > 4.0
+        ) {
+            await alert('Độ khó (b) phải nằm trong khoảng -4.0 đến +4.0.')
+            return
+        }
+        if (
+            irtCStr.trim() === '' ||
+            !Number.isFinite(parsedC) ||
+            parsedC < 0.0 ||
+            parsedC > 0.5
+        ) {
+            await alert(
+                'Xác suất đoán mò (c) phải nằm trong khoảng 0.0 đến 0.5.'
+            )
+            return
+        }
+
         setIsSaving(true)
         try {
             const payload = {
@@ -198,9 +336,9 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                         ? passageText.trim() || null
                         : null,
                 audio_url: audioUrl.trim() || null,
-                irt_discrimination: Number(irtA),
-                irt_difficulty: Number(irtB),
-                irt_guessing: Number(irtC),
+                irt_discrimination: parsedA,
+                irt_difficulty: parsedB,
+                irt_guessing: parsedC,
                 is_cat_eligible: eligible,
                 irt_calibrated: calibrated,
             }
@@ -257,6 +395,7 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                 file
             )
             setAudioUrl(updated.audio_url ?? '')
+            onSaved()
             await alert('Đã tải audio lên Cloudinary thành công!')
         } catch (err: unknown) {
             await alert(
@@ -277,6 +416,7 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                 { transcript: passageText.trim(), voice: ttsVoice }
             )
             setAudioUrl(updated.audio_url ?? '')
+            onSaved()
             await alert('Đã sinh audio TTS và tải lên Cloudinary!')
         } catch (err: unknown) {
             await alert(
@@ -314,6 +454,26 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                         gap: '0.75rem',
                     }}
                 >
+                    {(isUnsupportedSkill || isUnsupportedType) && (
+                        <div
+                            role="alert"
+                            style={{
+                                padding: '0.65rem 0.85rem',
+                                borderRadius: 10,
+                                border: '1px solid rgba(214, 40, 57, 0.35)',
+                                background: 'rgba(214, 40, 57, 0.08)',
+                                color: 'var(--color-text-primary)',
+                                fontSize: '0.78rem',
+                                lineHeight: 1.45,
+                            }}
+                        >
+                            Câu hỏi này hiện có kỹ năng hoặc dạng câu hỏi chưa
+                            hỗ trợ chấm tự động cho CAT. Vui lòng chọn lại kỹ
+                            năng (Reading / Listening / Grammar / Vocabulary) và
+                            dạng câu hỏi hợp lệ trước khi lưu.
+                        </div>
+                    )}
+
                     <label style={labelStyle}>
                         <span>Tiêu đề câu hỏi</span>
                         <input
@@ -345,6 +505,11 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                     )
                                 }
                             >
+                                {isUnsupportedSkill && (
+                                    <option value={skillArea}>
+                                        {skillArea} (Không hỗ trợ CAT)
+                                    </option>
+                                )}
                                 <option value="reading">Reading</option>
                                 <option value="listening">Listening</option>
                                 <option value="grammar">Grammar</option>
@@ -360,6 +525,11 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                     setQuestionType(e.target.value)
                                 }
                             >
+                                {isUnsupportedType && (
+                                    <option value={questionType}>
+                                        {questionType} (Không hỗ trợ CAT)
+                                    </option>
+                                )}
                                 {Object.entries(CAT_QUESTION_TYPE_LABELS).map(
                                     ([val, lbl]) => (
                                         <option key={val} value={val}>
@@ -450,7 +620,7 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                     style={{
                                         fontSize: '0.8rem',
                                         fontWeight: 500,
-                                        color: '#475569',
+                                        color: 'var(--color-text-secondary)',
                                     }}
                                 >
                                     Các phương án lựa chọn
@@ -460,8 +630,9 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                     onClick={handleAddOption}
                                     style={{
                                         fontSize: '0.75rem',
-                                        border: '1px solid #cbd5e1',
-                                        background: '#fff',
+                                        border: '1px solid var(--color-border-medium)',
+                                        background: 'var(--glass-subcard-bg)',
+                                        color: 'var(--color-text-primary)',
                                         borderRadius: 6,
                                         padding: '2px 8px',
                                         cursor: 'pointer',
@@ -509,11 +680,12 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                         onClick={() => handleRemoveOption(idx)}
                                         aria-label="Xóa lựa chọn"
                                         style={{
-                                            border: '1px solid #e2e8f0',
-                                            background: '#fff',
+                                            border: '1px solid var(--color-border-soft)',
+                                            background:
+                                                'var(--glass-subcard-bg)',
                                             borderRadius: 6,
                                             cursor: 'pointer',
-                                            color: '#d62839',
+                                            color: 'var(--color-brand-secondary)',
                                         }}
                                     >
                                         ×
@@ -558,8 +730,8 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                             style={{
                                 padding: '0.75rem',
                                 borderRadius: 10,
-                                border: '1px solid #cbd5e1',
-                                background: 'rgba(23, 86, 118, 0.04)',
+                                border: '1px solid var(--color-border-medium)',
+                                background: 'var(--glass-subcard-bg)',
                                 display: 'flex',
                                 flexDirection: 'column',
                                 gap: '0.5rem',
@@ -597,8 +769,9 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                         style={{
                                             padding: '0.35rem 0.65rem',
                                             borderRadius: 8,
-                                            border: '1px solid #cbd5e1',
-                                            background: '#fff',
+                                            border: '1px solid var(--color-border-medium)',
+                                            background: 'var(--glass-panel-bg)',
+                                            color: 'var(--color-text-primary)',
                                             fontSize: '0.75rem',
                                             cursor: 'pointer',
                                         }}
@@ -642,8 +815,9 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                             padding: '0.35rem 0.65rem',
                                             borderRadius: 8,
                                             border: 'none',
-                                            background: '#175676',
-                                            color: '#fff',
+                                            background:
+                                                'var(--color-brand-primary)',
+                                            color: 'var(--color-text-on-primary)',
                                             fontSize: '0.75rem',
                                             fontWeight: 600,
                                             cursor: 'pointer',
@@ -675,11 +849,13 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                             min="0.1"
                             max="4.0"
                             style={inputStyle}
-                            value={irtA}
-                            onChange={(e) =>
-                                setIrtA(parseFloat(e.target.value) || 0)
-                            }
+                            value={irtAStr}
+                            onChange={(e) => setIrtAStr(e.target.value)}
                         />
+                        <span style={hintStyle}>
+                            Độ dốc phân loại học viên giỏi/yếu. Mức chuẩn: 0.8 –
+                            2.5 (càng cao càng phân biệt rõ).
+                        </span>
                     </label>
                     <label style={labelStyle}>
                         <span>Độ khó b [-4.0 – 4.0]</span>
@@ -689,11 +865,14 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                             min="-4.0"
                             max="4.0"
                             style={inputStyle}
-                            value={irtB}
-                            onChange={(e) =>
-                                setIrtB(parseFloat(e.target.value) || 0)
-                            }
+                            value={irtBStr}
+                            onChange={(e) => setIrtBStr(e.target.value)}
                         />
+                        <span style={hintStyle}>
+                            Năng lực θ có xác suất đúng ở mức giữa (≈ IELTS Band{' '}
+                            {thetaToBand(irtB).toFixed(1)}). Âm = dễ, 0 = TB,
+                            Dương = khó.
+                        </span>
                     </label>
                     <label style={labelStyle}>
                         <span>Xác suất đoán mò c [0.0 – 0.5]</span>
@@ -703,11 +882,13 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                             min="0.0"
                             max="0.5"
                             style={inputStyle}
-                            value={irtC}
-                            onChange={(e) =>
-                                setIrtC(parseFloat(e.target.value) || 0)
-                            }
+                            value={irtCStr}
+                            onChange={(e) => setIrtCStr(e.target.value)}
                         />
+                        <span style={hintStyle}>
+                            Tỷ lệ chọn đúng ngẫu nhiên. Trắc nghiệm 4 chọn:
+                            ~0.25; TFNG/YNNG: ~0.33; Điền từ: 0.00.
+                        </span>
                     </label>
 
                     <label
@@ -716,6 +897,7 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                             alignItems: 'center',
                             gap: 8,
                             fontSize: '0.82rem',
+                            color: 'var(--color-text-primary)',
                         }}
                     >
                         <input
@@ -731,6 +913,7 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                             alignItems: 'center',
                             gap: 8,
                             fontSize: '0.82rem',
+                            color: 'var(--color-text-primary)',
                         }}
                     >
                         <input
@@ -745,8 +928,8 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                         style={{
                             padding: '0.75rem',
                             borderRadius: 10,
-                            border: '1px solid #e2e8f0',
-                            background: '#ffffff',
+                            border: '1px solid var(--color-border-soft)',
+                            background: 'var(--glass-subcard-bg)',
                         }}
                     >
                         <div
@@ -754,7 +937,7 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                 fontSize: '0.78rem',
                                 fontWeight: 600,
                                 marginBottom: 6,
-                                color: '#334155',
+                                color: 'var(--color-text-primary)',
                             }}
                         >
                             Xem trước trực tiếp ICC P(θ) &amp; Fisher Info I(θ)
@@ -764,18 +947,24 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                 <LineChart data={liveCurveData}>
                                     <CartesianGrid
                                         strokeDasharray="3 3"
-                                        stroke="#f1f5f9"
+                                        stroke="var(--color-border-soft)"
                                     />
                                     <XAxis
                                         dataKey="theta"
                                         type="number"
                                         domain={[-4, 4]}
-                                        tick={{ fontSize: 11 }}
+                                        tick={{
+                                            fontSize: 11,
+                                            fill: 'var(--color-text-secondary)',
+                                        }}
                                     />
                                     <YAxis
                                         yAxisId="p"
                                         domain={[0, 1]}
-                                        tick={{ fontSize: 11 }}
+                                        tick={{
+                                            fontSize: 11,
+                                            fill: 'var(--color-text-secondary)',
+                                        }}
                                         tickFormatter={(v) =>
                                             `${Math.round(Number(v) * 100)}%`
                                         }
@@ -783,13 +972,25 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                     <YAxis
                                         yAxisId="i"
                                         orientation="right"
-                                        tick={{ fontSize: 11 }}
+                                        tick={{
+                                            fontSize: 11,
+                                            fill: 'var(--color-text-secondary)',
+                                        }}
                                     />
-                                    <Tooltip />
+                                    <Tooltip
+                                        contentStyle={{
+                                            borderRadius: 8,
+                                            fontSize: 12,
+                                            background:
+                                                'var(--color-surface-card)',
+                                            border: '1px solid var(--color-border-soft)',
+                                            color: 'var(--color-text-primary)',
+                                        }}
+                                    />
                                     <ReferenceLine
                                         yAxisId="p"
                                         x={Number(irtB.toFixed(2))}
-                                        stroke="#94a3b8"
+                                        stroke="var(--color-text-muted)"
                                         strokeDasharray="3 3"
                                     />
                                     <Line
@@ -797,7 +998,7 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                         type="monotone"
                                         dataKey="probability"
                                         name="Xác suất đúng P(θ)"
-                                        stroke="#175676"
+                                        stroke="var(--color-brand-primary)"
                                         strokeWidth={2}
                                         dot={false}
                                         isAnimationActive={false}
@@ -807,13 +1008,49 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                         type="monotone"
                                         dataKey="info"
                                         name="Thông tin Fisher I(θ)"
-                                        stroke="#d62839"
+                                        stroke="var(--color-brand-secondary)"
                                         strokeWidth={2}
                                         dot={false}
                                         isAnimationActive={false}
                                     />
                                 </LineChart>
                             </ResponsiveContainer>
+                        </div>
+                        <div
+                            style={{
+                                marginTop: 8,
+                                display: 'flex',
+                                flexDirection: 'column',
+                                gap: 3,
+                                fontSize: '0.72rem',
+                                lineHeight: 1.4,
+                                color: 'var(--color-text-muted)',
+                            }}
+                        >
+                            <span>
+                                <strong
+                                    style={{
+                                        color: 'var(--color-brand-primary)',
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    Đường xanh P(θ):
+                                </strong>{' '}
+                                xác suất học viên có năng lực θ trả lời đúng câu
+                                hỏi này.
+                            </span>
+                            <span>
+                                <strong
+                                    style={{
+                                        color: 'var(--color-brand-secondary)',
+                                        fontWeight: 600,
+                                    }}
+                                >
+                                    Đường đỏ I(θ):
+                                </strong>{' '}
+                                lượng thông tin Fisher (đạt đỉnh quanh θ ≈ b —
+                                vùng năng lực câu hỏi đo chính xác nhất).
+                            </span>
                         </div>
                     </div>
 
@@ -835,8 +1072,8 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                     padding: '0.5rem 0.9rem',
                                     borderRadius: 8,
                                     border: '1px solid rgba(214,40,57,0.4)',
-                                    background: '#fff',
-                                    color: '#d62839',
+                                    background: 'var(--glass-subcard-bg)',
+                                    color: 'var(--color-brand-secondary)',
                                     fontWeight: 600,
                                     cursor: 'pointer',
                                 }}
@@ -854,8 +1091,9 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                 style={{
                                     padding: '0.5rem 0.9rem',
                                     borderRadius: 8,
-                                    border: '1px solid #cbd5e1',
-                                    background: '#fff',
+                                    border: '1px solid var(--color-border-medium)',
+                                    background: 'var(--glass-subcard-bg)',
+                                    color: 'var(--color-text-primary)',
                                     cursor: 'pointer',
                                 }}
                             >
@@ -868,8 +1106,8 @@ export const CatQuestionEditorModal: React.FC<CatQuestionEditorModalProps> = ({
                                     padding: '0.5rem 1.1rem',
                                     borderRadius: 8,
                                     border: 'none',
-                                    background: '#175676',
-                                    color: '#fff',
+                                    background: 'var(--color-brand-primary)',
+                                    color: 'var(--color-text-on-primary)',
                                     fontWeight: 600,
                                     cursor: 'pointer',
                                 }}

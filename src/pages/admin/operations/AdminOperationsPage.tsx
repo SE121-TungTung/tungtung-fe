@@ -13,7 +13,11 @@ import {
 } from 'recharts'
 import { getOperationsOverview } from '@/lib/operations'
 import { useRegisterPageContext } from '@/stores/pageContext.store'
+import { useUIStore } from '@/stores/ui.store'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import s from './AdminOperationsPage.module.css'
 
 const formatVND = (v: number) =>
     new Intl.NumberFormat('vi-VN', {
@@ -27,8 +31,26 @@ const currentMonthStr = () => {
     return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
 }
 
+type QueueTone = 'primary' | 'danger' | 'accent' | 'success'
+
+const ACTIVE_CLASS: Record<QueueTone, string> = {
+    primary: s.queueBtnPrimaryActive,
+    danger: s.queueBtnDangerActive,
+    accent: s.queueBtnAccentActive,
+    success: s.queueBtnSuccessActive,
+}
+
+const COUNT_CLASS: Record<QueueTone, string> = {
+    primary: s.queueCountPrimary,
+    danger: s.queueCountDanger,
+    accent: s.queueCountAccent,
+    success: s.queueCountSuccess,
+}
+
 export default function AdminOperationsPage() {
     const navigate = useNavigate()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [month, setMonth] = useState(currentMonthStr)
 
     const { data, isLoading, error } = useQuery({
@@ -36,30 +58,35 @@ export default function AdminOperationsPage() {
         queryFn: () => getOperationsOverview(month),
     })
 
-    const queueCards = [
+    const queueCards: Array<{
+        label: string
+        count: number
+        href: string
+        tone: QueueTone
+    }> = [
         {
             label: 'Yêu cầu dạy thay chờ duyệt',
             count: data?.pending_queues.pending_substitutions ?? 0,
             href: '/admin/schedule/substitutions',
-            accent: '#175676',
+            tone: 'primary',
         },
         {
             label: 'Khiếu nại KPI & Lương',
             count: data?.pending_queues.pending_kpi_disputes ?? 0,
             href: '/admin/kpi/disputes',
-            accent: '#d62839',
+            tone: 'danger',
         },
         {
             label: 'Bản ghi KPI chờ duyệt',
             count: data?.pending_queues.pending_kpi_approvals ?? 0,
             href: '/admin/kpi',
-            accent: '#4ba3c3',
+            tone: 'accent',
         },
         {
             label: 'Đơn xin nghỉ phép HV',
             count: data?.pending_queues.pending_absence_requests ?? 0,
             href: '/admin/schedule?drawer=absences',
-            accent: '#0f766e',
+            tone: 'success',
         },
     ]
 
@@ -96,91 +123,32 @@ export default function AdminOperationsPage() {
     )
 
     return (
-        <div
-            style={{
-                padding: '24px',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '20px',
-                maxWidth: 1280,
-                margin: '0 auto',
-            }}
-        >
-            <div
-                style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    flexWrap: 'wrap',
-                    gap: 12,
-                }}
-            >
-                <div>
-                    <h1
-                        style={{
-                            margin: 0,
-                            fontSize: 24,
-                            fontWeight: 700,
-                            color: '#175676',
-                        }}
-                    >
-                        Trung tâm Vận hành ERP
-                    </h1>
-                    <p
-                        style={{
-                            margin: '4px 0 0',
-                            fontSize: 13.5,
-                            color: '#64748b',
-                        }}
-                    >
-                        Theo dõi chuỗi khép kín: Lịch học · Điểm danh · KPI ·
-                        Bảng lương &amp; Doanh thu
-                    </p>
-                </div>
-                <label
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 8,
-                        fontSize: 13.5,
-                        fontWeight: 600,
-                        color: '#334155',
-                    }}
-                >
-                    Tháng:
-                    <input
-                        type="month"
-                        value={month}
-                        onChange={(e) => setMonth(e.target.value)}
-                        style={{
-                            padding: '7px 12px',
-                            borderRadius: 8,
-                            border: '1px solid #cbd5e1',
-                            fontSize: 13.5,
-                        }}
-                    />
-                </label>
-            </div>
+        <div className={s.page}>
+            <AdminPageHeader
+                title="Trung tâm Vận hành ERP"
+                subtitle="Theo dõi chuỗi khép kín: Lịch học · Điểm danh · KPI · Bảng lương & Doanh thu"
+                actions={
+                    <label className={s.monthControl}>
+                        Tháng:
+                        <input
+                            type="month"
+                            value={month}
+                            onChange={(e) => setMonth(e.target.value)}
+                            className={s.monthInput}
+                        />
+                    </label>
+                }
+            />
 
             {isLoading && (
-                <Card
-                    variant="outline"
-                    style={{ padding: 32, textAlign: 'center' }}
-                >
-                    Đang tải dữ liệu vận hành...
-                </Card>
+                <>
+                    <AdminLoadingSkeleton variant="cards" rows={4} />
+                    <AdminLoadingSkeleton variant="table" rows={5} />
+                </>
             )}
 
             {error && (
-                <Card
-                    variant="outline"
-                    style={{
-                        padding: 20,
-                        color: '#991b1b',
-                        borderColor: '#fecaca',
-                        background: '#fef2f2',
-                    }}
-                >
+                <Card variant="glass" mode={cardMode} className={s.errorCard}>
                     Không thể tải tổng quan vận hành. Vui lòng thử lại.
                 </Card>
             )}
@@ -188,29 +156,19 @@ export default function AdminOperationsPage() {
             {data && (
                 <>
                     {/* 4 Summary Metrics */}
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns:
-                                'repeat(auto-fit, minmax(220px, 1fr))',
-                            gap: 14,
-                        }}
-                    >
-                        <Card variant="glass" style={{ padding: 18 }}>
-                            <div style={{ fontSize: 12.5, color: '#64748b' }}>
+                    <div className={s.metricsGrid}>
+                        <Card
+                            variant="glass"
+                            mode={cardMode}
+                            className={s.metricCard}
+                        >
+                            <div className={s.metricLabel}>
                                 Tỷ lệ hoàn thành buổi học
                             </div>
-                            <div
-                                style={{
-                                    fontSize: 28,
-                                    fontWeight: 700,
-                                    color: '#175676',
-                                    marginTop: 4,
-                                }}
-                            >
+                            <div className={s.metricValue}>
                                 {data.session_metrics.completion_rate}%
                             </div>
-                            <div style={{ fontSize: 12, color: '#64748b' }}>
+                            <div className={s.metricHint}>
                                 {data.session_metrics.status_counts.completed ??
                                     0}{' '}
                                 / {data.session_metrics.total_sessions} buổi ·
@@ -218,23 +176,22 @@ export default function AdminOperationsPage() {
                             </div>
                         </Card>
 
-                        <Card variant="glass" style={{ padding: 18 }}>
-                            <div style={{ fontSize: 12.5, color: '#64748b' }}>
+                        <Card
+                            variant="glass"
+                            mode={cardMode}
+                            className={s.metricCard}
+                        >
+                            <div className={s.metricLabel}>
                                 Chuyên cần trung bình
                             </div>
                             <div
-                                style={{
-                                    fontSize: 28,
-                                    fontWeight: 700,
-                                    color:
-                                        data.attendance_overview
-                                            .average_attendance_rate <
-                                        data.attendance_overview
-                                            .min_required_rate
-                                            ? '#d62839'
-                                            : '#175676',
-                                    marginTop: 4,
-                                }}
+                                className={`${s.metricValue} ${
+                                    data.attendance_overview
+                                        .average_attendance_rate <
+                                    data.attendance_overview.min_required_rate
+                                        ? s.metricValueDanger
+                                        : ''
+                                }`}
                             >
                                 {
                                     data.attendance_overview
@@ -242,7 +199,7 @@ export default function AdminOperationsPage() {
                                 }
                                 %
                             </div>
-                            <div style={{ fontSize: 12, color: '#64748b' }}>
+                            <div className={s.metricHint}>
                                 {
                                     data.attendance_overview
                                         .low_attendance_students_count
@@ -251,24 +208,21 @@ export default function AdminOperationsPage() {
                             </div>
                         </Card>
 
-                        <Card variant="glass" style={{ padding: 18 }}>
-                            <div style={{ fontSize: 12.5, color: '#64748b' }}>
+                        <Card
+                            variant="glass"
+                            mode={cardMode}
+                            className={s.metricCard}
+                        >
+                            <div className={s.metricLabel}>
                                 Quỹ lương / Doanh thu học phí
                             </div>
-                            <div
-                                style={{
-                                    fontSize: 20,
-                                    fontWeight: 700,
-                                    color: '#175676',
-                                    marginTop: 6,
-                                }}
-                            >
+                            <div className={s.metricValueCompact}>
                                 {formatVND(
                                     data.finance_payroll_comparison
                                         .total_payroll_cost
                                 )}
                             </div>
-                            <div style={{ fontSize: 12, color: '#64748b' }}>
+                            <div className={s.metricHint}>
                                 Thu:{' '}
                                 {formatVND(
                                     data.finance_payroll_comparison
@@ -281,23 +235,20 @@ export default function AdminOperationsPage() {
                             </div>
                         </Card>
 
-                        <Card variant="glass" style={{ padding: 18 }}>
-                            <div style={{ fontSize: 12.5, color: '#64748b' }}>
+                        <Card
+                            variant="glass"
+                            mode={cardMode}
+                            className={s.metricCard}
+                        >
+                            <div className={s.metricLabel}>
                                 Điểm KPI trung bình
                             </div>
-                            <div
-                                style={{
-                                    fontSize: 28,
-                                    fontWeight: 700,
-                                    color: '#175676',
-                                    marginTop: 4,
-                                }}
-                            >
+                            <div className={s.metricValue}>
                                 {data.kpi_distribution.avg_score != null
                                     ? `${data.kpi_distribution.avg_score}`
                                     : '—'}
                             </div>
-                            <div style={{ fontSize: 12, color: '#64748b' }}>
+                            <div className={s.metricHint}>
                                 {data.kpi_distribution.period_name ||
                                     'Chưa có kỳ KPI'}{' '}
                                 ({data.kpi_distribution.total_records} bản ghi)
@@ -306,48 +257,21 @@ export default function AdminOperationsPage() {
                     </div>
 
                     {/* Pending Queues */}
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns:
-                                'repeat(auto-fit, minmax(220px, 1fr))',
-                            gap: 12,
-                        }}
-                    >
+                    <div className={s.queuesGrid}>
                         {queueCards.map((q) => (
                             <button
                                 key={q.label}
                                 type="button"
                                 onClick={() => navigate(q.href)}
-                                style={{
-                                    textAlign: 'left',
-                                    borderRadius: 12,
-                                    padding: '14px 16px',
-                                    border: `1px solid ${q.count > 0 ? q.accent : '#e2e8f0'}`,
-                                    background: '#fff',
-                                    cursor: 'pointer',
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    gap: 10,
-                                }}
+                                className={`${s.queueBtn} ${
+                                    q.count > 0 ? ACTIVE_CLASS[q.tone] : ''
+                                }`}
                             >
+                                <span className={s.queueLabel}>{q.label}</span>
                                 <span
-                                    style={{
-                                        fontSize: 13,
-                                        fontWeight: 600,
-                                        color: '#334155',
-                                    }}
-                                >
-                                    {q.label}
-                                </span>
-                                <span
-                                    style={{
-                                        fontSize: 22,
-                                        fontWeight: 700,
-                                        color:
-                                            q.count > 0 ? q.accent : '#94a3b8',
-                                    }}
+                                    className={`${s.queueCount} ${
+                                        q.count > 0 ? COUNT_CLASS[q.tone] : ''
+                                    }`}
                                 >
                                     {q.count}
                                 </span>
@@ -356,26 +280,16 @@ export default function AdminOperationsPage() {
                     </div>
 
                     {/* Charts */}
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns:
-                                'repeat(auto-fit, minmax(360px, 1fr))',
-                            gap: 16,
-                        }}
-                    >
-                        <Card variant="outline" style={{ padding: 20 }}>
-                            <h3
-                                style={{
-                                    margin: '0 0 14px',
-                                    fontSize: 15,
-                                    fontWeight: 700,
-                                    color: '#175676',
-                                }}
-                            >
+                    <div className={s.chartsGrid}>
+                        <Card
+                            variant="glass"
+                            mode={cardMode}
+                            className={s.sectionCard}
+                        >
+                            <h3 className={s.sectionTitle}>
                                 Phân bổ điểm KPI toàn trung tâm
                             </h3>
-                            <div style={{ width: '100%', height: 240 }}>
+                            <div className={s.chartContainer}>
                                 <ResponsiveContainer>
                                     <BarChart
                                         data={data.kpi_distribution.buckets}
@@ -387,7 +301,11 @@ export default function AdminOperationsPage() {
                                         <Bar
                                             dataKey="count"
                                             name="Số nhân sự"
-                                            fill="#175676"
+                                            fill={
+                                                theme === 'dark'
+                                                    ? '#4ba3c3'
+                                                    : '#175676'
+                                            }
                                             radius={[6, 6, 0, 0]}
                                         />
                                     </BarChart>
@@ -395,18 +313,15 @@ export default function AdminOperationsPage() {
                             </div>
                         </Card>
 
-                        <Card variant="outline" style={{ padding: 20 }}>
-                            <h3
-                                style={{
-                                    margin: '0 0 14px',
-                                    fontSize: 15,
-                                    fontWeight: 700,
-                                    color: '#175676',
-                                }}
-                            >
+                        <Card
+                            variant="glass"
+                            mode={cardMode}
+                            className={s.sectionCard}
+                        >
+                            <h3 className={s.sectionTitle}>
                                 Tải giảng dạy giáo viên (giờ dạy &amp; dạy thay)
                             </h3>
-                            <div style={{ width: '100%', height: 240 }}>
+                            <div className={s.chartContainer}>
                                 <ResponsiveContainer>
                                     <BarChart
                                         data={data.teacher_workload.slice(0, 8)}
@@ -420,13 +335,21 @@ export default function AdminOperationsPage() {
                                             dataKey="regular_hours"
                                             name="Giờ chính"
                                             stackId="h"
-                                            fill="#175676"
+                                            fill={
+                                                theme === 'dark'
+                                                    ? '#4ba3c3'
+                                                    : '#175676'
+                                            }
                                         />
                                         <Bar
                                             dataKey="substitute_hours"
                                             name="Dạy thay"
                                             stackId="h"
-                                            fill="#4ba3c3"
+                                            fill={
+                                                theme === 'dark'
+                                                    ? '#6fb5cf'
+                                                    : '#4ba3c3'
+                                            }
                                         />
                                     </BarChart>
                                 </ResponsiveContainer>
@@ -435,103 +358,55 @@ export default function AdminOperationsPage() {
                     </div>
 
                     {/* Alert Classes Table */}
-                    <Card variant="outline" style={{ padding: 20 }}>
-                        <h3
-                            style={{
-                                margin: '0 0 12px',
-                                fontSize: 15,
-                                fontWeight: 700,
-                                color: '#175676',
-                            }}
-                        >
+                    <Card
+                        variant="glass"
+                        mode={cardMode}
+                        className={s.sectionCard}
+                    >
+                        <h3 className={s.sectionTitle}>
                             Lớp học dưới ngưỡng chuyên cần (
                             {data.attendance_overview.alert_classes.length})
                         </h3>
                         {data.attendance_overview.alert_classes.length === 0 ? (
-                            <p
-                                style={{
-                                    margin: 0,
-                                    fontSize: 13.5,
-                                    color: '#64748b',
-                                }}
-                            >
+                            <p className={s.emptyText}>
                                 Tất cả lớp học đều đạt ngưỡng chuyên cần tối
                                 thiểu (
                                 {data.attendance_overview.min_required_rate}
                                 %).
                             </p>
                         ) : (
-                            <div style={{ overflowX: 'auto' }}>
-                                <table
-                                    style={{
-                                        width: '100%',
-                                        borderCollapse: 'collapse',
-                                        fontSize: 13.5,
-                                    }}
-                                >
+                            <div className={s.tableScroll}>
+                                <table className={s.table}>
                                     <thead>
-                                        <tr
-                                            style={{
-                                                borderBottom:
-                                                    '1px solid #e2e8f0',
-                                                textAlign: 'left',
-                                            }}
-                                        >
-                                            <th style={{ padding: '8px 10px' }}>
-                                                Lớp học
-                                            </th>
-                                            <th style={{ padding: '8px 10px' }}>
-                                                Chuyên cần
-                                            </th>
-                                            <th style={{ padding: '8px 10px' }}>
-                                                Có mặt / Trễ
-                                            </th>
-                                            <th style={{ padding: '8px 10px' }}>
-                                                Vắng
-                                            </th>
+                                        <tr>
+                                            <th>Lớp học</th>
+                                            <th>Chuyên cần</th>
+                                            <th>Có mặt / Trễ</th>
+                                            <th>Vắng</th>
                                         </tr>
                                     </thead>
                                     <tbody>
                                         {data.attendance_overview.alert_classes.map(
                                             (cls) => (
-                                                <tr
-                                                    key={cls.class_id}
-                                                    style={{
-                                                        borderBottom:
-                                                            '1px solid #f1f5f9',
-                                                    }}
-                                                >
+                                                <tr key={cls.class_id}>
                                                     <td
-                                                        style={{
-                                                            padding: '8px 10px',
-                                                            fontWeight: 600,
-                                                        }}
+                                                        className={
+                                                            s.classNameCell
+                                                        }
                                                     >
                                                         {cls.class_name}
                                                     </td>
                                                     <td
-                                                        style={{
-                                                            padding: '8px 10px',
-                                                            color: '#d62839',
-                                                            fontWeight: 700,
-                                                        }}
+                                                        className={
+                                                            s.rateDangerCell
+                                                        }
                                                     >
                                                         {cls.attendance_rate}%
                                                     </td>
-                                                    <td
-                                                        style={{
-                                                            padding: '8px 10px',
-                                                        }}
-                                                    >
+                                                    <td>
                                                         {cls.attended_count}
                                                     </td>
-                                                    <td
-                                                        style={{
-                                                            padding: '8px 10px',
-                                                        }}
-                                                    >
-                                                        {cls.absent_count}
-                                                    </td>
+                                                    <td>{cls.absent_count}</td>
                                                 </tr>
                                             )
                                         )}

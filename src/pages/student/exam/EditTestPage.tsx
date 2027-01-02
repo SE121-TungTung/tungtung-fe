@@ -1,5 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { useSession } from '@/stores/session.store'
+import { isAdminRole } from '@/config/navigation.config'
 import { testApi } from '@/lib/test'
 import {
     TestStatus,
@@ -37,6 +39,10 @@ import {
 export default function EditTestPage() {
     const { testId } = useParams<{ testId: string }>()
     const navigate = useNavigate()
+    const userRole = useSession((state) => state.user?.role)
+    const testsBasePath = isAdminRole(userRole)
+        ? '/admin/tests'
+        : '/teacher/tests'
     const { alert, confirm } = useDialog()
 
     const {
@@ -131,9 +137,9 @@ export default function EditTestPage() {
 
     useEffect(() => {
         if (!testId) {
-            navigate('/teacher/tests')
+            navigate(testsBasePath)
         }
-    }, [testId, navigate])
+    }, [testId, navigate, testsBasePath])
 
     useEffect(() => {
         if (originalTest) {
@@ -273,7 +279,7 @@ export default function EditTestPage() {
             clearBuilderDraftSnapshot(draftKey)
             setSavingLabel('Đã lưu')
             alert('Cập nhật bài thi thành công!')
-            navigate(`/teacher/tests/${testId}/view`)
+            navigate(`${testsBasePath}/${testId}/view`)
         } catch (error: unknown) {
             console.error('Failed to update test:', error)
             alert(
@@ -324,7 +330,7 @@ export default function EditTestPage() {
             clearBuilderDraftSnapshot(draftKey)
             setSavingLabel('Đã lưu')
             alert('Đã lưu và xuất bản bài thi!')
-            navigate(`/teacher/tests/${testId}/view`)
+            navigate(`${testsBasePath}/${testId}/view`)
         } catch (error: unknown) {
             console.error('Failed to publish test:', error)
             alert(error instanceof Error ? error.message : 'Xuất bản thất bại')
@@ -406,7 +412,7 @@ export default function EditTestPage() {
                 onOpenBankPicker={() => setBankPickerOpen(true)}
                 onOpenImportModal={() => setImportModalOpen(true)}
                 onOpenPreview={() => setPreviewOpen(true)}
-                onCancel={() => navigate(`/teacher/tests/${testId}/view`)}
+                onCancel={() => navigate(`${testsBasePath}/${testId}/view`)}
                 validationIssues={validationIssues}
                 onClearValidationIssues={() => setValidationIssues([])}
                 isDraft={isDraft}

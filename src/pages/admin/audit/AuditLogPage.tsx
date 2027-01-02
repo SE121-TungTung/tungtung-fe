@@ -10,18 +10,22 @@ import type {
 } from '@/types/audit_log.types'
 import { AuditActionLabels, AuditActionColors } from '@/types/audit_log.types'
 
-import TextType from '@/components/common/text/TextType'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { TableActionButton } from '@/components/common/button/TableActionButton'
+import { StatusBadge } from '@/components/common/typography/StatusBadge'
 import Pagination from '@/components/common/menu/Pagination'
 import { AuditLogFilters as FilterPanel } from '@/components/feature/audit/AuditLogFilters'
 import { AuditLogDetailModal } from '@/components/feature/audit/AuditLogDetailModal'
 import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
+import { useUIStore } from '@/stores/ui.store'
 import { queryClient } from '@/lib/query'
 
 const ITEMS_PER_PAGE = 20
 
 export default function AuditLogPage() {
-    const [showGradientText, setShowGradientText] = useState(false)
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [currentPage, setCurrentPage] = useState(0)
     const [filters, setFilters] = useState<AuditLogFilters>({
         skip: 0,
@@ -88,24 +92,10 @@ export default function AuditLogPage() {
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
                 {/* Title */}
-                <h1 className={s.pageTitle}>
-                    <TextType
-                        text="Audit "
-                        typingSpeed={50}
-                        loop={false}
-                        showCursor={!showGradientText}
-                        onSentenceComplete={() => setShowGradientText(true)}
-                    />
-                    {showGradientText && (
-                        <TextType
-                            as="span"
-                            className={s.gradientText}
-                            text="Logs"
-                            typingSpeed={70}
-                            loop={false}
-                        />
-                    )}
-                </h1>
+                <AdminPageHeader
+                    title="Nhật ký hệ thống (Audit Logs)"
+                    subtitle="Tra cứu lịch sử thao tác, thay đổi dữ liệu và trạng thái thực thi của người dùng trong hệ thống."
+                />
 
                 {/* Filters */}
                 <FilterPanel
@@ -117,8 +107,8 @@ export default function AuditLogPage() {
                 {/* Main Card */}
                 <Card
                     title={`Nhật ký hệ thống (${totalCount} bản ghi)`}
-                    variant="outline"
-                    mode="light"
+                    variant="glass"
+                    mode={cardMode}
                     className={s.logCard}
                 >
                     {isLoading ? (
@@ -178,25 +168,24 @@ export default function AuditLogPage() {
                                                 {log.ip_address || 'N/A'}
                                             </td>
                                             <td>
-                                                <span
-                                                    className={`${s.statusBadge} ${
+                                                <StatusBadge
+                                                    size="sm"
+                                                    variant={
                                                         log.success
-                                                            ? s.success
-                                                            : s.error
-                                                    }`}
-                                                >
-                                                    {log.statusLabel}
-                                                </span>
+                                                            ? 'success'
+                                                            : 'danger'
+                                                    }
+                                                    label={log.statusLabel}
+                                                />
                                             </td>
                                             <td>
-                                                <button
-                                                    className={s.detailBtn}
+                                                <TableActionButton
+                                                    icon="view"
+                                                    label="Chi tiết"
                                                     onClick={() =>
                                                         setSelectedLog(log)
                                                     }
-                                                >
-                                                    Chi tiết
-                                                </button>
+                                                />
                                             </td>
                                         </tr>
                                     ))}

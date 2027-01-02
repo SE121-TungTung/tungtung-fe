@@ -10,8 +10,16 @@ import {
     ResponsiveContainer,
 } from 'recharts'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import InputField from '@/components/common/input/InputField'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import {
+    StatusBadge,
+    type StatusBadgeVariant,
+} from '@/components/common/typography/StatusBadge'
 import Skeleton from '@/components/effect/Skeleton'
+import { useUIStore } from '@/stores/ui.store'
 import {
     downloadCenterAnalyticsExcel,
     getCenterClassesComparison,
@@ -20,8 +28,24 @@ import {
 import { useDialog } from '@/hooks/useDialog'
 import s from './AdminAnalyticsPage.module.css'
 
+const CLASS_STATUS_META: Record<
+    string,
+    { label: string; variant: StatusBadgeVariant }
+> = {
+    active: { label: 'Đang học', variant: 'success' },
+    ongoing: { label: 'Đang học', variant: 'success' },
+    open: { label: 'Mở đăng ký', variant: 'info' },
+    scheduled: { label: 'Đã lên lịch', variant: 'info' },
+    completed: { label: 'Hoàn thành', variant: 'neutral' },
+    cancelled: { label: 'Đã hủy', variant: 'danger' },
+    postponed: { label: 'Dời ngày', variant: 'warning' },
+    draft: { label: 'Nháp', variant: 'neutral' },
+}
+
 export default function AdminAnalyticsPage() {
     const { alert } = useDialog()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const [days, setDays] = useState(30)
     const [search, setSearch] = useState('')
     const [isExporting, setIsExporting] = useState(false)
@@ -68,36 +92,33 @@ export default function AdminAnalyticsPage() {
 
     return (
         <div className={s.page}>
-            <header className={s.header}>
-                <div>
-                    <h1 className={s.title}>
-                        Báo cáo &amp; Thống kê Trung tâm
-                    </h1>
-                    <p className={s.subtitle}>
-                        Theo dõi chỉ số từ vi mô (chuỗi học tập, điểm danh) đến
-                        vĩ mô (tỷ lệ tham gia, phễu tuyển sinh, sức khỏe từng
-                        lớp).
-                    </p>
-                </div>
-                <div className={s.headerControls}>
-                    <select
-                        className={s.rangeSelect}
-                        value={days}
-                        onChange={(e) => setDays(Number(e.target.value))}
-                    >
-                        <option value={7}>7 ngày gần nhất</option>
-                        <option value={30}>30 ngày gần nhất</option>
-                        <option value={90}>90 ngày gần nhất</option>
-                    </select>
-                    <ButtonPrimary
-                        size="sm"
-                        loading={isExporting}
-                        onClick={() => void handleExportExcel()}
-                    >
-                        Xuất báo cáo Excel
-                    </ButtonPrimary>
-                </div>
-            </header>
+            <AdminPageHeader
+                title="Báo cáo & Thống kê Trung tâm"
+                subtitle="Theo dõi chỉ số từ vi mô (chuỗi học tập, điểm danh) đến vĩ mô (tỷ lệ tham gia, phễu tuyển sinh, sức khỏe từng lớp)."
+                actions={
+                    <>
+                        <SegmentedControl
+                            variant="glass"
+                            size="sm"
+                            mode={cardMode}
+                            value={String(days)}
+                            onChange={(val) => setDays(Number(val))}
+                            items={[
+                                { label: '7 ngày', value: '7' },
+                                { label: '30 ngày', value: '30' },
+                                { label: '90 ngày', value: '90' },
+                            ]}
+                        />
+                        <ButtonPrimary
+                            size="sm"
+                            loading={isExporting}
+                            onClick={() => void handleExportExcel()}
+                        >
+                            Xuất báo cáo Excel
+                        </ButtonPrimary>
+                    </>
+                }
+            />
 
             {overviewLoading ? (
                 <Skeleton height={110} variant="rect" count={2} />
@@ -148,6 +169,8 @@ export default function AdminAnalyticsPage() {
 
                     <section className={s.chartsGrid}>
                         <Card
+                            variant="glass"
+                            mode={cardMode}
                             title="Phễu chuyển đổi Tuyển sinh & Đào tạo"
                             subtitle="Số lượng từ tiếp nhận Leads tới hoàn thành khóa học"
                         >
@@ -182,6 +205,8 @@ export default function AdminAnalyticsPage() {
                         </Card>
 
                         <Card
+                            variant="glass"
+                            mode={cardMode}
                             title="Phân bố Chuỗi học tập (Streak)"
                             subtitle="Toàn bộ học viên đang theo học"
                         >
@@ -208,6 +233,8 @@ export default function AdminAnalyticsPage() {
 
                     {act && (
                         <Card
+                            variant="glass"
+                            mode={cardMode}
                             title={`Hoạt động học tập & vận hành (${days} ngày gần nhất)`}
                             subtitle={`Chứng chỉ đã cấp toàn hệ thống: ${kpi.certificates_issued}`}
                         >
@@ -251,16 +278,23 @@ export default function AdminAnalyticsPage() {
             ) : null}
 
             <Card
+                variant="glass"
+                mode={cardMode}
                 title="So sánh sức khỏe các lớp học"
                 subtitle="Theo dõi sĩ số, tỷ lệ lấp đầy, chuyên cần, streak và học viên cần lưu ý"
             >
                 <div className={s.tableToolbar}>
-                    <input
-                        className={s.searchInput}
-                        placeholder="Lọc theo tên lớp, khóa học hoặc giảng viên..."
-                        value={search}
-                        onChange={(e) => setSearch(e.target.value)}
-                    />
+                    <div className={s.searchFieldWrap}>
+                        <InputField
+                            id="analytics-class-search"
+                            label="Tìm kiếm"
+                            placeholder="Tìm theo tên lớp, khóa học hoặc giảng viên..."
+                            value={search}
+                            onChange={(e) => setSearch(e.target.value)}
+                            mode={cardMode}
+                            fullWidth
+                        />
+                    </div>
                 </div>
 
                 {classesLoading ? (
@@ -286,38 +320,57 @@ export default function AdminAnalyticsPage() {
                                 </tr>
                             </thead>
                             <tbody>
-                                {filteredClasses.map((c) => (
-                                    <tr key={c.class_id}>
-                                        <td>
-                                            <strong>{c.class_name}</strong>
-                                        </td>
-                                        <td>{c.course_name}</td>
-                                        <td>{c.teacher_name}</td>
-                                        <td>{c.status}</td>
-                                        <td>
-                                            {c.current_students}/
-                                            {c.max_students} ({c.fill_rate}%)
-                                        </td>
-                                        <td>{c.avg_attendance_rate}%</td>
-                                        <td>{c.avg_streak} ngày</td>
-                                        <td>
-                                            {c.avg_grade !== null
-                                                ? c.avg_grade
-                                                : '—'}
-                                        </td>
-                                        <td>
-                                            <span
-                                                className={
-                                                    c.at_risk_count > 0
-                                                        ? s.riskBadge
-                                                        : s.okBadge
-                                                }
-                                            >
-                                                {c.at_risk_count}
-                                            </span>
-                                        </td>
-                                    </tr>
-                                ))}
+                                {filteredClasses.map((c) => {
+                                    const statusInfo = CLASS_STATUS_META[
+                                        c.status?.toLowerCase()
+                                    ] ?? {
+                                        label: c.status,
+                                        variant:
+                                            'neutral' as StatusBadgeVariant,
+                                    }
+                                    return (
+                                        <tr key={c.class_id}>
+                                            <td>
+                                                <strong>{c.class_name}</strong>
+                                            </td>
+                                            <td>{c.course_name}</td>
+                                            <td>{c.teacher_name}</td>
+                                            <td>
+                                                <StatusBadge
+                                                    size="sm"
+                                                    variant={statusInfo.variant}
+                                                    label={statusInfo.label}
+                                                />
+                                            </td>
+                                            <td>
+                                                {c.current_students}/
+                                                {c.max_students} ({c.fill_rate}
+                                                %)
+                                            </td>
+                                            <td>{c.avg_attendance_rate}%</td>
+                                            <td>{c.avg_streak} ngày</td>
+                                            <td>
+                                                {c.avg_grade !== null
+                                                    ? c.avg_grade
+                                                    : '—'}
+                                            </td>
+                                            <td>
+                                                <StatusBadge
+                                                    size="sm"
+                                                    dot={false}
+                                                    variant={
+                                                        c.at_risk_count > 0
+                                                            ? 'danger'
+                                                            : 'info'
+                                                    }
+                                                    label={String(
+                                                        c.at_risk_count
+                                                    )}
+                                                />
+                                            </td>
+                                        </tr>
+                                    )
+                                })}
                             </tbody>
                         </table>
                     </div>

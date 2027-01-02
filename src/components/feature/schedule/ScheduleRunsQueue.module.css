@@ -1,14 +1,17 @@
 /* Deployment-style Run Queue Page (Glass top-level pane + Opaque inset list) */
 
 .pageShell {
-    min-height: 100vh;
-    padding: 20px 24px 40px;
-    background: var(--bg-page-gradient);
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    min-height: auto;
+    padding: 0;
+    background: transparent;
     font-family: var(--primitive-font-sans);
     color: var(--color-text-primary);
     display: flex;
     flex-direction: column;
-    gap: 18px;
+    gap: var(--space-20);
 }
 
 .pageHeader {
@@ -81,11 +84,13 @@
 }
 
 .statCard {
-    padding: 14px 18px;
-    border-radius: 16px;
-    background: var(--surface-inset);
-    border: 1px solid var(--surface-inset-border);
-    box-shadow: var(--surface-inset-shadow);
+    padding: 16px 20px;
+    border-radius: 20px;
+    background: var(--glass-panel-bg);
+    border: 1px solid var(--glass-panel-border);
+    box-shadow: var(--glass-panel-shadow);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
     display: flex;
     flex-direction: column;
     gap: 4px;

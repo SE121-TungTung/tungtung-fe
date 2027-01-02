@@ -1,11 +1,15 @@
 import { useState } from 'react'
-import s from '../users/UserManagementPage.module.css'
+import s from './AdminKpiOverviewPage.module.css'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { StatusBadge } from '@/components/common/typography/StatusBadge'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
-import { useNavigate } from 'react-router-dom'
+import InputField from '@/components/common/input/InputField'
+import { SelectField } from '@/components/common/input/SelectField'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { Modal } from '@/components/core/Modal'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import {
     useAutoMetricCatalog,
     useKpiTemplates,
@@ -13,8 +17,6 @@ import {
     useCreateKpiTemplate,
     useUpdateKpiTemplate,
 } from '@/hooks/domain/useKpi'
-import { Modal } from '@/components/core/Modal'
-import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import type {
     KPITemplateListItem,
     KPITemplateCreate,
@@ -25,7 +27,7 @@ import type {
 } from '@/types/kpi.types'
 
 function ContractBadge({ type }: { type: ContractType }) {
-    const m: Record<ContractType, string> = {
+    const labelMap: Record<ContractType, string> = {
         FULL_TIME: 'Giáo viên',
         PART_TIME: 'TA (Part-time)',
         NATIVE: 'Giáo viên bản xứ',
@@ -35,7 +37,7 @@ function ContractBadge({ type }: { type: ContractType }) {
             variant="info"
             size="sm"
             dot={false}
-            label={m[type] ?? type}
+            label={labelMap[type] ?? type}
         />
     )
 }
@@ -63,8 +65,25 @@ const defaultMetric: KPITemplateMetricCreate = {
     description: null,
 }
 
+const CONTRACT_OPTIONS = [
+    { label: 'Giáo viên', value: 'FULL_TIME' },
+    { label: 'TA (Part-time)', value: 'PART_TIME' },
+    { label: 'Bản xứ', value: 'NATIVE' },
+]
+
+const BONUS_OPTIONS = [
+    { label: 'Cố định / kỳ', value: 'FIXED_PER_PERIOD' },
+    { label: 'Theo giờ dạy', value: 'PER_HOUR' },
+]
+
+const UNIT_OPTIONS = [
+    { label: '%', value: '%' },
+    { label: 'score', value: 'score' },
+    { label: 'count', value: 'count' },
+    { label: 'student', value: 'student' },
+]
+
 export default function AdminKpiTemplatePage() {
-    const navigate = useNavigate()
     const { data: templates, isLoading } = useKpiTemplates()
     const { data: autoCatalog = [] } = useAutoMetricCatalog()
     const createMutation = useCreateKpiTemplate()
@@ -137,6 +156,19 @@ export default function AdminKpiTemplatePage() {
         })
     }
 
+    const resetForm = () => {
+        setEditingId(null)
+        setLoadedEditId(null)
+        setForm({
+            name: '',
+            contract_type: 'FULL_TIME',
+            max_bonus_amount: 0,
+            bonus_type: 'FIXED_PER_PERIOD',
+            description: '',
+            metrics: [],
+        })
+    }
+
     const handleCreateSubmit = () => {
         if (editingId) {
             updateMutation.mutate(
@@ -172,19 +204,6 @@ export default function AdminKpiTemplatePage() {
                 setIsCreateOpen(false)
                 resetForm()
             },
-        })
-    }
-
-    const resetForm = () => {
-        setEditingId(null)
-        setLoadedEditId(null)
-        setForm({
-            name: '',
-            contract_type: 'FULL_TIME',
-            max_bonus_amount: 0,
-            bonus_type: 'FIXED_PER_PERIOD',
-            description: '',
-            metrics: [],
         })
     }
 
@@ -225,31 +244,29 @@ export default function AdminKpiTemplatePage() {
         })
     }
 
+    const autoSourceOptions = [
+        { label: 'Thủ công (Nhập tay)', value: '' },
+        ...autoCatalog.map((item) => ({
+            label: `Tự động: ${item.label}`,
+            value: item.key,
+        })),
+    ]
+
     return (
-        <div className={s.pageWrapperWithoutHeader}>
-            <main className={s.mainContent}>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 16,
-                        marginBottom: 24,
-                        flexWrap: 'wrap',
-                    }}
-                >
-                    <ButtonGhost onClick={() => navigate('/admin/kpi')}>
-                        ← Quay lại
-                    </ButtonGhost>
-                    <h1
-                        className={s.pageTitle}
-                        style={{ marginBottom: 0, flex: 1 }}
-                    >
-                        Quản lý Template KPI
-                    </h1>
-                    <ButtonPrimary onClick={() => setIsCreateOpen(true)}>
-                        + Tạo Template mới
-                    </ButtonPrimary>
-                </div>
+        <div className={s.page}>
+            <main className={s.container}>
+                <AdminPageHeader
+                    title="Quản lý Template KPI"
+                    subtitle="Cấu hình bộ tiêu chí, trọng số và nguồn dữ liệu đánh giá KPI theo từng loại hợp đồng."
+                    actions={
+                        <ButtonPrimary
+                            type="button"
+                            onClick={() => setIsCreateOpen(true)}
+                        >
+                            Tạo Template mới
+                        </ButtonPrimary>
+                    }
+                />
 
                 {isLoading ? (
                     <AdminLoadingSkeleton variant="cards" rows={4} />
@@ -259,67 +276,64 @@ export default function AdminKpiTemplatePage() {
                         description='Bấm "Tạo Template mới" để bắt đầu cấu hình bộ tiêu chí KPI.'
                     />
                 ) : (
-                    <div
-                        style={{
-                            display: 'grid',
-                            gridTemplateColumns:
-                                'repeat(auto-fill, minmax(360px, 1fr))',
-                            gap: 16,
-                        }}
-                    >
+                    <div className={s.templateGrid}>
                         {templates.map((tpl) => (
                             <Card
                                 key={tpl.id}
-                                variant="outline"
-                                style={{
-                                    padding: 20,
-                                    opacity: tpl.is_active ? 1 : 0.5,
-                                    cursor: 'pointer',
-                                }}
+                                variant="glass"
+                                className={s.templateCard}
                                 onClick={() => setViewingId(tpl.id)}
                             >
                                 <div
-                                    style={{
-                                        display: 'flex',
-                                        justifyContent: 'space-between',
-                                        alignItems: 'flex-start',
-                                        marginBottom: 8,
-                                    }}
+                                    className={`${s.templateCardBody} ${
+                                        !tpl.is_active
+                                            ? s.templateCardInactiveBody
+                                            : ''
+                                    }`}
                                 >
-                                    <h3 style={{ margin: 0, fontSize: 16 }}>
-                                        {tpl.name}
-                                    </h3>
-                                    <ContractBadge type={tpl.contract_type} />
+                                    <div className={s.templateCardTop}>
+                                        <h3 className={s.templateTitle}>
+                                            {tpl.name}
+                                        </h3>
+                                        <div className={s.templateBadges}>
+                                            <ContractBadge
+                                                type={tpl.contract_type}
+                                            />
+                                            <StatusBadge
+                                                variant={
+                                                    tpl.is_active
+                                                        ? 'success'
+                                                        : 'neutral'
+                                                }
+                                                size="sm"
+                                                label={
+                                                    tpl.is_active
+                                                        ? 'Đang hoạt động'
+                                                        : 'Tạm tắt'
+                                                }
+                                            />
+                                        </div>
+                                    </div>
+                                    <div className={s.templateMeta}>
+                                        <span>v{tpl.version}</span>
+                                        <span>
+                                            Thưởng tối đa:{' '}
+                                            {formatCurrency(
+                                                tpl.max_bonus_amount
+                                            )}
+                                        </span>
+                                        <span>
+                                            Loại:{' '}
+                                            {tpl.bonus_type ===
+                                            'FIXED_PER_PERIOD'
+                                                ? 'Cố định/kỳ'
+                                                : 'Theo giờ'}
+                                        </span>
+                                    </div>
                                 </div>
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        gap: 16,
-                                        fontSize: 13,
-                                        color: 'var(--color-text-secondary)',
-                                        flexWrap: 'wrap',
-                                    }}
-                                >
-                                    <span>v{tpl.version}</span>
-                                    <span>
-                                        Thưởng tối đa:{' '}
-                                        {formatCurrency(tpl.max_bonus_amount)}
-                                    </span>
-                                    <span>
-                                        Loại:{' '}
-                                        {tpl.bonus_type === 'FIXED_PER_PERIOD'
-                                            ? 'Cố định/kỳ'
-                                            : 'Theo giờ'}
-                                    </span>
-                                </div>
-                                <div
-                                    style={{
-                                        marginTop: 12,
-                                        display: 'flex',
-                                        gap: 8,
-                                    }}
-                                >
+                                <div className={s.templateCardActions}>
                                     <ButtonGhost
+                                        type="button"
                                         size="sm"
                                         onClick={(e) => {
                                             e.stopPropagation()
@@ -329,6 +343,7 @@ export default function AdminKpiTemplatePage() {
                                         Chỉnh sửa
                                     </ButtonGhost>
                                     <ButtonGhost
+                                        type="button"
                                         size="sm"
                                         onClick={(e) => {
                                             e.stopPropagation()
@@ -349,21 +364,11 @@ export default function AdminKpiTemplatePage() {
                 isOpen={!!viewingId}
                 onClose={() => setViewingId(null)}
                 title={viewingTemplate?.name ?? 'Chi tiết Template'}
+                size="lg"
             >
                 {viewingTemplate && (
-                    <div
-                        style={{
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: 16,
-                        }}
-                    >
-                        <div
-                            style={{
-                                fontSize: 13,
-                                color: 'var(--color-text-secondary)',
-                            }}
-                        >
+                    <div className={s.modalStack}>
+                        <div className={s.modalMetaList}>
                             <p>
                                 Loại HĐ:{' '}
                                 <strong>{viewingTemplate.contract_type}</strong>
@@ -385,115 +390,90 @@ export default function AdminKpiTemplatePage() {
                             )}
                         </div>
 
-                        <h4 style={{ margin: '8px 0 0' }}>
+                        <h4 className={s.modalSectionTitle}>
                             Các tiêu chí ({viewingTemplate.metrics.length})
                         </h4>
-                        <table
-                            style={{
-                                width: '100%',
-                                borderCollapse: 'collapse',
-                                fontSize: 13,
-                            }}
-                        >
-                            <thead>
-                                <tr>
-                                    <th style={modalThStyle}>Mã</th>
-                                    <th
-                                        style={{
-                                            ...modalThStyle,
-                                            textAlign: 'left',
-                                        }}
-                                    >
-                                        Tên
-                                    </th>
-                                    <th style={modalThStyle}>Nguồn</th>
-                                    <th style={modalThStyle}>Đơn vị</th>
-                                    <th style={modalThStyle}>Min</th>
-                                    <th style={modalThStyle}>Max</th>
-                                    <th style={modalThStyle}>Trọng số</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {viewingTemplate.metrics.map((m) => (
-                                    <tr
-                                        key={m.id}
-                                        style={{
-                                            background: m.is_group_header
-                                                ? 'var(--color-surface-raised)'
-                                                : undefined,
-                                            fontWeight: m.is_group_header
-                                                ? 700
-                                                : 400,
-                                        }}
-                                    >
-                                        <td style={modalTdStyle}>
-                                            {m.metric_code}
-                                        </td>
-                                        <td
-                                            style={{
-                                                ...modalTdStyle,
-                                                textAlign: 'left',
-                                                paddingLeft: m.is_group_header
-                                                    ? 8
-                                                    : 20,
-                                            }}
-                                        >
-                                            {m.metric_name}
-                                        </td>
-                                        <td style={modalTdStyle}>
-                                            {m.is_group_header ? (
-                                                ''
-                                            ) : m.auto_source ? (
-                                                <span
-                                                    style={{
-                                                        fontSize: 10.5,
-                                                        fontWeight: 600,
-                                                        padding: '2px 6px',
-                                                        borderRadius: 999,
-                                                        background: '#e0f2fe',
-                                                        color: '#175676',
-                                                    }}
-                                                >
-                                                    Tự động
-                                                </span>
-                                            ) : (
-                                                <span
-                                                    style={{
-                                                        fontSize: 10.5,
-                                                        color: '#64748b',
-                                                    }}
-                                                >
-                                                    Thủ công
-                                                </span>
-                                            )}
-                                        </td>
-                                        <td style={modalTdStyle}>
-                                            {m.unit ?? '—'}
-                                        </td>
-                                        <td style={modalTdStyle}>
-                                            {m.target_min ?? '—'}
-                                        </td>
-                                        <td style={modalTdStyle}>
-                                            {m.target_max ?? '—'}
-                                        </td>
-                                        <td style={modalTdStyle}>
-                                            {m.is_group_header
-                                                ? m.group_weight != null
-                                                    ? `${(m.group_weight * 100).toFixed(0)}%`
-                                                    : '—'
-                                                : m.weight != null
-                                                  ? `${(m.weight * 100).toFixed(0)}%`
-                                                  : '—'}
-                                        </td>
+                        <div className={s.tableWrapper}>
+                            <table className={s.table}>
+                                <thead>
+                                    <tr>
+                                        <th>Mã</th>
+                                        <th>Tên</th>
+                                        <th>Nguồn</th>
+                                        <th className={s.thRight}>Đơn vị</th>
+                                        <th className={s.thRight}>Min</th>
+                                        <th className={s.thRight}>Max</th>
+                                        <th className={s.thRight}>Trọng số</th>
                                     </tr>
-                                ))}
-                            </tbody>
-                        </table>
+                                </thead>
+                                <tbody>
+                                    {viewingTemplate.metrics.map((m) => (
+                                        <tr
+                                            key={m.id}
+                                            className={
+                                                m.is_group_header
+                                                    ? s.tableGroupRow
+                                                    : s.tableRow
+                                            }
+                                        >
+                                            <td className={s.tdMuted}>
+                                                {m.metric_code}
+                                            </td>
+                                            <td
+                                                style={{
+                                                    paddingLeft:
+                                                        m.is_group_header
+                                                            ? 16
+                                                            : 28,
+                                                }}
+                                            >
+                                                {m.metric_name}
+                                            </td>
+                                            <td>
+                                                {m.is_group_header ? null : m.auto_source ? (
+                                                    <StatusBadge
+                                                        variant="info"
+                                                        size="sm"
+                                                        dot={false}
+                                                        label="Tự động"
+                                                    />
+                                                ) : (
+                                                    <StatusBadge
+                                                        variant="neutral"
+                                                        size="sm"
+                                                        dot={false}
+                                                        label="Thủ công"
+                                                    />
+                                                )}
+                                            </td>
+                                            <td className={s.tdNum}>
+                                                {m.unit ?? '—'}
+                                            </td>
+                                            <td className={s.tdNum}>
+                                                {m.target_min ?? '—'}
+                                            </td>
+                                            <td className={s.tdNum}>
+                                                {m.target_max ?? '—'}
+                                            </td>
+                                            <td className={s.tdNum}>
+                                                {m.is_group_header
+                                                    ? m.group_weight != null
+                                                        ? `${(m.group_weight * 100).toFixed(0)}%`
+                                                        : '—'
+                                                    : m.weight != null
+                                                      ? `${(m.weight * 100).toFixed(0)}%`
+                                                      : '—'}
+                                            </td>
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
                     </div>
                 )}
             </Modal>
 
-            {/* Create Template Modal */}
+            {/* Create / Edit Template Modal */}
             <Modal
                 isOpen={isCreateOpen}
                 onClose={() => {
@@ -505,27 +485,19 @@ export default function AdminKpiTemplatePage() {
                         ? 'Chỉnh sửa Template KPI'
                         : 'Tạo Template KPI mới'
                 }
+                size="lg"
                 footer={
-                    <div
-                        style={{
-                            display: 'flex',
-                            justifyContent: 'space-between',
-                            alignItems: 'center',
-                            gap: 12,
-                            width: '100%',
-                        }}
-                    >
+                    <div className={s.modalFooterSpread}>
                         <span
-                            style={{
-                                fontSize: 12.5,
-                                fontWeight: 600,
-                                color: weightValid ? '#166534' : '#991b1b',
-                            }}
+                            className={
+                                weightValid ? s.weightValid : s.weightInvalid
+                            }
                         >
                             Tổng trọng số: {(totalWeight * 100).toFixed(1)}%
                         </span>
-                        <div style={{ display: 'flex', gap: 12 }}>
+                        <div className={s.actionsGroup}>
                             <ButtonGhost
+                                type="button"
                                 onClick={() => {
                                     setIsCreateOpen(false)
                                     resetForm()
@@ -534,6 +506,7 @@ export default function AdminKpiTemplatePage() {
                                 Hủy
                             </ButtonGhost>
                             <ButtonPrimary
+                                type="button"
                                 onClick={handleCreateSubmit}
                                 disabled={
                                     createMutation.isPending ||
@@ -554,88 +527,63 @@ export default function AdminKpiTemplatePage() {
                     </div>
                 }
             >
-                <div
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 16,
-                        maxHeight: '60vh',
-                        overflowY: 'auto',
-                    }}
-                >
-                    <label style={labelStyle}>
-                        Tên template
-                        <input
-                            style={inputStyle}
-                            value={form.name}
-                            onChange={(e) =>
-                                setForm((f) => ({ ...f, name: e.target.value }))
-                            }
-                            placeholder="VD: Bảng KPI Giáo viên kỳ 1/2025"
-                        />
-                    </label>
+                <div className={s.modalScrollBody}>
+                    <InputField
+                        label="Tên template"
+                        value={form.name}
+                        onChange={(e) =>
+                            setForm((f) => ({ ...f, name: e.target.value }))
+                        }
+                        placeholder="VD: Bảng KPI Giáo viên kỳ 1/2025"
+                        fullWidth
+                    />
 
-                    <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
-                        <label style={{ ...labelStyle, flex: 1 }}>
-                            Loại hợp đồng
-                            <select
-                                style={inputStyle}
-                                value={form.contract_type}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        contract_type: e.target
-                                            .value as ContractType,
-                                    }))
-                                }
-                            >
-                                <option value="FULL_TIME">Giáo viên</option>
-                                <option value="PART_TIME">
-                                    TA (Part-time)
-                                </option>
-                                <option value="NATIVE">Bản xứ</option>
-                            </select>
-                        </label>
-                        <label style={{ ...labelStyle, flex: 1 }}>
-                            Loại thưởng
-                            <select
-                                style={inputStyle}
-                                value={form.bonus_type}
-                                onChange={(e) =>
-                                    setForm((f) => ({
-                                        ...f,
-                                        bonus_type: e.target.value as BonusType,
-                                    }))
-                                }
-                            >
-                                <option value="FIXED_PER_PERIOD">
-                                    Cố định / kỳ
-                                </option>
-                                <option value="PER_HOUR">Theo giờ dạy</option>
-                            </select>
-                        </label>
-                    </div>
-
-                    <label style={labelStyle}>
-                        Thưởng tối đa (VNĐ)
-                        <input
-                            style={inputStyle}
-                            type="number"
-                            min={0}
-                            value={form.max_bonus_amount}
+                    <div className={s.modalFieldGrid}>
+                        <SelectField
+                            label="Loại hợp đồng"
+                            value={form.contract_type}
                             onChange={(e) =>
                                 setForm((f) => ({
                                     ...f,
-                                    max_bonus_amount: Number(e.target.value),
+                                    contract_type: e.target
+                                        .value as ContractType,
                                 }))
                             }
+                            options={CONTRACT_OPTIONS}
+                            placeholder=""
                         />
-                    </label>
+                        <SelectField
+                            label="Loại thưởng"
+                            value={form.bonus_type}
+                            onChange={(e) =>
+                                setForm((f) => ({
+                                    ...f,
+                                    bonus_type: e.target.value as BonusType,
+                                }))
+                            }
+                            options={BONUS_OPTIONS}
+                            placeholder=""
+                        />
+                    </div>
 
-                    <label style={labelStyle}>
-                        Mô tả
+                    <InputField
+                        label="Thưởng tối đa (VNĐ)"
+                        type="number"
+                        min={0}
+                        value={form.max_bonus_amount}
+                        onChange={(e) =>
+                            setForm((f) => ({
+                                ...f,
+                                max_bonus_amount: Number(e.target.value),
+                            }))
+                        }
+                        fullWidth
+                    />
+
+                    <label className={s.modalFieldLabel}>
+                        <span>Mô tả</span>
                         <textarea
-                            style={{ ...inputStyle, resize: 'vertical' }}
+                            className={s.modalTextarea}
                             rows={2}
                             value={form.description}
                             onChange={(e) =>
@@ -647,47 +595,30 @@ export default function AdminKpiTemplatePage() {
                         />
                     </label>
 
-                    {/* Metrics */}
-                    <div>
-                        <div
-                            style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                alignItems: 'center',
-                                marginBottom: 8,
-                            }}
-                        >
-                            <h4 style={{ margin: 0 }}>
+                    <div className={s.modalStack}>
+                        <div className={s.modalSectionHeader}>
+                            <h4 className={s.modalSectionTitle}>
                                 Tiêu chí ({form.metrics.length})
                             </h4>
-                            <ButtonGhost onClick={addMetric}>
+                            <ButtonGhost
+                                type="button"
+                                size="sm"
+                                onClick={addMetric}
+                            >
                                 + Thêm tiêu chí
                             </ButtonGhost>
                         </div>
                         {form.metrics.map((m, idx) => (
                             <div
                                 key={idx}
-                                style={{
-                                    padding: 12,
-                                    border: '1px solid var(--color-border-soft)',
-                                    borderRadius: 8,
-                                    marginBottom: 8,
-                                    background: m.is_group_header
-                                        ? 'var(--color-surface-raised)'
-                                        : undefined,
-                                }}
+                                className={`${s.metricBox} ${
+                                    m.is_group_header ? s.metricBoxGroup : ''
+                                }`}
                             >
-                                <div
-                                    style={{
-                                        display: 'flex',
-                                        gap: 8,
-                                        flexWrap: 'wrap',
-                                        alignItems: 'center',
-                                    }}
-                                >
-                                    <input
-                                        style={{ ...inputStyle, width: 60 }}
-                                        placeholder="Mã"
+                                <div className={s.metricTopRow}>
+                                    <InputField
+                                        label="Mã"
+                                        placeholder="VD: A1"
                                         value={m.metric_code}
                                         onChange={(e) =>
                                             updateMetric(
@@ -696,10 +627,11 @@ export default function AdminKpiTemplatePage() {
                                                 e.target.value
                                             )
                                         }
+                                        fullWidth
                                     />
-                                    <input
-                                        style={{ ...inputStyle, flex: 1 }}
-                                        placeholder="Tên tiêu chí"
+                                    <InputField
+                                        label="Tên tiêu chí"
+                                        placeholder="Nhập tên tiêu chí"
                                         value={m.metric_name}
                                         onChange={(e) =>
                                             updateMetric(
@@ -708,15 +640,9 @@ export default function AdminKpiTemplatePage() {
                                                 e.target.value
                                             )
                                         }
+                                        fullWidth
                                     />
-                                    <label
-                                        style={{
-                                            display: 'flex',
-                                            gap: 4,
-                                            alignItems: 'center',
-                                            fontSize: 12,
-                                        }}
-                                    >
+                                    <label className={s.metricCheckboxLabel}>
                                         <input
                                             type="checkbox"
                                             checked={m.is_group_header}
@@ -731,203 +657,131 @@ export default function AdminKpiTemplatePage() {
                                         Nhóm
                                     </label>
                                     <button
-                                        style={{
-                                            background: 'none',
-                                            border: 'none',
-                                            cursor: 'pointer',
-                                            color: '#ef4444',
-                                            fontSize: 16,
-                                        }}
+                                        type="button"
+                                        className={s.metricRemoveBtn}
+                                        aria-label="Xóa tiêu chí"
+                                        title="Xóa tiêu chí"
                                         onClick={() => removeMetric(idx)}
                                     >
-                                        ✕
+                                        ×
                                     </button>
                                 </div>
-                                {!m.is_group_header && (
-                                    <div
-                                        style={{
-                                            display: 'flex',
-                                            gap: 8,
-                                            marginTop: 8,
-                                            flexWrap: 'wrap',
-                                        }}
-                                    >
-                                        <label
-                                            style={{
-                                                fontSize: 11,
-                                                flex: 1,
-                                                minWidth: 180,
-                                            }}
-                                        >
-                                            Nguồn dữ liệu
-                                            <select
-                                                style={{
-                                                    ...inputStyle,
-                                                    width: '100%',
-                                                    fontSize: 12,
-                                                }}
-                                                value={m.auto_source ?? ''}
-                                                onChange={(e) => {
-                                                    const val =
-                                                        e.target.value || null
-                                                    updateMetric(
-                                                        idx,
-                                                        'auto_source',
-                                                        val
-                                                    )
-                                                    if (val) {
-                                                        const meta =
-                                                            autoCatalog.find(
-                                                                (a) =>
-                                                                    a.key ===
-                                                                    val
-                                                            )
-                                                        if (meta) {
-                                                            updateMetric(
-                                                                idx,
-                                                                'unit',
-                                                                meta.unit
-                                                            )
-                                                            updateMetric(
-                                                                idx,
-                                                                'target_min',
-                                                                meta.default_min
-                                                            )
-                                                            updateMetric(
-                                                                idx,
-                                                                'target_max',
-                                                                meta.default_max
-                                                            )
-                                                        }
+                                {!m.is_group_header ? (
+                                    <div className={s.metricParamsRow}>
+                                        <SelectField
+                                            label="Nguồn dữ liệu"
+                                            value={m.auto_source ?? ''}
+                                            options={autoSourceOptions}
+                                            placeholder=""
+                                            onChange={(e) => {
+                                                const val =
+                                                    e.target.value || null
+                                                updateMetric(
+                                                    idx,
+                                                    'auto_source',
+                                                    val
+                                                )
+                                                if (val) {
+                                                    const meta =
+                                                        autoCatalog.find(
+                                                            (a) => a.key === val
+                                                        )
+                                                    if (meta) {
+                                                        updateMetric(
+                                                            idx,
+                                                            'unit',
+                                                            meta.unit
+                                                        )
+                                                        updateMetric(
+                                                            idx,
+                                                            'target_min',
+                                                            meta.default_min
+                                                        )
+                                                        updateMetric(
+                                                            idx,
+                                                            'target_max',
+                                                            meta.default_max
+                                                        )
                                                     }
-                                                }}
-                                            >
-                                                <option value="">
-                                                    Thủ công (Nhập tay)
-                                                </option>
-                                                {autoCatalog.map((item) => (
-                                                    <option
-                                                        key={item.key}
-                                                        value={item.key}
-                                                    >
-                                                        Tự động: {item.label}
-                                                    </option>
-                                                ))}
-                                            </select>
-                                        </label>
-                                        <label style={{ fontSize: 11 }}>
-                                            Đơn vị
-                                            <select
-                                                style={{
-                                                    ...inputStyle,
-                                                    width: 80,
-                                                }}
-                                                value={m.unit ?? 'score'}
-                                                onChange={(e) =>
-                                                    updateMetric(
-                                                        idx,
-                                                        'unit',
-                                                        e.target
-                                                            .value as MetricUnit
-                                                    )
                                                 }
-                                            >
-                                                <option value="%">%</option>
-                                                <option value="score">
-                                                    score
-                                                </option>
-                                                <option value="count">
-                                                    count
-                                                </option>
-                                                <option value="student">
-                                                    student
-                                                </option>
-                                            </select>
-                                        </label>
-                                        <label style={{ fontSize: 11 }}>
-                                            Min
-                                            <input
-                                                style={{
-                                                    ...inputStyle,
-                                                    width: 60,
-                                                }}
-                                                type="number"
-                                                step="0.01"
-                                                value={m.target_min ?? 0}
-                                                onChange={(e) =>
-                                                    updateMetric(
-                                                        idx,
-                                                        'target_min',
-                                                        Number(e.target.value)
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                        <label style={{ fontSize: 11 }}>
-                                            Max
-                                            <input
-                                                style={{
-                                                    ...inputStyle,
-                                                    width: 60,
-                                                }}
-                                                type="number"
-                                                step="0.01"
-                                                value={m.target_max ?? 1}
-                                                onChange={(e) =>
-                                                    updateMetric(
-                                                        idx,
-                                                        'target_max',
-                                                        Number(e.target.value)
-                                                    )
-                                                }
-                                            />
-                                        </label>
-                                        <label style={{ fontSize: 11 }}>
-                                            Trọng số
-                                            <input
-                                                style={{
-                                                    ...inputStyle,
-                                                    width: 60,
-                                                }}
-                                                type="number"
-                                                step="0.01"
-                                                min="0"
-                                                max="1"
-                                                value={m.weight ?? 0}
-                                                onChange={(e) =>
-                                                    updateMetric(
-                                                        idx,
-                                                        'weight',
-                                                        Number(e.target.value)
-                                                    )
-                                                }
-                                            />
-                                        </label>
+                                            }}
+                                        />
+                                        <SelectField
+                                            label="Đơn vị"
+                                            value={m.unit ?? 'score'}
+                                            options={UNIT_OPTIONS}
+                                            placeholder=""
+                                            onChange={(e) =>
+                                                updateMetric(
+                                                    idx,
+                                                    'unit',
+                                                    e.target.value as MetricUnit
+                                                )
+                                            }
+                                        />
+                                        <InputField
+                                            label="Min"
+                                            type="number"
+                                            step="0.01"
+                                            value={m.target_min ?? 0}
+                                            onChange={(e) =>
+                                                updateMetric(
+                                                    idx,
+                                                    'target_min',
+                                                    Number(e.target.value)
+                                                )
+                                            }
+                                            fullWidth
+                                        />
+                                        <InputField
+                                            label="Max"
+                                            type="number"
+                                            step="0.01"
+                                            value={m.target_max ?? 1}
+                                            onChange={(e) =>
+                                                updateMetric(
+                                                    idx,
+                                                    'target_max',
+                                                    Number(e.target.value)
+                                                )
+                                            }
+                                            fullWidth
+                                        />
+                                        <InputField
+                                            label="Trọng số"
+                                            type="number"
+                                            step="0.01"
+                                            min={0}
+                                            max={1}
+                                            value={m.weight ?? 0}
+                                            onChange={(e) =>
+                                                updateMetric(
+                                                    idx,
+                                                    'weight',
+                                                    Number(e.target.value)
+                                                )
+                                            }
+                                            fullWidth
+                                        />
                                     </div>
-                                )}
-                                {m.is_group_header && (
-                                    <div style={{ marginTop: 8 }}>
-                                        <label style={{ fontSize: 11 }}>
-                                            Trọng số nhóm
-                                            <input
-                                                style={{
-                                                    ...inputStyle,
-                                                    width: 80,
-                                                }}
-                                                type="number"
-                                                step="0.01"
-                                                min="0"
-                                                max="1"
-                                                value={m.group_weight ?? 0}
-                                                onChange={(e) =>
-                                                    updateMetric(
-                                                        idx,
-                                                        'group_weight',
-                                                        Number(e.target.value)
-                                                    )
-                                                }
-                                            />
-                                        </label>
+                                ) : (
+                                    <div className={s.modalFieldGrid}>
+                                        <InputField
+                                            label="Trọng số nhóm"
+                                            type="number"
+                                            step="0.01"
+                                            min={0}
+                                            max={1}
+                                            value={m.group_weight ?? 0}
+                                            onChange={(e) =>
+                                                updateMetric(
+                                                    idx,
+                                                    'group_weight',
+                                                    Number(e.target.value)
+                                                )
+                                            }
+                                            fullWidth
+                                        />
                                     </div>
                                 )}
                             </div>
@@ -935,15 +789,7 @@ export default function AdminKpiTemplatePage() {
                     </div>
 
                     {(createMutation.isError || updateMutation.isError) && (
-                        <div
-                            style={{
-                                padding: 12,
-                                background: '#fef2f2',
-                                borderRadius: 8,
-                                fontSize: 14,
-                                color: '#991b1b',
-                            }}
-                        >
+                        <div className={s.modalErrorBox} role="alert">
                             {(
                                 (createMutation.error ??
                                     updateMutation.error) as Error
@@ -954,39 +800,4 @@ export default function AdminKpiTemplatePage() {
             </Modal>
         </div>
     )
-}
-
-const modalThStyle: React.CSSProperties = {
-    textAlign: 'right',
-    padding: '6px 8px',
-    borderBottom: '1px solid var(--color-border-soft)',
-    fontSize: 11,
-    fontWeight: 700,
-    textTransform: 'uppercase',
-}
-
-const modalTdStyle: React.CSSProperties = {
-    textAlign: 'right',
-    padding: '6px 8px',
-    borderBottom: '1px solid var(--color-border-soft)',
-    fontSize: 13,
-}
-
-const labelStyle: React.CSSProperties = {
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 4,
-    fontSize: 13,
-    fontWeight: 600,
-    color: 'var(--color-text-primary)',
-}
-
-const inputStyle: React.CSSProperties = {
-    padding: '8px 10px',
-    borderRadius: 6,
-    border: '1.5px solid var(--color-border-soft)',
-    fontSize: 14,
-    fontFamily: 'inherit',
-    background: 'var(--color-surface)',
-    color: 'var(--color-text-primary)',
 }

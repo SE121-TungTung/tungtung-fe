@@ -5,6 +5,8 @@ import { PeriodSelector } from '@/components/common/input/PeriodSelector'
 import { useNavigate } from 'react-router-dom'
 import { api } from '@/lib/api'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import { usePayrollPrecheck } from '@/hooks/domain/useKpi'
 import type { PayrollRun } from '@/types/kpi.types'
 
@@ -45,7 +47,10 @@ export default function AdminPayrollRunPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <h1 className={s.pageTitle}>Chạy Bảng Lương</h1>
+                <AdminPageHeader
+                    title="Chạy Bảng Lương"
+                    breadcrumbs={[{ label: 'Chạy bảng lương' }]}
+                />
 
                 <div
                     style={{
@@ -62,9 +67,15 @@ export default function AdminPayrollRunPage() {
                         />
                     </div>
 
+                    {isPrecheckLoading && (
+                        <div style={{ marginBottom: '20px' }}>
+                            <AdminLoadingSkeleton variant="detail" rows={3} />
+                        </div>
+                    )}
+
                     {!isPrecheckLoading && precheck && (
                         <Card
-                            variant="outline"
+                            variant="glass"
                             style={{
                                 padding: '16px 20px',
                                 marginBottom: '20px',
@@ -101,19 +112,31 @@ export default function AdminPayrollRunPage() {
                             >
                                 <div>
                                     KPI đã duyệt:{' '}
-                                    <strong style={{ color: '#166534' }}>
+                                    <strong
+                                        style={{
+                                            color: 'var(--color-status-success)',
+                                        }}
+                                    >
                                         {precheck.approved_kpi_count}
                                     </strong>
                                 </div>
                                 <div>
                                     KPI chưa duyệt:{' '}
-                                    <strong style={{ color: '#92400e' }}>
+                                    <strong
+                                        style={{
+                                            color: 'var(--color-status-warning)',
+                                        }}
+                                    >
                                         {precheck.unapproved_kpi_count}
                                     </strong>
                                 </div>
                                 <div>
                                     Khiếu nại chờ xử lý:{' '}
-                                    <strong style={{ color: '#991b1b' }}>
+                                    <strong
+                                        style={{
+                                            color: 'var(--color-status-danger)',
+                                        }}
+                                    >
                                         {precheck.pending_disputes_count}
                                     </strong>
                                 </div>

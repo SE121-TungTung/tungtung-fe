@@ -1,9 +1,12 @@
 import { useState, useEffect } from 'react'
 import Card from '@/components/common/card/Card'
 import StatCard from '@/components/common/card/StatCard'
+import TabMenu from '@/components/common/menu/TabMenu'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { EmptyState } from '@/components/common/state/EmptyState'
 import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import { useDialog } from '@/hooks/useDialog'
+import { useUIStore } from '@/stores/ui.store'
 import {
     useRevenueReport,
     useExpensesReport,
@@ -120,7 +123,7 @@ function RevenueTab({
             </div>
 
             <Card
-                variant="outline"
+                variant="glass"
                 className={s.tableCard}
                 style={{ padding: 0 }}
             >
@@ -277,7 +280,7 @@ function ExpenseTab({
             </div>
 
             <Card
-                variant="outline"
+                variant="glass"
                 className={s.tableCard}
                 style={{ padding: 0 }}
             >
@@ -424,7 +427,7 @@ function DebtTab() {
     const debts = debtsRes?.data || []
 
     return (
-        <Card variant="outline" className={s.tableCard} style={{ padding: 0 }}>
+        <Card variant="glass" className={s.tableCard} style={{ padding: 0 }}>
             <div className={s.tableWrapper}>
                 <table className={s.table}>
                     <thead>
@@ -574,156 +577,112 @@ export default function AdminFinanceReportPage() {
         )
     }
 
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
+
     return (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-            <div
-                style={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'flex-start',
-                }}
-            >
-                <div>
-                    <h1
-                        style={{
-                            fontSize: '24px',
-                            fontWeight: 700,
-                            margin: '0 0 8px 0',
-                        }}
-                    >
-                        Báo cáo Tài chính
-                    </h1>
-                    <p
-                        style={{
-                            color: 'var(--color-text-secondary)',
-                            margin: 0,
-                        }}
-                    >
-                        Theo dõi doanh thu, chi phí, lợi nhuận và công nợ của
-                        trung tâm.
-                    </p>
-                </div>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '12px',
-                    }}
-                >
-                    {tab !== 'DEBT' && (
-                        <select
-                            value={timeRange}
-                            onChange={(e) =>
-                                setTimeRange(e.target.value as TimeRange)
-                            }
-                            style={{
-                                padding: '8px 12px',
-                                borderRadius: '8px',
-                                border: '1px solid var(--color-border-soft)',
-                                background: 'var(--color-surface-card)',
-                                color: 'var(--color-text-primary)',
-                                outline: 'none',
-                                cursor: 'pointer',
-                                fontSize: '14px',
-                                fontWeight: 500,
-                            }}
-                        >
-                            <option value="ALL_TIME">Tất cả thời gian</option>
-                            <option value="THIS_MONTH">Tháng này</option>
-                            <option value="LAST_MONTH">Tháng trước</option>
-                            <option value="THIS_YEAR">Năm nay</option>
-                        </select>
-                    )}
-                    <button
-                        onClick={handleExport}
-                        disabled={isExportPending || !!pollingJobId}
+        <div className={s.pageContainer}>
+            <AdminPageHeader
+                title="Báo cáo Tài chính"
+                subtitle="Theo dõi doanh thu, chi phí, lợi nhuận và công nợ của trung tâm."
+                actions={
+                    <div
                         style={{
                             display: 'flex',
                             alignItems: 'center',
-                            gap: '8px',
-                            padding: '8px 16px',
-                            borderRadius: '8px',
-                            border: '1px solid var(--color-brand-primary)',
-                            background:
-                                isExportPending || !!pollingJobId
-                                    ? 'var(--color-bg-subtle)'
-                                    : 'transparent',
-                            color: 'var(--color-brand-primary)',
-                            fontSize: '14px',
-                            fontWeight: 600,
-                            cursor:
-                                isExportPending || !!pollingJobId
-                                    ? 'not-allowed'
-                                    : 'pointer',
-                            opacity:
-                                isExportPending || !!pollingJobId ? 0.6 : 1,
-                            transition: 'all 0.2s',
+                            gap: '12px',
+                            flexWrap: 'wrap',
                         }}
                     >
-                        <svg
-                            width="16"
-                            height="16"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                        >
-                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
-                            <polyline points="7 10 12 15 17 10"></polyline>
-                            <line x1="12" y1="15" x2="12" y2="3"></line>
-                        </svg>
-                        {isExportPending || !!pollingJobId
-                            ? 'Đang xuất...'
-                            : 'Xuất Excel'}
-                    </button>
-                </div>
-            </div>
-
-            <Card
-                variant="outline"
-                style={{ padding: '0 16px', borderRadius: '12px' }}
-            >
-                <div
-                    style={{
-                        display: 'flex',
-                        gap: '24px',
-                        borderBottom: '1px solid var(--color-border-soft)',
-                    }}
-                >
-                    {[
-                        { id: 'REVENUE', label: 'Doanh thu' },
-                        { id: 'EXPENSE', label: 'Chi phí' },
-                        { id: 'PROFIT', label: 'Lợi nhuận tổng hợp' },
-                        { id: 'DEBT', label: 'Công nợ' },
-                    ].map((t) => (
+                        {tab !== 'DEBT' && (
+                            <select
+                                value={timeRange}
+                                onChange={(e) =>
+                                    setTimeRange(e.target.value as TimeRange)
+                                }
+                                style={{
+                                    padding: '8px 12px',
+                                    borderRadius: '8px',
+                                    border: '1px solid var(--color-border-medium)',
+                                    background: 'var(--glass-subcard-bg)',
+                                    color: 'var(--color-text-primary)',
+                                    outline: 'none',
+                                    cursor: 'pointer',
+                                    fontSize: '14px',
+                                    fontWeight: 500,
+                                }}
+                            >
+                                <option value="ALL_TIME">
+                                    Tất cả thời gian
+                                </option>
+                                <option value="THIS_MONTH">Tháng này</option>
+                                <option value="LAST_MONTH">Tháng trước</option>
+                                <option value="THIS_YEAR">Năm nay</option>
+                            </select>
+                        )}
                         <button
-                            key={t.id}
-                            onClick={() => setTab(t.id as any)}
+                            onClick={handleExport}
+                            disabled={isExportPending || !!pollingJobId}
                             style={{
-                                padding: '16px 8px',
-                                background: 'transparent',
-                                border: 'none',
-                                cursor: 'pointer',
-                                fontWeight: 600,
-                                color:
-                                    tab === t.id
-                                        ? 'var(--color-brand-primary)'
-                                        : 'var(--color-text-secondary)',
-                                borderBottom:
-                                    tab === t.id
-                                        ? '2px solid var(--color-brand-primary)'
-                                        : '2px solid transparent',
-                                marginBottom: '-1px',
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                padding: '8px 16px',
+                                borderRadius: '8px',
+                                border: '1px solid var(--color-brand-primary)',
+                                background:
+                                    isExportPending || !!pollingJobId
+                                        ? 'var(--glass-subcard-bg)'
+                                        : 'transparent',
+                                color: 'var(--color-brand-primary)',
+                                fontSize: '14px',
+                                fontWeight: 500,
+                                cursor:
+                                    isExportPending || !!pollingJobId
+                                        ? 'not-allowed'
+                                        : 'pointer',
+                                opacity:
+                                    isExportPending || !!pollingJobId ? 0.6 : 1,
                                 transition: 'all 0.2s',
                             }}
                         >
-                            {t.label}
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                            >
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                                <polyline points="7 10 12 15 17 10"></polyline>
+                                <line x1="12" y1="15" x2="12" y2="3"></line>
+                            </svg>
+                            {isExportPending || !!pollingJobId
+                                ? 'Đang xuất...'
+                                : 'Xuất Excel'}
                         </button>
-                    ))}
-                </div>
-            </Card>
+                    </div>
+                }
+            />
+
+            <TabMenu
+                variant="glass"
+                mode={cardMode}
+                size="sm"
+                value={tab}
+                onChange={(val) =>
+                    setTab(val as 'REVENUE' | 'EXPENSE' | 'PROFIT' | 'DEBT')
+                }
+                items={[
+                    { value: 'REVENUE', label: 'Doanh thu' },
+                    { value: 'EXPENSE', label: 'Chi phí' },
+                    { value: 'PROFIT', label: 'Lợi nhuận tổng hợp' },
+                    { value: 'DEBT', label: 'Công nợ' },
+                ]}
+            />
 
             <div style={{ minHeight: '400px' }}>
                 {tab === 'REVENUE' && (

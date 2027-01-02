@@ -1,5 +1,5 @@
 import { useMemo, useState, useCallback } from 'react'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { getDeckDetail, getDeckCards } from '@/lib/flashcard'
 import { getCustomDeck, starCard, type CustomDeck } from '@/lib/self-study'
@@ -27,7 +27,13 @@ import {
     DECK_TOPIC_LABELS,
 } from '@/types/flashcard'
 import { useSession } from '@/stores/session.store'
+import { useUIStore } from '@/stores/ui.store'
+import { isAdminRole, usesSidebarNav } from '@/config/navigation.config'
+import type { Role } from '@/types/auth'
 import { StudentPageHeader } from '@/components/common/header/StudentPageHeader'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import InputField from '@/components/common/input/InputField'
 import styles from './DeckDetailHubPage.module.css'
 
 interface DeckDetailHubPageProps {
@@ -38,10 +44,18 @@ export default function DeckDetailHubPage({
     isCustom = false,
 }: DeckDetailHubPageProps) {
     const { deckId } = useParams<{ deckId: string }>()
+    const location = useLocation()
     const navigate = useNavigate()
     const queryClient = useQueryClient()
     const currentUserId = useSession((s) => s.user?.id)
     const userRole = useSession((s) => s.user?.role as string | undefined)
+    const theme = useUIStore((s) => s.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
+    const isAdmin = isAdminRole(userRole as Role | undefined)
+    const isSidebarLayout = usesSidebarNav(userRole as Role | undefined)
+    const flashcardsBasePath = isAdmin
+        ? '/admin/flashcards'
+        : '/student/flashcards'
     const isModerator =
         !!userRole &&
         ['teacher', 'ta', 'center_admin', 'system_admin'].includes(userRole)
@@ -133,7 +147,7 @@ export default function DeckDetailHubPage({
 
     const basePath = isCustom
         ? `/student/flashcards/custom/${deckId}`
-        : `/student/flashcards/${deckId}`
+        : `${flashcardsBasePath}/${deckId}`
 
     const title = isCustom ? customDeck?.title : systemDeck?.title
     const description = isCustom
@@ -156,9 +170,25 @@ export default function DeckDetailHubPage({
             ? DECK_LEVEL_LABELS[systemDeck.level] || systemDeck.level
             : null
 
+    if (
+        isAdmin &&
+        !isCustom &&
+        location.pathname.startsWith('/student/flashcards')
+    ) {
+        return (
+            <Navigate
+                to={location.pathname.replace(
+                    '/student/flashcards',
+                    '/admin/flashcards'
+                )}
+                replace
+            />
+        )
+    }
+
     if (isLoading) {
         return (
-            <div className={styles.page}>
+            <div className={isSidebarLayout ? styles.adminPage : styles.page}>
                 <Skeleton height="120px" />
                 <Skeleton height="160px" />
                 <Skeleton height="320px" />
@@ -223,110 +253,135 @@ export default function DeckDetailHubPage({
     ]
 
     return (
-        <div className={styles.page}>
-            {/* ── Unified Student Hero Header ─────────────────────────────── */}
-            <StudentPageHeader
-                topLeft={
-                    <button
-                        type="button"
-                        className={styles.backLink}
-                        onClick={() => navigate('/student/flashcards')}
-                    >
-                        <ArrowLeftIcon size={16} />
-                        <span>Thư viện bộ thẻ</span>
-                    </button>
-                }
-                topRight={
-                    <div className={styles.topActions}>
-                        {!isCustom && !isModerator && (
+        <div className={isSidebarLayout ? styles.adminPage : styles.page}>
+            {isSidebarLayout ? (
+                <AdminPageHeader
+                    title={title || 'Chi tiết bộ thẻ'}
+                    subtitle={[
+                        topicLabel,
+                        levelLabel,
+                        `${cards.length} từ vựng`,
+                        description,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    breadcrumbs={[{ label: title || 'Chi tiết bộ thẻ' }]}
+                    actions={
+                        canManage ? (
+                            <ButtonPrimary onClick={() => setIsManaging(true)}>
+                                Quản lý bộ thẻ
+                            </ButtonPrimary>
+                        ) : undefined
+                    }
+                />
+            ) : (
+                <StudentPageHeader
+                    topLeft={
+                        <button
+                            type="button"
+                            className={styles.backLink}
+                            onClick={() => navigate('/student/flashcards')}
+                        >
+                            <ArrowLeftIcon size={16} />
+                            <span>Thư viện bộ thẻ</span>
+                        </button>
+                    }
+                    topRight={
+                        <div className={styles.topActions}>
+                            {!isCustom && !isModerator && (
+                                <button
+                                    type="button"
+                                    className={styles.ghostBtn}
+                                    onClick={() =>
+                                        navigate(
+                                            `/student/flashcards/${deckId}/stats`
+                                        )
+                                    }
+                                >
+                                    <BarChartIcon size={15} />
+                                    <span>Thống kê</span>
+                                </button>
+                            )}
+                            {canManage && (
+                                <button
+                                    type="button"
+                                    className={styles.ghostBtn}
+                                    onClick={() => setIsManaging(true)}
+                                >
+                                    <SettingsIcon size={15} />
+                                    <span>Quản lý bộ thẻ</span>
+                                </button>
+                            )}
+                        </div>
+                    }
+                    badge={[
+                        topicLabel,
+                        levelLabel,
+                        `${cards.length} từ vựng`,
+                        starredCount > 0 ? `${starredCount} gắn sao` : null,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                    title={title || 'Bộ thẻ từ vựng'}
+                    description={description || undefined}
+                />
+            )}
+
+            {/* ── Study Mode Routing Grid (students only — study routes 403 for moderators/admins) ── */}
+            {!isModerator && (
+                <section
+                    className={styles.modesSection}
+                    aria-label="Chọn chế độ học"
+                >
+                    <div className={styles.sectionHeader}>
+                        <h2 className={styles.sectionTitle}>
+                            Chế độ luyện tập
+                        </h2>
+                        {cards.length > 0 && !isCustom && dueCount === 0 && (
                             <button
                                 type="button"
-                                className={styles.ghostBtn}
+                                className={styles.textLink}
                                 onClick={() =>
-                                    navigate(
-                                        `/student/flashcards/${deckId}/stats`
-                                    )
+                                    navigate(`${basePath}/study?mode=all`)
                                 }
                             >
-                                <BarChartIcon size={15} />
-                                <span>Thống kê</span>
-                            </button>
-                        )}
-                        {canManage && (
-                            <button
-                                type="button"
-                                className={styles.ghostBtn}
-                                onClick={() => setIsManaging(true)}
-                            >
-                                <SettingsIcon size={15} />
-                                <span>Quản lý bộ thẻ</span>
+                                <span>Ôn tự do tất cả {cards.length} thẻ</span>
+                                <ArrowRightIcon size={14} />
                             </button>
                         )}
                     </div>
-                }
-                badge={[
-                    topicLabel,
-                    levelLabel,
-                    `${cards.length} từ vựng`,
-                    starredCount > 0 ? `${starredCount} gắn sao` : null,
-                ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                title={title || 'Bộ thẻ từ vựng'}
-                description={description || undefined}
-            />
 
-            {/* ── Study Mode Routing Grid ──────────────────────────────────── */}
-            <section
-                className={styles.modesSection}
-                aria-label="Chọn chế độ học"
-            >
-                <div className={styles.sectionHeader}>
-                    <h2 className={styles.sectionTitle}>Chế độ luyện tập</h2>
-                    {cards.length > 0 && !isCustom && dueCount === 0 && (
-                        <button
-                            type="button"
-                            className={styles.textLink}
-                            onClick={() =>
-                                navigate(`${basePath}/study?mode=all`)
-                            }
-                        >
-                            <span>Ôn tự do tất cả {cards.length} thẻ</span>
-                            <ArrowRightIcon size={14} />
-                        </button>
-                    )}
-                </div>
-
-                <div className={styles.modesGrid}>
-                    {studyModes.map((mode) => (
-                        <button
-                            key={mode.key}
-                            type="button"
-                            disabled={cards.length === 0}
-                            className={`${styles.modeCard} ${mode.primary ? styles.modeCardPrimary : ''}`}
-                            onClick={() => navigate(mode.path)}
-                        >
-                            <div className={styles.modeCardTop}>
-                                <span className={styles.modeIcon}>
-                                    {mode.icon}
-                                </span>
-                                <ArrowRightIcon
-                                    size={15}
-                                    className={styles.modeArrow}
-                                />
-                            </div>
-                            <div className={styles.modeCardText}>
-                                <span className={styles.modeTitle}>
-                                    {mode.title}
-                                </span>
-                                <span className={styles.modeDesc}>
-                                    {mode.desc}
-                                </span>
-                            </div>
-                        </button>
-                    ))}
-                </div>
-            </section>
+                    <div className={styles.modesGrid}>
+                        {studyModes.map((mode) => (
+                            <button
+                                key={mode.key}
+                                type="button"
+                                disabled={cards.length === 0}
+                                className={`${styles.modeCard} ${mode.primary ? styles.modeCardPrimary : ''}`}
+                                onClick={() => navigate(mode.path)}
+                            >
+                                <div className={styles.modeCardTop}>
+                                    <span className={styles.modeIcon}>
+                                        {mode.icon}
+                                    </span>
+                                    <ArrowRightIcon
+                                        size={15}
+                                        className={styles.modeArrow}
+                                    />
+                                </div>
+                                <div className={styles.modeCardText}>
+                                    <span className={styles.modeTitle}>
+                                        {mode.title}
+                                    </span>
+                                    <span className={styles.modeDesc}>
+                                        {mode.desc}
+                                    </span>
+                                </div>
+                            </button>
+                        ))}
+                    </div>
+                </section>
+            )}
 
             {/* ── Vocabulary List inside Hub (kept outside focus mode) ─────── */}
             <section className={styles.vocabSection}>
@@ -336,32 +391,54 @@ export default function DeckDetailHubPage({
                     </h2>
 
                     <div className={styles.vocabControls}>
-                        <button
-                            type="button"
-                            className={`${styles.filterChip} ${onlyStarred ? styles.filterChipActive : ''}`}
-                            onClick={() => setOnlyStarred((v) => !v)}
-                        >
-                            {onlyStarred ? (
-                                <StarFilledIcon size={13} />
-                            ) : (
-                                <StarIcon size={13} />
-                            )}
-                            <span>Gắn sao ({starredCount})</span>
-                        </button>
+                        {!isModerator && (
+                            <button
+                                type="button"
+                                className={`${styles.filterChip} ${onlyStarred ? styles.filterChipActive : ''}`}
+                                onClick={() => setOnlyStarred((v) => !v)}
+                            >
+                                {onlyStarred ? (
+                                    <StarFilledIcon size={13} />
+                                ) : (
+                                    <StarIcon size={13} />
+                                )}
+                                <span>Gắn sao ({starredCount})</span>
+                            </button>
+                        )}
 
-                        <div className={styles.searchWrap}>
-                            <SearchIcon
-                                size={14}
-                                className={styles.searchIcon}
-                            />
-                            <input
-                                type="text"
-                                className={styles.searchInput}
-                                placeholder="Tìm từ hoặc nghĩa..."
-                                value={searchQuery}
-                                onChange={(e) => setSearchQuery(e.target.value)}
-                            />
-                        </div>
+                        {isSidebarLayout ? (
+                            <div className={styles.adminSearchWrap}>
+                                <InputField
+                                    id="deck-vocab-search"
+                                    label=""
+                                    aria-label="Tìm từ hoặc nghĩa"
+                                    placeholder="Tìm từ hoặc nghĩa..."
+                                    value={searchQuery}
+                                    onChange={(e) =>
+                                        setSearchQuery(e.target.value)
+                                    }
+                                    uiSize="sm"
+                                    mode={cardMode}
+                                    fullWidth
+                                />
+                            </div>
+                        ) : (
+                            <div className={styles.searchWrap}>
+                                <SearchIcon
+                                    size={14}
+                                    className={styles.searchIcon}
+                                />
+                                <input
+                                    type="text"
+                                    className={styles.searchInput}
+                                    placeholder="Tìm từ hoặc nghĩa..."
+                                    value={searchQuery}
+                                    onChange={(e) =>
+                                        setSearchQuery(e.target.value)
+                                    }
+                                />
+                            </div>
+                        )}
                     </div>
                 </div>
 
@@ -375,46 +452,88 @@ export default function DeckDetailHubPage({
                     <div className={styles.vocabList}>
                         {filteredCards.map((card, idx) => (
                             <div key={card.id} className={styles.vocabRow}>
-                                <button
-                                    type="button"
-                                    className={styles.vocabTermCol}
-                                    onClick={() =>
-                                        navigate(
-                                            `${basePath}/study?mode=all&card=${card.id}`
-                                        )
-                                    }
-                                    title="Mở trực tiếp thẻ này"
-                                >
-                                    <span className={styles.rowIdx}>
-                                        {String(idx + 1).padStart(2, '0')}
-                                    </span>
-                                    <div className={styles.termMeta}>
-                                        <span className={styles.termWord}>
-                                            {card.word}
+                                {isModerator ? (
+                                    <div className={styles.vocabTermCol}>
+                                        <span className={styles.rowIdx}>
+                                            {String(idx + 1).padStart(2, '0')}
                                         </span>
-                                        <div className={styles.termSubRow}>
-                                            {card.ipa && (
-                                                <span
-                                                    className={styles.termIpa}
-                                                >
-                                                    /
-                                                    {card.ipa.replace(
-                                                        /^\/|\/$/g,
-                                                        ''
-                                                    )}
-                                                    /
-                                                </span>
-                                            )}
-                                            {card.wordType && (
-                                                <span
-                                                    className={styles.termType}
-                                                >
-                                                    {card.wordType}
-                                                </span>
-                                            )}
+                                        <div className={styles.termMeta}>
+                                            <span className={styles.termWord}>
+                                                {card.word}
+                                            </span>
+                                            <div className={styles.termSubRow}>
+                                                {card.ipa && (
+                                                    <span
+                                                        className={
+                                                            styles.termIpa
+                                                        }
+                                                    >
+                                                        /
+                                                        {card.ipa.replace(
+                                                            /^\/|\/$/g,
+                                                            ''
+                                                        )}
+                                                        /
+                                                    </span>
+                                                )}
+                                                {card.wordType && (
+                                                    <span
+                                                        className={
+                                                            styles.termType
+                                                        }
+                                                    >
+                                                        {card.wordType}
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
-                                </button>
+                                ) : (
+                                    <button
+                                        type="button"
+                                        className={styles.vocabTermCol}
+                                        onClick={() =>
+                                            navigate(
+                                                `${basePath}/study?mode=all&card=${card.id}`
+                                            )
+                                        }
+                                        title="Mở trực tiếp thẻ này"
+                                    >
+                                        <span className={styles.rowIdx}>
+                                            {String(idx + 1).padStart(2, '0')}
+                                        </span>
+                                        <div className={styles.termMeta}>
+                                            <span className={styles.termWord}>
+                                                {card.word}
+                                            </span>
+                                            <div className={styles.termSubRow}>
+                                                {card.ipa && (
+                                                    <span
+                                                        className={
+                                                            styles.termIpa
+                                                        }
+                                                    >
+                                                        /
+                                                        {card.ipa.replace(
+                                                            /^\/|\/$/g,
+                                                            ''
+                                                        )}
+                                                        /
+                                                    </span>
+                                                )}
+                                                {card.wordType && (
+                                                    <span
+                                                        className={
+                                                            styles.termType
+                                                        }
+                                                    >
+                                                        {card.wordType}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        </div>
+                                    </button>
+                                )}
 
                                 <div className={styles.vocabMeaningCol}>
                                     <p className={styles.meaningText}>
@@ -430,26 +549,28 @@ export default function DeckDetailHubPage({
                                 </div>
 
                                 <div className={styles.vocabActions}>
-                                    <button
-                                        type="button"
-                                        className={`${styles.iconActionBtn} ${card.isStarred ? styles.starredBtn : ''}`}
-                                        onClick={() =>
-                                            void handleToggleStar(card.id)
-                                        }
-                                        aria-label={`Gắn sao ${card.word}`}
-                                    >
-                                        {card.isStarred ? (
-                                            <StarFilledIcon size={15} />
-                                        ) : (
-                                            <StarIcon size={15} />
-                                        )}
-                                    </button>
+                                    {!isModerator && (
+                                        <button
+                                            type="button"
+                                            className={`${styles.iconActionBtn} ${card.isStarred ? styles.starredBtn : ''}`}
+                                            onClick={() =>
+                                                void handleToggleStar(card.id)
+                                            }
+                                            aria-label={`Gắn sao ${card.word}`}
+                                        >
+                                            {card.isStarred ? (
+                                                <StarFilledIcon size={15} />
+                                            ) : (
+                                                <StarIcon size={15} />
+                                            )}
+                                        </button>
+                                    )}
                                     <AudioButton
                                         audioUrl={card.audioUrl}
                                         word={card.word}
                                         size="sm"
                                     />
-                                    {!isCustom && (
+                                    {!isCustom && !isModerator && (
                                         <PronunciationLinkBar card={card} />
                                     )}
                                 </div>

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link, useLocation } from 'react-router-dom'
 import { BrandLogo } from '@/components/common/brand/BrandLogo'
 import { UserAvatar } from '@/components/common/avatar'
@@ -7,8 +8,10 @@ import SideMenuSet, {
     type SideMenuItem,
 } from '@/components/common/menu/SideMenuSet'
 import { useUIStore } from '@/stores/ui.store'
+import { useBreadcrumbStore } from '@/stores/breadcrumb.store'
 import {
-    getAdminPageTitle,
+    getAdminBreadcrumbs,
+    isAdminRole,
     type AdminNavIconKey,
     type AdminSidebarGroup,
 } from '@/config/navigation.config'
@@ -16,6 +19,8 @@ import type { Role } from '@/types/auth'
 import s from './AdminSidebar.module.css'
 
 const ROLE_LABELS: Partial<Record<Role, string>> = {
+    teacher: 'Giáo viên',
+    ta: 'Trợ giảng',
     office_admin: 'Giáo vụ',
     center_admin: 'Quản trị Trung tâm',
     system_admin: 'Quản trị Hệ thống',
@@ -131,6 +136,44 @@ const renderNavIcon = (icon: AdminNavIconKey): React.ReactNode => {
                 <svg {...common}>
                     <circle cx="12" cy="12" r="3" />
                     <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                </svg>
+            )
+        case 'classes':
+            return (
+                <svg {...common}>
+                    <path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" />
+                    <path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" />
+                </svg>
+            )
+        case 'exams':
+            return (
+                <svg {...common}>
+                    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+                    <rect x="8" y="2" width="8" height="4" rx="1" />
+                    <line x1="8" y1="11" x2="16" y2="11" />
+                    <line x1="8" y1="15" x2="13" y2="15" />
+                </svg>
+            )
+        case 'grading':
+            return (
+                <svg {...common}>
+                    <polyline points="9 11 12 14 22 4" />
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+            )
+        case 'flashcards':
+            return (
+                <svg {...common}>
+                    <polygon points="12 2 2 7 12 12 22 7 12 2" />
+                    <polyline points="2 17 12 22 22 17" />
+                    <polyline points="2 12 12 17 22 12" />
+                </svg>
+            )
+        case 'salary':
+            return (
+                <svg {...common}>
+                    <path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1" />
+                    <path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4" />
                 </svg>
             )
     }
@@ -303,7 +346,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                 ]
                     .filter(Boolean)
                     .join(' ')}
-                aria-label="Điều hướng quản trị"
+                aria-label={
+                    isAdminRole(userRole)
+                        ? 'Điều hướng quản trị'
+                        : 'Điều hướng giảng dạy'
+                }
             >
                 <div className={s.sidebarHeader}>
                     {!isCompact && (
@@ -311,7 +358,11 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                             to="/dashboard"
                             className={s.brandLink}
                             onClick={onCloseMobile}
-                            aria-label="TungTung — Trang chủ quản trị"
+                            aria-label={
+                                isAdminRole(userRole)
+                                    ? 'TungTung — Trang chủ quản trị'
+                                    : 'TungTung — Trang chủ'
+                            }
                         >
                             <BrandLogo
                                 height={34}
@@ -355,7 +406,7 @@ export const AdminSidebar: React.FC<AdminSidebarProps> = ({
                                 {group.items.map((item) => {
                                     const hasSubmenu = Boolean(
                                         item.subItems &&
-                                            item.subItems.length > 0
+                                        item.subItems.length > 0
                                     )
 
                                     if (!hasSubmenu && item.href) {
@@ -588,32 +639,61 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
     userMenuItems,
     onOpenMobile,
 }) => {
+    const location = useLocation()
     const [menuOpen, setMenuOpen] = useState(false)
+    const [dropdownPos, setDropdownPos] = useState<{
+        top: number
+        right: number
+    }>({ top: 64, right: 24 })
     const menuRef = useRef<HTMLDivElement>(null)
+    const triggerRef = useRef<HTMLButtonElement>(null)
+    const dropdownRef = useRef<HTMLDivElement>(null)
     const theme = useUIStore((state) => state.theme)
-    const { section, title } = getAdminPageTitle(groups)
+    const storeTrail = useBreadcrumbStore((state) => state.trail)
+    const replaceTrail = useBreadcrumbStore((state) => state.replace)
+    const navCrumbs = getAdminBreadcrumbs(groups, userRole, location.pathname)
+    const crumbs =
+        replaceTrail && storeTrail.length > 0
+            ? storeTrail
+            : [...navCrumbs, ...storeTrail]
     const roleLabel = ROLE_LABELS[userRole] ?? 'Quản trị viên'
 
     useEffect(() => {
         if (!menuOpen) return
+        const updatePos = () => {
+            if (!triggerRef.current) return
+            const rect = triggerRef.current.getBoundingClientRect()
+            setDropdownPos({
+                top: Math.round(rect.bottom + 8),
+                right: Math.max(12, Math.round(window.innerWidth - rect.right)),
+            })
+        }
+        updatePos()
         const handleOutside = (e: MouseEvent) => {
+            const target = e.target as Node
             if (
-                menuRef.current &&
-                !menuRef.current.contains(e.target as Node)
+                menuRef.current?.contains(target) ||
+                dropdownRef.current?.contains(target)
             ) {
-                setMenuOpen(false)
+                return
             }
+            setMenuOpen(false)
         }
         const handleKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 setMenuOpen(false)
+                triggerRef.current?.focus()
             }
         }
         document.addEventListener('mousedown', handleOutside)
         window.addEventListener('keydown', handleKey)
+        window.addEventListener('resize', updatePos)
+        window.addEventListener('scroll', updatePos, true)
         return () => {
             document.removeEventListener('mousedown', handleOutside)
             window.removeEventListener('keydown', handleKey)
+            window.removeEventListener('resize', updatePos)
+            window.removeEventListener('scroll', updatePos, true)
         }
     }, [menuOpen])
 
@@ -629,22 +709,54 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
                     <MenuIcon />
                 </button>
 
-                <div className={s.breadcrumb}>
-                    {section && (
-                        <>
-                            <span className={s.breadcrumbSection}>
-                                {section}
-                            </span>
-                            <span
-                                className={s.breadcrumbSep}
-                                aria-hidden="true"
-                            >
-                                /
-                            </span>
-                        </>
-                    )}
-                    <span className={s.breadcrumbTitle}>{title}</span>
-                </div>
+                <nav className={s.breadcrumb} aria-label="Breadcrumb">
+                    <ol className={s.breadcrumbList}>
+                        {crumbs.map((crumb, idx) => {
+                            const isLast = idx === crumbs.length - 1
+                            return (
+                                <li
+                                    key={`${crumb.label}-${idx}`}
+                                    className={[
+                                        s.breadcrumbItem,
+                                        !isLast
+                                            ? s.breadcrumbItemIntermediate
+                                            : '',
+                                    ]
+                                        .filter(Boolean)
+                                        .join(' ')}
+                                >
+                                    {idx > 0 && (
+                                        <span
+                                            className={s.breadcrumbSep}
+                                            aria-hidden="true"
+                                        >
+                                            /
+                                        </span>
+                                    )}
+                                    {isLast ? (
+                                        <span
+                                            className={s.breadcrumbTitle}
+                                            aria-current="page"
+                                        >
+                                            {crumb.label}
+                                        </span>
+                                    ) : crumb.to ? (
+                                        <Link
+                                            to={crumb.to}
+                                            className={s.breadcrumbLink}
+                                        >
+                                            {crumb.label}
+                                        </Link>
+                                    ) : (
+                                        <span className={s.breadcrumbSection}>
+                                            {crumb.label}
+                                        </span>
+                                    )}
+                                </li>
+                            )
+                        })}
+                    </ol>
+                </nav>
             </div>
 
             <div className={s.topbarRight}>
@@ -652,6 +764,7 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
 
                 <div className={s.userMenuWrap} ref={menuRef}>
                     <button
+                        ref={triggerRef}
                         type="button"
                         className={s.userTrigger}
                         onClick={() => setMenuOpen((prev) => !prev)}
@@ -683,25 +796,34 @@ export const AdminTopbar: React.FC<AdminTopbarProps> = ({
                         </span>
                     </button>
 
-                    {menuOpen && (
-                        <div className={s.userDropdown}>
-                            <SideMenuSet
-                                title="Tài khoản"
-                                items={userMenuItems.map((item) => ({
-                                    ...item,
-                                    onClick: (e) => {
-                                        item.onClick?.(e)
-                                        if (item.id !== 'theme-switcher') {
-                                            setMenuOpen(false)
-                                        }
-                                    },
-                                }))}
-                                mode={theme === 'dark' ? 'dark' : 'light'}
-                                variant="glass"
-                                width={236}
-                            />
-                        </div>
-                    )}
+                    {menuOpen &&
+                        createPortal(
+                            <div
+                                ref={dropdownRef}
+                                className={s.userDropdownPortal}
+                                style={{
+                                    top: dropdownPos.top,
+                                    right: dropdownPos.right,
+                                }}
+                            >
+                                <SideMenuSet
+                                    title="Tài khoản"
+                                    items={userMenuItems.map((item) => ({
+                                        ...item,
+                                        onClick: (e) => {
+                                            item.onClick?.(e)
+                                            if (item.id !== 'theme-switcher') {
+                                                setMenuOpen(false)
+                                            }
+                                        },
+                                    }))}
+                                    mode={theme === 'dark' ? 'dark' : 'light'}
+                                    variant="glass"
+                                    width={236}
+                                />
+                            </div>,
+                            document.body
+                        )}
                 </div>
             </div>
         </header>

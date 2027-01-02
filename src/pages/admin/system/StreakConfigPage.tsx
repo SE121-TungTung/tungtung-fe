@@ -10,6 +10,7 @@ import {
     YAxis,
 } from 'recharts'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import TabMenu, { type TabItem } from '@/components/common/menu/TabMenu'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
@@ -35,7 +36,6 @@ import type {
 } from '@/types/streak'
 import {
     ActivityColorIcon,
-    ColorfulFlameIcon,
     TierBadgeIcon,
 } from '@/components/feature/streak/StreakIcons'
 import { useDialog } from '@/hooks/useDialog'
@@ -263,20 +263,10 @@ export default function StreakConfigPage() {
 
     return (
         <div className={s.pageWrapper}>
-            <div className={s.header}>
-                <div className={s.titleRow}>
-                    <ColorfulFlameIcon size={28} active />
-                    <div>
-                        <h1 className={s.pageTitle}>
-                            Quản Lý Chuỗi Học Tập Toàn Hệ Thống
-                        </h1>
-                        <p className={s.pageSubtitle}>
-                            Cấu hình hoạt động tính chuỗi, cấp độ huy hiệu,
-                            khung avatar và theo dõi tiến độ toàn trung tâm.
-                        </p>
-                    </div>
-                </div>
-            </div>
+            <AdminPageHeader
+                title="Quản Lý Chuỗi Học Tập Toàn Hệ Thống"
+                subtitle="Cấu hình hoạt động tính chuỗi, cấp độ huy hiệu, khung avatar và theo dõi tiến độ toàn trung tâm."
+            />
 
             <TabMenu
                 items={tabItems}

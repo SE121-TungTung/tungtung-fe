@@ -13,7 +13,7 @@ import {
     getAdminSidebarGroups,
     getNavItems,
     getUserMenuItems,
-    isAdminRole,
+    usesSidebarNav,
 } from '@/config/navigation.config'
 import { UserAvatar } from '@/components/common/avatar'
 import type { Role } from '@/types/auth'
@@ -67,7 +67,7 @@ export const MainLayout = () => {
     }
 
     const userRole = (user?.role as Role) || 'student'
-    const isAdmin = isAdminRole(userRole)
+    const isSidebarRole = usesSidebarNav(userRole)
     const isLearner = userRole === 'student' || userRole === 'guest_student'
     const { data: systemStreak } = useSystemStreak(isLearner)
     const streakFrame = toAvatarFrameProp(systemStreak?.current_tier)
@@ -81,15 +81,16 @@ export const MainLayout = () => {
         : 'User'
 
     const navItems = useMemo(
-        () => (isAdmin ? [] : getNavItems(userRole, currentPath, navigate)),
-        [isAdmin, userRole, currentPath, navigate]
-    )
-    const adminGroups = useMemo(
         () =>
-            isAdmin
+            isSidebarRole ? [] : getNavItems(userRole, currentPath, navigate),
+        [isSidebarRole, userRole, currentPath, navigate]
+    )
+    const sidebarGroups = useMemo(
+        () =>
+            isSidebarRole
                 ? getAdminSidebarGroups(userRole, currentPath, currentSearch)
                 : [],
-        [isAdmin, userRole, currentPath, currentSearch]
+        [isSidebarRole, userRole, currentPath, currentSearch]
     )
     const userMenuItems = useMemo(
         () => getUserMenuItems(userRole, navigate),
@@ -135,11 +136,11 @@ export const MainLayout = () => {
         </>
     )
 
-    if (isAdmin) {
+    if (isSidebarRole) {
         return (
             <div className={s.adminShell}>
                 <AdminSidebar
-                    groups={adminGroups}
+                    groups={sidebarGroups}
                     userRole={userRole}
                     collapsed={sidebarCollapsed}
                     onToggleCollapse={handleToggleSidebar}
@@ -149,7 +150,7 @@ export const MainLayout = () => {
 
                 <div className={s.adminContentColumn}>
                     <AdminTopbar
-                        groups={adminGroups}
+                        groups={sidebarGroups}
                         userRole={userRole}
                         userId={user?.id}
                         userName={displayName}

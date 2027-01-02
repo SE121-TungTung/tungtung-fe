@@ -1,0 +1,291 @@
+.page {
+    width: 100%;
+    max-width: 1360px;
+    margin: 0 auto;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-20);
+    font-family: var(--primitive-font-sans);
+    box-sizing: border-box;
+}
+
+.monthControl {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-8);
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+}
+
+.monthInput {
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--color-border-medium);
+    background: var(--glass-subcard-bg, var(--color-surface-card));
+    color: var(--color-text-primary);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 500;
+    outline: none;
+    transition:
+        border-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.monthInput:focus {
+    border-color: var(--color-brand-primary);
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.stateCard {
+    padding: 32px;
+    text-align: center;
+    color: var(--color-text-secondary);
+}
+
+.errorCard {
+    padding: 20px;
+    color: var(--color-status-danger);
+    background: var(--color-status-danger-bg);
+    border: 1px solid rgba(214, 40, 57, 0.3);
+}
+
+.metricsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-16);
+}
+
+.metricCard {
+    padding: 18px 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.metricLabel {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-secondary);
+}
+
+.metricValue {
+    font-size: 28px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    line-height: 1.2;
+    color: var(--color-brand-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.metricValueCompact {
+    font-size: 20px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+    color: var(--color-brand-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.metricValueDanger {
+    color: var(--color-status-danger);
+}
+
+.metricHint {
+    font-size: 12.5px;
+    color: var(--color-text-muted);
+}
+
+.queuesGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: var(--space-12);
+}
+
+.queueBtn {
+    text-align: left;
+    border-radius: 16px;
+    padding: 14px 16px;
+    border: 1px solid var(--glass-panel-border, var(--color-border-soft));
+    background: var(--glass-subcard-bg, var(--color-surface-card));
+    backdrop-filter: var(--glass-blur, blur(16px));
+    -webkit-backdrop-filter: var(--glass-blur, blur(16px));
+    box-shadow: var(--glass-panel-shadow, 0 4px 16px rgba(14, 52, 72, 0.05));
+    cursor: pointer;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+    font-family: inherit;
+    transition:
+        border-color 0.2s ease,
+        transform 0.2s ease;
+}
+
+.queueBtn:hover {
+    border-color: var(--color-brand-primary);
+    transform: translateY(-1px);
+}
+
+.queueBtn:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px var(--color-focus-ring);
+}
+
+.queueBtnPrimaryActive {
+    border-color: var(--color-brand-primary);
+}
+
+.queueBtnDangerActive {
+    border-color: var(--color-status-danger);
+}
+
+.queueBtnAccentActive {
+    border-color: var(--color-brand-secondary);
+}
+
+.queueBtnSuccessActive {
+    border-color: var(--color-status-success);
+}
+
+.queueLabel {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--color-text-primary);
+}
+
+.queueCount {
+    font-size: 22px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--color-text-muted);
+}
+
+.queueCountPrimary {
+    color: var(--color-brand-primary);
+}
+
+.queueCountDanger {
+    color: var(--color-status-danger);
+}
+
+.queueCountAccent {
+    color: var(--color-brand-secondary);
+}
+
+.queueCountSuccess {
+    color: var(--color-status-success);
+}
+
+.chartsGrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
+    gap: var(--space-16);
+}
+
+.sectionCard {
+    padding: 20px;
+}
+
+.sectionTitle {
+    margin: 0 0 14px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.chartContainer {
+    width: 100%;
+    height: 240px;
+}
+
+.emptyText {
+    margin: 0;
+    font-size: 13.5px;
+    color: var(--color-text-secondary);
+}
+
+.tableScroll {
+    overflow-x: auto;
+}
+
+.table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+
+.table thead tr {
+    background: var(--glass-subcard-bg, var(--color-surface-raised));
+    border-bottom: 1px solid var(--color-border-medium);
+    text-align: left;
+}
+
+.table th {
+    padding: 10px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--color-text-secondary);
+    white-space: nowrap;
+}
+
+.table tbody tr {
+    border-bottom: 1px solid var(--color-border-soft);
+    transition: background-color 0.15s ease;
+}
+
+.table tbody tr:hover {
+    background: rgba(75, 163, 195, 0.08);
+}
+
+.table td {
+    padding: 10px 12px;
+    color: var(--color-text-primary);
+}
+
+.classNameCell {
+    font-weight: 600;
+}
+
+.rateDangerCell {
+    color: var(--color-status-danger);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+@supports not (backdrop-filter: blur(12px)) {
+    .queueBtn {
+        background: var(--color-surface-card);
+    }
+}
+
+:global([data-theme='monochrome']) .queueBtn {
+    background: var(--color-surface-card);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    border-color: var(--color-border-medium);
+}
+
+:global([data-theme='dark']) .metricValue,
+:global([data-theme='dark']) .metricValueCompact,
+:global([data-theme='dark']) .queueCountPrimary {
+    color: var(--primitive-cyan-700, #6fb5cf);
+}
+
+:global([data-theme='dark']) .queueBtnPrimaryActive {
+    border-color: var(--primitive-cyan-700, #6fb5cf);
+}
+
+:global([data-theme='dark']) .table tbody tr:hover {
+    background: rgba(132, 198, 231, 0.1);
+}
+
+@media (max-width: 768px) {
+    .chartsGrid {
+        grid-template-columns: 1fr;
+    }
+}

@@ -1,6 +1,7 @@
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import Skeleton from '@/components/effect/Skeleton'
 import {
@@ -9,6 +10,7 @@ import {
     type RbacLayer,
 } from '@/lib/systemHealth'
 import { hasPermission, type Permission } from '@/config/permissions.config'
+import { useUIStore } from '@/stores/ui.store'
 import type { Role } from '@/types/auth'
 import s from './RbacMatrixPage.module.css'
 
@@ -41,6 +43,8 @@ const FE_PERMISSION_CHECKS: { key: Permission; label: string }[] = [
 
 export default function RbacMatrixPage() {
     const navigate = useNavigate()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
     const { data, isLoading, isError, error } = useQuery({
         queryKey: ['rbac-matrix'],
@@ -49,26 +53,27 @@ export default function RbacMatrixPage() {
 
     return (
         <div className={s.page}>
-            <header className={s.header}>
-                <div className={s.titleGroup}>
-                    <h1 className={s.title}>Ma trận Phân quyền (RBAC)</h1>
-                    <p className={s.subtitle}>
-                        Tổng quan 8 vai trò hệ thống, số lượng tài khoản hiện có
-                        và ranh giới quyền hạn giữa Frontend và Backend.
-                    </p>
-                </div>
-                <ButtonPrimary
-                    size="sm"
-                    onClick={() => navigate('/admin/users')}
-                >
-                    Quản lý người dùng
-                </ButtonPrimary>
-            </header>
+            <AdminPageHeader
+                title="Ma trận Phân quyền (RBAC)"
+                subtitle="Tổng quan 8 vai trò hệ thống, số lượng tài khoản hiện có và ranh giới quyền hạn giữa Frontend và Backend."
+                actions={
+                    <ButtonPrimary
+                        size="sm"
+                        onClick={() => navigate('/admin/users')}
+                    >
+                        Quản lý người dùng
+                    </ButtonPrimary>
+                }
+            />
 
             {isLoading ? (
                 <Skeleton height={140} variant="rect" count={2} />
             ) : isError ? (
-                <Card title="Không thể tải ma trận phân quyền">
+                <Card
+                    variant="glass"
+                    mode={cardMode}
+                    title="Không thể tải ma trận phân quyền"
+                >
                     <div className={s.errorBox}>
                         {error instanceof Error
                             ? error.message
@@ -98,6 +103,8 @@ export default function RbacMatrixPage() {
                     </section>
 
                     <Card
+                        variant="glass"
+                        mode={cardMode}
                         title="Phân quyền theo phân hệ nghiệp vụ"
                         subtitle={`Tổng số tài khoản đang quản lý: ${data.total_users}`}
                     >

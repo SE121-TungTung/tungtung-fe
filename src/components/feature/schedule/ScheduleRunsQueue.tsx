@@ -7,6 +7,8 @@ import { useUIStore } from '@/stores/ui.store'
 import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import Pagination from '@/components/common/menu/Pagination'
 import StyledTooltip from '@/components/common/tooltip/StyledTooltip'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { ButtonGhost } from '@/components/common/button/ButtonGhost'
 import ProposalReviewModal, {
@@ -56,7 +58,6 @@ export default function ScheduleRunsQueue({
     onCreateNew,
     onRetryRun,
     onReuseRun,
-    onBackToSchedule,
     highlightRunId = null,
     onAppliedSuccess,
 }: ScheduleRunsQueueProps) {
@@ -148,50 +149,15 @@ export default function ScheduleRunsQueue({
 
     return (
         <div className={s.pageShell}>
-            {/* Header */}
-            <header className={s.pageHeader}>
-                <div className={s.headerLeft}>
-                    {onBackToSchedule && (
-                        <button
-                            type="button"
-                            className={s.backLink}
-                            onClick={onBackToSchedule}
-                        >
-                            <svg
-                                width="14"
-                                height="14"
-                                viewBox="0 0 24 24"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="2"
-                                aria-hidden="true"
-                            >
-                                <path d="M15 18l-6-6 6-6" />
-                            </svg>
-                            Thời khóa biểu
-                        </button>
-                    )}
-                    <h1 className={s.pageTitle}>Xếp lịch tự động</h1>
-                </div>
-
-                <ButtonPrimary onClick={onCreateNew}>
-                    <span className={s.btnContent}>
-                        <svg
-                            width="15"
-                            height="15"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2.4"
-                            strokeLinecap="round"
-                            aria-hidden="true"
-                        >
-                            <path d="M12 5v14M5 12h14" />
-                        </svg>
+            <AdminPageHeader
+                title="Hàng đợi xếp lịch tự động"
+                subtitle="Theo dõi tiến trình tối ưu thời khóa biểu, so sánh phương án và áp dụng lịch học."
+                actions={
+                    <ButtonPrimary onClick={onCreateNew}>
                         Tạo lần chạy mới
-                    </span>
-                </ButtonPrimary>
-            </header>
+                    </ButtonPrimary>
+                }
+            />
 
             {/* 4 opaque inset stat cards */}
             <div className={s.statsGrid}>
@@ -318,15 +284,7 @@ export default function ScheduleRunsQueue({
 
                 <div className={s.listSurface}>
                     {isLoading ? (
-                        <div className={s.emptyState}>
-                            <span
-                                className={s.miniSpinner}
-                                aria-hidden="true"
-                            />
-                            <p className={s.emptyDesc}>
-                                Đang tải danh sách các lần chạy...
-                            </p>
-                        </div>
+                        <AdminLoadingSkeleton variant="table" rows={5} bare />
                     ) : runs.length === 0 ? (
                         <div className={s.emptyState}>
                             <svg

@@ -11,6 +11,9 @@ import {
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
+import SegmentedControl from '@/components/common/menu/SegmentedControl'
+import { useUIStore } from '@/stores/ui.store'
 import { useDialog } from '@/hooks/useDialog'
 import {
     broadcastNotification,
@@ -21,6 +24,8 @@ import s from './SystemConfigPage.module.css'
 
 export default function SystemConfigPage() {
     const navigate = useNavigate()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const { alert: showAlert } = useDialog()
     const queryClient = useQueryClient()
 
@@ -263,28 +268,20 @@ export default function SystemConfigPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <div
-                    style={{
-                        display: 'flex',
-                        justifyContent: 'space-between',
-                        alignItems: 'center',
-                        flexWrap: 'wrap',
-                        gap: '12px',
-                        marginBottom: '12px',
-                    }}
-                >
-                    <h1 className={s.pageTitle} style={{ margin: 0 }}>
-                        Cấu hình hệ thống
-                    </h1>
-                    <ButtonGhost
-                        size="sm"
-                        onClick={() => navigate('/admin/system/streak')}
-                    >
-                        Cấu hình Chuỗi học tập &amp; Huy hiệu ›
-                    </ButtonGhost>
-                </div>
+                <AdminPageHeader
+                    title="Cấu hình hệ thống"
+                    subtitle="Thiết lập các quy định chung về điểm danh, chuyên cần và thông báo áp dụng cho toàn trung tâm."
+                    actions={
+                        <ButtonGhost
+                            size="sm"
+                            onClick={() => navigate('/admin/system/streak')}
+                        >
+                            Cấu hình Chuỗi học tập &amp; Huy hiệu ›
+                        </ButtonGhost>
+                    }
+                />
 
-                <Card className={s.configCard}>
+                <Card variant="glass" mode={cardMode} className={s.configCard}>
                     <div className={s.cardHeader}>
                         <h2 className={s.cardTitle}>
                             Tham số điểm danh & học tập
@@ -295,122 +292,126 @@ export default function SystemConfigPage() {
                         </p>
                     </div>
 
-                    {/* 1. Tỷ lệ chuyên cần tối thiểu */}
-                    <div className={s.formGroup}>
-                        <div className={s.labelWrapper}>
-                            <span className={s.fieldLabel}>
-                                Tỷ lệ chuyên cần tối thiểu để nhận chứng chỉ
-                            </span>
-                            <div className={s.inputWrapper}>
-                                <input
-                                    type="number"
-                                    className={s.textInput}
-                                    value={minRatePercent}
-                                    onChange={(e) =>
-                                        setMinRatePercent(
-                                            Number(e.target.value)
-                                        )
-                                    }
-                                    min={0}
-                                    max={100}
-                                />
-                                <span className={s.inputUnit}>%</span>
+                    <div className={s.rulesGrid}>
+                        {/* 1. Tỷ lệ chuyên cần tối thiểu */}
+                        <div className={s.formGroup}>
+                            <div className={s.labelWrapper}>
+                                <span className={s.fieldLabel}>
+                                    Tỷ lệ chuyên cần tối thiểu để nhận chứng chỉ
+                                </span>
+                                <div className={s.inputWrapper}>
+                                    <input
+                                        type="number"
+                                        className={s.textInput}
+                                        value={minRatePercent}
+                                        onChange={(e) =>
+                                            setMinRatePercent(
+                                                Number(e.target.value)
+                                            )
+                                        }
+                                        min={0}
+                                        max={100}
+                                    />
+                                    <span className={s.inputUnit}>%</span>
+                                </div>
                             </div>
+                            <p className={s.fieldDescription}>
+                                Tỷ lệ buổi học tối thiểu mà học viên phải tham
+                                gia đầy đủ để được hệ thống cấp chứng chỉ ảo
+                                hoàn thành khóa học.
+                            </p>
                         </div>
-                        <p className={s.fieldDescription}>
-                            Tỷ lệ buổi học tối thiểu mà học viên phải tham gia
-                            đầy đủ để được hệ thống cấp chứng chỉ ảo hoàn thành
-                            khóa học.
-                        </p>
-                    </div>
 
-                    {/* 2. Thời gian đi muộn cho phép */}
-                    <div className={s.formGroup}>
-                        <div className={s.labelWrapper}>
-                            <span className={s.fieldLabel}>
-                                Thời gian đi muộn cho phép (Grace Period)
-                            </span>
-                            <div className={s.inputWrapper}>
-                                <input
-                                    type="number"
-                                    className={s.textInput}
-                                    value={gracePeriodMin}
-                                    onChange={(e) =>
-                                        setGracePeriodMin(
-                                            Number(e.target.value)
-                                        )
-                                    }
-                                    min={0}
-                                />
-                                <span className={s.inputUnit}>phút</span>
+                        {/* 2. Thời gian đi muộn cho phép */}
+                        <div className={s.formGroup}>
+                            <div className={s.labelWrapper}>
+                                <span className={s.fieldLabel}>
+                                    Thời gian đi muộn cho phép (Grace Period)
+                                </span>
+                                <div className={s.inputWrapper}>
+                                    <input
+                                        type="number"
+                                        className={s.textInput}
+                                        value={gracePeriodMin}
+                                        onChange={(e) =>
+                                            setGracePeriodMin(
+                                                Number(e.target.value)
+                                            )
+                                        }
+                                        min={0}
+                                    />
+                                    <span className={s.inputUnit}>phút</span>
+                                </div>
                             </div>
+                            <p className={s.fieldDescription}>
+                                Số phút cho phép học viên đến muộn sau khi lớp
+                                học bắt đầu mà vẫn được tính là "Đúng giờ". Vượt
+                                quá thời gian này sẽ tự động chuyển trạng thái
+                                thành "Đi muộn".
+                            </p>
                         </div>
-                        <p className={s.fieldDescription}>
-                            Số phút cho phép học viên đến muộn sau khi lớp học
-                            bắt đầu mà vẫn được tính là "Đúng giờ". Vượt quá
-                            thời gian này sẽ tự động chuyển trạng thái thành "Đi
-                            muộn".
-                        </p>
-                    </div>
 
-                    {/* 3. Thời gian điểm danh sớm */}
-                    <div className={s.formGroup}>
-                        <div className={s.labelWrapper}>
-                            <span className={s.fieldLabel}>
-                                Thời gian điểm danh sớm tối đa
-                            </span>
-                            <div className={s.inputWrapper}>
-                                <input
-                                    type="number"
-                                    className={s.textInput}
-                                    value={earlyCheckinMin}
-                                    onChange={(e) =>
-                                        setEarlyCheckinMin(
-                                            Number(e.target.value)
-                                        )
-                                    }
-                                    min={0}
-                                />
-                                <span className={s.inputUnit}>phút</span>
+                        {/* 3. Thời gian điểm danh sớm */}
+                        <div className={s.formGroup}>
+                            <div className={s.labelWrapper}>
+                                <span className={s.fieldLabel}>
+                                    Thời gian điểm danh sớm tối đa
+                                </span>
+                                <div className={s.inputWrapper}>
+                                    <input
+                                        type="number"
+                                        className={s.textInput}
+                                        value={earlyCheckinMin}
+                                        onChange={(e) =>
+                                            setEarlyCheckinMin(
+                                                Number(e.target.value)
+                                            )
+                                        }
+                                        min={0}
+                                    />
+                                    <span className={s.inputUnit}>phút</span>
+                                </div>
                             </div>
+                            <p className={s.fieldDescription}>
+                                Khoảng thời gian tối đa trước giờ bắt đầu buổi
+                                học mà cổng tự điểm danh/mã QR điểm danh mở để
+                                học viên bắt đầu quét mã/tự điểm danh.
+                            </p>
                         </div>
-                        <p className={s.fieldDescription}>
-                            Khoảng thời gian tối đa trước giờ bắt đầu buổi học
-                            mà cổng tự điểm danh/mã QR điểm danh mở để học viên
-                            bắt đầu quét mã/tự điểm danh.
-                        </p>
-                    </div>
 
-                    {/* 4. Ngưỡng số buổi vắng cảnh báo */}
-                    <div className={s.formGroup}>
-                        <div className={s.labelWrapper}>
-                            <span className={s.fieldLabel}>
-                                Ngưỡng số buổi vắng để cảnh báo (At-Risk)
-                            </span>
-                            <div className={s.inputWrapper}>
-                                <input
-                                    type="number"
-                                    className={s.textInput}
-                                    value={alertAbsenceCount}
-                                    onChange={(e) =>
-                                        setAlertAbsenceCount(
-                                            Number(e.target.value)
-                                        )
-                                    }
-                                    min={0}
-                                />
-                                <span className={s.inputUnit}>buổi</span>
+                        {/* 4. Ngưỡng số buổi vắng cảnh báo */}
+                        <div className={s.formGroup}>
+                            <div className={s.labelWrapper}>
+                                <span className={s.fieldLabel}>
+                                    Ngưỡng số buổi vắng để cảnh báo (At-Risk)
+                                </span>
+                                <div className={s.inputWrapper}>
+                                    <input
+                                        type="number"
+                                        className={s.textInput}
+                                        value={alertAbsenceCount}
+                                        onChange={(e) =>
+                                            setAlertAbsenceCount(
+                                                Number(e.target.value)
+                                            )
+                                        }
+                                        min={0}
+                                    />
+                                    <span className={s.inputUnit}>buổi</span>
+                                </div>
                             </div>
+                            <p className={s.fieldDescription}>
+                                Số buổi vắng tối đa cho phép. Khi một học viên
+                                vắng vượt quá ngưỡng này, hệ thống sẽ đưa ra
+                                cảnh báo "Học viên có nguy cơ" trong danh sách
+                                quản lý.
+                            </p>
                         </div>
-                        <p className={s.fieldDescription}>
-                            Số buổi vắng tối đa cho phép. Khi một học viên vắng
-                            vượt quá ngưỡng này, hệ thống sẽ đưa ra cảnh báo
-                            "Học viên có nguy cơ" trong danh sách quản lý.
-                        </p>
                     </div>
 
                     <div className={s.actions}>
                         <ButtonGhost
+                            mode={cardMode}
                             onClick={handleReset}
                             disabled={updateMutation.isPending}
                         >
@@ -438,7 +439,7 @@ export default function SystemConfigPage() {
                     </div>
                 </Card>
 
-                <Card className={s.configCard} style={{ marginTop: '24px' }}>
+                <Card variant="glass" mode={cardMode} className={s.configCard}>
                     <div className={s.cardHeader}>
                         <h2 className={s.cardTitle}>
                             Gửi thông báo hệ thống (Broadcast)
@@ -453,50 +454,19 @@ export default function SystemConfigPage() {
                         <label className={s.fieldLabel}>
                             Đối tượng nhận thông báo
                         </label>
-                        <div
-                            style={{
-                                display: 'flex',
-                                gap: '16px',
-                                marginTop: '8px',
-                            }}
-                        >
-                            <label
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    cursor: 'pointer',
-                                    fontSize: '14px',
-                                }}
-                            >
-                                <input
-                                    type="radio"
-                                    name="targetType"
-                                    value="all"
-                                    checked={targetType === 'all'}
-                                    onChange={() => setTargetType('all')}
-                                />
-                                Toàn bộ người dùng
-                            </label>
-                            <label
-                                style={{
-                                    display: 'flex',
-                                    alignItems: 'center',
-                                    gap: '8px',
-                                    cursor: 'pointer',
-                                    fontSize: '14px',
-                                }}
-                            >
-                                <input
-                                    type="radio"
-                                    name="targetType"
-                                    value="role"
-                                    checked={targetType === 'role'}
-                                    onChange={() => setTargetType('role')}
-                                />
-                                Theo vai trò (Role)
-                            </label>
-                        </div>
+                        <SegmentedControl
+                            variant="glass"
+                            size="sm"
+                            mode={cardMode}
+                            value={targetType}
+                            onChange={(val) =>
+                                setTargetType(val as 'all' | 'role')
+                            }
+                            items={[
+                                { label: 'Toàn bộ người dùng', value: 'all' },
+                                { label: 'Theo vai trò', value: 'role' },
+                            ]}
+                        />
                     </div>
 
                     {targetType === 'role' && (
@@ -505,23 +475,13 @@ export default function SystemConfigPage() {
                                 Chọn vai trò nhận
                             </label>
                             <select
+                                className={s.selectInput}
                                 value={targetRole}
                                 onChange={(e) =>
                                     setTargetRole(
                                         e.target.value as BroadcastTargetRole
                                     )
                                 }
-                                style={{
-                                    width: '100%',
-                                    padding: '10px 14px',
-                                    borderRadius: '8px',
-                                    border: '1px solid var(--color-border-default)',
-                                    fontSize: '14px',
-                                    outline: 'none',
-                                    backgroundColor:
-                                        'var(--color-surface-page)',
-                                    color: 'var(--color-text-primary)',
-                                }}
                             >
                                 <option value="student">
                                     Học viên (Student)
@@ -563,24 +523,13 @@ export default function SystemConfigPage() {
                             Nội dung thông báo
                         </label>
                         <textarea
+                            className={s.textareaInput}
                             value={broadcastContent}
                             onChange={(e) =>
                                 setBroadcastContent(e.target.value)
                             }
                             placeholder="Nhập nội dung thông báo chi tiết..."
                             rows={4}
-                            style={{
-                                width: '100%',
-                                padding: '10px 14px',
-                                borderRadius: '8px',
-                                border: '1px solid var(--color-border-default)',
-                                fontSize: '14px',
-                                outline: 'none',
-                                resize: 'vertical',
-                                marginTop: '4px',
-                                backgroundColor: 'var(--color-surface-page)',
-                                color: 'var(--color-text-primary)',
-                            }}
                             required
                         />
                     </div>
@@ -588,6 +537,7 @@ export default function SystemConfigPage() {
                     <div className={s.formGroup}>
                         <label className={s.fieldLabel}>Độ ưu tiên</label>
                         <select
+                            className={s.selectInput}
                             value={broadcastPriority}
                             onChange={(e) =>
                                 setBroadcastPriority(
@@ -595,16 +545,6 @@ export default function SystemConfigPage() {
                                         'low' | 'normal' | 'high' | 'urgent'
                                 )
                             }
-                            style={{
-                                width: '100%',
-                                padding: '10px 14px',
-                                borderRadius: '8px',
-                                border: '1px solid var(--color-border-default)',
-                                fontSize: '14px',
-                                outline: 'none',
-                                backgroundColor: 'var(--color-surface-page)',
-                                color: 'var(--color-text-primary)',
-                            }}
                         >
                             <option value="low">Thấp</option>
                             <option value="normal">Bình thường</option>
@@ -615,14 +555,9 @@ export default function SystemConfigPage() {
 
                     <div className={s.actions}>
                         <ButtonPrimary
+                            tone="danger"
                             onClick={handleSendBroadcast}
                             disabled={isSendingBroadcast}
-                            style={{
-                                background:
-                                    'linear-gradient(135deg, #ef4444 0%, #dc2626 100%)',
-                                border: 'none',
-                                color: '#fff',
-                            }}
                         >
                             {isSendingBroadcast
                                 ? 'Đang gửi...'
@@ -631,7 +566,7 @@ export default function SystemConfigPage() {
                     </div>
                 </Card>
 
-                <Card className={s.configCard} style={{ marginTop: '24px' }}>
+                <Card variant="glass" mode={cardMode} className={s.configCard}>
                     <div className={s.cardHeader}>
                         <h2 className={s.cardTitle}>
                             Tin nhắn chào mừng tự động (Fanpage Trung tâm)

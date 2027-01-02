@@ -20,7 +20,7 @@
     z-index: 30;
     background: var(--glass-panel-bg);
     border-right: 1px solid var(--glass-panel-border);
-    box-shadow: var(--glass-panel-shadow);
+    box-shadow: 2px 0 12px -4px rgba(14, 52, 72, 0.05);
     backdrop-filter: var(--glass-blur);
     -webkit-backdrop-filter: var(--glass-blur);
     transition: width 220ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -531,9 +531,64 @@
 .breadcrumb {
     display: flex;
     align-items: center;
-    gap: 8px;
     min-width: 0;
     font-size: var(--primitive-text-sm);
+}
+
+.breadcrumbList {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+
+.breadcrumbItem {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+
+.breadcrumbItemIntermediate {
+    flex-shrink: 0;
+}
+
+.breadcrumbLink {
+    color: var(--color-text-muted);
+    font-weight: 500;
+    white-space: nowrap;
+    text-decoration: none;
+    border-radius: var(--radius-xs);
+    padding: 2px 4px;
+    margin: -2px -4px;
+    transition:
+        color 150ms ease,
+        background-color 150ms ease;
+}
+
+.breadcrumbLink:hover {
+    color: var(--color-brand-primary);
+    background: rgba(75, 163, 195, 0.1);
+    text-decoration: none;
+}
+
+:global([data-theme='dark']) .breadcrumbLink:hover {
+    color: var(--primitive-cyan-700);
+    background: rgba(132, 198, 231, 0.12);
+}
+
+:global([data-theme='monochrome']) .breadcrumbLink:hover {
+    color: var(--color-text-primary);
+    background: #eeeeee;
+}
+
+.breadcrumbLink:focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+    text-decoration: none;
 }
 
 .breadcrumbSection {
@@ -643,6 +698,12 @@
     animation: scaleIn var(--primitive-duration-fast) var(--primitive-ease-out);
 }
 
+.userDropdownPortal {
+    position: fixed;
+    z-index: 1100;
+    animation: scaleIn var(--primitive-duration-fast) var(--primitive-ease-out);
+}
+
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce) {
     .sidebar,
@@ -728,6 +789,7 @@
 }
 
 @media (max-width: 640px) {
+    .breadcrumbItemIntermediate,
     .breadcrumbSection,
     .breadcrumbSep {
         display: none;

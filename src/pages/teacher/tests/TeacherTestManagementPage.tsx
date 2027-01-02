@@ -1,11 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation, Navigate } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { format, formatDistanceToNow } from 'date-fns'
 import { vi } from 'date-fns/locale'
 import Card from '@/components/common/card/Card'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
+import {
+    TableActionButton,
+    TableActions,
+} from '@/components/common/button/TableActionButton'
 import InputField from '@/components/common/input/InputField'
 import { SelectField } from '@/components/common/input/SelectField'
 import Skeleton from '@/components/effect/Skeleton'
@@ -18,14 +23,12 @@ import {
 } from '@/pages/student/exam/builder/builderPresets'
 import {
     IconAlertCircle,
-    IconEye,
     IconPlus,
     IconRotateCcw,
-    IconSend,
-    IconTrash,
 } from '@/pages/student/exam/builder/BuilderIcons'
 import { useSession } from '@/stores/session.store'
 import { useUIStore } from '@/stores/ui.store'
+import { isAdminRole, usesSidebarNav } from '@/config/navigation.config'
 import {
     SkillArea,
     TestStatus,
@@ -101,25 +104,6 @@ const KIND_OPTIONS: { value: TestKindFilter; label: string }[] = [
     { value: 'class', label: 'Bài của lớp' },
     { value: 'practice', label: 'Luyện tập tự do' },
 ]
-
-function IconEdit() {
-    return (
-        <svg
-            width="14"
-            height="14"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden="true"
-        >
-            <path d="M12 20h9" />
-            <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z" />
-        </svg>
-    )
-}
 
 function IconGrading() {
     return (
@@ -199,6 +183,7 @@ function formatRelative(iso?: string | null): string {
 }
 
 export default function TeacherTestManagementPage() {
+    const location = useLocation()
     const navigate = useNavigate()
     const queryClient = useQueryClient()
     const { confirm, alert } = useDialog()
@@ -207,10 +192,10 @@ export default function TeacherTestManagementPage() {
     const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
 
     const role = session?.user?.role || 'teacher'
-    const isAdmin =
-        role === 'office_admin' ||
-        role === 'center_admin' ||
-        role === 'system_admin'
+    const isAdmin = isAdminRole(role)
+    const isSidebarLayout = usesSidebarNav(role)
+    const testsBasePath = isAdmin ? '/admin/tests' : '/teacher/tests'
+    const gradingBasePath = isAdmin ? '/admin/grading' : '/teacher/grading'
     const canCreateOrEdit =
         role === 'teacher' ||
         role === 'ta' ||
@@ -346,12 +331,12 @@ export default function TeacherTestManagementPage() {
 
     const hasActiveFilters = Boolean(
         statusFilter !== 'all' ||
-            searchInput.trim() ||
-            skillFilter ||
-            testTypeFilter ||
-            kindFilter ||
-            sortBy !== 'created_at' ||
-            sortOrder !== 'desc'
+        searchInput.trim() ||
+        skillFilter ||
+        testTypeFilter ||
+        kindFilter ||
+        sortBy !== 'created_at' ||
+        sortOrder !== 'desc'
     )
 
     const handleResetFilters = () => {
@@ -415,9 +400,9 @@ export default function TeacherTestManagementPage() {
     const needsAttention = overview?.needs_attention
     const hasAttention = Boolean(
         needsAttention &&
-            (needsAttention.drafts_older_than_7_days > 0 ||
-                needsAttention.published_without_attempts > 0 ||
-                needsAttention.closing_within_3_days > 0)
+        (needsAttention.drafts_older_than_7_days > 0 ||
+            needsAttention.published_without_attempts > 0 ||
+            needsAttention.closing_within_3_days > 0)
     )
     const topTests = overview?.top_tests ?? []
 
@@ -458,26 +443,70 @@ export default function TeacherTestManagementPage() {
         },
     ]
 
+    if (isAdmin && location.pathname.startsWith('/teacher/tests')) {
+        return (
+            <Navigate
+                to={location.pathname.replace('/teacher/tests', '/admin/tests')}
+                replace
+            />
+        )
+    }
+
     return (
-        <div className={s.page}>
-            <div className={s.ambientBackdrop} aria-hidden="true">
-                <span className={`${s.ambientOrb} ${s.orbPrimary}`} />
-                <span className={`${s.ambientOrb} ${s.orbSecondary}`} />
-            </div>
+        <div className={isSidebarLayout ? s.adminPage : s.page}>
+            {!isSidebarLayout && (
+                <div className={s.ambientBackdrop} aria-hidden="true">
+                    <span className={`${s.ambientOrb} ${s.orbPrimary}`} />
+                    <span className={`${s.ambientOrb} ${s.orbSecondary}`} />
+                </div>
+            )}
 
-            <div className={s.inner}>
+            <div className={isSidebarLayout ? s.adminInner : s.inner}>
                 {/* Header */}
-                <header className={s.header}>
-                    <div className={s.titleGroup}>
-                        <h1 className={s.title}>Quản lý đề thi</h1>
-                        <p className={s.subtitle}>
-                            Theo dõi bản nháp, trạng thái xuất bản, số lượt làm
-                            và hiệu quả bài thi theo lớp
-                        </p>
-                    </div>
+                {isSidebarLayout ? (
+                    <AdminPageHeader
+                        title="Quản lý đề thi"
+                        subtitle="Theo dõi bản nháp, trạng thái xuất bản, số lượt làm và hiệu quả bài thi theo lớp."
+                        actions={
+                            <>
+                                {(role === 'teacher' ||
+                                    role === 'ta' ||
+                                    role === 'center_admin' ||
+                                    role === 'system_admin') && (
+                                    <ButtonGhost
+                                        size="sm"
+                                        mode={cardMode}
+                                        onClick={() =>
+                                            navigate(gradingBasePath)
+                                        }
+                                    >
+                                        Hàng đợi chấm bài
+                                    </ButtonGhost>
+                                )}
+                                {canCreateOrEdit && (
+                                    <ButtonPrimary
+                                        size="sm"
+                                        onClick={() =>
+                                            navigate(`${testsBasePath}/create`)
+                                        }
+                                    >
+                                        Tạo đề mới
+                                    </ButtonPrimary>
+                                )}
+                            </>
+                        }
+                    />
+                ) : (
+                    <header className={s.header}>
+                        <div className={s.titleGroup}>
+                            <h1 className={s.title}>Quản lý đề thi</h1>
+                            <p className={s.subtitle}>
+                                Theo dõi bản nháp, trạng thái xuất bản, số lượt
+                                làm và hiệu quả bài thi theo lớp
+                            </p>
+                        </div>
 
-                    <div className={s.headerActions}>
-                        {!isAdmin && (
+                        <div className={s.headerActions}>
                             <div
                                 className={s.scopeSwitch}
                                 role="tablist"
@@ -508,29 +537,29 @@ export default function TeacherTestManagementPage() {
                                     Tất cả
                                 </button>
                             </div>
-                        )}
 
-                        <ButtonGhost
-                            size="sm"
-                            leftIcon={<IconGrading />}
-                            onClick={() => navigate('/teacher/grading')}
-                        >
-                            Hàng đợi chấm bài
-                        </ButtonGhost>
-
-                        {canCreateOrEdit && (
-                            <ButtonPrimary
+                            <ButtonGhost
                                 size="sm"
-                                leftIcon={<IconPlus size={14} />}
-                                onClick={() =>
-                                    navigate('/teacher/tests/create')
-                                }
+                                leftIcon={<IconGrading />}
+                                onClick={() => navigate(gradingBasePath)}
                             >
-                                Tạo đề mới
-                            </ButtonPrimary>
-                        )}
-                    </div>
-                </header>
+                                Hàng đợi chấm bài
+                            </ButtonGhost>
+
+                            {canCreateOrEdit && (
+                                <ButtonPrimary
+                                    size="sm"
+                                    leftIcon={<IconPlus size={14} />}
+                                    onClick={() =>
+                                        navigate(`${testsBasePath}/create`)
+                                    }
+                                >
+                                    Tạo đề mới
+                                </ButtonPrimary>
+                            )}
+                        </div>
+                    </header>
+                )}
 
                 {/* KPI Cards */}
                 <section className={s.kpiGrid} aria-label="Tổng hợp đề thi">
@@ -597,7 +626,7 @@ export default function TeacherTestManagementPage() {
                                 variant="glass"
                                 mode={cardMode}
                                 className={`${s.kpiCard} ${s.kpiCardInteractive}`}
-                                onClick={() => navigate('/teacher/grading')}
+                                onClick={() => navigate(gradingBasePath)}
                             >
                                 <div className={s.kpiInner}>
                                     <span className={s.kpiLabel}>Chờ chấm</span>
@@ -801,7 +830,7 @@ export default function TeacherTestManagementPage() {
                                                 className={s.topItemBtn}
                                                 onClick={() =>
                                                     navigate(
-                                                        `/teacher/tests/${item.id}/view`
+                                                        `${testsBasePath}/${item.id}/view`
                                                     )
                                                 }
                                             >
@@ -859,13 +888,19 @@ export default function TeacherTestManagementPage() {
                                 <InputField
                                     uiSize="sm"
                                     mode={cardMode}
+                                    label="Tìm kiếm"
                                     placeholder="Tìm theo tiêu đề đề thi..."
-                                    leftIcon={<IconSearch />}
+                                    leftIcon={
+                                        isSidebarLayout ? undefined : (
+                                            <IconSearch />
+                                        )
+                                    }
                                     value={searchInput}
                                     onChange={(e) =>
                                         setSearchInput(e.target.value)
                                     }
                                     aria-label="Tìm theo tiêu đề đề thi"
+                                    fullWidth
                                 />
                             </div>
 
@@ -873,6 +908,7 @@ export default function TeacherTestManagementPage() {
                                 <SelectField
                                     uiSize="sm"
                                     mode={cardMode}
+                                    label="Kỹ năng"
                                     placeholder="Tất cả kỹ năng"
                                     placeholderDisabled={false}
                                     aria-label="Lọc kỹ năng"
@@ -889,6 +925,7 @@ export default function TeacherTestManagementPage() {
                                 <SelectField
                                     uiSize="sm"
                                     mode={cardMode}
+                                    label="Loại đề"
                                     placeholder="Tất cả loại đề"
                                     placeholderDisabled={false}
                                     aria-label="Lọc loại đề"
@@ -905,6 +942,7 @@ export default function TeacherTestManagementPage() {
                                 <SelectField
                                     uiSize="sm"
                                     mode={cardMode}
+                                    label="Phạm vi"
                                     placeholder="Mọi phạm vi"
                                     placeholderDisabled={false}
                                     aria-label="Lọc phạm vi"
@@ -923,6 +961,7 @@ export default function TeacherTestManagementPage() {
                                 <SelectField
                                     uiSize="sm"
                                     mode={cardMode}
+                                    label="Sắp xếp"
                                     placeholder=""
                                     aria-label="Sắp xếp đề thi"
                                     value={`${sortBy}:${sortOrder}`}
@@ -998,7 +1037,7 @@ export default function TeacherTestManagementPage() {
                                         size="sm"
                                         leftIcon={<IconPlus size={14} />}
                                         onClick={() =>
-                                            navigate('/teacher/tests/create')
+                                            navigate(`${testsBasePath}/create`)
                                         }
                                     >
                                         Tạo đề thi đầu tiên
@@ -1157,7 +1196,7 @@ export default function TeacherTestManagementPage() {
                                                         }
                                                         onClick={() =>
                                                             navigate(
-                                                                `/teacher/tests/${test.id}/view`
+                                                                `${testsBasePath}/${test.id}/view`
                                                             )
                                                         }
                                                     >
@@ -1324,7 +1363,9 @@ export default function TeacherTestManagementPage() {
                                                             }
                                                             onClick={() =>
                                                                 navigate(
-                                                                    `/teacher/grading/${test.id}`
+                                                                    isAdmin
+                                                                        ? '/admin/grading'
+                                                                        : `/teacher/grading/${test.id}`
                                                                 )
                                                             }
                                                             title="Mở danh sách bài chờ chấm"
@@ -1416,54 +1457,38 @@ export default function TeacherTestManagementPage() {
                                                 </td>
 
                                                 <td>
-                                                    <div
-                                                        className={
-                                                            s.actionsGroup
-                                                        }
-                                                    >
-                                                        <button
-                                                            type="button"
-                                                            className={
-                                                                s.actionIconBtn
-                                                            }
+                                                    <TableActions>
+                                                        <TableActionButton
+                                                            icon="view"
                                                             title="Xem chi tiết đề thi"
                                                             aria-label={`Xem ${test.title}`}
                                                             onClick={() =>
                                                                 navigate(
-                                                                    `/teacher/tests/${test.id}/view`
+                                                                    `${testsBasePath}/${test.id}/view`
                                                                 )
                                                             }
-                                                        >
-                                                            <IconEye
-                                                                size={14}
-                                                            />
-                                                        </button>
+                                                        />
 
                                                         {canCreateOrEdit &&
                                                             manageable && (
-                                                                <button
-                                                                    type="button"
-                                                                    className={
-                                                                        s.actionIconBtn
-                                                                    }
+                                                                <TableActionButton
+                                                                    icon="edit"
                                                                     title="Chỉnh sửa đề thi"
                                                                     aria-label={`Sửa ${test.title}`}
                                                                     onClick={() =>
                                                                         navigate(
-                                                                            `/teacher/tests/${test.id}/edit`
+                                                                            `${testsBasePath}/${test.id}/edit`
                                                                         )
                                                                     }
-                                                                >
-                                                                    <IconEdit />
-                                                                </button>
+                                                                />
                                                             )}
 
                                                         {isDraft &&
                                                             canPublish &&
                                                             manageable && (
-                                                                <button
-                                                                    type="button"
-                                                                    className={`${s.actionIconBtn} ${s.actionIconBtnPublish}`}
+                                                                <TableActionButton
+                                                                    icon="publish"
+                                                                    tone="success"
                                                                     title="Xuất bản đề thi"
                                                                     aria-label={`Xuất bản ${test.title}`}
                                                                     disabled={
@@ -1474,39 +1499,30 @@ export default function TeacherTestManagementPage() {
                                                                             test
                                                                         )
                                                                     }
-                                                                >
-                                                                    <IconSend
-                                                                        size={
-                                                                            14
-                                                                        }
-                                                                    />
-                                                                </button>
+                                                                />
                                                             )}
 
                                                         {totalAtt > 0 &&
                                                             manageable && (
-                                                                <button
-                                                                    type="button"
-                                                                    className={
-                                                                        s.actionIconBtn
-                                                                    }
+                                                                <TableActionButton
+                                                                    icon="grading"
                                                                     title="Chấm bài / Xem lượt nộp"
                                                                     aria-label={`Chấm bài ${test.title}`}
                                                                     onClick={() =>
                                                                         navigate(
-                                                                            `/teacher/grading/${test.id}`
+                                                                            isAdmin
+                                                                                ? '/admin/grading'
+                                                                                : `/teacher/grading/${test.id}`
                                                                         )
                                                                     }
-                                                                >
-                                                                    <IconGrading />
-                                                                </button>
+                                                                />
                                                             )}
 
                                                         {canDelete &&
                                                             manageable && (
-                                                                <button
-                                                                    type="button"
-                                                                    className={`${s.actionIconBtn} ${s.actionIconBtnDanger}`}
+                                                                <TableActionButton
+                                                                    icon="delete"
+                                                                    tone="danger"
                                                                     title="Xóa đề thi"
                                                                     aria-label={`Xóa ${test.title}`}
                                                                     disabled={
@@ -1517,15 +1533,9 @@ export default function TeacherTestManagementPage() {
                                                                             test
                                                                         )
                                                                     }
-                                                                >
-                                                                    <IconTrash
-                                                                        size={
-                                                                            14
-                                                                        }
-                                                                    />
-                                                                </button>
+                                                                />
                                                             )}
-                                                    </div>
+                                                    </TableActions>
                                                 </td>
                                             </tr>
                                         )

@@ -16,6 +16,7 @@ import {
 } from '@/hooks/domain/useKpi'
 import type { MetricActualValueInput } from '@/types/kpi.types'
 import { EmptyState } from '@/components/common/state/EmptyState'
+import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import { Modal } from '@/components/core/Modal'
@@ -95,34 +96,27 @@ export default function AdminKpiRecordDetailPage() {
     return (
         <div className={s.pageWrapperWithoutHeader}>
             <main className={s.mainContent}>
-                <div
-                    style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: '16px',
-                        marginBottom: '24px',
-                        flexWrap: 'wrap',
-                    }}
-                >
-                    <ButtonGhost onClick={() => navigate('/admin/kpi')}>
-                        ← Quay lại
-                    </ButtonGhost>
-                    <h1
-                        className={s.pageTitle}
-                        style={{ marginBottom: 0, flex: 1 }}
-                    >
-                        Chi tiết bản ghi KPI
-                    </h1>
-                    <ButtonGhost
-                        onClick={() =>
-                            navigate(
-                                `/admin/kpi/support-calc?recordId=${recordId}`
-                            )
-                        }
-                    >
-                        Tới máy tính hỗ trợ A1/A2 →
-                    </ButtonGhost>
-                </div>
+                <AdminPageHeader
+                    title="Chi tiết bản ghi KPI"
+                    breadcrumbs={[
+                        {
+                            label: record?.staff_name
+                                ? `Chi tiết KPI — ${record.staff_name}`
+                                : 'Chi tiết KPI',
+                        },
+                    ]}
+                    actions={
+                        <ButtonGhost
+                            onClick={() =>
+                                navigate(
+                                    `/admin/kpi/support-calc?recordId=${recordId}`
+                                )
+                            }
+                        >
+                            Tới máy tính hỗ trợ A1/A2 →
+                        </ButtonGhost>
+                    }
+                />
 
                 {isLoading ? (
                     <PageSkeleton />
@@ -149,10 +143,7 @@ export default function AdminKpiRecordDetailPage() {
                         />
 
                         {/* Action Buttons */}
-                        <Card
-                            variant="outline"
-                            style={{ padding: '20px 24px' }}
-                        >
+                        <Card variant="glass" style={{ padding: '20px 24px' }}>
                             <div
                                 style={{
                                     display: 'flex',
@@ -250,7 +241,7 @@ export default function AdminKpiRecordDetailPage() {
                         {/* Approval Log */}
                         {approvalLogs && approvalLogs.length > 0 && (
                             <Card
-                                variant="outline"
+                                variant="glass"
                                 style={{ padding: '20px 24px' }}
                             >
                                 <h4 style={{ margin: '0 0 12px' }}>
@@ -387,7 +378,7 @@ export default function AdminKpiRecordDetailPage() {
                             fontFamily: 'inherit',
                             fontSize: 14,
                             resize: 'vertical',
-                            background: 'var(--color-surface)',
+                            background: 'var(--glass-subcard-bg)',
                             color: 'var(--color-text-primary)',
                         }}
                     />

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useSession } from '@/stores/session.store'
+import { isAdminRole } from '@/config/navigation.config'
 import { testApi } from '@/lib/test'
 import {
     TestStatus,
@@ -51,6 +53,10 @@ const INITIAL_BASIC_INFO: TestBasicInfo = {
 
 export default function CreateTestPage() {
     const navigate = useNavigate()
+    const userRole = useSession((state) => state.user?.role)
+    const testsBasePath = isAdminRole(userRole)
+        ? '/admin/tests'
+        : '/teacher/tests'
     const { alert, confirm } = useDialog()
     const [submittingStatus, setSubmittingStatus] = useState<
         'idle' | 'draft' | 'published'
@@ -235,7 +241,7 @@ export default function CreateTestPage() {
                     ? 'Đã lưu bản nháp bài thi!'
                     : 'Tạo và xuất bản bài thi thành công!'
             )
-            navigate(`/teacher/tests/${result.id}/view`)
+            navigate(`${testsBasePath}/${result.id}/view`)
         } catch (error: unknown) {
             console.error('Failed to create test:', error)
             alert(

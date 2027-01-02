@@ -2,11 +2,13 @@ import { describe, expect, it, vi } from 'vitest'
 import type React from 'react'
 import type { NavigateFunction } from 'react-router-dom'
 import {
+    getAdminBreadcrumbs,
     getAdminPageTitle,
     getAdminSidebarGroups,
     getNavItems,
     getUserMenuItems,
     isAdminRole,
+    usesSidebarNav,
 } from './navigation.config'
 
 describe('navigation.config guest_student & guest', () => {
@@ -96,6 +98,14 @@ describe('navigation.config teacher, ta, and admin roles', () => {
             const examDropdownIds = examsItem?.dropdownItems?.map((d) => d.id)
             expect(examDropdownIds).toContain('flashcards')
             expect(examDropdownIds).toContain('grading-queue')
+            expect(
+                examsItem?.dropdownItems?.find((d) => d.id === 'flashcards')
+                    ?.href
+            ).toBe('/student/flashcards')
+            expect(
+                examsItem?.dropdownItems?.find((d) => d.id === 'manage-tests')
+                    ?.href
+            ).toBe('/teacher/tests')
 
             const menuItems = getUserMenuItems(role, navigate)
             expect(menuItems.map((m) => m.id)).toEqual([
@@ -223,7 +233,193 @@ describe('navigation.config admin sidebar groups', () => {
         expect(isAdminRole('center_admin')).toBe(true)
         expect(isAdminRole('system_admin')).toBe(true)
         expect(isAdminRole('teacher')).toBe(false)
+        expect(isAdminRole('ta')).toBe(false)
         expect(isAdminRole('student')).toBe(false)
+        expect(isAdminRole('guest_student')).toBe(false)
+        expect(isAdminRole('guest')).toBe(false)
+    })
+
+    it('identifies sidebar nav roles accurately', () => {
+        expect(usesSidebarNav('office_admin')).toBe(true)
+        expect(usesSidebarNav('center_admin')).toBe(true)
+        expect(usesSidebarNav('system_admin')).toBe(true)
+        expect(usesSidebarNav('teacher')).toBe(true)
+        expect(usesSidebarNav('ta')).toBe(true)
+        expect(usesSidebarNav('student')).toBe(false)
+        expect(usesSidebarNav('guest_student')).toBe(false)
+        expect(usesSidebarNav('guest')).toBe(false)
+        expect(usesSidebarNav(null)).toBe(false)
+        expect(usesSidebarNav(undefined)).toBe(false)
+    })
+
+    it('builds sidebar groups and longest-prefix active matching for teacher and ta', () => {
+        for (const role of ['teacher', 'ta'] as const) {
+            const groups = getAdminSidebarGroups(role, '/teacher/classes', '')
+            expect(groups.map((g) => g.id)).toEqual([
+                'overview',
+                'teaching',
+                'exams-materials',
+                'personal',
+            ])
+
+            expect(
+                groups
+                    .find((g) => g.id === 'overview')
+                    ?.items.map((i) => ({ id: i.id, href: i.href }))
+            ).toEqual([
+                { id: 'dashboard', href: '/dashboard' },
+                { id: 'messages', href: '/messages' },
+            ])
+
+            expect(
+                groups
+                    .find((g) => g.id === 'teaching')
+                    ?.items.map((i) => ({ id: i.id, href: i.href }))
+            ).toEqual([
+                { id: 'classes', href: '/teacher/classes' },
+                { id: 'schedule', href: '/teacher/schedule' },
+            ])
+
+            const examsGroup = groups.find((g) => g.id === 'exams-materials')
+            expect(
+                examsGroup?.items.map((i) => ({ id: i.id, href: i.href }))
+            ).toEqual([
+                { id: 'exams', href: undefined },
+                { id: 'grading-queue', href: '/teacher/grading' },
+                {
+                    id: 'cat-calibration',
+                    href: '/admin/adaptive-quiz/calibration',
+                },
+                { id: 'flashcards', href: '/student/flashcards' },
+            ])
+            expect(
+                examsGroup?.items
+                    .find((i) => i.id === 'exams')
+                    ?.subItems?.map((s) => ({ id: s.id, href: s.href }))
+            ).toEqual([
+                { id: 'manage-tests', href: '/teacher/tests' },
+                { id: 'create-test', href: '/teacher/tests/create' },
+            ])
+
+            expect(
+                groups
+                    .find((g) => g.id === 'personal')
+                    ?.items.map((i) => ({ id: i.id, href: i.href }))
+            ).toEqual([
+                { id: 'kpi', href: '/teacher/kpi' },
+                { id: 'salary', href: '/teacher/salary' },
+                { id: 'wallet', href: '/finance/wallet' },
+            ])
+
+            // Longest-prefix active matching
+            const createTestGroups = getAdminSidebarGroups(
+                role,
+                '/teacher/tests/create',
+                ''
+            )
+            const createTestSubItems = createTestGroups
+                .find((g) => g.id === 'exams-materials')
+                ?.items.find((i) => i.id === 'exams')?.subItems
+            expect(
+                createTestSubItems?.find((s) => s.id === 'create-test')?.active
+            ).toBe(true)
+            expect(
+                createTestSubItems?.find((s) => s.id === 'manage-tests')?.active
+            ).toBe(false)
+
+            const viewTestGroups = getAdminSidebarGroups(
+                role,
+                '/teacher/tests/123/view',
+                ''
+            )
+            const viewTestSubItems = viewTestGroups
+                .find((g) => g.id === 'exams-materials')
+                ?.items.find((i) => i.id === 'exams')?.subItems
+            expect(
+                viewTestSubItems?.find((s) => s.id === 'manage-tests')?.active
+            ).toBe(true)
+            expect(
+                viewTestSubItems?.find((s) => s.id === 'create-test')?.active
+            ).toBe(false)
+
+            const gradingGroups = getAdminSidebarGroups(
+                role,
+                '/teacher/grading/123',
+                ''
+            )
+            expect(
+                gradingGroups
+                    .find((g) => g.id === 'exams-materials')
+                    ?.items.find((i) => i.id === 'grading-queue')?.active
+            ).toBe(true)
+
+            const classDetailGroups = getAdminSidebarGroups(
+                role,
+                '/teacher/classes/123',
+                ''
+            )
+            expect(
+                classDetailGroups
+                    .find((g) => g.id === 'teaching')
+                    ?.items.find((i) => i.id === 'classes')?.active
+            ).toBe(true)
+        }
+    })
+
+    it('returns appropriate breadcrumbs and fallback titles for teacher/ta and admin', () => {
+        const teacherGradingGroups = getAdminSidebarGroups(
+            'teacher',
+            '/teacher/grading',
+            ''
+        )
+        expect(getAdminBreadcrumbs(teacherGradingGroups, 'teacher')).toEqual([
+            { label: 'Đề thi & Học liệu' },
+            { label: 'Hàng đợi chấm bài', to: '/teacher/grading' },
+        ])
+
+        const teacherSettingsGroups = getAdminSidebarGroups(
+            'teacher',
+            '/settings',
+            ''
+        )
+        expect(
+            getAdminBreadcrumbs(teacherSettingsGroups, 'teacher', '/settings')
+        ).toEqual([{ label: 'Cài đặt', to: '/settings' }])
+
+        const teacherProfileGroups = getAdminSidebarGroups(
+            'ta',
+            '/profile/edit',
+            ''
+        )
+        expect(
+            getAdminBreadcrumbs(teacherProfileGroups, 'ta', '/profile/edit')
+        ).toEqual([{ label: 'Hồ sơ cá nhân', to: '/profile' }])
+
+        const teacherNotifGroups = getAdminSidebarGroups(
+            'teacher',
+            '/notifications',
+            ''
+        )
+        expect(
+            getAdminBreadcrumbs(teacherNotifGroups, 'teacher', '/notifications')
+        ).toEqual([{ label: 'Thông báo', to: '/notifications' }])
+
+        // Fallback when unmatched
+        expect(getAdminBreadcrumbs([], 'teacher', '/unknown')).toEqual([
+            { label: 'Cổng Giảng dạy', to: '/dashboard' },
+        ])
+        expect(getAdminBreadcrumbs([], 'ta')).toEqual([
+            { label: 'Cổng Giảng dạy', to: '/dashboard' },
+        ])
+        expect(getAdminBreadcrumbs([])).toEqual([
+            { label: 'Quản trị hệ thống', to: '/dashboard' },
+        ])
+        expect(getAdminPageTitle([], 'teacher')).toEqual({
+            title: 'Cổng Giảng dạy',
+        })
+        expect(getAdminPageTitle([])).toEqual({
+            title: 'Quản trị hệ thống',
+        })
     })
 
     it('groups management and schedule submenus and filters by office_admin vs center_admin', () => {
@@ -423,5 +619,37 @@ describe('navigation.config admin sidebar groups', () => {
                 .find((g) => g.id === 'operations')
                 ?.items.find((i) => i.id === 'operations-overview')?.active
         ).toBe(true)
+    })
+
+    it('routes admin flashcards and manage-tests to /admin/* paths', () => {
+        const centerGroups = getAdminSidebarGroups(
+            'center_admin',
+            '/admin/flashcards',
+            ''
+        )
+        const centerMgmt = centerGroups
+            .find((g) => g.id === 'academic')
+            ?.items.find((i) => i.id === 'management')
+        expect(
+            centerMgmt?.subItems?.find((s) => s.id === 'flashcards')?.href
+        ).toBe('/admin/flashcards')
+        expect(
+            centerMgmt?.subItems?.find((s) => s.id === 'manage-tests')?.href
+        ).toBe('/admin/tests')
+
+        const sysGroups = getAdminSidebarGroups(
+            'system_admin',
+            '/admin/tests',
+            ''
+        )
+        const sysAcademic = sysGroups
+            .find((g) => g.id === 'support-ops')
+            ?.items.find((i) => i.id === 'management')
+        expect(
+            sysAcademic?.subItems?.find((s) => s.id === 'flashcards')?.href
+        ).toBe('/admin/flashcards')
+        expect(
+            sysAcademic?.subItems?.find((s) => s.id === 'manage-tests')?.href
+        ).toBe('/admin/tests')
     })
 })
