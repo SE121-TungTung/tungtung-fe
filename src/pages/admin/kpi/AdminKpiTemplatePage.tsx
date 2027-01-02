@@ -17,6 +17,8 @@ import {
     useCreateKpiTemplate,
     useUpdateKpiTemplate,
 } from '@/hooks/domain/useKpi'
+import { useUIStore } from '@/stores/ui.store'
+import { formatContractType } from '@/utils/erpPeriod'
 import type {
     KPITemplateListItem,
     KPITemplateCreate,
@@ -27,17 +29,12 @@ import type {
 } from '@/types/kpi.types'
 
 function ContractBadge({ type }: { type: ContractType }) {
-    const labelMap: Record<ContractType, string> = {
-        FULL_TIME: 'Giáo viên',
-        PART_TIME: 'TA (Part-time)',
-        NATIVE: 'Giáo viên bản xứ',
-    }
     return (
         <StatusBadge
             variant="info"
             size="sm"
             dot={false}
-            label={labelMap[type] ?? type}
+            label={formatContractType(type)}
         />
     )
 }
@@ -84,6 +81,8 @@ const UNIT_OPTIONS = [
 ]
 
 export default function AdminKpiTemplatePage() {
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const { data: templates, isLoading } = useKpiTemplates()
     const { data: autoCatalog = [] } = useAutoMetricCatalog()
     const createMutation = useCreateKpiTemplate()
@@ -281,6 +280,7 @@ export default function AdminKpiTemplatePage() {
                             <Card
                                 key={tpl.id}
                                 variant="glass"
+                                mode={cardMode}
                                 className={s.templateCard}
                                 onClick={() => setViewingId(tpl.id)}
                             >
@@ -371,7 +371,11 @@ export default function AdminKpiTemplatePage() {
                         <div className={s.modalMetaList}>
                             <p>
                                 Loại HĐ:{' '}
-                                <strong>{viewingTemplate.contract_type}</strong>
+                                <strong>
+                                    {formatContractType(
+                                        viewingTemplate.contract_type
+                                    )}
+                                </strong>
                             </p>
                             <p>
                                 Phiên bản:{' '}

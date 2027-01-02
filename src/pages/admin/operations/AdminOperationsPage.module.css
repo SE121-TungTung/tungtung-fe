@@ -5,7 +5,7 @@
     padding: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--space-20);
+    gap: 20px;
     font-family: var(--primitive-font-sans);
     box-sizing: border-box;
 }
@@ -13,36 +13,18 @@
 .monthControl {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-8);
-    font-size: 13.5px;
+    gap: 8px;
+}
+
+.monthLabel {
+    font-size: 13px;
     font-weight: 500;
     color: var(--color-text-secondary);
+    white-space: nowrap;
 }
 
-.monthInput {
-    padding: 7px 12px;
-    border-radius: 10px;
-    border: 1px solid var(--color-border-medium);
-    background: var(--glass-subcard-bg, var(--color-surface-card));
-    color: var(--color-text-primary);
-    font-family: inherit;
-    font-size: 13.5px;
-    font-weight: 500;
-    outline: none;
-    transition:
-        border-color 0.2s ease,
-        box-shadow 0.2s ease;
-}
-
-.monthInput:focus {
-    border-color: var(--color-brand-primary);
-    box-shadow: 0 0 0 3px var(--color-focus-ring);
-}
-
-.stateCard {
-    padding: 32px;
-    text-align: center;
-    color: var(--color-text-secondary);
+.monthSelectWrap {
+    width: 168px;
 }
 
 .errorCard {
@@ -52,56 +34,17 @@
     border: 1px solid rgba(214, 40, 57, 0.3);
 }
 
-.metricsGrid {
+.statsGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: var(--space-16);
-}
-
-.metricCard {
-    padding: 18px 20px;
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-}
-
-.metricLabel {
-    font-size: 13px;
-    font-weight: 500;
-    color: var(--color-text-secondary);
-}
-
-.metricValue {
-    font-size: 28px;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    line-height: 1.2;
-    color: var(--color-brand-primary);
-    font-variant-numeric: tabular-nums;
-}
-
-.metricValueCompact {
-    font-size: 20px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.3;
-    color: var(--color-brand-primary);
-    font-variant-numeric: tabular-nums;
-}
-
-.metricValueDanger {
-    color: var(--color-status-danger);
-}
-
-.metricHint {
-    font-size: 12.5px;
-    color: var(--color-text-muted);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    width: 100%;
 }
 
 .queuesGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-    gap: var(--space-12);
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 12px;
 }
 
 .queueBtn {
@@ -121,12 +64,18 @@
     font-family: inherit;
     transition:
         border-color 0.2s ease,
-        transform 0.2s ease;
+        transform 0.2s ease,
+        background-color 0.2s ease;
 }
 
 .queueBtn:hover {
     border-color: var(--color-brand-primary);
     transform: translateY(-1px);
+}
+
+.queueBtn:hover .queueChevron {
+    transform: translateX(2px);
+    color: var(--color-brand-primary);
 }
 
 .queueBtn:focus-visible {
@@ -135,29 +84,37 @@
 }
 
 .queueBtnPrimaryActive {
-    border-color: var(--color-brand-primary);
+    border-color: rgba(23, 86, 118, 0.45);
 }
 
 .queueBtnDangerActive {
-    border-color: var(--color-status-danger);
+    border-color: rgba(214, 40, 57, 0.45);
 }
 
 .queueBtnAccentActive {
-    border-color: var(--color-brand-secondary);
+    border-color: rgba(75, 163, 195, 0.55);
 }
 
 .queueBtnSuccessActive {
-    border-color: var(--color-status-success);
+    border-color: rgba(21, 128, 61, 0.4);
 }
 
 .queueLabel {
     font-size: 13px;
     font-weight: 500;
     color: var(--color-text-primary);
+    line-height: 1.35;
+}
+
+.queueRight {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
 }
 
 .queueCount {
-    font-size: 22px;
+    font-size: 20px;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
     color: var(--color-text-muted);
@@ -179,14 +136,22 @@
     color: var(--color-status-success);
 }
 
+.queueChevron {
+    color: var(--color-text-muted);
+    transition:
+        transform 0.2s ease,
+        color 0.2s ease;
+}
+
 .chartsGrid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(360px, 1fr));
-    gap: var(--space-16);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
 }
 
 .sectionCard {
-    padding: 20px;
+    width: 100%;
+    border-radius: 20px;
 }
 
 .sectionTitle {
@@ -198,7 +163,38 @@
 
 .chartContainer {
     width: 100%;
-    height: 240px;
+    height: 250px;
+}
+
+.chartEmpty {
+    min-height: 220px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.tableCard {
+    width: 100%;
+    padding: 0 !important;
+    overflow: hidden;
+    border-radius: 20px;
+    gap: 0 !important;
+}
+
+.tableCardHeader {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--color-border-soft);
+}
+
+.tableCardTitle {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-text-primary);
+}
+
+.emptyTableWrap {
+    padding: 20px;
 }
 
 .emptyText {
@@ -224,11 +220,11 @@
 }
 
 .table th {
-    padding: 10px 12px;
-    font-size: 12px;
+    padding: 12px 16px;
+    font-size: 11.5px;
     font-weight: 600;
     text-transform: uppercase;
-    letter-spacing: 0.05em;
+    letter-spacing: 0.04em;
     color: var(--color-text-secondary);
     white-space: nowrap;
 }
@@ -238,13 +234,33 @@
     transition: background-color 0.15s ease;
 }
 
+.table tbody tr:last-child {
+    border-bottom: none;
+}
+
 .table tbody tr:hover {
     background: rgba(75, 163, 195, 0.08);
 }
 
 .table td {
-    padding: 10px 12px;
+    padding: 12px 16px;
     color: var(--color-text-primary);
+}
+
+.table th:first-child,
+.table td:first-child {
+    padding-left: 20px;
+}
+
+.table th:last-child,
+.table td:last-child {
+    padding-right: 20px;
+}
+
+.thRight,
+.tdRight {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 
 .classNameCell {
@@ -252,6 +268,7 @@
 }
 
 .rateDangerCell {
+    text-align: right;
     color: var(--color-status-danger);
     font-weight: 600;
     font-variant-numeric: tabular-nums;
@@ -270,22 +287,34 @@
     border-color: var(--color-border-medium);
 }
 
-:global([data-theme='dark']) .metricValue,
-:global([data-theme='dark']) .metricValueCompact,
 :global([data-theme='dark']) .queueCountPrimary {
     color: var(--primitive-cyan-700, #6fb5cf);
 }
 
 :global([data-theme='dark']) .queueBtnPrimaryActive {
-    border-color: var(--primitive-cyan-700, #6fb5cf);
+    border-color: rgba(111, 181, 207, 0.5);
 }
 
 :global([data-theme='dark']) .table tbody tr:hover {
     background: rgba(132, 198, 231, 0.1);
 }
 
+@media (max-width: 1080px) {
+    .statsGrid,
+    .queuesGrid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 768px) {
     .chartsGrid {
+        grid-template-columns: 1fr;
+    }
+}
+
+@media (max-width: 640px) {
+    .statsGrid,
+    .queuesGrid {
         grid-template-columns: 1fr;
     }
 }

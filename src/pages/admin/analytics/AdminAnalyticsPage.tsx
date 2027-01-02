@@ -61,14 +61,13 @@ export default function AdminAnalyticsPage() {
     })
 
     const filteredClasses = useMemo(() => {
-        const kw = search.trim().toLowerCase()
-        if (!kw) return classes
-        return classes.filter(
-            (c) =>
-                c.class_name.toLowerCase().includes(kw) ||
-                c.course_name.toLowerCase().includes(kw) ||
-                c.teacher_name.toLowerCase().includes(kw)
-        )
+        const tokens = search.trim().toLowerCase().split(/\s+/).filter(Boolean)
+        if (tokens.length === 0) return classes
+        return classes.filter((c) => {
+            const haystack =
+                `${c.class_name} ${c.course_name} ${c.teacher_name}`.toLowerCase()
+            return tokens.every((tok) => haystack.includes(tok))
+        })
     }, [classes, search])
 
     const handleExportExcel = async () => {

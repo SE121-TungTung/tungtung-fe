@@ -5,6 +5,10 @@ import Card from '@/components/common/card/Card'
 import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
+import {
+    TableActionButton,
+    TableActions,
+} from '@/components/common/button/TableActionButton'
 import { StatusBadge } from '@/components/common/typography/StatusBadge'
 import SegmentedControl from '@/components/common/menu/SegmentedControl'
 import Pagination from '@/components/common/menu/Pagination'
@@ -90,30 +94,34 @@ export default function AdminKpiDisputesPage() {
                     subtitle="Xem và giải quyết các khiếu nại về chỉ số KPI và bảng lương của giảng viên/trợ giảng."
                 />
 
-                {/* Glass Filter Controls */}
-                <section
-                    className={s.controlsCard}
+                {/* Compact Unboxed Filter Bar (no orphan full-width card) */}
+                <div
+                    className={s.viewBar}
                     aria-label="Lọc khiếu nại theo trạng thái"
                 >
-                    <div className={s.controlsGroup}>
-                        <span className={s.filterLabel}>Trạng thái:</span>
-                        <SegmentedControl
-                            variant="glass"
-                            size="sm"
-                            mode={cardMode}
-                            items={STATUS_FILTER_ITEMS}
-                            value={statusFilter}
-                            onChange={(val) => {
-                                setStatusFilter(val)
-                                setPage(1)
-                            }}
-                        />
+                    <SegmentedControl
+                        variant="glass"
+                        size="sm"
+                        mode={cardMode}
+                        items={STATUS_FILTER_ITEMS}
+                        value={statusFilter}
+                        onChange={(val) => {
+                            setStatusFilter(val)
+                            setPage(1)
+                        }}
+                    />
+                    <div className={s.viewBarRight}>
+                        <span>{meta?.total ?? disputes.length} khiếu nại</span>
                     </div>
-                </section>
+                </div>
 
                 {/* Content Card */}
                 {isLoading ? (
-                    <Card variant="glass" className={s.tableCard}>
+                    <Card
+                        variant="glass"
+                        mode={cardMode}
+                        className={s.tableCard}
+                    >
                         <AdminLoadingSkeleton variant="table" rows={6} bare />
                     </Card>
                 ) : disputes.length === 0 ? (
@@ -122,7 +130,11 @@ export default function AdminKpiDisputesPage() {
                         description="Hiện tại không có khiếu nại nào phù hợp với bộ lọc đã chọn."
                     />
                 ) : (
-                    <Card variant="glass" className={s.tableCard}>
+                    <Card
+                        variant="glass"
+                        mode={cardMode}
+                        className={s.tableCard}
+                    >
                         <div className={s.tableWrapper}>
                             <table className={s.table}>
                                 <thead>
@@ -225,66 +237,59 @@ export default function AdminKpiDisputesPage() {
                                                     />
                                                 </td>
                                                 <td className={s.tdActions}>
-                                                    <div
-                                                        className={
-                                                            s.actionsGroup
-                                                        }
-                                                    >
+                                                    <TableActions>
                                                         {dispute.kpi_record_id && (
-                                                            <ButtonGhost
-                                                                type="button"
-                                                                size="sm"
+                                                            <TableActionButton
+                                                                icon="view"
+                                                                title="Xem chi tiết KPI"
+                                                                aria-label={`Xem KPI ${dispute.teacher_name || ''}`}
                                                                 onClick={() =>
                                                                     navigate(
                                                                         `/admin/kpi/records/${dispute.kpi_record_id}`
                                                                     )
                                                                 }
-                                                            >
-                                                                Chi tiết KPI
-                                                            </ButtonGhost>
+                                                            />
                                                         )}
                                                         {dispute.salary_id && (
-                                                            <ButtonGhost
-                                                                type="button"
-                                                                size="sm"
+                                                            <TableActionButton
+                                                                icon="receipt"
+                                                                title="Xem phiếu lương"
+                                                                aria-label={`Xem phiếu lương ${dispute.teacher_name || ''}`}
                                                                 onClick={() =>
                                                                     navigate(
                                                                         `/admin/payroll/${dispute.salary_id}`
                                                                     )
                                                                 }
-                                                            >
-                                                                Phiếu lương
-                                                            </ButtonGhost>
+                                                            />
                                                         )}
                                                         {dispute.status ===
                                                             'PENDING' &&
                                                         canManage ? (
-                                                            <ButtonPrimary
-                                                                type="button"
-                                                                size="sm"
+                                                            <TableActionButton
+                                                                icon="approve"
+                                                                tone="primary"
+                                                                title="Giải quyết khiếu nại"
+                                                                aria-label={`Giải quyết khiếu nại ${dispute.teacher_name || ''}`}
                                                                 onClick={() =>
                                                                     handleOpenResolve(
                                                                         dispute
                                                                     )
                                                                 }
-                                                            >
-                                                                Giải quyết
-                                                            </ButtonPrimary>
+                                                            />
                                                         ) : dispute.status !==
                                                           'PENDING' ? (
-                                                            <ButtonGhost
-                                                                type="button"
-                                                                size="sm"
+                                                            <TableActionButton
+                                                                icon="view"
+                                                                title="Xem kết quả giải quyết"
+                                                                aria-label={`Xem kết quả khiếu nại ${dispute.teacher_name || ''}`}
                                                                 onClick={() =>
                                                                     handleOpenResolve(
                                                                         dispute
                                                                     )
                                                                 }
-                                                            >
-                                                                Xem kết quả
-                                                            </ButtonGhost>
+                                                            />
                                                         ) : null}
-                                                    </div>
+                                                    </TableActions>
                                                 </td>
                                             </tr>
                                         )

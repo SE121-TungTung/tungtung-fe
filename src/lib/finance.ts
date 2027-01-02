@@ -42,7 +42,12 @@ async function rawFetch<T>(urlStr: string): Promise<PaginatedResult<T>> {
     const response = await fetch(url, { headers })
     if (!response.ok) {
         const error = await response.json().catch(() => ({}))
-        throw new Error(error.detail || 'Lỗi khi gọi API')
+        throw new Error(
+            error?.error?.message ||
+                error?.detail ||
+                error?.message ||
+                'Lỗi khi gọi API'
+        )
     }
     const result = await response.json()
     // Giả định backend trả về { success: true, data: [...], meta: {...} }

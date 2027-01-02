@@ -183,25 +183,39 @@ const BUSINESS_RATE_LIMIT_CODES = new Set([
     'RATE_LIMIT_EXCEEDED',
 ])
 
+interface ErrorEnvelope {
+    detail?:
+        | Array<{ loc?: unknown[]; msg?: string }>
+        | Record<string, unknown>
+        | string
+    message?: string
+    code?: string
+    error?: { code?: string; message?: string; details?: unknown }
+}
+
+function tryParseErrorEnvelope(rawText: string): ErrorEnvelope | null {
+    if (!rawText) return null
+    try {
+        const parsed: unknown = JSON.parse(rawText)
+        return parsed && typeof parsed === 'object'
+            ? (parsed as ErrorEnvelope)
+            : null
+    } catch {
+        return null
+    }
+}
+
 async function parseError(res: Response): Promise<never> {
     let msg = 'Đã có lỗi, vui lòng thử lại'
     let code: string | undefined
     let details: unknown
     try {
-        const ct = res.headers.get('content-type') || ''
-        if (ct.includes('application/json')) {
-            const data = (await res.json()) as {
-                detail?:
-                    | Array<{ loc?: unknown[]; msg?: string }>
-                    | Record<string, unknown>
-                    | string
-                message?: string
-                code?: string
-                error?: { code?: string; message?: string; details?: unknown }
-            }
-            console.error('Backend error:', data)
+        const rawText = await res.text()
+        const data = tryParseErrorEnvelope(rawText)
 
-            if (Array.isArray(data?.detail)) {
+        if (data) {
+            console.error('Backend error:', data)
+            if (Array.isArray(data.detail)) {
                 msg = data.detail
                     .map(
                         (d) =>
@@ -209,7 +223,7 @@ async function parseError(res: Response): Promise<never> {
                     )
                     .join('\n')
                 details = data.detail
-            } else if (data?.detail && typeof data.detail === 'object') {
+            } else if (data.detail && typeof data.detail === 'object') {
                 const detailObj = data.detail
                 code =
                     typeof detailObj.code === 'string'
@@ -222,20 +236,34 @@ async function parseError(res: Response): Promise<never> {
                 details = 'diff' in detailObj ? detailObj.diff : detailObj
             } else {
                 msg =
-                    data?.error?.message ||
-                    data?.message ||
-                    (typeof data?.detail === 'string' ? data.detail : '') ||
+                    data.error?.message ||
+                    data.message ||
+                    (typeof data.detail === 'string' ? data.detail : '') ||
                     msg
-                code = data?.error?.code || data?.code
-                details = data?.error?.details
+                code = data.error?.code || data.code
+                details = data.error?.details
             }
-        } else {
-            const text = await res.text()
-            console.error('Backend error:', text)
-            msg = text || msg
+        } else if (rawText) {
+            const trimmed = rawText.trim()
+            console.error('Backend error:', trimmed)
+            if (
+                trimmed.length <= 240 &&
+                !trimmed.startsWith('<') &&
+                !trimmed.startsWith('{')
+            ) {
+                msg = trimmed
+            }
         }
     } catch {
         /* ignore */
+    }
+
+    if (
+        msg === 'Not enough permissions' ||
+        (res.status === 403 &&
+            (msg === 'Forbidden' || msg === 'Đã có lỗi, vui lòng thử lại'))
+    ) {
+        msg = 'Bạn không có quyền thực hiện thao tác này.'
     }
 
     if (res.status === 429) {

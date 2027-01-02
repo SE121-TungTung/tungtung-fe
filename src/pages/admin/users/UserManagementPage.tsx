@@ -1,4 +1,5 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import s from './UserManagementPage.module.css'
 import Card from '@/components/common/card/Card'
 import InputField from '@/components/common/input/InputField'
@@ -40,6 +41,7 @@ export const UserManagementPage: React.FC = () => {
         currentUserRole === 'system_admin' ||
         currentUserRole === 'center_admin' ||
         currentUserRole === 'office_admin'
+    const [searchParams] = useSearchParams()
     const queryClient = useQueryClient()
 
     // 2. Setup Table Logic (Search, Sort, Filter, Pagination)
@@ -54,6 +56,18 @@ export const UserManagementPage: React.FC = () => {
         setSort,
         apiParams,
     } = useTableParams<{ role: Role | '' }>({ role: '' })
+
+    useEffect(() => {
+        const qSearch = searchParams.get('search')
+        if (qSearch !== null && qSearch.trim() !== '') {
+            setSearch(qSearch.trim())
+        }
+        const qRole = searchParams.get('role')
+        if (qRole && (ALL_ROLES as readonly string[]).includes(qRole)) {
+            setFilters({ role: qRole as Role })
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [searchParams])
 
     // 3. Data Fetching Hook
     const {
@@ -174,7 +188,7 @@ export const UserManagementPage: React.FC = () => {
                         <InputField
                             id="search"
                             label="Tìm kiếm"
-                            placeholder="Tìm theo tên hoặc email..."
+                            placeholder="Tìm theo họ tên, email hoặc SĐT..."
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             variant="glass"

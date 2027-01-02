@@ -1,12 +1,16 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { getAttendanceConfig, updateAttendanceConfig } from '@/lib/attendance'
 import type { AttendanceConfig } from '@/lib/attendance'
 import {
     getCenterWelcomeConfig,
     updateCenterWelcomeConfig,
+    getSystemPayrollDefaults,
+    updateSystemPayrollDefaults,
     type CenterWelcomeConfig,
+    type SystemPayrollDefaults,
+    type PayrollTierDefaults,
 } from '@/lib/systemConfig'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
 import ButtonGhost from '@/components/common/button/ButtonGhost'
@@ -24,6 +28,7 @@ import s from './SystemConfigPage.module.css'
 
 export default function SystemConfigPage() {
     const navigate = useNavigate()
+    const location = useLocation()
     const theme = useUIStore((st) => st.theme)
     const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const { alert: showAlert } = useDialog()
@@ -128,6 +133,110 @@ export default function SystemConfigPage() {
             queryKey: ['centerWelcomeConfig'],
             queryFn: getCenterWelcomeConfig,
         })
+
+    // System Payroll Defaults Config
+    const { data: payrollDefaultsData, isLoading: isPayrollDefaultsLoading } =
+        useQuery<SystemPayrollDefaults>({
+            queryKey: ['systemPayrollDefaults'],
+            queryFn: getSystemPayrollDefaults,
+        })
+
+    const [payrollDraft, setPayrollDraft] = useState<SystemPayrollDefaults>({
+        full_time: {
+            base_salary: 12000000,
+            lesson_rate: 250000,
+            max_kpi_bonus: 5000000,
+            fixed_allowance: 1000000,
+        },
+        part_time: {
+            base_salary: 0,
+            lesson_rate: 200000,
+            max_kpi_bonus: 2500000,
+            fixed_allowance: 0,
+        },
+        native: {
+            base_salary: 20000000,
+            lesson_rate: 450000,
+            max_kpi_bonus: 5000000,
+            fixed_allowance: 2000000,
+        },
+        native_multiplier: 1.0,
+    })
+
+    useEffect(() => {
+        if (payrollDefaultsData) {
+            setPayrollDraft(payrollDefaultsData)
+        }
+    }, [payrollDefaultsData])
+
+    useEffect(() => {
+        if (!isLoading && location.hash === '#payroll-defaults') {
+            const el = document.getElementById('payroll-defaults')
+            if (el) {
+                el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+            }
+        }
+    }, [isLoading, location.hash])
+
+    const updatePayrollDefaultsMutation = useMutation({
+        mutationFn: (payload: SystemPayrollDefaults) =>
+            updateSystemPayrollDefaults(payload),
+        onSuccess: () => {
+            showAlert(
+                'Đã cập nhật khung lương mặc định thành công. Nhân sự chưa ghi đè riêng sẽ tự động áp dụng mức mới.',
+                'Thành công'
+            )
+            queryClient.invalidateQueries({
+                queryKey: ['systemPayrollDefaults'],
+            })
+            queryClient.invalidateQueries({
+                queryKey: ['teacher-payroll-config'],
+            })
+            queryClient.invalidateQueries({ queryKey: ['payroll-precheck'] })
+        },
+        onError: (error: unknown) => {
+            const msg =
+                error instanceof Error
+                    ? error.message
+                    : 'Không thể cập nhật khung lương mặc định.'
+            showAlert(msg, 'Lỗi')
+        },
+    })
+
+    const updateTierField = (
+        tier: 'full_time' | 'part_time' | 'native',
+        field: keyof PayrollTierDefaults,
+        value: string
+    ) => {
+        const numeric = Math.max(0, Number(value) || 0)
+        setPayrollDraft((prev) => ({
+            ...prev,
+            [tier]: {
+                ...prev[tier],
+                [field]: numeric,
+            },
+        }))
+    }
+
+    const handleSavePayrollDefaults = () => {
+        if (
+            !Number.isFinite(payrollDraft.native_multiplier) ||
+            payrollDraft.native_multiplier <= 0
+        ) {
+            showAlert(
+                'Hệ số lương giáo viên bản ngữ phải lớn hơn 0.',
+                'Lỗi nhập liệu'
+            )
+            return
+        }
+        updatePayrollDefaultsMutation.mutate(payrollDraft)
+    }
+
+    const handleResetPayrollDefaults = () => {
+        if (payrollDefaultsData) {
+            setPayrollDraft(payrollDefaultsData)
+        }
+    }
 
     const [welcomeEnabled, setWelcomeEnabled] = useState(false)
     const [welcomeMessage, setWelcomeMessage] = useState('')
@@ -435,6 +544,205 @@ export default function SystemConfigPage() {
                             ) : (
                                 'Lưu thay đổi'
                             )}
+                        </ButtonPrimary>
+                    </div>
+                </Card>
+
+                <Card
+                    id="payroll-defaults"
+                    variant="glass"
+                    mode={cardMode}
+                    className={s.configCard}
+                >
+                    <div className={s.cardHeader}>
+                        <h2 className={s.cardTitle}>
+                            Khung lương &amp; phụ cấp mặc định (Giảng viên &amp;
+                            Trợ giảng)
+                        </h2>
+                        <p className={s.cardDescription}>
+                            Tự động áp dụng theo loại hợp đồng trên hồ sơ người
+                            dùng. Chỉ cần chỉnh sửa riêng ở từng giáo viên/TA
+                            khi có mức đãi ngộ đặc thù (ghi đè).
+                        </p>
+                    </div>
+
+                    <div className={s.tierGrid}>
+                        {(
+                            [
+                                {
+                                    key: 'full_time' as const,
+                                    title: 'Toàn thời gian (Cơ hữu)',
+                                    subtitle:
+                                        'Áp dụng cho Giáo viên Việt Nam · full_time',
+                                },
+                                {
+                                    key: 'part_time' as const,
+                                    title: 'Bán thời gian / Trợ giảng',
+                                    subtitle:
+                                        'Áp dụng cho part_time và vai trò TA mặc định',
+                                },
+                                {
+                                    key: 'native' as const,
+                                    title: 'Giáo viên Bản ngữ',
+                                    subtitle:
+                                        'Áp dụng cho Giáo viên · teacher_type = native',
+                                },
+                            ] as const
+                        ).map((tier) => (
+                            <div key={tier.key} className={s.tierCard}>
+                                <div>
+                                    <h3 className={s.tierTitle}>
+                                        {tier.title}
+                                    </h3>
+                                    <p className={s.tierSubtitle}>
+                                        {tier.subtitle}
+                                    </p>
+                                </div>
+                                <div className={s.tierField}>
+                                    <label className={s.tierFieldLabel}>
+                                        Lương cơ bản / tháng (VNĐ)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        step={100000}
+                                        className={s.textInput}
+                                        disabled={isPayrollDefaultsLoading}
+                                        value={
+                                            payrollDraft[tier.key].base_salary
+                                        }
+                                        onChange={(e) =>
+                                            updateTierField(
+                                                tier.key,
+                                                'base_salary',
+                                                e.target.value
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className={s.tierField}>
+                                    <label className={s.tierFieldLabel}>
+                                        Đơn giá giờ / buổi dạy (VNĐ)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        step={10000}
+                                        className={s.textInput}
+                                        disabled={isPayrollDefaultsLoading}
+                                        value={
+                                            payrollDraft[tier.key].lesson_rate
+                                        }
+                                        onChange={(e) =>
+                                            updateTierField(
+                                                tier.key,
+                                                'lesson_rate',
+                                                e.target.value
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className={s.tierField}>
+                                    <label className={s.tierFieldLabel}>
+                                        Thưởng KPI tối đa (VNĐ)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        step={100000}
+                                        className={s.textInput}
+                                        disabled={isPayrollDefaultsLoading}
+                                        value={
+                                            payrollDraft[tier.key].max_kpi_bonus
+                                        }
+                                        onChange={(e) =>
+                                            updateTierField(
+                                                tier.key,
+                                                'max_kpi_bonus',
+                                                e.target.value
+                                            )
+                                        }
+                                    />
+                                </div>
+                                <div className={s.tierField}>
+                                    <label className={s.tierFieldLabel}>
+                                        Phụ cấp cố định / tháng (VNĐ)
+                                    </label>
+                                    <input
+                                        type="number"
+                                        min={0}
+                                        step={50000}
+                                        className={s.textInput}
+                                        disabled={isPayrollDefaultsLoading}
+                                        value={
+                                            payrollDraft[tier.key]
+                                                .fixed_allowance
+                                        }
+                                        onChange={(e) =>
+                                            updateTierField(
+                                                tier.key,
+                                                'fixed_allowance',
+                                                e.target.value
+                                            )
+                                        }
+                                    />
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className={s.multiplierRow}>
+                        <div>
+                            <div className={s.fieldLabel}>
+                                Hệ số nhân lương Giáo viên Bản ngữ
+                            </div>
+                            <p className={s.fieldDescription}>
+                                Nhân trực tiếp vào lương cơ bản hoặc đơn giá giờ
+                                dạy của bậc Bản ngữ khi chạy bảng lương.
+                            </p>
+                        </div>
+                        <div className={s.inputWrapper}>
+                            <input
+                                type="number"
+                                min={0.1}
+                                step={0.1}
+                                className={s.textInput}
+                                disabled={isPayrollDefaultsLoading}
+                                value={payrollDraft.native_multiplier}
+                                onChange={(e) =>
+                                    setPayrollDraft((prev) => ({
+                                        ...prev,
+                                        native_multiplier:
+                                            Number(e.target.value) || 0,
+                                    }))
+                                }
+                            />
+                            <span className={s.inputUnit}>×</span>
+                        </div>
+                    </div>
+
+                    <div className={s.actions}>
+                        <ButtonGhost
+                            mode={cardMode}
+                            onClick={handleResetPayrollDefaults}
+                            disabled={
+                                isPayrollDefaultsLoading ||
+                                updatePayrollDefaultsMutation.isPending ||
+                                !payrollDefaultsData
+                            }
+                        >
+                            Khôi phục ban đầu
+                        </ButtonGhost>
+                        <ButtonPrimary
+                            onClick={handleSavePayrollDefaults}
+                            disabled={
+                                isPayrollDefaultsLoading ||
+                                updatePayrollDefaultsMutation.isPending
+                            }
+                        >
+                            {updatePayrollDefaultsMutation.isPending
+                                ? 'Đang lưu...'
+                                : 'Lưu khung lương mặc định'}
                         </ButtonPrimary>
                     </div>
                 </Card>

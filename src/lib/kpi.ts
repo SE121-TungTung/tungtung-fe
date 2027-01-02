@@ -21,11 +21,6 @@ import type {
     AutoMetricCatalogItem,
     KPIBenchmarkResponse,
     KPILivePreviewResponse,
-    // Support Calculator
-    SupportCalcRequest,
-    SupportCalcResponse,
-    SupportCalcSaveRequest,
-    SupportCalcEntryResponse,
     // Approval
     KPIApprovalLog,
     // Dispute
@@ -37,6 +32,8 @@ import type {
     TeacherPayrollConfig,
     TeacherPayrollConfigUpdate,
     Salary,
+    SalarySummary,
+    SalaryListParams,
     SalaryAdjustmentCreate,
     SalaryAdjustment,
     PayrollRun,
@@ -149,7 +146,10 @@ export const getKpiRecords = async (params: {
     if (!res.ok) {
         const errBody = await res.json().catch(() => ({}))
         throw new Error(
-            errBody?.message || errBody?.detail || `HTTP ${res.status}`
+            errBody?.error?.message ||
+                errBody?.message ||
+                errBody?.detail ||
+                `HTTP ${res.status}`
         )
     }
     return res.json() as Promise<PaginatedResponse<KPIRecordListItem>>
@@ -238,35 +238,7 @@ export const bulkCalculatePeriod = async (
     )
 
 // ============================================================================
-// 5. Support Calculator
-// ============================================================================
-
-export const calculateSupportScore = async (
-    payload: SupportCalcRequest
-): Promise<SupportCalcResponse> =>
-    api<SupportCalcResponse>(`${API_V1}/kpi/support/score-calculator`, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-    })
-
-export const saveAndApplySupportCalc = async (
-    recordId: string,
-    payload: SupportCalcSaveRequest
-): Promise<unknown> =>
-    api(`${API_V1}/kpi/records/${recordId}/support-calc`, {
-        method: 'POST',
-        body: JSON.stringify(payload),
-    })
-
-export const getSupportCalcEntries = async (
-    recordId: string
-): Promise<SupportCalcEntryResponse[]> =>
-    api<SupportCalcEntryResponse[]>(
-        `${API_V1}/kpi/records/${recordId}/support-calcs`
-    )
-
-// ============================================================================
-// 6. Dashboard & Reports
+// 5. Dashboard & Reports
 // ============================================================================
 
 export const getKpiDashboard = async (
@@ -326,8 +298,15 @@ async function downloadAuthenticatedFile(
     if (!res.ok) {
         const errBody = await res.json().catch(() => ({}))
         throw new Error(
-            (errBody as { detail?: string; message?: string })?.detail ||
+            (
+                errBody as {
+                    error?: { message?: string }
+                    detail?: string
+                    message?: string
+                }
+            )?.error?.message ||
                 (errBody as { detail?: string; message?: string })?.message ||
+                (errBody as { detail?: string; message?: string })?.detail ||
                 `HTTP ${res.status}`
         )
     }
@@ -417,7 +396,10 @@ export const getKpiDisputes = async (params: {
     if (!res.ok) {
         const errBody = await res.json().catch(() => ({}))
         throw new Error(
-            errBody?.message || errBody?.detail || `HTTP ${res.status}`
+            errBody?.error?.message ||
+                errBody?.message ||
+                errBody?.detail ||
+                `HTTP ${res.status}`
         )
     }
     return res.json() as Promise<PaginatedResponse<KpiDispute>>
@@ -449,7 +431,10 @@ export const getMyKpiDisputes = async (params: {
     if (!res.ok) {
         const errBody = await res.json().catch(() => ({}))
         throw new Error(
-            errBody?.message || errBody?.detail || `HTTP ${res.status}`
+            errBody?.error?.message ||
+                errBody?.message ||
+                errBody?.detail ||
+                `HTTP ${res.status}`
         )
     }
     return res.json() as Promise<PaginatedResponse<KpiDispute>>
@@ -476,17 +461,47 @@ export const updateTeacherPayrollConfig = async (
         }
     )
 
+export const resetTeacherPayrollConfig = async (
+    teacherId: string
+): Promise<TeacherPayrollConfig> =>
+    api<TeacherPayrollConfig>(
+        `${API_V1}/teachers/${teacherId}/payroll-config`,
+        {
+            method: 'DELETE',
+        }
+    )
+
 // ============================================================================
 // 10. Salaries
 // ============================================================================
 
-export const getSalaries = async (params: {
+export const getSalariesSummary = async (params: {
     period?: string
-    page?: number
-    limit?: number
-}): Promise<PaginatedResponse<Salary>> => {
+    status?: string
+    contract_type?: string
+    search?: string
+}): Promise<SalarySummary> => {
     const query = new URLSearchParams()
     if (params.period) query.append('period', params.period)
+    if (params.status) query.append('status', params.status)
+    if (params.contract_type)
+        query.append('contract_type', params.contract_type)
+    if (params.search?.trim()) query.append('search', params.search.trim())
+    const qs = query.toString()
+    return api<SalarySummary>(`${API_V1}/salaries/summary${qs ? `?${qs}` : ''}`)
+}
+
+export const getSalaries = async (
+    params: SalaryListParams
+): Promise<PaginatedResponse<Salary>> => {
+    const query = new URLSearchParams()
+    if (params.period) query.append('period', params.period)
+    if (params.status) query.append('status', params.status)
+    if (params.contract_type)
+        query.append('contract_type', params.contract_type)
+    if (params.search?.trim()) query.append('search', params.search.trim())
+    if (params.sort_by) query.append('sort_by', params.sort_by)
+    if (params.sort_order) query.append('sort_order', params.sort_order)
     if (params.page) query.append('page', params.page.toString())
     if (params.limit) query.append('limit', params.limit.toString())
 
@@ -506,7 +521,10 @@ export const getSalaries = async (params: {
     if (!res.ok) {
         const errBody = await res.json().catch(() => ({}))
         throw new Error(
-            errBody?.message || errBody?.detail || `HTTP ${res.status}`
+            errBody?.error?.message ||
+                errBody?.message ||
+                errBody?.detail ||
+                `HTTP ${res.status}`
         )
     }
     return res.json() as Promise<PaginatedResponse<Salary>>

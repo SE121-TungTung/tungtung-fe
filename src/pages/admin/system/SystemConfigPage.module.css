@@ -45,6 +45,59 @@
     gap: var(--space-16);
 }
 
+.tierGrid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-16);
+}
+
+.tierCard {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
+.tierTitle {
+    margin: 0;
+    font-size: 14px;
+    font-weight: var(--primitive-font-semibold);
+    color: var(--color-text-primary);
+}
+
+.tierSubtitle {
+    margin: 2px 0 0;
+    font-size: 12px;
+    color: var(--color-text-secondary);
+}
+
+.tierField {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+.tierFieldLabel {
+    font-size: 12px;
+    font-weight: var(--primitive-font-medium);
+    color: var(--color-text-secondary);
+}
+
+.multiplierRow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 16px;
+    border-radius: 14px;
+    background: var(--glass-subcard-bg);
+    border: 1px solid var(--glass-panel-border);
+}
+
 .formGroup {
     display: flex;
     flex-direction: column;
@@ -190,6 +243,12 @@
 :global([data-theme='monochrome']) .formGroup {
     background: var(--color-surface-card);
     border-color: var(--color-border-strong);
+}
+
+@media (max-width: 1024px) {
+    .tierGrid {
+        grid-template-columns: 1fr;
+    }
 }
 
 @media (max-width: 768px) {

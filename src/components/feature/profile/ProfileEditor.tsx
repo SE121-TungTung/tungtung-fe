@@ -24,6 +24,7 @@ import { z } from 'zod'
 import { zodResolver } from '@hookform/resolvers/zod'
 import FieldMessage from '@/components/common/typography/FieldMessage'
 import { UserAvatar } from '@/components/common/avatar'
+import { useDialog } from '@/hooks/useDialog'
 
 interface ProfileEditorProps {
     user?: User | null
@@ -252,10 +253,16 @@ export const ProfileEditor: React.FC<ProfileEditorProps> = ({
         }
     }
 
+    const { confirm } = useDialog()
     const handleUnlinkGoogle = async () => {
-        if (
-            !window.confirm('Bạn có chắc muốn hủy liên kết tài khoản Google?')
-        ) {
+        const confirmed = await confirm({
+            title: 'Hủy liên kết Google',
+            message: 'Bạn có chắc muốn hủy liên kết tài khoản Google?',
+            confirmText: 'Hủy liên kết',
+            cancelText: 'Đóng',
+            type: 'warning',
+        })
+        if (!confirmed) {
             return
         }
         setGoogleMessage(null)

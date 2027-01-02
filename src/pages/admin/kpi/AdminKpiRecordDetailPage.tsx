@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import s from '../users/UserManagementPage.module.css'
 import kpiS from './AdminKpiOverviewPage.module.css'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams } from 'react-router-dom'
 import { KpiBreakdownCard } from '@/components/common/card/KpiBreakdownCard'
 import PageSkeleton from '@/components/core/PageSkeleton'
 import {
@@ -26,7 +26,6 @@ import { hasPermission } from '@/config/permissions.config'
 
 export default function AdminKpiRecordDetailPage() {
     const { recordId } = useParams()
-    const navigate = useNavigate()
     const userRole = useSession((st) => st.user?.role)
     const canManageKpi = hasPermission(userRole, 'kpi:manage')
 
@@ -105,17 +104,6 @@ export default function AdminKpiRecordDetailPage() {
                                 : 'Chi tiết KPI',
                         },
                     ]}
-                    actions={
-                        <ButtonGhost
-                            onClick={() =>
-                                navigate(
-                                    `/admin/kpi/support-calc?recordId=${recordId}`
-                                )
-                            }
-                        >
-                            Tới máy tính hỗ trợ A1/A2 →
-                        </ButtonGhost>
-                    }
                 />
 
                 {isLoading ? (

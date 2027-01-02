@@ -177,7 +177,8 @@ export const UserTable: React.FC<UserTableProps> = ({
                         const isAnyStudent =
                             user.role === 'student' ||
                             user.role === 'guest_student'
-                        const isTeacher = user.role === 'teacher'
+                        const isTeachingStaff =
+                            user.role === 'teacher' || user.role === 'ta'
                         const isPlacementAssigned = Boolean(
                             user.preferences?.placement_test_assigned ||
                             user.preferences?.require_placement_test
@@ -275,7 +276,7 @@ export const UserTable: React.FC<UserTableProps> = ({
                                                 title="Quản lý lớp học"
                                             />
                                         )}
-                                        {isTeacher && onViewFinance && (
+                                        {isTeachingStaff && onViewFinance && (
                                             <TableActionButton
                                                 icon="salary"
                                                 onClick={() =>

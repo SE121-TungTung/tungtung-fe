@@ -782,16 +782,15 @@ function PostCreateModal({
     const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         if (!e.target.files) return
         const newFiles = Array.from(e.target.files)
-        setSelectedFiles((prev) => {
-            const merged = [...prev, ...newFiles]
-            if (merged.length > MAX_FILES) {
-                alert(
-                    `Chỉ được đính kèm tối đa ${MAX_FILES} tệp. Hiện tại đã có ${prev.length} tệp.`
-                )
-                return prev
-            }
-            return merged
-        })
+        if (selectedFiles.length + newFiles.length > MAX_FILES) {
+            void showAlert(
+                `Chỉ được đính kèm tối đa ${MAX_FILES} tệp. Hiện tại đã có ${selectedFiles.length} tệp.`,
+                'Thông báo'
+            )
+            e.target.value = ''
+            return
+        }
+        setSelectedFiles((prev) => [...prev, ...newFiles])
         // Reset input value để cho phép chọn lại cùng file
         e.target.value = ''
     }
@@ -880,14 +879,18 @@ function PostCreateModal({
 
         if (hasBlockedFile) {
             e.preventDefault()
-            alert(
-                'Vui lòng xoá các tệp có định dạng bị cấm trước khi đăng bài.'
+            void showAlert(
+                'Vui lòng xoá các tệp có định dạng bị cấm trước khi đăng bài.',
+                'Thông báo'
             )
             return
         }
         if (hasOversizedFile) {
             e.preventDefault()
-            alert('Vui lòng xoá các tệp vượt quá 10MB trước khi đăng bài.')
+            void showAlert(
+                'Vui lòng xoá các tệp vượt quá 10MB trước khi đăng bài.',
+                'Thông báo'
+            )
             return
         }
         handleCreatePost(e)
@@ -1090,8 +1093,7 @@ function PostCreateModal({
                                             onChange={(e) =>
                                                 setPronType(
                                                     e.target.value as
-                                                        | 'word'
-                                                        | 'sentence'
+                                                        'word' | 'sentence'
                                                 )
                                             }
                                             options={[

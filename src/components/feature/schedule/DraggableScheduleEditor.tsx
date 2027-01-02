@@ -26,7 +26,7 @@ export default function DraggableScheduleEditor({
     availableTeachers = [],
     availableRooms = [],
 }: DraggableScheduleEditorProps) {
-    const { alert } = useDialog()
+    const { alert, confirm } = useDialog()
     const { slots: configuredSlots } = useScheduleConfig()
     const TIME_SLOTS = useMemo(
         () =>
@@ -248,8 +248,15 @@ export default function DraggableScheduleEditor({
     }
 
     // Handle session delete
-    const handleDeleteSession = (session: SessionProposal) => {
-        if (!confirm('Bạn có chắc muốn xóa buổi học này?')) return
+    const handleDeleteSession = async (session: SessionProposal) => {
+        const confirmed = await confirm({
+            title: 'Xóa buổi học',
+            message: 'Bạn có chắc muốn xóa buổi học này?',
+            confirmText: 'Xóa buổi học',
+            cancelText: 'Hủy',
+            type: 'danger',
+        })
+        if (!confirmed) return
         const updatedSessions = sessions.filter(
             (s) => getSessionKey(s) !== getSessionKey(session)
         )

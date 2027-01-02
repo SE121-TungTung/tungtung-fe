@@ -8,6 +8,11 @@ interface KpiPeriodSelectorProps {
     disabled?: boolean
     label?: string
     allowAll?: boolean
+    variant?: 'glass' | 'neutral' | 'soft'
+    uiSize?: 'sm' | 'md' | 'lg'
+    mode?: 'light' | 'dark'
+    width?: number | string
+    showLabel?: boolean
 }
 
 /**
@@ -20,6 +25,11 @@ export const KpiPeriodSelector: React.FC<KpiPeriodSelectorProps> = ({
     disabled = false,
     label = 'Chọn kỳ đánh giá',
     allowAll = false,
+    variant = 'glass',
+    uiSize = 'md',
+    mode,
+    width = 260,
+    showLabel = true,
 }) => {
     const { data: periods, isLoading } = useKpiPeriods()
 
@@ -46,14 +56,19 @@ export const KpiPeriodSelector: React.FC<KpiPeriodSelectorProps> = ({
     }, [periods, value, onChange, allowAll])
 
     return (
-        <div style={{ width: '260px' }}>
+        <div style={{ width }}>
             <SelectField
-                label={label}
+                label={showLabel ? label : undefined}
+                aria-label={label}
                 id="kpi-period-selector"
                 value={value}
                 onChange={(e) => onChange(e.target.value)}
                 options={options}
                 disabled={disabled || isLoading}
+                variant={variant}
+                uiSize={uiSize}
+                mode={mode}
+                placeholder=""
             />
         </div>
     )

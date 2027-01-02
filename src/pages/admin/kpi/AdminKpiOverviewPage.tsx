@@ -1,12 +1,17 @@
-import { useState, useCallback } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useCallback, useEffect } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import s from './AdminKpiOverviewPage.module.css'
 import Card from '@/components/common/card/Card'
 import StatCard from '@/components/common/card/StatCard'
 import { AdminPageHeader } from '@/components/common/header/AdminPageHeader'
 import { ButtonPrimary } from '@/components/common/button/ButtonPrimary'
-import { TableActionButton } from '@/components/common/button/TableActionButton'
+import {
+    TableActionButton,
+    TableActions,
+} from '@/components/common/button/TableActionButton'
+import { UserAvatar } from '@/components/common/avatar'
 import ButtonGlow from '@/components/common/button/ButtonGlow'
+import ButtonGhost from '@/components/common/button/ButtonGhost'
 import { EmptyState } from '@/components/common/state/EmptyState'
 import { AdminLoadingSkeleton } from '@/components/common/skeleton/AdminLoadingSkeleton'
 import Pagination from '@/components/common/menu/Pagination'
@@ -24,7 +29,9 @@ import {
 } from '@/hooks/domain/useKpi'
 import { useDialog } from '@/hooks/useDialog'
 import { useSession } from '@/stores/session.store'
+import { useUIStore } from '@/stores/ui.store'
 import { hasPermission } from '@/config/permissions.config'
+import { formatContractType } from '@/utils/erpPeriod'
 import type { KPIRecordListItem, ApprovalStatus } from '@/types/kpi.types'
 
 function ScoreBadge({ score }: { score: number | null | undefined }) {
@@ -71,15 +78,36 @@ function formatCurrency(v: number | null | undefined): string {
     }).format(v)
 }
 
+function formatDateVi(iso: string | undefined): string {
+    if (!iso) return ''
+    const parts = iso.slice(0, 10).split('-')
+    if (parts.length !== 3) return iso
+    return `${parts[2]}/${parts[1]}/${parts[0]}`
+}
+
 export default function AdminKpiOverviewPage() {
     const navigate = useNavigate()
+    const [searchParams] = useSearchParams()
     const { confirm } = useDialog()
+    const theme = useUIStore((st) => st.theme)
+    const cardMode: 'light' | 'dark' = theme === 'dark' ? 'dark' : 'light'
     const userRole = useSession((st) => st.user?.role)
     const canManageKpi = hasPermission(userRole, 'kpi:manage')
-    const [periodId, setPeriodId] = useState('')
+    const [periodId, setPeriodId] = useState(
+        () => searchParams.get('periodId') ?? ''
+    )
     const [page, setPage] = useState(1)
     const [isCreateModalOpen, setIsCreateModalOpen] = useState(false)
     const limit = 15
+
+    useEffect(() => {
+        const qPeriodId = searchParams.get('periodId')
+        if (qPeriodId && qPeriodId !== periodId) {
+            setPeriodId(qPeriodId)
+            setPage(1)
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [searchParams])
 
     const { data: periods = [] } = useKpiPeriods()
     const closePeriodMutation = useCloseKpiPeriod()
@@ -169,16 +197,53 @@ export default function AdminKpiOverviewPage() {
                     }
                 />
 
-                {/* Glass Filter Controls */}
-                <section className={s.controlsCard} aria-label="Chọn kỳ KPI">
-                    <div className={s.controlsRow}>
+                {/* Compact Unboxed Period Bar (no single-select full-width card) */}
+                <div className={s.viewBar} aria-label="Chọn kỳ KPI">
+                    <div className={s.viewBarLeft}>
+                        <span className={s.filterLabel}>Kỳ đánh giá:</span>
                         <KpiPeriodSelector
                             value={periodId}
                             onChange={handlePeriodChange}
                             label="Chọn kỳ đánh giá"
+                            showLabel={false}
+                            variant="glass"
+                            uiSize="sm"
+                            mode={cardMode}
+                            width={220}
                         />
+                        {selectedPeriod && (
+                            <>
+                                <StatusBadge
+                                    variant={
+                                        selectedPeriod.is_active
+                                            ? 'success'
+                                            : 'neutral'
+                                    }
+                                    size="sm"
+                                    label={
+                                        selectedPeriod.is_active
+                                            ? 'Đang mở'
+                                            : 'Đã đóng'
+                                    }
+                                />
+                                <span className={s.periodRangeText}>
+                                    {formatDateVi(selectedPeriod.start_date)} –{' '}
+                                    {formatDateVi(selectedPeriod.end_date)}
+                                </span>
+                            </>
+                        )}
                     </div>
-                </section>
+                    <div className={s.viewBarRight}>
+                        <ButtonGhost
+                            type="button"
+                            size="sm"
+                            mode={cardMode}
+                            onClick={() => navigate('/admin/kpi/disputes')}
+                        >
+                            Khiếu nại KPI
+                        </ButtonGhost>
+                    </div>
+                </div>
 
                 <CreateKpiPeriodModal
                     isOpen={isCreateModalOpen}
@@ -215,7 +280,7 @@ export default function AdminKpiOverviewPage() {
                 )}
 
                 {/* Glass Table Card */}
-                <Card variant="glass" className={s.tableCard}>
+                <Card variant="glass" mode={cardMode} className={s.tableCard}>
                     {isLoading ? (
                         <AdminLoadingSkeleton variant="table" rows={6} bare />
                     ) : isError ? (
@@ -236,7 +301,6 @@ export default function AdminKpiOverviewPage() {
                                         <tr>
                                             <th>#</th>
                                             <th>Nhân viên</th>
-                                            <th>Loại HĐ</th>
                                             <th>Tổng điểm</th>
                                             <th className={s.thRight}>
                                                 Thưởng
@@ -261,11 +325,41 @@ export default function AdminKpiOverviewPage() {
                                                         idx +
                                                         1}
                                                 </td>
-                                                <td className={s.tdName}>
-                                                    {item.staff_name ?? '—'}
-                                                </td>
-                                                <td className={s.tdMuted}>
-                                                    {item.staff_contract ?? '—'}
+                                                <td>
+                                                    <div
+                                                        className={s.staffCell}
+                                                    >
+                                                        <UserAvatar
+                                                            name={
+                                                                item.staff_name ||
+                                                                'NV'
+                                                            }
+                                                            size={34}
+                                                        />
+                                                        <div
+                                                            className={
+                                                                s.staffInfo
+                                                            }
+                                                        >
+                                                            <span
+                                                                className={
+                                                                    s.staffName
+                                                                }
+                                                            >
+                                                                {item.staff_name ??
+                                                                    '—'}
+                                                            </span>
+                                                            <span
+                                                                className={
+                                                                    s.staffSub
+                                                                }
+                                                            >
+                                                                {formatContractType(
+                                                                    item.staff_contract
+                                                                )}
+                                                            </span>
+                                                        </div>
+                                                    </div>
                                                 </td>
                                                 <td>
                                                     <ScoreBadge
@@ -290,15 +384,18 @@ export default function AdminKpiOverviewPage() {
                                                     />
                                                 </td>
                                                 <td className={s.tdActions}>
-                                                    <TableActionButton
-                                                        icon="view"
-                                                        label="Chi tiết"
-                                                        onClick={() =>
-                                                            navigate(
-                                                                `/admin/kpi/records/${item.id}`
-                                                            )
-                                                        }
-                                                    />
+                                                    <TableActions>
+                                                        <TableActionButton
+                                                            icon="view"
+                                                            title="Xem chi tiết KPI"
+                                                            aria-label={`Xem KPI ${item.staff_name ?? ''}`}
+                                                            onClick={() =>
+                                                                navigate(
+                                                                    `/admin/kpi/records/${item.id}`
+                                                                )
+                                                            }
+                                                        />
+                                                    </TableActions>
                                                 </td>
                                             </tr>
                                         ))}

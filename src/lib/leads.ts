@@ -51,7 +51,12 @@ export const leadsApi = {
         )
         if (!res.ok) {
             if (res.status === 403) throw new Error('FORBIDDEN')
-            throw new Error('Failed to fetch leads')
+            const errBody = await res.json().catch(() => ({}))
+            throw new Error(
+                errBody?.error?.message ||
+                    errBody?.message ||
+                    'Failed to fetch leads'
+            )
         }
         const responseData = await res.json()
         return responseData
@@ -72,7 +77,12 @@ export const leadsApi = {
         })
         if (!res.ok) {
             if (res.status === 403) throw new Error('FORBIDDEN')
-            throw new Error('Failed to update lead')
+            const errBody = await res.json().catch(() => ({}))
+            throw new Error(
+                errBody?.error?.message ||
+                    errBody?.message ||
+                    'Failed to update lead'
+            )
         }
         const data = await res.json()
         return data.data

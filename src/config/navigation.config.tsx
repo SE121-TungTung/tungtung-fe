@@ -259,11 +259,6 @@ const adminSidebarGroupsRaw: RawAdminGroup[] = [
                         allowedRoles: ['center_admin'],
                     },
                     {
-                        id: 'kpi-support-calc',
-                        label: 'Hỗ trợ tính A1/A2',
-                        href: '/admin/kpi/support-calc',
-                    },
-                    {
                         id: 'kpi-disputes',
                         label: 'Khiếu nại KPI',
                         href: '/admin/kpi/disputes',
@@ -495,11 +490,6 @@ const systemAdminSidebarGroupsRaw: RawAdminGroup[] = [
                         id: 'kpi-disputes',
                         label: 'Khiếu nại KPI & Lương',
                         href: '/admin/kpi/disputes',
-                    },
-                    {
-                        id: 'kpi-support-calc',
-                        label: 'Hỗ trợ tính A1/A2',
-                        href: '/admin/kpi/support-calc',
                     },
                     {
                         id: 'salary',
@@ -1122,11 +1112,6 @@ const adminNavItems: AppNavItem[] = [
                         label: 'Template KPI',
                         href: '/admin/kpi/templates',
                         allowedRoles: ['center_admin', 'system_admin'],
-                    },
-                    {
-                        id: 'kpi-support-calc',
-                        label: 'Hỗ trợ tính A1/A2',
-                        href: '/admin/kpi/support-calc',
                     },
                     {
                         id: 'kpi-disputes',
